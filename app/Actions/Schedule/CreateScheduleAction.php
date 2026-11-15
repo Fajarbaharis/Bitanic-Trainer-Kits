@@ -87,9 +87,15 @@ class CreateScheduleAction
                 }
             }
 
+            $resolvedSchoolId = $data['school_id']
+                ?? $creator?->school_id
+                ?? ($deviceId && $device ? $device->school_id : null)
+                ?? ($classroomId && $classroom ? $classroom->school_id : null)
+                ?? ($studentGroupId && $studentGroup ? $studentGroup->school_id : null);
+
             if ($modulePracticumId) {
                 $selectedModule = ModulePracticum::whereKey($modulePracticumId)->firstOrFail();
-                if ($selectedModule->isCustom() && (int) $selectedModule->school_id !== (int) $schoolId) {
+                if ($selectedModule->isCustom() && $resolvedSchoolId && (int) $selectedModule->school_id !== (int) $resolvedSchoolId) {
                     throw ValidationException::withMessages([
                         'module_practicum_id' => 'Modul praktikum kustom yang dipilih bukan milik sekolah ini.',
                     ]);
@@ -163,12 +169,6 @@ class CreateScheduleAction
                     ]);
                 }
             }
-
-            $resolvedSchoolId = $data['school_id']
-                ?? $creator?->school_id
-                ?? ($deviceId && $device ? $device->school_id : null)
-                ?? ($classroomId && $classroom ? $classroom->school_id : null)
-                ?? ($studentGroupId && $studentGroup ? $studentGroup->school_id : null);
 
             $schedule = ActivitySchedule::create([
                 'school_id' => $resolvedSchoolId,
