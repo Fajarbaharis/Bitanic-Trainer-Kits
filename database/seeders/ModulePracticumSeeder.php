@@ -554,8 +554,10 @@ class ModulePracticumSeeder extends Seeder
         ];
 
         foreach ($modules as $mod) {
+            $mod['school_id'] = null;
+            $mod['is_global'] = true;
             ModulePracticum::updateOrCreate(
-                ['meeting_number' => $mod['meeting_number']],
+                ['meeting_number' => $mod['meeting_number'], 'school_id' => null],
                 $mod
             );
         }

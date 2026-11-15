@@ -6,6 +6,7 @@ use App\Models\ActivitySchedule;
 use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\Media;
+use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\StudentReport;
@@ -13,6 +14,7 @@ use App\Models\TrainerKitInventory;
 use App\Policies\ActivitySchedulePolicy;
 use App\Policies\ClassroomPolicy;
 use App\Policies\DevicePolicy;
+use App\Policies\ModulePracticumPolicy;
 use App\Policies\PlantingMediaPolicy;
 use App\Policies\SchoolLicensePolicy;
 use App\Policies\SchoolPolicy;
@@ -44,5 +46,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(School::class, SchoolPolicy::class);
         Gate::policy(TrainerKitInventory::class, TrainerKitInventoryPolicy::class);
         Gate::policy(SchoolLicense::class, SchoolLicensePolicy::class);
+        Gate::policy(ModulePracticum::class, ModulePracticumPolicy::class);
     }
 }

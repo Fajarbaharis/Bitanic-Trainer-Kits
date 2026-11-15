@@ -46,7 +46,7 @@ class ActivityScheduleController extends Controller
         $studentGroups = StudentGroup::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('name')
             ->get();
-        $modules = ModulePracticum::orderBy('meeting_number')->get();
+        $modules = ModulePracticum::forSchool($targetSchoolId)->orderBy('meeting_number')->get();
 
         // Status kit ketersediaan hari ini
         $today = now()->toDateString();

@@ -88,7 +88,12 @@ class CreateScheduleAction
             }
 
             if ($modulePracticumId) {
-                ModulePracticum::whereKey($modulePracticumId)->firstOrFail();
+                $selectedModule = ModulePracticum::whereKey($modulePracticumId)->firstOrFail();
+                if ($selectedModule->isCustom() && (int) $selectedModule->school_id !== (int) $schoolId) {
+                    throw ValidationException::withMessages([
+                        'module_practicum_id' => 'Modul praktikum kustom yang dipilih bukan milik sekolah ini.',
+                    ]);
+                }
             }
 
             if ($creator && in_array($creator->role, ['guru', 'superuser'])) {

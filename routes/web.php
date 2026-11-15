@@ -56,7 +56,25 @@ Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exp
 
 // 5. Kurikulum 12 Modul Praktikum Kurikulum Merdeka & Penilaian LKS
 Route::get('/modules', [ModulePracticumController::class, 'index'])->name('modules.index');
+Route::get('/modules/create', [ModulePracticumController::class, 'create'])
+    ->middleware('auth')
+    ->name('modules.create');
+Route::post('/modules', [ModulePracticumController::class, 'store'])
+    ->middleware('auth')
+    ->name('modules.store');
 Route::get('/modules/{id}', [ModulePracticumController::class, 'show'])->name('modules.show');
+Route::get('/modules/{id}/edit', [ModulePracticumController::class, 'edit'])
+    ->middleware('auth')
+    ->name('modules.edit');
+Route::put('/modules/{id}', [ModulePracticumController::class, 'update'])
+    ->middleware('auth')
+    ->name('modules.update');
+Route::delete('/modules/{id}', [ModulePracticumController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('modules.destroy');
+Route::post('/modules/{id}/clone', [ModulePracticumController::class, 'clone'])
+    ->middleware('auth')
+    ->name('modules.clone');
 Route::post('/modules/{id}/submit-lks', [ModulePracticumController::class, 'submitLks'])
     ->middleware('auth')
     ->name('modules.submit-lks');

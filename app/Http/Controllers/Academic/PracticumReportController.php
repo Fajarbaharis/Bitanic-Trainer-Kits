@@ -70,7 +70,7 @@ class PracticumReportController extends Controller
         }
 
         $reports = $query->paginate(15)->withQueryString();
-        $modules = ModulePracticum::orderBy('meeting_number')->get();
+        $modules = ModulePracticum::forSchool($targetSchoolId)->orderBy('meeting_number')->get();
         $classrooms = Classroom::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('name')
             ->get();

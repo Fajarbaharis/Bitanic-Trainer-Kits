@@ -2,23 +2,66 @@
 
 @section('content')
 <div class="space-y-6" x-data="{ activeTab: 'theory' }">
-    <!-- Breadcrumb & Back -->
-    <div class="flex items-center justify-between">
+    <!-- Breadcrumb & Actions -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <a
             href="{{ route('modules.index') }}"
             class="text-xs font-semibold text-slate-500 hover:text-emerald-700 flex items-center gap-1.5 transition-colors"
         >
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
-            <span>Kembali ke Katalog 12 Modul</span>
+            <span>Kembali ke Katalog Modul</span>
         </a>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
             <span class="px-2.5 py-0.5 rounded text-xs font-mono font-bold bg-slate-100 text-slate-700">
                 Pertemuan #{{ $module->meeting_number }}
             </span>
             <span class="px-2.5 py-0.5 rounded text-xs font-bold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200">
                 {{ $module->badge }}
             </span>
+
+            @can('clone', $module)
+                <form method="POST" action="{{ route('modules.clone', $module->id) }}" class="inline" onsubmit="return confirm('Duplikasi modul ini menjadi modul kustom sekolah?')">
+                    @csrf
+                    <button
+                        type="submit"
+                        class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1"
+                        title="Duplikasi modul ini ke sekolah Anda"
+                    >
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span>Duplikasi Modul</span>
+                    </button>
+                </form>
+            @endcan
+
+            @can('update', $module)
+                <a
+                    href="{{ route('modules.edit', $module->id) }}"
+                    class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1"
+                >
+                    <i data-lucide="edit-3" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Edit Modul</span>
+                </a>
+            @endcan
+
+            @can('delete', $module)
+                <form
+                    method="POST"
+                    action="{{ route('modules.destroy', $module->id) }}"
+                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus modul ini? Tindakan ini tidak dapat dibatalkan.')"
+                    class="inline"
+                >
+                    @csrf
+                    @method('DELETE')
+                    <button
+                        type="submit"
+                        class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors flex items-center gap-1"
+                    >
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Hapus</span>
+                    </button>
+                </form>
+            @endcan
         </div>
     </div>
 
@@ -37,10 +80,23 @@
                 <span>Durasi: {{ $module->duration_minutes }} Menit (3 JP)</span>
             </span>
             <span>•</span>
-            <span class="flex items-center gap-1.5 text-emerald-700 font-semibold">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
-                <span>Standar Industri Pertanian Presisi 4.0</span>
-            </span>
+            @if($module->isGlobal())
+                <span class="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
+                    <span>Standar Industri Pertanian Presisi 4.0</span>
+                </span>
+            @else
+                <span class="flex items-center gap-1.5 text-indigo-700 font-semibold">
+                    <i data-lucide="building-2" class="w-4 h-4 text-indigo-600"></i>
+                    <span>Modul Kustom: {{ $module->school?->name ?? 'Sekolah Mitra' }}</span>
+                </span>
+                @if($module->creator)
+                    <span>•</span>
+                    <span class="text-slate-500 font-normal">
+                        Oleh: {{ $module->creator->name }}
+                    </span>
+                @endif
+            @endif
         </div>
     </div>
 
