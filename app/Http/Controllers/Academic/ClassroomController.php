@@ -50,7 +50,14 @@ class ClassroomController extends Controller
 
         $academicYearFilter = $request->query('academic_year');
 
-        $query = Classroom::with(['groups.device', 'groups.leader', 'homeroomTeacher'])
+        $query = Classroom::with([
+            'groups.device',
+            'groups.leader',
+            'groups.profiles.user',
+            'homeroomTeacher',
+            'profiles.user',
+            'profiles.studentGroup',
+        ])
             ->withCount('profiles')
             ->where('school_id', $schoolId)
             ->when($academicYearFilter, fn ($q) => $q->where('academic_year', $academicYearFilter))
@@ -85,11 +92,14 @@ class ClassroomController extends Controller
             ->orderBy('name')
             ->get();
 
+        $unassignedStudentsCount = $students->filter(fn ($s) => empty($s->profile?->classroom_id))->count();
+
         return view('pages.classrooms.classroom-management', [
             'classrooms' => $classrooms,
             'teachers' => $teachers,
             'devices' => $devices,
             'students' => $students,
+            'unassignedStudentsCount' => $unassignedStudentsCount,
             'isSuperuser' => $isSuperuser,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
@@ -262,6 +272,11 @@ class ClassroomController extends Controller
 
         $group->update($data);
 
+        // Update denormalized group_name on member profiles
+        $group->profiles()->update([
+            'group_name' => $data['name'],
+        ]);
+
         $user = $request->user();
         AuditLog::create([
             'school_id' => $schoolId,
@@ -282,8 +297,14 @@ class ClassroomController extends Controller
     {
         $this->authorizeGroup($request, $group);
 
-        if ($group->profiles()->exists()) {
-            return back()->withErrors(['group' => 'Kelompok masih memiliki siswa. Pindahkan alokasi siswa sebelum menghapus kelompok.']);
+        $memberCount = $group->profiles()->count();
+
+        // Lepas alokasi anggota kelompok secara aman (siswa tetap terdaftar di kelas, hanya alokasi kelompok yang dilepas)
+        if ($memberCount > 0) {
+            $group->profiles()->update([
+                'student_group_id' => null,
+                'group_name' => null,
+            ]);
         }
 
         $groupName = $group->name;
@@ -298,13 +319,48 @@ class ClassroomController extends Controller
             'actor_name' => $user?->name ?? 'Sistem',
             'actor_role' => $user?->role ?? 'guru',
             'action' => 'Penghapusan Kelompok Praktikum',
-            'details' => "Menghapus kelompok {$groupName}.",
+            'details' => "Menghapus kelompok {$groupName}".($memberCount > 0 ? " dan melepaskan alokasi {$memberCount} siswa anggota" : '').'.',
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
-        return redirect()->route('classes.index', $redirectParams)->with('success', "Kelompok {$groupName} berhasil dihapus.");
+        return redirect()->route('classes.index', $redirectParams)->with('success', "Kelompok {$groupName} berhasil dihapus.".($memberCount > 0 ? " {$memberCount} anggota telah dikembalikan ke daftar siswa tanpa kelompok." : ''));
+    }
+
+    public function unassignStudentGroup(Request $request, User $student): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user && $user->isSuperuser()) {
+            $schoolId = $student->school_id;
+        } else {
+            $schoolId = $user?->school_id;
+            abort_unless($schoolId && (int) $student->school_id === (int) $schoolId, 404);
+        }
+
+        abort_unless($student->role === 'siswa', 422);
+
+        $profile = $student->profile;
+        if ($profile) {
+            $oldGroupName = $profile->group_name ?? 'kelompok';
+            $profile->update([
+                'student_group_id' => null,
+                'group_name' => null,
+                'assigned_kit_id' => null,
+            ]);
+
+            AuditLog::create([
+                'school_id' => $schoolId,
+                'user_id' => $user?->id,
+                'actor_name' => $user?->name ?? 'Sistem',
+                'actor_role' => $user?->role ?? 'guru',
+                'action' => 'Pelepasan Anggota Kelompok',
+                'details' => "Melepaskan siswa {$student->name} dari kelompok {$oldGroupName}.",
+                'ip_address' => $request->ip() ?? '127.0.0.1',
+            ]);
+        }
+
+        return back()->with('success', "Siswa {$student->name} berhasil dilepas dari kelompok.");
     }
 
     public function allocateStudent(Request $request, User $student): RedirectResponse

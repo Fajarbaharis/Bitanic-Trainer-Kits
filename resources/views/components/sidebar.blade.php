@@ -21,7 +21,7 @@
     $canViewSchedules = $user !== null && ! $isSuperuser; // School lab schedules
     $canViewMedia = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
     $canViewReports = $user !== null && ! $isSuperuser; // Student practicum reports
-    $canViewClasses = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
+    $canViewClasses = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
     $canViewAssessment = $user !== null && ! $isSuperuser; // Student assessments
     $canViewUsers = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
     $canViewSettings = $user && in_array($role, ['admin', 'admin_sekolah'], true);

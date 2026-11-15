@@ -122,7 +122,7 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::post('/users/import/execute', [UserImportController::class, 'execute'])->name('users.import.execute');
 });
 
-Route::middleware(['auth', 'role:guru'])->group(function () {
+Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
     Route::get('/classes', [ClassroomController::class, 'index'])->name('classes.index');
     Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
     Route::put('/classes/{classroom}', [ClassroomController::class, 'update'])->name('classes.update');
@@ -131,6 +131,7 @@ Route::middleware(['auth', 'role:guru'])->group(function () {
     Route::put('/groups/{group}', [ClassroomController::class, 'updateGroup'])->name('groups.update');
     Route::delete('/groups/{group}', [ClassroomController::class, 'destroyGroup'])->name('groups.destroy');
     Route::post('/students/{student}/allocation', [ClassroomController::class, 'allocateStudent'])->name('students.allocate');
+    Route::post('/students/{student}/unassign-group', [ClassroomController::class, 'unassignStudentGroup'])->name('students.unassign-group');
     Route::post('/classes/academic-year', [ClassroomController::class, 'updateAcademicSettings'])->name('classes.academic-year.update');
 });
 

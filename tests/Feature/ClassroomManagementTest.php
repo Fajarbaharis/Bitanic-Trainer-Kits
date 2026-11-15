@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Classroom;
 use App\Models\Device;
+use App\Models\School;
 use App\Models\StudentGroup;
 use App\Models\User;
 use App\Models\UserProfile;
@@ -165,5 +166,131 @@ class ClassroomManagementTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors(['assigned_kit_id']);
+    }
+
+    public function test_school_admin_and_superuser_can_manage_classes_and_groups(): void
+    {
+        $school = School::factory()->create(['status' => 'active']);
+        $adminSekolah = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
+        $superuser = User::factory()->create(['role' => 'superuser']);
+
+        // 1. Admin Sekolah can view classes
+        $responseAdmin = $this->actingAs($adminSekolah)->get(route('classes.index'));
+        $responseAdmin->assertStatus(200);
+
+        // 2. Admin Sekolah can create classroom and group
+        $classResponse = $this->actingAs($adminSekolah)->post(route('classes.store'), [
+            'name' => 'X ATPH Unggulan Admin',
+            'department' => 'Agribisnis',
+            'academic_year' => '2026/2027',
+        ]);
+        $classResponse->assertRedirect(route('classes.index'));
+        $classroom = Classroom::where('name', 'X ATPH Unggulan Admin')->firstOrFail();
+
+        $groupResponse = $this->actingAs($adminSekolah)->post(route('classes.groups.store', $classroom->id), [
+            'name' => 'Kelompok Riset Admin',
+        ]);
+        $groupResponse->assertRedirect(route('classes.index'));
+        $this->assertDatabaseHas('student_groups', ['name' => 'Kelompok Riset Admin', 'classroom_id' => $classroom->id]);
+
+        // 3. Superuser can view classes with school_id filter
+        $responseSuper = $this->actingAs($superuser)->get(route('classes.index', ['school_id' => $school->id]));
+        $responseSuper->assertStatus(200);
+        $responseSuper->assertSee('X ATPH Unggulan Admin');
+    }
+
+    public function test_updating_group_name_synchronizes_assigned_student_profiles(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 5', 'school_id' => $teacher->school_id]);
+        $group = StudentGroup::create([
+            'classroom_id' => $classroom->id,
+            'school_id' => $teacher->school_id,
+            'name' => 'Kelompok Lama',
+        ]);
+
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group->id,
+            'group_name' => 'Kelompok Lama',
+        ]);
+
+        $response = $this->actingAs($teacher)->put(route('groups.update', $group->id), [
+            'name' => 'Kelompok Baru Terpadu',
+        ]);
+        $response->assertRedirect(route('classes.index'));
+
+        $this->assertDatabaseHas('student_groups', ['id' => $group->id, 'name' => 'Kelompok Baru Terpadu']);
+        $profile->refresh();
+        $this->assertEquals('Kelompok Baru Terpadu', $profile->group_name);
+    }
+
+    public function test_deleting_group_safely_unassigns_students_without_deleting_profiles(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 6', 'school_id' => $teacher->school_id]);
+        $group = StudentGroup::create([
+            'classroom_id' => $classroom->id,
+            'school_id' => $teacher->school_id,
+            'name' => 'Kelompok Dihapus',
+        ]);
+
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group->id,
+            'group_name' => 'Kelompok Dihapus',
+        ]);
+
+        $response = $this->actingAs($teacher)->delete(route('groups.destroy', $group->id));
+        $response->assertRedirect(route('classes.index'));
+        $this->assertDatabaseMissing('student_groups', ['id' => $group->id]);
+
+        // Student still exists and still belongs to the classroom, but group is unassigned
+        $profile->refresh();
+        $this->assertEquals($classroom->id, $profile->classroom_id);
+        $this->assertNull($profile->student_group_id);
+        $this->assertNull($profile->group_name);
+    }
+
+    public function test_teacher_can_unassign_student_from_group(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 7', 'school_id' => $teacher->school_id]);
+        $group = StudentGroup::create([
+            'classroom_id' => $classroom->id,
+            'school_id' => $teacher->school_id,
+            'name' => 'Kelompok 7A',
+        ]);
+
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group->id,
+            'group_name' => 'Kelompok 7A',
+            'assigned_kit_id' => 'TK-01',
+        ]);
+
+        $response = $this->actingAs($teacher)->post(route('students.unassign-group', $student->id));
+        $response->assertRedirect();
+
+        $profile->refresh();
+        $this->assertEquals($classroom->id, $profile->classroom_id);
+        $this->assertNull($profile->student_group_id);
+        $this->assertNull($profile->group_name);
+        $this->assertNull($profile->assigned_kit_id);
+
+        // Cross-school IDOR attempt is blocked with 404
+        $otherSchool = School::factory()->create(['status' => 'active']);
+        $otherSchoolTeacher = User::factory()->create(['role' => 'guru', 'school_id' => $otherSchool->id]);
+        $attackResponse = $this->actingAs($otherSchoolTeacher)->post(route('students.unassign-group', $student->id));
+        $attackResponse->assertStatus(404);
     }
 }
