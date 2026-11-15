@@ -512,6 +512,26 @@ class BulkUserImportTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_and_superuser_can_download_csv_import_template(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin_sekolah']);
+        $superuser = User::factory()->create(['role' => 'superuser']);
+        $guru = User::factory()->create(['role' => 'guru']);
+
+        // Admin Sekolah can download
+        $responseAdmin = $this->actingAs($admin)->get(route('users.import.template'));
+        $responseAdmin->assertOk();
+        $responseAdmin->assertHeader('content-type', 'text/csv; charset=UTF-8');
+
+        // Superuser can download
+        $responseSuper = $this->actingAs($superuser)->get(route('users.import.template'));
+        $responseSuper->assertOk();
+
+        // Guru is rejected
+        $responseGuru = $this->actingAs($guru)->get(route('users.import.template'));
+        $responseGuru->assertStatus(403);
+    }
+
     private function addXlsxPackageSkeleton(\ZipArchive $zip): void
     {
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

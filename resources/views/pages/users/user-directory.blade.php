@@ -4,7 +4,7 @@
 <div class="space-y-6" x-data="{
     showCreateModal: false,
     showEditModal: false,
-    showImportModal: false,
+    showImportModal: {{ request('action') === 'import' ? 'true' : 'false' }},
     newUserData: {
         role: 'siswa',
         classroom_id: '',
@@ -650,14 +650,24 @@
             class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
             <div class="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200 max-h-[90vh] flex flex-col" @click.outside="showImportModal = false">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
                     <div>
-                        <h3 class="font-bold text-slate-900 text-base">Bulk Import Akun Pengguna</h3>
+                        <h3 class="font-bold text-slate-900 text-base">Bulk Import Akun Pengguna (Siswa &amp; Guru)</h3>
                         <p class="text-xs text-slate-500">Unggah berkas CSV atau XLSX dengan kolom: nama, email, role (siswa/guru), nisn/nip (opsional), kelas, kelompok, kit.</p>
                     </div>
-                    <button type="button" @click="showImportModal = false" class="text-slate-400 hover:text-slate-600">
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a
+                            href="{{ route('users.import.template') }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+                            title="Unduh contoh berkas CSV format impor akun"
+                        >
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-slate-600"></i>
+                            <span>Unduh Template CSV</span>
+                        </a>
+                        <button type="button" @click="showImportModal = false" class="text-slate-400 hover:text-slate-600 p-1">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-4 flex-1 overflow-y-auto pr-1">

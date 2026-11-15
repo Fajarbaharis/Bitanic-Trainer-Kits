@@ -658,8 +658,19 @@
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Siswa yang memiliki hak akses praktikum pada workstation sekolah ini.</p>
                 </div>
-                <div class="text-xs text-slate-500">
-                    Total: <strong class="font-tabular text-slate-900">{{ $studentsCount }}</strong> siswa
+                <div class="flex items-center gap-3 shrink-0">
+                    <span class="text-xs text-slate-500">
+                        Total: <strong class="font-tabular text-slate-900">{{ $studentsCount }}</strong> siswa
+                    </span>
+                    @if(Auth::check() && (Auth::user()->isSuperuser() || Auth::user()->isSchoolAdmin()))
+                        <a
+                            href="{{ route('users.index', ['school_id' => $school->id, 'role' => 'siswa', 'action' => 'import']) }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
+                        >
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>Impor Siswa (CSV/XLSX)</span>
+                        </a>
+                    @endif
                 </div>
             </div>
 
@@ -774,7 +785,18 @@
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Tenaga pendidik ATPH yang mengampu jadwal lab dan menilai LKS.</p>
                 </div>
-                <span class="text-xs text-slate-500">Total: <strong class="font-tabular text-slate-900">{{ $teachersCount }}</strong> guru</span>
+                <div class="flex items-center gap-3 shrink-0">
+                    <span class="text-xs text-slate-500">Total: <strong class="font-tabular text-slate-900">{{ $teachersCount }}</strong> guru</span>
+                    @if(Auth::check() && (Auth::user()->isSuperuser() || Auth::user()->isSchoolAdmin()))
+                        <a
+                            href="{{ route('users.index', ['school_id' => $school->id, 'role' => 'guru', 'action' => 'import']) }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors shadow-2xs"
+                        >
+                            <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
+                            <span>Impor Guru (CSV/XLSX)</span>
+                        </a>
+                    @endif
+                </div>
             </div>
 
             <div class="border border-slate-200 rounded-xl overflow-hidden">

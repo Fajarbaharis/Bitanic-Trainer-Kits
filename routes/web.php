@@ -117,6 +117,7 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::put('/users/{user}', [UserDirectoryController::class, 'update'])->name('users.update');
     Route::match(['PATCH', 'POST'], '/users/{user}/toggle-status', [UserDirectoryController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::delete('/users/{user}', [UserDirectoryController::class, 'destroy'])->name('users.destroy');
+    Route::get('/users/import/template', [UserImportController::class, 'template'])->name('users.import.template');
     Route::post('/users/import/preview', [UserImportController::class, 'preview'])->name('users.import.preview');
     Route::post('/users/import/execute', [UserImportController::class, 'execute'])->name('users.import.execute');
 });
