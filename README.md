@@ -1,66 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Bitanic — Smart Precision Agriculture LMS & IoT Workstation
+### Platform Edukasi Pertanian Presisi & Stasiun Praktikum IoT Vokasi SMK Pertanian / ATPH 4.0
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+[![Laravel 12](https://img.shields.io/badge/Laravel-12.x-FF2D20?style=flat&logo=laravel&logoColor=white)](https://laravel.com)
+[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat&logo=php&logoColor=white)](https://php.net)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17.x-336791?style=flat&logo=postgresql&logoColor=white)](https://postgresql.org)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.x-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
+[![Tests Passed](https://img.shields.io/badge/PHPUnit-631_Passed_(100%25)-success?style=flat&logo=checkmarx&logoColor=white)](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md)
+[![PSR-12 Compliant](https://img.shields.io/badge/Pint-PSR--12_Passed-success?style=flat&logo=php&logoColor=white)](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md)
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 1. Tentang Bitanic
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+**Bitanic** adalah platform terpadu yang menjembatani kurikulum vokasi pertanian modern (**Agribisnis Tanaman Pangan dan Hortikultura / ATPH 4.0**) dengan otomasi **Internet of Things (IoT) tingkat industri**.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Sistem ini berfungsi ganda sebagai:
+1. **Learning Management System (LMS) Praktikum**: Mengelola 12 Modul Praktikum Kurikulum Merdeka, penjadwalan stasiun laboratorium anti-bentrok, pengumpulan Lembar Kerja Siswa (LKS) digital dengan bukti snapshot sensor otentik, serta penilaian rubrik 4-skala dan rapor portofolio siswa.
+2. **Workstation IoT Industri**: Terhubung langsung dengan armada meja praktikum (**Trainer Kit `BITANIC-TK-01` s/d `BITANIC-TK-06`**) yang membaca sensor tanah 7-in-1 Modbus RS485 (pH, EC, Lengas, Suhu, N, P, K) dan mengendalikan 4 relai aktuator (irigasi, sirkulasi mist, dosing nutrisi A & B) secara presisi.
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## 2. Indeks Dokumentasi Proyek (Project Documentation Index)
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Untuk memahami arsitektur, skema basis data, hak akses, dan alur operasional sistem secara mendalam, silakan baca berkas dokumentasi resmi berikut:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| No | Berkas Dokumentasi | Fokus & Isi Pembahasan |
+|:---:|---|---|
+| **01** | [**01_ARSITEKTUR_SISTEM.md**](file:///docs/01_ARSITEKTUR_SISTEM.md) | Arsitektur 3-Tier Modular (Controller-Action-Service), batas platform vs tenant, aliran data telemetri, dan prinsip *fail-closed multi-tenancy*. |
+| **02** | [**02_SKEMA_DATABASE_DAN_ERD.md**](file:///docs/02_SKEMA_DATABASE_DAN_ERD.md) | Diagram Relasi Entitas (ERD), kamus data seluruh tabel (PostgreSQL), tipe atribut, dan strategi *composite indexing* kecepatan tinggi. |
+| **03** | [**03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md**](file:///docs/03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md) | Matriks hak akses untuk 5 peran (`superuser`, `admin_sekolah`, `guru`, `siswa`, `guest`), kebijakan ganti kata sandi awal, dan pencegahan IDOR. |
+| **04** | [**04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md**](file:///docs/04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md) | Siklus onboarding sekolah, manajemen kelas & kelompok, jadwal praktikum, pengumpulan LKS, hingga penilaian rubrik 4-skala. |
+| **05** | [**05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md**](file:///docs/05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md) | Spesifikasi Trainer Kit, peta register Modbus RS485 RTU sensor 7-in-1, aktuator relai, kalibrasi software linear, dan REST Ingestion API. |
+| **06** | [**06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md**](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md) | Panduan instalasi lokal, perintah artisan, menjalankan test suite PHPUnit, linter Pint, dan konfigurasi server produksi (Nginx/Supervisor/Cron). |
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 3. Fitur-Fitur Utama
 
-### Premium Partners
+- **12 Modul Praktikum Kurikulum Merdeka ATPH 4.0**:
+  Materi lengkap dari pengenalan Trainer Kit, kalibrasi pH/EC, hara makro NPK, irigasi tetes otomatis, hidroponik fertigasi substrat, aeroponik mini, hingga modul tingkat lanjut seperti analitik korelasi sensor dan debugging raw frame Modbus RTU.
+- **Armada Meja Trainer Kit 7-in-1 Sensor**:
+  Integrasi Modbus RS485 RTU membaca parameter vital tanah secara berkala dan menampilkan visualisasi instan anti-layout-shift (*tabular numbers*).
+- **Kejujuran Data & Telemetry Provenance**:
+  Pembedaan tegas asal data antara `hardware` (perangkat riil terotentikasi), `simulation` (injeksi diagnostik), dan `fixture` (data seeder). Perangkat offline secara jujur menampilkan tanda strip (`—`) tanpa memalsukan detak jantung (*heartbeat*).
+- **Alur Penjadwalan Bebas Tabrakan (*Collision-Free Scheduling*)**:
+  Pencegahan bentrok meja lab, jadwal guru, dan kelas menggunakan *pessimistic row locking* di tingkat basis data.
+- **LKS Digital & Penilaian Rubrik 4-Skala**:
+  Siswa mengumpulkan lembar kerja digital disertai bukti telemetri sensor saat eksperimen berlangsung. Guru menilai menggunakan rubrik kompetensi terbobot (skala 1 s/d 4) dengan catatan umpan balik dan opsi permintaan revisi.
+- **Isolasi Multi-Tenant & Perlindungan Zero-IDOR**:
+  Setiap query dan aksi dibatasi ketat oleh identitas sekolah (`school_id`). Guru atau admin satu sekolah tidak dapat mengakses atau memanipulasi data sekolah lain.
+- **Pembersihan Metadata Sensitif Jaringan**:
+  Tampilan publik dan siswa secara otomatis menghapus alamat IP internal (`192.168.x.x`), MAC address mikrokontroler, dan kunci API demi keamanan jaringan fisik lab sekolah.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+---
 
-## Contributing
+## 4. Panduan Singkat Memulai (Quick Start)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 4.1 Instalasi Lokal
+```bash
+# 1. Masuk ke direktori
+cd bitanic-app
 
-## Code of Conduct
+# 2. Pasang dependensi
+composer install
+npm install
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# 3. Konfigurasi file environment
+cp .env.example .env
+php artisan key:generate
 
-## Security Vulnerabilities
+# 4. Migrasi & Seed Basis Data
+php artisan migrate --seed
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# 5. Jalankan server lokal
+php artisan serve
+npm run dev
+```
 
-## License
+### 4.2 Menjalankan Pengujian Kualitas (Testing Suite)
+```bash
+# Menjalankan seluruh pengujian (631 tests, 3,803 assertions)
+php artisan test
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+# Menjalankan pengujian kepatuhan format PSR-12
+./vendor/bin/pint --test
+
+# Mengompilasi bundel produksi frontend
+npm run build
+```
+
+---
+
+## 5. Lisensi
+
+Platform Bitanic dikembangkan untuk ekosistem pendidikan vokasi dan dilindungi di bawah lisensi resmi institusi Bitanic.
