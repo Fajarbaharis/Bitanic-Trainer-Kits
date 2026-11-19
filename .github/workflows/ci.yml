@@ -1,0 +1,174 @@
+name: CI
+
+on:
+  push:
+    branches: [main, staging, 'feature/**', 'fix/**', 'chore/**']
+  pull_request:
+    branches: [main, staging]
+  workflow_dispatch:
+
+# Least privilege by default; jobs that need more must declare it explicitly.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+  NODE_VERSION: '22'
+  COMPOSER_NO_INTERACTION: '1'
+
+jobs:
+  lint:
+    name: Lint (Pint + Composer validate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json and lock file
+        run: composer validate --no-check-publish
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Laravel Pint (style check)
+        run: ./vendor/bin/pint --test
+
+  test-sqlite:
+    name: PHPUnit (SQLite) + Vite build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, pdo_pgsql, pgsql, bcmath, zip, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build frontend assets (Vite + Tailwind v4)
+        run: npm run build
+
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          mkdir -p storage/framework/{sessions,views,cache/data} storage/logs storage/app/public bootstrap/cache
+
+      - name: Run test suite
+        run: php artisan test --exclude-group=external-asset
+
+  test-postgres:
+    name: PHPUnit (PostgreSQL 17 tenancy and concurrency)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: bitanic_ci
+          POSTGRES_PASSWORD: ci-only-throwaway-password
+          POSTGRES_DB: bitanic_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bitanic_ci -d bitanic_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Real env vars take precedence over <env> entries in phpunit.xml.
+      # Tests only ever touch the isolated `bitanic_test` database.
+      DB_CONNECTION: pgsql_testing
+      DB_TEST_HOST: 127.0.0.1
+      DB_TEST_PORT: '5432'
+      DB_TEST_DATABASE: bitanic_test
+      DB_TEST_USERNAME: bitanic_ci
+      DB_TEST_PASSWORD: ci-only-throwaway-password
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, pdo_pgsql, pgsql, bcmath, zip, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          mkdir -p storage/framework/{sessions,views,cache/data} storage/logs storage/app/public bootstrap/cache
+
+      - name: Run test suite against PostgreSQL
+        run: php artisan test --exclude-group=external-asset
+
+  # Single stable check name to mark as *required* in branch protection.
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [lint, test-sqlite, test-postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail if any required job did not succeed
+        env:
+          LINT: ${{ needs.lint.result }}
+          SQLITE: ${{ needs.test-sqlite.result }}
+          POSTGRES: ${{ needs.test-postgres.result }}
+        run: |
+          echo "lint=$LINT sqlite=$SQLITE postgres=$POSTGRES"
+          [ "$LINT" = "success" ] && [ "$SQLITE" = "success" ] && [ "$POSTGRES" = "success" ]
