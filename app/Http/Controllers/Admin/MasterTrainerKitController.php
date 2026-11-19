@@ -40,25 +40,37 @@ class MasterTrainerKitController extends Controller
 
         $query = TrainerKitInventory::with(['school', 'device', 'registeredBy', 'latestSaleRecord.school', 'handover']);
 
-        // Search Filter
+        // Smart Search Filter
         if (! empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('serial_number', 'like', "%{$search}%")
-                    ->orWhere('model_name', 'like', "%{$search}%")
-                    ->orWhere('batch_number', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%")
-                    ->orWhereHas('school', function ($sq) use ($search) {
-                        $sq->where('name', 'like', "%{$search}%")
-                            ->orWhere('npsn', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('saleRecords', function ($sq) use ($search) {
-                        $sq->where('sale_reference', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('handovers', function ($hq) use ($search) {
-                        $hq->where('bast_number', 'like', "%{$search}%")
-                            ->orWhere('recipient_name', 'like', "%{$search}%");
-                    });
-            });
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(serial_number) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(model_name, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(batch_number, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('school', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(npsn, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('device', function ($dq) use ($like) {
+                            $dq->whereRaw('LOWER(code) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(name) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('saleRecords', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(sale_reference) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('handovers', function ($hq) use ($like) {
+                            $hq->whereRaw('LOWER(bast_number) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(recipient_name) LIKE ?', [$like]);
+                        });
+                });
+            }
         }
 
         // Operational Tab Filter

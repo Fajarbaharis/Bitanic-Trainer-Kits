@@ -23,7 +23,7 @@
                     <select
                         id="device-selector"
                         name="device_id"
-                        onchange="this.form.submit()"
+                        onchange="this.form.requestSubmit()"
                         class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-800 border border-slate-200 focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-2xs min-w-[220px]"
                         @if($devices->isEmpty()) disabled aria-describedby="device-selector-empty" @endif
                     >

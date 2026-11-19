@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\SchoolLicenseTerm;
 use App\Models\User;
+use App\Services\Geo\SchoolDistributionService;
 use App\Services\License\SchoolLicenseResolver;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -200,5 +201,56 @@ class SchoolLicenseEntitlementCorrectnessTest extends TestCase
 
         $response->assertOk();
         $response->assertSee($this->schoolA->name);
+    }
+
+    public function test_license_starting_today_evaluates_to_active_with_asia_jakarta_timezone(): void
+    {
+        $initAction = app(InitializeSchoolLicenseAction::class);
+        $actAction = app(ActivateFirstYearLicenseAction::class);
+        $resolver = app(SchoolLicenseResolver::class);
+
+        $todayDateString = Carbon::today('Asia/Jakarta')->toDateString();
+
+        $license = $initAction->execute($this->schoolA);
+        $license = $actAction->execute($license, ['start_date' => $todayDateString]);
+        $license->refresh();
+
+        // 1. Resolve with Carbon::today('Asia/Jakarta')
+        $evalWib = Carbon::today('Asia/Jakarta');
+        $resolvedWib = $resolver->resolve($license, $evalWib);
+        $this->assertEquals(SchoolLicense::STATUS_ACTIVE, $resolvedWib['status']);
+        $this->assertTrue($resolvedWib['is_active']);
+        $this->assertEquals(365, $resolvedWib['days_remaining']);
+
+        // 2. Resolve with default (null $date -> defaults to today Asia/Jakarta)
+        $resolvedDefault = $resolver->resolve($license);
+        $this->assertEquals(SchoolLicense::STATUS_ACTIVE, $resolvedDefault['status']);
+        $this->assertTrue($resolvedDefault['is_active']);
+
+        // 3. Computed attribute on model
+        $this->assertEquals(SchoolLicense::STATUS_ACTIVE, $license->computed_status);
+        $this->assertEquals('Aktif', $license->status_label);
+    }
+
+    public function test_school_distribution_service_evaluates_today_activated_license_as_active(): void
+    {
+        $initAction = app(InitializeSchoolLicenseAction::class);
+        $actAction = app(ActivateFirstYearLicenseAction::class);
+
+        $todayDateString = Carbon::today('Asia/Jakarta')->toDateString();
+
+        $license = $initAction->execute($this->schoolA);
+        $actAction->execute($license, ['start_date' => $todayDateString]);
+
+        $service = app(SchoolDistributionService::class);
+        $data = $service->getDistributionData();
+
+        $this->assertEquals(1, $data['summary']['active_license_count']);
+        $this->assertEquals(0, $data['summary']['pending_license_count']);
+
+        $schoolInList = collect($data['schools_list'])->firstWhere('id', $this->schoolA->id);
+        $this->assertNotNull($schoolInList);
+        $this->assertEquals('active', $schoolInList['license_status']);
+        $this->assertEquals('Aktif', $schoolInList['license_status_label']);
     }
 }

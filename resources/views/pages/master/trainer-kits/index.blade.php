@@ -164,25 +164,53 @@
 
     <!-- Filter and Search Toolbar -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs">
-        <form method="GET" action="{{ route('master.trainer-kits.index') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <form
+            method="GET"
+            action="{{ route('master.trainer-kits.index') }}"
+            data-turbo-frame="trainer_kits_table"
+            data-turbo-action="advance"
+            x-data="{
+                search: '{{ addslashes($search ?? '') }}',
+                isSearching: false
+            }"
+            @turbo:submit-start.window="isSearching = true"
+            @turbo:submit-end.window="isSearching = false"
+            class="grid grid-cols-1 sm:grid-cols-5 gap-3"
+        >
             <input type="hidden" name="tab" value="{{ $tab }}">
 
             <div class="relative sm:col-span-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
                 <input
                     type="text"
                     name="search"
+                    x-model="search"
+                    @input.debounce.250ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
                     placeholder="Cari serial, model, sekolah, BAST..."
-                    class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
 
             <div>
                 <select
                     name="status"
                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Status Lifecycle</option>
                     <option value="registered" {{ $status === 'registered' ? 'selected' : '' }}>Stok Pabrik (Registered)</option>
@@ -198,7 +226,7 @@
                 <select
                     name="warranty_status"
                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Status Garansi</option>
                     <option value="active" {{ $warrantyStatus === 'active' ? 'selected' : '' }}>Garansi Aktif</option>
@@ -211,7 +239,7 @@
                 <select
                     name="school_id"
                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Sekolah Pemilik</option>
                     @foreach($schools as $school)
@@ -226,7 +254,7 @@
                 <select
                     name="batch"
                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Batch</option>
                     @foreach($batches as $b)
@@ -240,6 +268,7 @@
     </div>
 
     <!-- Inventory Table -->
+    <turbo-frame id="trainer_kits_table" target="_top">
     <div class="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -392,6 +421,7 @@
             </div>
         @endif
     </div>
+    </turbo-frame>
 
     <!-- Modal Registrasi Unit Fisik Baru -->
     <div

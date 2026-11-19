@@ -17,18 +17,6 @@
                 Sebaran institusi pengguna dan pelanggan LMS berdasarkan provinsi, kabupaten/kota, dan kecamatan.
             </p>
         </div>
-
-        <!-- Navigation Link to National Reference -->
-        <div class="flex items-center gap-2 shrink-0">
-            <a
-                href="{{ route('master.regions.index', ['view' => 'reference']) }}"
-                class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-xs transition-colors"
-                title="Buka basis data referensi resmi Kemendagri"
-            >
-                <i data-lucide="database" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>Master Wilayah Indonesia (38 Provinsi Kemendagri, mis. JAWA BARAT)</span>
-            </a>
-        </div>
     </div>
 
     <!-- Navigation Tabs Between Primary & Reference -->
@@ -49,9 +37,6 @@
         >
             <i data-lucide="database" class="w-4 h-4"></i>
             <span>Referensi Administratif Nasional</span>
-            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 font-tabular">
-                {{ $metadata->total_provinces ?? 38 }} Provinsi
-            </span>
         </a>
     </div>
 
@@ -186,10 +171,50 @@
                 <span class="w-2 h-2 rounded-full bg-rose-400"></span>
                 <span>Kedaluwarsa ({{ $distribution['summary']['expired_license_count'] }})</span>
             </a>
+
+            <!-- Archived Schools Toggle -->
+            <div class="h-4 w-px bg-slate-200 mx-1 hidden sm:block"></div>
+            @if(!empty($distribution['filters']['show_archived']))
+                <a
+                    href="{{ route('master.regions.index', array_diff_key(request()->query(), ['show_archived' => ''])) }}"
+                    class="px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 bg-amber-100 text-amber-900 hover:bg-amber-200"
+                    title="Sekolah diarsipkan sedang ditampilkan. Klik untuk menyembunyikan."
+                >
+                    <i data-lucide="archive" class="w-3.5 h-3.5 text-amber-700"></i>
+                    <span>Termasuk Arsip</span>
+                    <i data-lucide="x" class="w-3 h-3 text-amber-600"></i>
+                </a>
+            @else
+                <a
+                    href="{{ route('master.regions.index', array_merge(request()->query(), ['show_archived' => '1'])) }}"
+                    class="px-2.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                    title="Klik untuk menyertakan sekolah yang diarsipkan pada peta"
+                >
+                    <i data-lucide="archive" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Tampilkan Arsip</span>
+                </a>
+            @endif
         </div>
 
         <!-- Search Bar -->
-        <form method="GET" action="{{ route('master.regions.index') }}" class="flex items-center gap-2">
+        <form
+            method="GET"
+            action="{{ route('master.regions.index') }}"
+            data-turbo-frame="regions_distribution_table"
+            data-turbo-action="advance"
+            class="flex items-center gap-2"
+            x-data="{
+                search: '{{ addslashes($distribution['filters']['search'] ?? '') }}',
+                isSearching: false,
+                init() {
+                    const frame = document.getElementById('regions_distribution_table');
+                    if (frame) {
+                        frame.addEventListener('turbo:before-fetch-request', () => { this.isSearching = true; });
+                        frame.addEventListener('turbo:frame-load', () => { this.isSearching = false; });
+                    }
+                }
+            }"
+        >
             <input type="hidden" name="status" value="{{ $distribution['filters']['status'] }}">
             @if(!empty($distribution['filters']['province_code']))
                 <input type="hidden" name="province_code" value="{{ $distribution['filters']['province_code'] }}">
@@ -200,39 +225,47 @@
             @if(!empty($distribution['filters']['district_code']))
                 <input type="hidden" name="district_code" value="{{ $distribution['filters']['district_code'] }}">
             @endif
+            @if(!empty($distribution['filters']['show_archived']))
+                <input type="hidden" name="show_archived" value="1">
+            @endif
             <div class="relative w-full md:w-64">
-                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
                 <input
                     type="text"
                     name="search"
+                    x-model="search"
+                    @input.debounce.250ms="$el.form.requestSubmit()"
                     value="{{ $distribution['filters']['search'] }}"
                     placeholder="Cari sekolah atau wilayah..."
-                    class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-            @if(!empty($distribution['filters']['search']))
-                <a
-                    href="{{ route('master.regions.index', array_filter(['status' => $distribution['filters']['status'], 'province_code' => $distribution['filters']['province_code'], 'regency_code' => $distribution['filters']['regency_code'], 'district_code' => $distribution['filters']['district_code']])) }}"
-                    class="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-                >
-                    Reset
-                </a>
-            @endif
         </form>
     </div>
 
-    <!-- Linked Geographic Scope Breadcrumbs & Clear Controls -->
+    @if($distribution['selected_region']['has_selection'] ?? false)
+    <!-- Active Region Scope Reset -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-3 px-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div class="flex items-center flex-wrap gap-2 text-slate-700">
-            <span class="text-slate-400 font-medium flex items-center gap-1.5">
-                <i data-lucide="navigation" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>Cakupan Wilayah:</span>
-            </span>
             @foreach($distribution['breadcrumbs'] as $idx => $bc)
                 @if($idx > 0)
                     <span class="text-slate-300">/</span>
                 @endif
-                @if($bc['active'] && $loop->last && ($distribution['selected_region']['has_selection'] ?? false))
+                @if($bc['active'] && $loop->last)
                     <span class="font-bold text-[#0c3c26] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg flex items-center gap-1">
                         <i data-lucide="map-pin" class="w-3 h-3 text-emerald-600"></i>
                         <span>{{ $bc['label'] }}</span>
@@ -248,24 +281,19 @@
             @endforeach
         </div>
 
-        @if($distribution['selected_region']['has_selection'] ?? false)
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-[11px] text-slate-500 font-medium">Filter wilayah aktif</span>
-                <a
-                    href="{{ route('master.regions.index', array_filter(['status' => $distribution['filters']['status'], 'search' => $distribution['filters']['search']])) }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors"
-                    title="Tampilkan seluruh sekolah mitra di semua provinsi"
-                >
-                    <i data-lucide="x" class="w-3 h-3 text-slate-500"></i>
-                    <span>Tampilkan Seluruh Wilayah</span>
-                </a>
-            </div>
-        @else
-            <div class="text-[11px] text-slate-400 font-medium">
-                Menampilkan sebaran di seluruh provinsi terdaftar
-            </div>
-        @endif
+        <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[11px] text-slate-500 font-medium">Filter wilayah aktif</span>
+            <a
+                href="{{ route('master.regions.index', array_filter(['status' => $distribution['filters']['status'], 'search' => $distribution['filters']['search']])) }}"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors"
+                title="Tampilkan seluruh sekolah mitra di semua provinsi"
+            >
+                <i data-lucide="x" class="w-3 h-3 text-slate-500"></i>
+                <span>Tampilkan Seluruh Wilayah</span>
+            </a>
+        </div>
     </div>
+    @endif
 
     <!-- MAIN VISUALIZATION: INTERACTIVE INDONESIA MAP -->
     <div class="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
@@ -460,7 +488,8 @@
         </div>
 
         <!-- School Directory Table (Right 7 cols) -->
-        <div class="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+        <turbo-frame id="regions_distribution_table" target="_top" class="lg:col-span-7 block">
+        <div class="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
             <div class="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -582,6 +611,7 @@
                 </table>
             </div>
         </div>
+        </turbo-frame>
     </div>
 </div>
 
@@ -648,7 +678,7 @@ function schoolDistributionApp(markersData) {
             this.markers.forEach(item => {
                 if (!item.lat || !item.lng) return;
 
-                const pinColor = item.status === 'active' ? '#15803d' : (item.status === 'pending' ? '#d97706' : '#e11d48');
+                const pinColor = item.status === 'archived' ? '#64748b' : (item.status === 'active' ? '#15803d' : (item.status === 'pending' ? '#d97706' : '#e11d48'));
 
                 const customIcon = L.divIcon({
                     className: 'custom-school-marker',
@@ -699,7 +729,11 @@ function schoolDistributionApp(markersData) {
                 statusBadge.style.fontWeight = '600';
                 statusBadge.style.padding = '2px 8px';
                 statusBadge.style.borderRadius = '9999px';
-                if (item.status === 'active') {
+                if (item.status === 'archived') {
+                    statusBadge.style.background = '#f1f5f9';
+                    statusBadge.style.color = '#475569';
+                    statusBadge.style.border = '1px solid #cbd5e1';
+                } else if (item.status === 'active') {
                     statusBadge.style.background = '#dcfce7';
                     statusBadge.style.color = '#166534';
                 } else if (item.status === 'pending') {

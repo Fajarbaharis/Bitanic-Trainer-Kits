@@ -168,4 +168,23 @@ class LoginTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/login');
     }
+
+    public function test_authenticated_user_sees_logout_confirmation_modal_in_sidebar(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => 1,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('showLogoutModal', false);
+        $response->assertSee('Konfirmasi Keluar');
+        $response->assertSee('Apakah Anda yakin ingin keluar dari sistem Bitanic?');
+        $response->assertSee('Ya, Keluar');
+        $response->assertSee('Batal');
+        $response->assertSee('x-ref="cancelButton"', false);
+        $response->assertSee('Tutup dialog konfirmasi');
+    }
 }

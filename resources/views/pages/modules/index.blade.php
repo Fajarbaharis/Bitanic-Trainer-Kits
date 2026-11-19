@@ -74,7 +74,7 @@
                 <select
                     name="school_id"
                     id="school_id"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                     class="px-2.5 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:ring-1 focus:ring-emerald-500"
                 >
                     <option value="">Semua Sekolah Mitra</option>

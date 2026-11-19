@@ -53,16 +53,26 @@ class UserDirectoryController extends Controller
         }
 
         if ($search !== '') {
-            $lowerSearch = '%'.strtolower($search).'%';
-            $query->where(function ($q) use ($lowerSearch) {
-                $q->whereRaw('LOWER(name) LIKE ?', [$lowerSearch])
-                    ->orWhereRaw('LOWER(email) LIKE ?', [$lowerSearch])
-                    ->orWhereHas('profile', function ($profileQuery) use ($lowerSearch) {
-                        $profileQuery->whereRaw('LOWER(identifier_number) LIKE ?', [$lowerSearch])
-                            ->orWhereRaw('LOWER(class_grade) LIKE ?', [$lowerSearch])
-                            ->orWhereRaw('LOWER(specialization) LIKE ?', [$lowerSearch]);
-                    });
-            });
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(role, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($profileQuery) use ($like) {
+                            $profileQuery->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(class_grade, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(specialization, \'\')) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('school', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        });
+                });
+            }
         }
 
         $users = $query->paginate(20)->withQueryString();

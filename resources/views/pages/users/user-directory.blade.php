@@ -132,7 +132,7 @@
                     @if($currentRole)<input type="hidden" name="role" value="{{ $currentRole }}">@endif
                     @if($search !== '')<input type="hidden" name="q" value="{{ $search }}">@endif
                     <label for="school_id" class="text-xs text-slate-500 font-medium">Sekolah:</label>
-                    <select id="school_id" name="school_id" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
+                    <select id="school_id" name="school_id" onchange="this.form.requestSubmit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
                         <option value="">Semua Sekolah</option>
                         @foreach($schools as $school)
                             <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
@@ -235,7 +235,19 @@
         </div>
 
         <!-- Search Input -->
-        <form method="GET" action="{{ url('/users-data') }}" class="flex items-center gap-2">
+        <form
+            method="GET"
+            action="{{ url('/users-data') }}"
+            data-turbo-frame="users_table"
+            data-turbo-action="advance"
+            x-data="{
+                search: '{{ addslashes($search ?? '') }}',
+                isSearching: false
+            }"
+            @turbo:submit-start.window="isSearching = true"
+            @turbo:submit-end.window="isSearching = false"
+            class="flex items-center gap-2"
+        >
             @if($currentRole)
                 <input type="hidden" name="role" value="{{ $currentRole }}">
             @endif
@@ -243,27 +255,36 @@
                 <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
             @endif
             <div class="relative">
+                <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5"></i>
+                <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-emerald-600 animate-spin absolute left-2.5 top-2.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
                 <input
                     type="text"
                     name="q"
+                    x-model="search"
+                    @input.debounce.250ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
-                    placeholder="Cari nama, NISN, NIP..."
-                    class="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] w-56 sm:w-64"
+                    placeholder="Cari nama, NISN, NIP, kelas..."
+                    class="pl-8 pr-7 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] w-56 sm:w-64"
                 >
-                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5"></i>
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
             </div>
-            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold transition-colors shadow-2xs">
-                Cari
-            </button>
-            @if($search)
-                <a href="{{ url('/users-data' . ($currentRole ? '?role=' . $currentRole : '') . ($selectedSchoolId ? ($currentRole ? '&' : '?') . 'school_id=' . $selectedSchoolId : '')) }}" class="text-xs text-slate-500 hover:text-slate-800 font-medium">
-                    Reset
-                </a>
-            @endif
         </form>
     </div>
 
     <!-- Users Table -->
+    <turbo-frame id="users_table" target="_top">
     <div class="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -417,6 +438,7 @@
             </div>
         @endif
     </div>
+    </turbo-frame>
 
     @if($isAdmin)
         <!-- Modal: Tambah Pengguna Baru -->

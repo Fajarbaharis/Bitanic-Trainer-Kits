@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
 
@@ -44,10 +45,14 @@ class RegionMasterController extends Controller
                 }
 
                 if (! empty($search)) {
-                    $query->where(function ($q) use ($search) {
-                        $q->where('name', 'like', "%{$search}%")
-                            ->orWhere('code', 'like', "%{$search}%");
-                    });
+                    $tokens = array_filter(preg_split('/\s+/', trim($search)));
+                    foreach ($tokens as $token) {
+                        $like = '%'.mb_strtolower($token, 'UTF-8').'%';
+                        $query->where(function ($q) use ($like) {
+                            $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        });
+                    }
                 }
 
                 $items = $query->orderBy('name')->paginate(20)->withQueryString();
@@ -63,10 +68,14 @@ class RegionMasterController extends Controller
                 }
 
                 if (! empty($search)) {
-                    $query->where(function ($q) use ($search) {
-                        $q->where('name', 'like', "%{$search}%")
-                            ->orWhere('code', 'like', "%{$search}%");
-                    });
+                    $tokens = array_filter(preg_split('/\s+/', trim($search)));
+                    foreach ($tokens as $token) {
+                        $like = '%'.mb_strtolower($token, 'UTF-8').'%';
+                        $query->where(function ($q) use ($like) {
+                            $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        });
+                    }
                 }
 
                 $items = $query->orderBy('name')->paginate(20)->withQueryString();
@@ -75,10 +84,14 @@ class RegionMasterController extends Controller
                 $query = Province::withCount(['regencies', 'schools']);
 
                 if (! empty($search)) {
-                    $query->where(function ($q) use ($search) {
-                        $q->where('name', 'like', "%{$search}%")
-                            ->orWhere('code', 'like', "%{$search}%");
-                    });
+                    $tokens = array_filter(preg_split('/\s+/', trim($search)));
+                    foreach ($tokens as $token) {
+                        $like = '%'.mb_strtolower($token, 'UTF-8').'%';
+                        $query->where(function ($q) use ($like) {
+                            $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        });
+                    }
                 }
 
                 $items = $query->orderBy('name')->paginate(20)->withQueryString();
@@ -101,13 +114,15 @@ class RegionMasterController extends Controller
         $selectedProvince = $request->query('province_code') ?? $request->query('province');
         $selectedRegency = $request->query('regency_code') ?? $request->query('regency');
         $selectedDistrict = $request->query('district_code') ?? $request->query('district');
+        $showArchived = $request->boolean('show_archived', false);
 
         $distribution = $this->distributionService->getDistributionData(
             statusFilter: $statusFilter,
             search: $search,
             selectedProvinceCode: $selectedProvince,
             selectedRegencyCode: $selectedRegency,
-            selectedDistrictCode: $selectedDistrict
+            selectedDistrictCode: $selectedDistrict,
+            includeArchived: $showArchived
         );
 
         return view('pages.master.regions.index', compact('distribution', 'metadata'));
@@ -197,6 +212,148 @@ class RegionMasterController extends Controller
     }
 
     /**
+     * Smart Location Search API (Top 3 Recommendations)
+     * Provides fast, debounced location suggestions tailored for Indonesian institutions.
+     */
+    public function searchLocations(Request $request): JsonResponse
+    {
+        $query = trim((string) $request->query('q', ''));
+
+        if (mb_strlen($query, 'UTF-8') < 2) {
+            return response()->json([
+                'success' => true,
+                'data' => [],
+            ]);
+        }
+
+        $cacheKey = 'location_search_'.md5(mb_strtolower($query, 'UTF-8'));
+
+        $results = Cache::remember($cacheKey, 1800, function () use ($query) {
+            try {
+                $response = Http::withoutVerifying()->withHeaders([
+                    'User-Agent' => 'Bitanic-Precision-Agriculture/1.0 (smk@bitanic.id)',
+                    'Accept-Language' => 'id,en',
+                ])->timeout(5)->get('https://nominatim.openstreetmap.org/search', [
+                    'format' => 'jsonv2',
+                    'q' => $query,
+                    'countrycodes' => 'id',
+                    'limit' => 3,
+                    'addressdetails' => 1,
+                ]);
+
+                if ($response->successful()) {
+                    $items = $response->json();
+                    if (is_array($items) && ! empty($items)) {
+                        return array_map(function ($item) {
+                            $addr = $item['address'] ?? [];
+                            $type = $item['type'] ?? 'place';
+                            $class = $item['category'] ?? ($item['class'] ?? '');
+
+                            // Categorize item
+                            $category = 'general';
+                            $categoryLabel = 'Lokasi / Landmark';
+                            if ($class === 'amenity' && in_array($type, ['school', 'college', 'university', 'kindergarten'])) {
+                                $category = 'school';
+                                $categoryLabel = 'Sekolah / Vokasi';
+                            } elseif (in_array($type, ['administrative', 'city', 'town', 'village', 'subdistrict', 'district', 'county', 'state'])) {
+                                $category = 'administrative';
+                                $categoryLabel = 'Wilayah Administratif';
+                            } elseif ($class === 'highway' || in_array($type, ['residential', 'road', 'street', 'living_street'])) {
+                                $category = 'street';
+                                $categoryLabel = 'Jalan / Alamat';
+                            }
+
+                            // Extract title name
+                            $name = $item['name'] ?? '';
+                            if (empty($name)) {
+                                $parts = explode(',', $item['display_name'] ?? '');
+                                $name = trim($parts[0] ?? '');
+                            }
+
+                            // Hierarchy (kabupaten, provinsi)
+                            $hierarchyParts = [];
+                            if (! empty($addr['town']) || ! empty($addr['district']) || ! empty($addr['suburb'])) {
+                                $hierarchyParts[] = 'Kec. '.($addr['town'] ?? ($addr['district'] ?? $addr['suburb']));
+                            }
+                            if (! empty($addr['city']) || ! empty($addr['county'])) {
+                                $hierarchyParts[] = $addr['city'] ?? $addr['county'];
+                            }
+                            if (! empty($addr['state'])) {
+                                $hierarchyParts[] = $addr['state'];
+                            }
+                            $hierarchy = ! empty($hierarchyParts) ? implode(', ', $hierarchyParts) : ($item['display_name'] ?? '');
+
+                            return [
+                                'place_id' => $item['place_id'] ?? null,
+                                'name' => $name,
+                                'display_name' => $item['display_name'] ?? '',
+                                'hierarchy' => $hierarchy,
+                                'category' => $category,
+                                'category_label' => $categoryLabel,
+                                'lat' => (float) $item['lat'],
+                                'lng' => (float) $item['lon'],
+                            ];
+                        }, array_slice($items, 0, 3));
+                    }
+                }
+            } catch (\Throwable $e) {
+                // If OSM fails or network error, fallback to local Kemendagri DB
+            }
+
+            // Fallback: Local Kemendagri Search (up to 3 items)
+            $tokens = array_filter(preg_split('/\s+/', $query));
+            $localResults = [];
+
+            // 1. Check districts
+            $districtQuery = District::with(['regency.province']);
+            foreach ($tokens as $token) {
+                $districtQuery->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($token, 'UTF-8').'%']);
+            }
+            $districts = $districtQuery->limit(3)->get();
+            foreach ($districts as $d) {
+                $localResults[] = [
+                    'place_id' => 'dist_'.$d->code,
+                    'name' => 'Kecamatan '.$d->name,
+                    'display_name' => 'Kec. '.$d->name.', '.$d->regency?->name.', '.$d->regency?->province?->name,
+                    'hierarchy' => ($d->regency?->name ?? '').', '.($d->regency?->province?->name ?? ''),
+                    'category' => 'administrative',
+                    'category_label' => 'Kecamatan (Kemendagri)',
+                    'lat' => -6.9175,
+                    'lng' => 107.6191,
+                ];
+            }
+
+            // If not full, check regencies
+            if (count($localResults) < 3) {
+                $regencyQuery = Regency::with('province');
+                foreach ($tokens as $token) {
+                    $regencyQuery->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($token, 'UTF-8').'%']);
+                }
+                $regencies = $regencyQuery->limit(3 - count($localResults))->get();
+                foreach ($regencies as $r) {
+                    $localResults[] = [
+                        'place_id' => 'reg_'.$r->code,
+                        'name' => $r->name,
+                        'display_name' => $r->name.', '.$r->province?->name,
+                        'hierarchy' => $r->province?->name ?? 'Indonesia',
+                        'category' => 'administrative',
+                        'category_label' => 'Kabupaten / Kota (Kemendagri)',
+                        'lat' => -6.9175,
+                        'lng' => 107.6191,
+                    ];
+                }
+            }
+
+            return array_slice($localResults, 0, 3);
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $results,
+        ]);
+    }
+
+    /**
      * GIS Reverse Geocoding API:
      * Resolves latitude and longitude coordinates into official Kemendagri / BPS administrative regions
      * (Province, Regency, District) and human-friendly address.
@@ -241,11 +398,14 @@ class RegionMasterController extends Controller
                 $addr['city_district'] ?? null,
             ]);
             $districtCandidates = array_filter([
-                $addr['town'] ?? null,
+                $addr['subdistrict'] ?? null,
+                $addr['city_district'] ?? null,
                 $addr['district'] ?? null,
+                $addr['town'] ?? null,
                 $addr['municipality'] ?? null,
                 $addr['suburb'] ?? null,
                 $addr['neighbourhood'] ?? null,
+                $addr['village'] ?? null,
             ]);
 
             // 1. Match Province
@@ -297,9 +457,16 @@ class RegionMasterController extends Controller
 
                     // 3. Match District
                     foreach ($districtCandidates as $cand) {
-                        $cleanCand = strtolower(preg_replace('/^(kecamatan|kec\.)\s+/i', '', trim($cand)));
+                        $cleanCand = strtolower(preg_replace('/^(kecamatan|kec\.|distrik)\s+/i', '', trim($cand)));
+                        if (empty($cleanCand)) {
+                            continue;
+                        }
+
                         $matchedDistrict = District::where('regency_code', $matchedRegency->code)
-                            ->whereRaw('LOWER(name) LIKE ?', ["%{$cleanCand}%"])
+                            ->where(function ($q) use ($cleanCand) {
+                                $q->whereRaw('LOWER(name) = ?', [$cleanCand])
+                                    ->orWhereRaw('LOWER(name) LIKE ?', ["%{$cleanCand}%"]);
+                            })
                             ->first();
 
                         if ($matchedDistrict) {
@@ -309,21 +476,64 @@ class RegionMasterController extends Controller
                 }
             }
 
-            // Build clean formatted address suggestion
+            // Build clean formatted address suggestion (Indonesian standard format)
+            // Example: "Jl. Arief Rahman Hakim No. 35, Kel. Cigadung, Kec. Subang, Kab. Subang, Jawa Barat 41213"
             $addressParts = [];
+
+            // 1. Street & House Number
             if (! empty($addr['road'])) {
-                $addressParts[] = $addr['road'].(! empty($addr['house_number']) ? ' No. '.$addr['house_number'] : '');
+                $road = trim($addr['road']);
+                if (! preg_match('/^(jl\.|jalan|gg\.|gang|komplek|kompleks|blok)\b/i', $road)) {
+                    $road = 'Jl. '.$road;
+                }
+                if (! empty($addr['house_number'])) {
+                    $road .= ' No. '.trim($addr['house_number']);
+                }
+                $addressParts[] = $road;
             }
-            if (! empty($addr['village'])) {
-                $addressParts[] = 'Desa/Kel. '.$addr['village'];
-            } elseif (! empty($addr['suburb'])) {
-                $addressParts[] = $addr['suburb'];
+
+            // 2. Village / Urban Sub-district
+            $village = $addr['village'] ?? ($addr['suburb'] ?? ($addr['neighbourhood'] ?? null));
+            if (! empty($village)) {
+                $cleanVillage = trim($village);
+                if (! preg_match('/^(kel\.|kelurahan|desa|kampung|kp\.)\b/i', $cleanVillage)) {
+                    $cleanVillage = 'Kel. '.$cleanVillage;
+                }
+                $addressParts[] = $cleanVillage;
             }
+
+            // 3. District / Subdistrict (Kecamatan)
             if ($matchedDistrict) {
-                $addressParts[] = 'Kec. '.ucwords(strtolower($matchedDistrict->name));
+                $addressParts[] = 'Kec. '.ucwords(strtolower(trim($matchedDistrict->name)));
+            } elseif (! empty($districtCandidates)) {
+                $firstDistrict = reset($districtCandidates);
+                $addressParts[] = 'Kec. '.ucwords(strtolower(preg_replace('/^(kecamatan|kec\.)\s+/i', '', trim($firstDistrict))));
             }
+
+            // 4. Regency / City (Kabupaten / Kota)
             if ($matchedRegency) {
-                $addressParts[] = ucwords(strtolower($matchedRegency->name));
+                $regName = trim($matchedRegency->name);
+                if (stripos($regName, 'KABUPATEN ') === 0) {
+                    $addressParts[] = 'Kab. '.ucwords(strtolower(substr($regName, 10)));
+                } elseif (stripos($regName, 'KOTA ') === 0) {
+                    $addressParts[] = 'Kota '.ucwords(strtolower(substr($regName, 5)));
+                } else {
+                    $addressParts[] = ucwords(strtolower($regName));
+                }
+            } elseif (! empty($regencyCandidates)) {
+                $firstReg = reset($regencyCandidates);
+                $cleanReg = ucwords(strtolower(trim($firstReg)));
+                $addressParts[] = $cleanReg;
+            }
+
+            // 5. Province & Postal Code (e.g. "Jawa Barat 41213")
+            $provinceName = $province ? ucwords(strtolower(trim($province->name))) : (! empty($state) ? ucwords(strtolower(trim($state))) : '');
+            $postcode = ! empty($addr['postcode']) ? trim($addr['postcode']) : '';
+            if (! empty($provinceName)) {
+                $provWithPostal = $provinceName.(! empty($postcode) ? ' '.$postcode : '');
+                $addressParts[] = $provWithPostal;
+            } elseif (! empty($postcode)) {
+                $addressParts[] = $postcode;
             }
 
             $formattedAddress = ! empty($addressParts) ? implode(', ', $addressParts) : $displayName;

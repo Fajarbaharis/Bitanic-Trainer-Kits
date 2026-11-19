@@ -63,7 +63,7 @@
                     <select
                         id="school_id"
                         name="school_id"
-                        onchange="this.form.submit()"
+                        onchange="this.form.requestSubmit()"
                         class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs cursor-pointer"
                     >
                         <option value="">Semua Sekolah</option>
@@ -307,7 +307,7 @@
                 <select
                     id="kit_code"
                     name="kit_code"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                     class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs cursor-pointer"
                 >
                     <option value="">Semua Perangkat</option>
@@ -322,7 +322,7 @@
                 <select
                     id="level"
                     name="level"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                     class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs cursor-pointer"
                 >
                     <option value="">Semua Tingkat</option>

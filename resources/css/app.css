@@ -124,3 +124,9 @@
 ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }
+
+/* Turbo Drive Progress Bar */
+.turbo-progress-bar {
+    height: 2.5px;
+    background-color: #0c3c26;
+}

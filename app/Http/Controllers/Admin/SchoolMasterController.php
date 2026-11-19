@@ -42,18 +42,44 @@ class SchoolMasterController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = $request->query('status');
         $provinceCode = $request->query('province_code');
+        $regencyCode = $request->query('regency_code');
 
         $query = School::with(['provinceRelation', 'regencyRelation', 'districtRelation'])
             ->withCount(['users', 'devices', 'schedules', 'auditLogs']);
 
         if (! empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('npsn', 'like', "%{$search}%")
-                    ->orWhere('slug', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%");
-            });
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like, $lowerToken) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(npsn, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(slug, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(province, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(address, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('provinceRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('regencyRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('districtRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        });
+
+                    if ($lowerToken === 'aktif' || $lowerToken === 'active') {
+                        $q->orWhere('status', 'active');
+                    } elseif ($lowerToken === 'nonaktif' || $lowerToken === 'inactive' || $lowerToken === 'arsip') {
+                        $q->orWhere('status', 'inactive');
+                    }
+                });
+            }
         }
 
         if (! empty($status) && in_array($status, ['active', 'inactive'], true)) {
@@ -64,10 +90,30 @@ class SchoolMasterController extends Controller
             $query->where('province_code', $provinceCode);
         }
 
+        if (! empty($regencyCode)) {
+            $query->where('regency_code', $regencyCode);
+        }
+
+        // Compute summary metrics matching active filter scope
+        $summaryQuery = clone $query;
+        $filteredSchoolIds = (clone $query)->pluck('id');
+
+        $summary = [
+            'total_schools' => $summaryQuery->count(),
+            'active_schools' => (clone $query)->where('status', 'active')->count(),
+            'inactive_schools' => (clone $query)->where('status', 'inactive')->count(),
+            'total_users' => User::whereIn('school_id', $filteredSchoolIds)->count(),
+            'total_devices' => Device::whereIn('school_id', $filteredSchoolIds)->count(),
+            'npsn_verified' => (clone $query)->whereNotNull('npsn')->where('npsn', '!=', '')->count(),
+        ];
+
         $schools = $query->orderBy('name')->paginate(15)->withQueryString();
         $provinces = Province::orderBy('name')->get();
+        $regencies = ! empty($provinceCode)
+            ? Regency::where('province_code', $provinceCode)->orderBy('name')->get()
+            : collect();
 
-        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'provinces'));
+        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'regencyCode', 'provinces', 'regencies', 'summary'));
     }
 
     /**
@@ -154,11 +200,11 @@ class SchoolMasterController extends Controller
         $validated['province'] = $province?->name ?? '';
         $validated['city'] = $regency->name;
 
-        // Coordinate handling on new school record
+        // Coordinate handling on new school record: auto-verify when coordinates are provided
         if (! empty($validated['latitude']) && ! empty($validated['longitude'])) {
             $validated['coordinate_source'] = $validated['coordinate_source'] ?? 'manual_input';
-            $validated['coordinate_verified_at'] = null;
-            $validated['coordinate_verified_by'] = null;
+            $validated['coordinate_verified_at'] = now();
+            $validated['coordinate_verified_by'] = Auth::id();
         } else {
             $validated['latitude'] = null;
             $validated['longitude'] = null;
@@ -458,9 +504,11 @@ class SchoolMasterController extends Controller
 
         if (! empty($validated['latitude']) && ! empty($validated['longitude'])) {
             $validated['coordinate_source'] = $validated['coordinate_source'] ?? 'manual_input';
+            $validated['coordinate_verified_at'] = $school->coordinate_verified_at ?? now();
+            $validated['coordinate_verified_by'] = $school->coordinate_verified_by ?? Auth::id();
             if ($latChanged || $lngChanged) {
-                $validated['coordinate_verified_at'] = null;
-                $validated['coordinate_verified_by'] = null;
+                $validated['coordinate_verified_at'] = now();
+                $validated['coordinate_verified_by'] = Auth::id();
             }
         } else {
             $validated['latitude'] = null;
