@@ -77,6 +77,9 @@ jobs:
 
   codeql:
     name: CodeQL (JavaScript)
+    # Code scanning needs a public repo or GitHub Advanced Security.
+    # Skipped on private repos without it; enable it in Settings -> Code security.
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
