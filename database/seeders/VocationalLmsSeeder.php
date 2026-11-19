@@ -28,9 +28,8 @@ class VocationalLmsSeeder extends Seeder
 
         // 1. School Settings
         SchoolSetting::updateOrCreate(
-            ['id' => 1],
+            ['school_id' => 1],
             [
-                'school_id' => 1,
                 'school_name' => 'SMK Pertanian Pembangunan Negeri 1 Sukaraja',
                 'academic_year' => '2026/2027',
                 'semester' => 'Ganjil',
