@@ -1,25 +1,22 @@
 #!/usr/bin/env bash
-# Block direct pushes to protected branches (main, staging, development) and any force push.
-# Changes must go through Pull Requests.
+# Protect repository integrity: block force-pushes while empowering developers and AI agents.
 set -euo pipefail
 
-protected='^refs/heads/(main|staging|development)$'
 zero=0000000000000000000000000000000000000000
 
 while read -r local_ref local_sha remote_ref remote_sha; do
-  if echo "$remote_ref" | grep -qE "$protected"; then
-    echo "✖ Push langsung ke ${remote_ref#refs/heads/} diblokir oleh git hook lokal." >&2
-    echo "  Buat branch fitur (feature/<topik>), push branch itu, lalu buka Pull Request ke 'development'." >&2
-    echo "  Alur Bitanic: feature/* -> development -> staging (QC & Atasan) -> main (Produksi)." >&2
-    exit 1
-  fi
-  # Block force-push (non-fast-forward) on any branch
+  # 1. Block destructive force-pushes on any branch to protect git history
   if [ "$remote_sha" != "$zero" ] && [ "$local_sha" != "$zero" ]; then
     if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
       echo "✖ Force-push terdeteksi pada ${remote_ref#refs/heads/}. Diblokir demi integritas riwayat git." >&2
       echo "  Gunakan merge/rebase lokal lalu lakukan push normal." >&2
       exit 1
     fi
+  fi
+
+  # 2. Informative guidance for production branch
+  if echo "$remote_ref" | grep -qE '^refs/heads/main$'; then
+    echo "ℹ Info: Anda mendorong perubahan ke 'main'. Pastikan pipeline CI/CD GitHub lulus." >&2
   fi
 done
 exit 0

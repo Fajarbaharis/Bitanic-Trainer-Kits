@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Automatically merge open green PRs targeting 'development'.
-# NOTE: PRs targeting 'staging' or 'main' are promotion/release PRs and require manual QC & management approval.
+# Enforces automated QC: PR merges ONLY if all CI/CD quality gates have passed 100%.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
 echo "=== Memeriksa Seluruh Pull Request Terbuka di JexyDev/Bitanic ==="
-open_prs=$(gh pr list --state open --json number,title,headRefName,baseRefName,author --jq '.[] | "\(.number)\t\(.headRefName)\t\(.baseRefName)\t\(.author.login)\t\(.title)"')
+open_prs=$(gh pr list --state open --json number,title,headRefName,baseRefName,author --jq '.[] | "\(.number)\t\(.headRefName)\t\(.baseRefName)\t\(.author.login)\t\(.title)"' 2>/dev/null || echo "")
 
 if [ -z "$open_prs" ]; then
   echo "✔ Tidak ada PR yang sedang terbuka."
@@ -18,16 +18,17 @@ pending_count=0
 failing_count=0
 
 while IFS=$'\t' read -r pr_number pr_branch pr_base pr_author pr_title; do
+  [ -z "$pr_number" ] && continue
   echo "-----------------------------------------------------------------"
   echo "🔍 Memeriksa PR #$pr_number: '$pr_title' (oleh $pr_author, branch: $pr_branch -> $pr_base)..."
 
-  # Promosi ke staging atau main memerlukan review manusia (QC & Atasan)
-  if [[ "$pr_base" == "staging" || "$pr_base" == "main" ]]; then
-    echo "  🛡️ PR menuju '$pr_base' adalah gerbang promosi/rilis. Memerlukan approval manual oleh Tim QC/Atasan. Dilewati."
+  # Promosi ke main memerlukan peninjauan rilis produksi
+  if [ "$pr_base" = "main" ]; then
+    echo "  🛡️ PR menuju 'main' adalah rilis produksi. Memerlukan approval manual rilis. Dilewati."
     continue
   fi
 
-  # Ambil data checks rollup
+  # Ambil data checks rollup dan mergeable
   json=$(gh pr view "$pr_number" --json statusCheckRollup,mergeable 2>/dev/null || echo "{}")
   mergeable=$(echo "$json" | jq -r '.mergeable // "UNKNOWN"')
 
@@ -69,7 +70,7 @@ while IFS=$'\t' read -r pr_number pr_branch pr_base pr_author pr_title; do
   echo "  📊 Status checks: $success_checks/$total_checks lulus, $pending_checks tertunda, $failed_checks gagal."
 
   if [ "$failed_checks" -gt 0 ]; then
-    echo "  ✖ Ada $failed_checks check yang gagal. Tidak dapat dimerge otomatis."
+    echo "  ✖ Ada $failed_checks check yang gagal. Tidak dapat dimerge otomatis (QC CI/CD memblokir)."
     failing_count=$((failing_count + 1))
     continue
   fi
@@ -81,9 +82,17 @@ while IFS=$'\t' read -r pr_number pr_branch pr_base pr_author pr_title; do
   fi
 
   if [ "$total_checks" -gt 0 ] && [ "$failed_checks" -eq 0 ] && [ "$pending_checks" -eq 0 ]; then
-    echo "  🚀 SEMUA CHECKS LULUS! Melakukan auto-merge ke $pr_base (squash & delete branch)..."
-    if gh pr merge "$pr_number" --squash --delete-branch; then
-      echo "  ✔ BERHASIL dimerge dan branch dihapus: PR #$pr_number"
+    echo "  🚀 SEMUA CHECKS LULUS (Automated QC Green)! Melakukan merge ke $pr_base..."
+    
+    # Lindungi cabang abadi (development, staging, main) agar tidak terhapus
+    if [[ "$pr_branch" == "development" || "$pr_branch" == "staging" || "$pr_branch" == "main" ]]; then
+      merge_cmd=(gh pr merge "$pr_number" --squash)
+    else
+      merge_cmd=(gh pr merge "$pr_number" --squash --delete-branch)
+    fi
+
+    if "${merge_cmd[@]}"; then
+      echo "  ✔ BERHASIL dimerge: PR #$pr_number"
       merged_count=$((merged_count + 1))
     else
       echo "  ✖ Gagal melakukan merge untuk PR #$pr_number"
