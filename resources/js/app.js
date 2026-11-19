@@ -1,12 +1,10 @@
 import './bootstrap';
-import * as Turbo from '@hotwired/turbo';
 import Alpine from 'alpinejs';
 import ApexCharts from 'apexcharts';
 import { createIcons, icons } from 'lucide';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-window.Turbo = Turbo;
 window.Alpine = Alpine;
 window.ApexCharts = ApexCharts;
 window.createIcons = createIcons;
@@ -84,7 +82,7 @@ function syncSidebarActiveState() {
     });
 }
 
-// Inisialisasi ikon saat pertama kali halaman dimuat dan setiap kali Turbo navigasi
+// Inisialisasi ikon saat pertama kali halaman dimuat
 document.addEventListener('DOMContentLoaded', () => {
     refreshIcons();
     syncSidebarActiveState();

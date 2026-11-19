@@ -39,6 +39,8 @@ class SettingsSchoolSelectionTest extends TestCase
 
     public function test_superuser_without_school_context_and_no_active_schools_sees_empty_state(): void
     {
+        School::query()->update(['status' => 'inactive']);
+
         $superuser = User::factory()->create([
             'role' => User::ROLE_SUPERUSER,
             'school_id' => null,
