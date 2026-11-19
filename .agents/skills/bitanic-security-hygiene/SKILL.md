@@ -7,6 +7,12 @@ description: >-
 
 # Bitanic Security Hygiene
 
+## 0. Mandatory Pre-Flight Markdown Analysis (AI Step 0)
+**CRITICAL**: Before handling credentials, environment variables, authentication, or CI workflows, the AI assistant **MUST** read and analyze:
+1. `SECURITY.md` — Vulnerability disclosure policy and security rules.
+2. `.agent/WORKFLOW_AND_SAFETY_GATES.md` — Non-negotiable security gates and tenancy contracts.
+3. `.gitleaks.toml` — Allowed test patterns and secret detection rules.
+
 ## Secrets
 - Secrets live only in `.env` (git-ignored) or GitHub Secrets. `.env.example` holds placeholders only.
 - Read config via `config/*.php` with `env()`; never call `env()` outside config files; never hardcode keys in `app/`.

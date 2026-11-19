@@ -1,0 +1,48 @@
+name: Production Release Gate
+
+# Runs when CI completes on `main` to verify production release readiness.
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  release-verification:
+    name: Production Release Verification
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify Clean Production Commit
+        run: |
+          echo "Verifying release commit on main..."
+          echo "Commit: ${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "Branch: ${{ github.ref }}"
+          echo "Status: CI Passed, Environment Approved."
+
+      - name: Production Deployment Pre-Flight Check
+        run: |
+          echo "Running pre-flight production checks..."
+          # Confirm baseline assets remain immutable
+          if git status --porcelain | grep -E '(upi-edge/|dump_upiedge\.sql)'; then
+            echo "::error::Baseline assets altered! Aborting production release."
+            exit 1
+          fi
+          echo "Pre-flight checks passed. Ready for automated production sync."

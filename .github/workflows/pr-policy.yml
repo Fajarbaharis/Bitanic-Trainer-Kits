@@ -2,17 +2,17 @@ name: PR Policy
 
 on:
   pull_request:
-    branches: [main, staging]
+    branches: [main, staging, development]
     types: [opened, edited, synchronize, reopened, ready_for_review]
   push:
-    branches: [main, staging]
+    branches: [main, staging, development]
 
 permissions:
   contents: read
 
 jobs:
   policy:
-    name: PR Policy
+    name: PR Policy & Branch Flow Validation
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -22,23 +22,41 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Validate PR title, branch name and attribution
+      - name: Validate PR title, branch flow and attribution
         env:
-          # Untrusted input: pass through env, never interpolate into the script.
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           fail=0
+          echo "Validating PR # from '$HEAD_REF' into '$BASE_REF'..."
+
+          # 1. Conventional Commits title format
           if ! printf '%s' "$PR_TITLE" | grep -qE '^(feat|fix|refactor|style|test|docs|chore|ci|perf|build)(\([a-z0-9._/-]+\))?!?: .{3,}$'; then
             echo "::error::Judul PR harus Conventional Commits, mis. 'feat(schedule): cegah bentrok meja lab'"; fail=1
           fi
-          if ! printf '%s' "$HEAD_REF" | grep -qE '^(feature|fix|chore|docs|refactor|test|hotfix|dependabot)/[A-Za-z0-9._/-]+$'; then
-            echo "::error::Nama branch harus feature|fix|chore|docs|refactor|test|hotfix/<topik>"; fail=1
+
+          # 2. 3-Branch Strategy Flow Validation
+          if [ "$BASE_REF" = "development" ]; then
+            if ! printf '%s' "$HEAD_REF" | grep -qE '^(feature|fix|chore|docs|refactor|test|hotfix|dependabot)/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'development' harus berasal dari branch feature|fix|chore|docs|refactor|test|hotfix/<topik>"; fail=1
+            fi
+          elif [ "$BASE_REF" = "staging" ]; then
+            if [ "$HEAD_REF" != "development" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^hotfix/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'staging' harus berasal dari branch 'development' (promosi QC) atau 'hotfix/<topik>'"; fail=1
+            fi
+          elif [ "$BASE_REF" = "main" ]; then
+            if [ "$HEAD_REF" != "staging" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^hotfix/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'main' harus berasal dari branch 'staging' (promosi produksi) atau 'hotfix/<topik>'"; fail=1
+            fi
           fi
+
+          # 3. Block AI attribution markers
           if printf '%s' "$PR_BODY" | grep -qiE '(co-authored-by:.*(claude|gemini|copilot|chatgpt|openai|anthropic)|generated (with|by) (claude|gemini|copilot|chatgpt))'; then
-            echo "::error::Hapus atribusi AI dari deskripsi PR (aturan proyek)"; fail=1
+            echo "::error::Hapus atribusi AI dari deskripsi PR (aturan proyek Bitanic)"; fail=1
           fi
+
           exit $fail
 
       - name: Block forbidden files in the diff
@@ -59,16 +77,16 @@ jobs:
         run: |
           sens=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -E '^(\.github/|\.githooks/|config/|database/migrations/|app/Http/Middleware/|app/Policies/|composer\.(json|lock)|package(-lock)?\.json)' || true)
           if [ -n "$sens" ]; then
-            echo "::warning::PR menyentuh area sensitif. Wajib review teliti oleh pemilik:"; printf '%s\n' "$sens"
+            echo "::warning::PR menyentuh area sensitif. Wajib review teliti oleh maintainer:"; printf '%s\n' "$sens"
           fi
 
-  main-guard:
+  branch-guard:
     name: Direct push guard
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Flag pushes to protected branches that did not come from a merged PR
+      - name: Flag direct pushes to protected branches without PR
         env:
           ACTOR: ${{ github.actor }}
           OWNER: ${{ github.repository_owner }}
@@ -77,10 +95,9 @@ jobs:
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Merges performed by the owner through the GitHub UI/CLI are associated with a PR.
           prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length' 2>/dev/null || echo 0)
           if [ "$prs" = "0" ] && [ "$ACTOR" != "$OWNER" ]; then
-            echo "::error::Push langsung ke $REF oleh '$ACTOR' tanpa PR. Pemilik harus meninjau dan, bila perlu, mem-revert."
+            echo "::error::Push langsung ke $REF oleh '$ACTOR' tanpa PR diblokir. Seluruh perubahan wajib melalui alur PR."
             exit 1
           fi
-          echo "OK: actor=$ACTOR prs=$prs"
+          echo "OK: actor=$ACTOR ref=$REF prs=$prs"

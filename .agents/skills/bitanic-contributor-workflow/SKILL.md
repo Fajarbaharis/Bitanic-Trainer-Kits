@@ -3,12 +3,23 @@ name: bitanic-contributor-workflow
 description: >-
   Use this skill when a Bitanic contributor (not the repository owner) starts a task, wants to
   update their local project, create a branch, commit, push, or open a pull request. It enforces
-  the pull-latest, own-branch, PR flow where only the owner reviews and merges into main.
+  the 3-branch lifecycle (development -> staging -> main) where feature PRs target development.
 ---
 
 # Bitanic Contributor Workflow
 
-The owner (`@JexyDev`) is the only person who merges into `main`. Contributors never push to `main` or `staging`.
+The repository enforces a strict 3-tier branch model:
+- `development`: Active development branch. All feature/fix PRs target this branch.
+- `staging`: Pre-production QC testing and supervisor review branch. Promoted from `development`.
+- `main`: Live production branch. Promoted from `staging` after sign-off.
+
+Contributors never push directly to `main`, `staging`, or `development`. All changes go through PRs.
+
+## 0. Mandatory Pre-Flight Markdown Analysis (AI Step 0)
+Before starting any development task, the AI assistant **MUST** read and analyze:
+1. `CONTRIBUTING.md` — Project contribution standards.
+2. `docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md` — Dev conventions and git workflow.
+3. Relevant domain documentation in `docs/` matching the assigned task.
 
 ## 1. First time only
 1. Clone: `git clone https://github.com/JexyDev/Bitanic.git && cd Bitanic`
@@ -16,27 +27,27 @@ The owner (`@JexyDev`) is the only person who merges into `main`. Contributors n
 3. `composer install && npm ci && php artisan key:generate`
 
 ## 2. Every task
-1. Get the latest code and a fresh branch from `origin/main`:
-   `./scripts/dev-sync.sh feature/<topic>` (names: `feature|fix|chore|docs|refactor|test|hotfix/<lowercase-topic>`).
+1. Get the latest code and a fresh branch from `origin/development`:
+   `./scripts/dev-sync.sh feature/<topic>` (valid prefixes: `feature|fix|chore|docs|refactor|test|hotfix/<lowercase-topic>`).
 2. Work in small steps. One logical change per commit, Conventional Commits (`feat(scope): message`).
    Stage files explicitly with `git add <file...>`. Never `git add .` or `git add -A` without reviewing `git status`.
-3. Keep the branch current while working: `./scripts/dev-sync.sh` (merges `origin/main` into your branch).
+3. Keep the branch current while working: `./scripts/dev-sync.sh` (merges `origin/development` into your branch).
 4. Before the PR run [pre-pr-check.sh](../../../scripts/pre-pr-check.sh). Add `--with-postgres` when you touched
    tenancy, scheduling, locking, or migrations. All gates must pass.
 5. Push your branch: `git push -u origin feature/<topic>`
-6. Open the PR against `main`: `gh pr create --fill`, then complete every item of the PR template.
-7. Wait for the owner's review. Address comments with new commits on the same branch. Do not force-push.
-8. After the owner merges, run `./scripts/dev-sync.sh` on `main` (`git switch main && ./scripts/dev-sync.sh`) before the next task.
+6. Open the PR against `development`: `gh pr create --base development --fill`, then complete every item of the PR template.
+7. Wait for review. Address comments with new commits on the same branch. Do not force-push.
+8. After the PR is merged into `development`, sync your local branch: `git switch development && ./scripts/dev-sync.sh`.
 
-## 3. Hard rules
-- No direct pushes to `main` or `staging`, no force-push, no history rewrite.
+## 3. Promotion to Staging & Production
+- When features on `development` are ready for QC testing and supervisor review, open a Promotion PR: `development` -> `staging`.
+- On `staging`, the QC team and project supervisors test the build in the staging environment.
+- Once staging is verified and approved, open a Promotion PR: `staging` -> `main`.
+
+## 4. Hard rules
+- No direct pushes to `development`, `staging`, or `main`; no force-push, no history rewrite.
 - No `.env`, keys, tokens, DB dumps, or `upi-edge/` in commits. The pre-commit hook and CI (gitleaks) block these.
 - No AI attribution (`Co-Authored-By`, "Generated with") in commits or PR text.
 - Every query is scoped by `school_id`. Hardware actuation stays simulation-only without a device ACK.
-- Never delete files, branches, or tables without the owner's explicit confirmation.
-- UI work: one page per PR, screenshots at 390/768/1440/1920, and the page must not be redesigned without owner direction.
-
-## 4. If something goes wrong
-- Hook rejects a commit: read the message, fix the cause. Do not bypass with `--no-verify`.
-- Merge conflict on sync: resolve, `git add <file>`, `git commit`. Ask the owner if unsure which side wins.
-- Secret committed by mistake: stop, do not push. If already pushed, tell the owner immediately so the secret is rotated.
+- Never delete files, branches, or tables without explicit confirmation.
+- UI work: one page per PR, screenshots at 390/768/1440/1920, and never redesign without approval.

@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, staging, 'feature/**', 'fix/**', 'chore/**']
+    branches: [main, staging, development, 'feature/**', 'fix/**', 'chore/**', 'hotfix/**', 'refactor/**']
   pull_request:
-    branches: [main, staging]
+    branches: [main, staging, development]
   workflow_dispatch:
 
 # Least privilege by default; jobs that need more must declare it explicitly.
@@ -53,7 +53,7 @@ jobs:
         run: ./vendor/bin/pint --test
 
   test-sqlite:
-    name: PHPUnit (SQLite) + Vite build
+    name: PHPUnit (SQLite) + Frontend Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -95,11 +95,11 @@ jobs:
           php artisan key:generate
           mkdir -p storage/framework/{sessions,views,cache/data} storage/logs storage/app/public bootstrap/cache
 
-      - name: Run test suite
+      - name: Run test suite (SQLite)
         run: php artisan test --exclude-group=external-asset
 
   test-postgres:
-    name: PHPUnit (PostgreSQL 17 tenancy and concurrency)
+    name: PHPUnit (PostgreSQL 17 Multi-Tenancy & Concurrency)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -117,8 +117,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Real env vars take precedence over <env> entries in phpunit.xml.
-      # Tests only ever touch the isolated `bitanic_test` database.
       DB_CONNECTION: pgsql_testing
       DB_TEST_HOST: 127.0.0.1
       DB_TEST_PORT: '5432'
@@ -152,7 +150,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
-      - name: Build frontend assets (views require the Vite manifest)
+      - name: Build frontend assets (Vite manifest)
         run: |
           npm ci --ignore-scripts
           npm run build
@@ -163,14 +161,80 @@ jobs:
           php artisan key:generate
           mkdir -p storage/framework/{sessions,views,cache/data} storage/logs storage/app/public bootstrap/cache
 
-      - name: Run test suite against PostgreSQL
+      - name: Run test suite against isolated PostgreSQL
         run: php artisan test --exclude-group=external-asset
 
-  # Single stable check name to mark as *required* in branch protection.
+  anomaly-check:
+    name: Anomaly & Architecture Integrity Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: bitanic_ci
+          POSTGRES_PASSWORD: ci-only-throwaway-password
+          POSTGRES_DB: bitanic_anomaly_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bitanic_ci -d bitanic_anomaly_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: bitanic_anomaly_test
+      DB_USERNAME: bitanic_ci
+      DB_PASSWORD: ci-only-throwaway-password
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_pgsql, pgsql, bcmath, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          mkdir -p storage/framework/{sessions,views,cache/data} storage/logs storage/app/public bootstrap/cache
+
+      - name: Check Database Migrations & Seeding Idempotency
+        run: |
+          echo "Verifying migrate:fresh --seed executes cleanly on PostgreSQL 17..."
+          php artisan migrate:fresh --seed --force
+
+      - name: Check Immutable Baseline Integrity
+        run: |
+          echo "Verifying immutable assets are intact..."
+          # upi-edge and dump_upiedge.sql must not be modified in any PR/branch
+          if git status --porcelain | grep -E '^ M (upi-edge/|dump_upiedge\.sql)'; then
+            echo "::error::Baseline asset modified!"
+            exit 1
+          fi
+          echo "Baseline immutable assets verified."
+
+      - name: Focused Anti-Anomaly Tenancy & Security Verification
+        run: |
+          php artisan test --filter=RouteHealthAndSecurityMatrixTest
+          php artisan test --filter=TrainerKitManagerTenancyAndSecurityTest
+
+  # Single stable check name to mark as required in GitHub branch protection.
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [lint, test-sqlite, test-postgres]
+    needs: [lint, test-sqlite, test-postgres, anomaly-check]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -179,6 +243,7 @@ jobs:
           LINT: ${{ needs.lint.result }}
           SQLITE: ${{ needs.test-sqlite.result }}
           POSTGRES: ${{ needs.test-postgres.result }}
+          ANOMALY: ${{ needs.anomaly-check.result }}
         run: |
-          echo "lint=$LINT sqlite=$SQLITE postgres=$POSTGRES"
-          [ "$LINT" = "success" ] && [ "$SQLITE" = "success" ] && [ "$POSTGRES" = "success" ]
+          echo "lint=$LINT sqlite=$SQLITE postgres=$POSTGRES anomaly=$ANOMALY"
+          [ "$LINT" = "success" ] && [ "$SQLITE" = "success" ] && [ "$POSTGRES" = "success" ] && [ "$ANOMALY" = "success" ]

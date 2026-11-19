@@ -8,6 +8,14 @@ description: >-
 
 # Bitanic Backend Development Skill
 
+## 0. Mandatory Pre-Flight Markdown Analysis (AI Step 0)
+**CRITICAL**: Before writing or modifying any backend PHP code, the AI assistant **MUST** analyze the following documentation files to ensure complete project comprehension:
+1. `docs/01_ARSITEKTUR_SISTEM.md` — 3-tier modular architecture, thin controllers, action/service separation.
+2. `docs/02_SKEMA_DATABASE_DAN_ERD.md` — PostgreSQL schemas, foreign keys, table indexes, and relationships.
+3. `docs/03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md` — User roles (`superuser`, `admin`, `guru`, `siswa`, guest) and fail-closed tenancy boundaries.
+4. `AGENTS.md` & `.agent/AGENT.md` — Operational instructions and non-negotiable conventions.
+5. `database/migrations/` — Verify existing column types and schema before writing queries. **Never hallucinate columns.**
+
 ## Architecture Patterns
 - **Controllers**: Thin controllers only. Validate input via `FormRequest` and immediately delegate business logic to Actions or Services.
 - **Actions**: Single-responsibility domain actions located in `app/Actions/<Domain>/<ActionName>Action.php`.

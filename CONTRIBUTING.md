@@ -1,73 +1,113 @@
 # Panduan Kontribusi Bitanic
 
-Terima kasih sudah ikut mengembangkan Bitanic. Dokumen ini berlaku untuk seluruh kontributor.
+Terima kasih sudah ikut mengembangkan Bitanic. Dokumen ini berlaku untuk seluruh kontributor dan tim pengembang.
 
-## 1. Setup lokal (sekali saja)
+---
+
+## 1. Strategi 3-Branch & Alur Promosi
+
+Bitanic menerapkan alur pengembangan 3-tier branch yang ketat untuk menjamin stabilitas produksi:
+
+```text
+Developer (feature/*) ──► Pull Request ──► development (Integrasi Fitur)
+                                               │
+                                         Promotion PR
+                                               ▼
+                                           staging (QC & Review Atasan)
+                                               │
+                                         Promotion PR
+                                               ▼
+                                             main (Produksi Stabil)
+```
+
+| Branch | Fungsi Utama | Sumber Perubahan | Siapa yang Menyetujui |
+|---|---|---|---|
+| **`development`** | Integrasi aktif fitur baru oleh seluruh developer. | PR dari branch `feature/*`, `fix/*`, `chore/*` | Maintainer / Tech Lead |
+| **`staging`** | Tempat pengujian oleh Tim QC/QA dan peninjauan oleh Pimpinan / Atasan. Terhubung ke server staging. | Promotion PR dari `development` | Tim QC & Lead Developer |
+| **`main`** | Kode produksi live dan stabil. | Promotion PR dari `staging` (atau `hotfix/*` darurat) | Repository Owner (@JexyDev) |
+
+> **PERINGATAN KERAS**: Dilarang melakukan direct push ke `development`, `staging`, maupun `main`. Seluruh perubahan wajib melalui Pull Request dan lulus seluruh CI/CD quality gate.
+
+---
+
+## 2. Aturan Wajib untuk Developer AI (Pre-Flight Analysis)
+
+Jika Anda atau kontributor menggunakan asisten coding AI (Antigravity, Cursor, Claude Code, GitHub Copilot):
+- **Wajib Analisis Markdown Dahulu**: Sebelum AI menulis atau mengubah kode, instruksikan AI untuk membaca dan menganalisis berkas dokumentasi di folder `docs/` (`01_ARSITEKTUR_SISTEM.md` s/d `06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md`) serta `AGENTS.md` & `.agent/`.
+- Jangan biarkan AI menebak nama kolom database, relasi model, atau aturan multi-tenancy.
+- Gunakan panduan prompt dan tagging skill di [SKILLS_GUIDE.md](SKILLS_GUIDE.md).
+
+---
+
+## 3. Setup Lokal (Sekali Saja)
 
 ```bash
 git clone https://github.com/JexyDev/Bitanic.git && cd Bitanic
-./scripts/setup-dev.sh          # aktifkan git hooks, buat .env dari .env.example
+./scripts/setup-dev.sh          # Aktifkan git hooks lokal, buat .env dari .env.example
 composer install && npm ci
 php artisan key:generate
 # Siapkan PostgreSQL lokal (bitanic_db), isi DB_PASSWORD di .env
 php artisan migrate --seed
-composer dev                    # server + queue + log + vite
+composer dev                    # Jalankan server + queue + log + vite
 ```
 
-> Jangan pernah menjalankan test terhadap `bitanic_db` (development). Test hanya memakai `bitanic_test`.
+> Jangan pernah menjalankan test terhadap `bitanic_db` (development). Test otomatis hanya memakai database terisolasi `bitanic_test` atau SQLite in-memory.
 
-## 2. Alur kerja harian (wajib)
+---
 
-Pemilik repo (`@JexyDev`) adalah **satu-satunya yang merge ke `main`**. Kontributor tidak pernah push ke `main` atau `staging`.
+## 4. Alur Kerja Harian Developer
 
 ```text
-pull terbaru  ->  branch sendiri  ->  commit kecil  ->  cek lokal  ->  push branch  ->  PR  ->  review pemilik  ->  squash merge
+pull development  ->  branch sendiri  ->  commit kecil  ->  cek lokal  ->  push branch  ->  PR ke development
 ```
 
 | Langkah | Perintah |
 |---|---|
-| 1. Ambil kode terbaru + buat branch sendiri | `./scripts/dev-sync.sh feature/<topik>` |
-| 2. Kerjakan, commit kecil | `git add <file...>` lalu `git commit -m "feat(scope): pesan"` |
-| 3. Sinkron lagi dengan `main` saat bekerja lama | `./scripts/dev-sync.sh` |
-| 4. Jalankan gate yang sama dengan CI | `./scripts/pre-pr-check.sh` (tambah `--with-postgres` bila menyentuh tenancy/jadwal/migrasi) |
-| 5. Push branch Anda | `git push -u origin feature/<topik>` |
-| 6. Buka PR ke `main` | `gh pr create --fill`, lengkapi template PR |
-| 7. Perbaiki sesuai review | commit baru di branch yang sama (tanpa force-push) |
-| 8. Setelah dimerge pemilik | `git switch main && ./scripts/dev-sync.sh`, lalu task berikutnya |
+| 1. Ambil kode `development` terbaru + buat branch | `./scripts/dev-sync.sh feature/<topik>` |
+| 2. Kerjakan, commit kecil & terisolasi | `git add <file...>` lalu `git commit -m "feat(scope): pesan"` |
+| 3. Sinkron lagi dengan `development` | `./scripts/dev-sync.sh` |
+| 4. Jalankan quality gate lokal sebelum PR | `./scripts/pre-pr-check.sh` (tambah `--with-postgres` bila menyentuh database/tenancy) |
+| 5. Push branch Anda ke remote | `git push -u origin feature/<topik>` |
+| 6. Buka PR ke `development` | `gh pr create --base development --fill`, lengkapi template PR |
+| 7. Perbaiki jika ada catatan review | Tambahkan commit baru di branch yang sama (tanpa force-push) |
+| 8. Setelah dimerge ke `development` | `git switch development && ./scripts/dev-sync.sh` sebelum task baru |
 
-Penamaan branch: `feature|fix|chore|docs|refactor|test|hotfix/<topik-huruf-kecil>`.
-Commit: Conventional Commits `feat|fix|refactor|style|test|docs|chore|ci|perf|build(scope): pesan`, satu perubahan logis per commit, stage file secara eksplisit (hindari `git add .`), tanpa atribusi AI.
+### Standar Penamaan & Format:
+- **Nama branch**: `feature|fix|chore|docs|refactor|test|hotfix/<topik-huruf-kecil>`
+- **Format commit**: Conventional Commits `feat|fix|refactor|style|test|docs|chore|ci|perf|build(scope): pesan`
+- **Aturan commit**: Satu perubahan logis per commit, stage file secara eksplisit (`git add <file>`), **tanpa atribusi AI** (`Co-Authored-By`, "Generated with").
 
-### Yang menegakkan aturan ini
-- **Git hooks lokal** (`.githooks/`, diaktifkan oleh `setup-dev.sh`): `pre-commit` (blokir `.env`/kunci/dump, gitleaks bila terpasang, Pint), `commit-msg` (Conventional Commits, tanpa atribusi AI), `pre-push` (blokir push ke `main`/`staging` dan force-push). Jangan memakai `--no-verify`.
-- **CI** (`ci.yml`): Pint, build Vite, PHPUnit SQLite + PostgreSQL 17, check gabungan **CI Gate**.
-- **PR Policy** (`pr-policy.yml`): judul PR Conventional Commits, nama branch valid, tanpa atribusi AI, file terlarang diblokir, area sensitif ditandai, dan push langsung ke `main` oleh non-pemilik ditandai gagal.
-- **Security** (`security.yml`): gitleaks, `composer audit`, `npm audit`, dependency review.
+---
 
-### Pakai Antigravity / agent AI
-Repo memuat 6 skills resmi di `.agents/skills/` (`@bitanic-contributor-workflow`, `@bitanic-backend-dev`, `@bitanic-frontend-blade`, `@bitanic-iot-telemetry`, `@bitanic-security-hygiene`, `@bitanic-pr-review`). Panduan lengkap cara tag dan template prompt tersedia di [SKILLS_GUIDE.md](SKILLS_GUIDE.md).
+## 5. Yang Menegakkan Aturan Ini (CI/CD Ketat)
 
-## 3. Aturan wajib arsitektur
+1. **Git Hooks Lokal** (`.githooks/`):
+   - `pre-push`: Blokir push langsung dan force-push ke `development`, `staging`, dan `main`.
+   - `commit-msg`: Validasi format Conventional Commits dan blokir atribusi AI.
+   - `pre-commit`: Blokir file terlarang (`.env`, kunci privat, dump SQL) dan jalankan Pint.
+2. **CI Pipeline** (`.github/workflows/ci.yml`):
+   - Linting via Laravel Pint & Composer validate.
+   - Pengujian otomatis PHPUnit SQLite.
+   - Pengujian ketat PostgreSQL 17 multi-tenancy & race-condition concurrency.
+   - Build frontend assets Vite + Tailwind CSS v4.
+   - Pemeriksaan integritas anomali (migrasi, seeder, baseline immutability).
+   - Check gabungan **CI Gate**.
+3. **PR Policy** (`.github/workflows/pr-policy.yml`):
+   - Verifikasi target branch & asal branch:
+     - PR ke `development` harus berasal dari `feature/*`, `fix/*`, `chore/*`, dll.
+     - PR ke `staging` harus berasal dari `development` (dengan checklist QC).
+     - PR ke `main` harus berasal dari `staging` (dengan sign-off atasan).
+   - Pemblokiran file kredensial/baseline terlarang.
+4. **Security Workflow** (`.github/workflows/security.yml`):
+   - Secret scanning riwayat penuh dengan Gitleaks.
+   - Audit celah keamanan dependensi PHP (`composer audit`) & JS (`npm audit`).
 
-- Controller tipis, logika di `Actions/` dan `Services/`.
-- Model: `$fillable`, `$casts`, dan relasi eksplisit.
-- View: `resources/views/pages/<domain>/<action>.blade.php`.
-- **Tenancy fail-closed**: setiap query dibatasi `school_id`; akses lintas sekolah ditolak dan diuji.
-- **Provenance telemetri**: `hardware | simulation | fixture`; hanya ingest perangkat terautentikasi yang mengubah `last_seen_at`. Jangan memalsukan pembacaan sensor.
-- **Aktuasi hardware**: simulation-only sampai ada ACK perangkat; UI tidak boleh menampilkan "berhasil" tanpa ACK.
-- Migrasi bersifat additive; tanpa `DROP`/`TRUNCATE` pada tabel telemetri.
-- Fitur baru wajib disertai test (Feature/Unit).
+---
 
-## 4. Keamanan
+## 6. Aturan Keras Arsitektur & Keamanan
 
-- **Jangan** commit `.env`, kunci API, password, atau dump database. CI memblokir secret via gitleaks.
-- Aktifkan 2FA di akun GitHub Anda.
-- Kerentanan: lapor privat, lihat [SECURITY.md](SECURITY.md).
-
-## 5. Pengembangan UI
-
-Satu halaman per iterasi: implement → test → screenshot (390/768/1440/1920) → review PO → approval → halaman berikutnya. Halaman login sudah disetujui dan tidak boleh didesain ulang.
-
-## 6. Review
-
-Reviewer memeriksa: tenancy/IDOR, otorisasi peran, validasi input, migrasi, test, dan keterbacaan. PR yang mengubah `.github/`, `config/`, migrasi, middleware, atau policy memerlukan persetujuan code owner (lihat [CODEOWNERS](.github/CODEOWNERS)).
+- **Controller Tipis**: Delegasikan seluruh logika bisnis ke domain Actions dan Services.
+- **Tenancy Fail-Closed**: Setiap query wajib dibatasi `school_id`. Penetrasi lintas sekolah wajib ditolak (HTTP 403/404).
+- **Kejujuran Telemetri**: Jangan pernah memalsukan nilai sensor saat offline (tampilkan tanda `—`).
+- **Safety Actuator**: Kontrol relai, reboot, dan kalibrasi tetap berstatus simulasi di UI hingga ada ACK perangkat fisik.
+- **Baseline Kebal (Immutable)**: Direktori `upi-edge/` dan berkas `dump_upiedge.sql` adalah referensi murni dan dilarang dimodifikasi.

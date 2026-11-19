@@ -7,6 +7,12 @@ description: >-
 
 # Bitanic IoT & Telemetry Skill
 
+## 0. Mandatory Pre-Flight Markdown Analysis (AI Step 0)
+**CRITICAL**: Before modifying or creating IoT endpoints, Modbus parsers, or telemetry handlers, the AI assistant **MUST** read and analyze:
+1. `docs/05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md` — Modbus RS485 register specifications, sensor addresses, and telemetry schema.
+2. `docs/hardware/` — Hardware schematics and calibration specifications.
+3. `.agent/KNOWLEDGE.md` — IoT architecture, 7-in-1 sensor parameters, and actuator relay definitions.
+
 ## Telemetry Provenance Doctrine
 Every telemetry record **must** have an explicit provenance flag:
 1. `hardware`: Real physical data sent by an authenticated Trainer Kit via `POST /api/v1/telemetry/ingest` with a valid `X-Device-Key`. **Only this ingress updates `last_seen_at`**.

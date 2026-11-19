@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Automatically merge open PRs if all CI and security checks have passed.
+# Automatically merge open green PRs targeting 'development'.
+# NOTE: PRs targeting 'staging' or 'main' are promotion/release PRs and require manual QC & management approval.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
 echo "=== Memeriksa Seluruh Pull Request Terbuka di JexyDev/Bitanic ==="
-open_prs=$(gh pr list --state open --json number,title,headRefName,author --jq '.[] | "\(.number)\t\(.headRefName)\t\(.author.login)\t\(.title)"')
+open_prs=$(gh pr list --state open --json number,title,headRefName,baseRefName,author --jq '.[] | "\(.number)\t\(.headRefName)\t\(.baseRefName)\t\(.author.login)\t\(.title)"')
 
 if [ -z "$open_prs" ]; then
   echo "✔ Tidak ada PR yang sedang terbuka."
@@ -16,9 +17,15 @@ merged_count=0
 pending_count=0
 failing_count=0
 
-while IFS=$'\t' read -r pr_number pr_branch pr_author pr_title; do
+while IFS=$'\t' read -r pr_number pr_branch pr_base pr_author pr_title; do
   echo "-----------------------------------------------------------------"
-  echo "🔍 Memeriksa PR #$pr_number: '$pr_title' (oleh $pr_author, branch: $pr_branch)..."
+  echo "🔍 Memeriksa PR #$pr_number: '$pr_title' (oleh $pr_author, branch: $pr_branch -> $pr_base)..."
+
+  # Promosi ke staging atau main memerlukan review manusia (QC & Atasan)
+  if [[ "$pr_base" == "staging" || "$pr_base" == "main" ]]; then
+    echo "  🛡️ PR menuju '$pr_base' adalah gerbang promosi/rilis. Memerlukan approval manual oleh Tim QC/Atasan. Dilewati."
+    continue
+  fi
 
   # Ambil data checks rollup
   json=$(gh pr view "$pr_number" --json statusCheckRollup,mergeable 2>/dev/null || echo "{}")
@@ -74,7 +81,7 @@ while IFS=$'\t' read -r pr_number pr_branch pr_author pr_title; do
   fi
 
   if [ "$total_checks" -gt 0 ] && [ "$failed_checks" -eq 0 ] && [ "$pending_checks" -eq 0 ]; then
-    echo "  🚀 SEMUA CHECKS LULUS! Melakukan auto-merge (squash & delete branch)..."
+    echo "  🚀 SEMUA CHECKS LULUS! Melakukan auto-merge ke $pr_base (squash & delete branch)..."
     if gh pr merge "$pr_number" --squash --delete-branch; then
       echo "  ✔ BERHASIL dimerge dan branch dihapus: PR #$pr_number"
       merged_count=$((merged_count + 1))

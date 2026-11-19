@@ -94,7 +94,8 @@ Never touch `bitanic_db` (development) from tests.
 - **No AI attribution**: no `Co-Authored-By`, no Claude footers in commit messages or PR descriptions
 - **Clean history**: bisect-friendly, focused per-module
 - **Push only when authorized / upon approval**; no force-push, no history rewrite
-- **Branch**: `main` is the integration branch; feature branches merged via fast-forward when clean
+- **3-Branch Lifecycle**: `development` is the active feature integration branch; `staging` is the QC and leadership review branch; `main` is the production release branch. Direct push to any of these three is prohibited.
+- **Mandatory AI Pre-Flight Analysis**: Every AI agent prompted for development must read and analyze project `.md` documentation (`docs/01`..`06`, `.agent/`, `AGENTS.md`) before writing or modifying code.
 
 ---
 

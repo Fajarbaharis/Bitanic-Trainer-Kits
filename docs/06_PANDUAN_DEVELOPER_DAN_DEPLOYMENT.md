@@ -217,3 +217,36 @@ Tambahkan baris berikut pada cron pengguna webserver (`crontab -e -u www-data`):
 * * * * * cd /var/www/bitanic/bitanic-app && php artisan schedule:run >> /dev/null 2>&1
 ```
 Ini akan mengeksekusi pemeriksaan berkala evaluasi anomali sensor, masa tenggang lisensi sekolah, dan pembersihan log otomatis setiap menit.
+
+---
+
+## 6. Strategi 3-Branch & Alur Promosi Rilis (Git Governance)
+
+Bitanic menerapkan alur pengembangan 3-tier branch yang ketat:
+
+```text
+[feature/fix branch] ─── Pull Request ───► development (Integrasi Aktif Developer)
+                                                │
+                                          Promotion PR
+                                                ▼
+                                            staging (Uji Tim QC & Review Atasan)
+                                                │
+                                          Promotion PR
+                                                ▼
+                                              main (Produksi Live & Rilis)
+```
+
+1. **`development`**:
+   - Cabang integrasi harian.
+   - Semua developer membuat branch dari `origin/development` (`feature/<topik>`, `fix/<topik>`).
+   - Setiap PR ditujukan ke `development` dan melewati pengujian otomatis (Pint, PHPUnit SQLite, PHPUnit PostgreSQL 17, Vite build, dan Security scan).
+2. **`staging`**:
+   - Cabang kandidat rilis pra-produksi.
+   - Dipromosikan dari `development` via Promotion PR.
+   - Memicu deployment otomatis ke server staging.
+   - Diuji secara fungsional dan manual oleh Tim QC dan diverifikasi oleh Atasan/Pimpinan proyek.
+3. **`main`**:
+   - Cabang produksi stabil.
+   - Dipromosikan dari `staging` setelah persetujuan penuh (sign-off) dari Tim QC dan Atasan.
+   - Dilarang keras melakukan direct push ke `main`, `staging`, maupun `development`.
+
