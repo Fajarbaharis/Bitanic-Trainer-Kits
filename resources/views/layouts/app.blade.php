@@ -14,13 +14,24 @@
     <!-- Scripts & Styles via Vite -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <script>
+        // Pre-hydration state to avoid layout shift on page load
+        (function() {
+            try {
+                window.__bitanic_sidebar_collapsed = localStorage.getItem('bitanic_sidebar_collapsed') === 'true';
+            } catch (e) {
+                window.__bitanic_sidebar_collapsed = false;
+            }
+        })();
+    </script>
+
     @stack('styles')
 </head>
 <body
     class="h-full font-sans text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900 bg-slate-50"
     x-data="{
         sidebarOpen: false,
-        sidebarCollapsed: false,
+        sidebarCollapsed: window.__bitanic_sidebar_collapsed ?? false,
         aiDrawerOpen: false,
         isCompact: false,
         init() {
@@ -51,7 +62,7 @@
 
         <!-- Main Content Area -->
         <div
-            class="flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ease-in-out"
+            class="flex-1 flex flex-col min-w-0"
             :class="sidebarCollapsed ? 'lg:pl-28' : 'lg:pl-72'"
         >
             <!-- Mobile Navigation Bar (compact viewports only) -->
@@ -115,8 +126,8 @@
         </div>
     </div>
 
-    <!-- Slide-Over Drawer AI Gemini -->
-    @include('components.slide-over-ai')
+    <!-- Slide-Over Drawer AI Gemini (Temporarily hidden across all pages) -->
+    {{-- @include('components.slide-over-ai') --}}
 
     @stack('scripts')
 </body>
