@@ -5,8 +5,9 @@
 [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat&logo=php&logoColor=white)](https://php.net)
 [![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17.x-336791?style=flat&logo=postgresql&logoColor=white)](https://postgresql.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.x-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
-[![Tests Passed](https://img.shields.io/badge/PHPUnit-631_Passed_(100%25)-success?style=flat&logo=checkmarx&logoColor=white)](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md)
-[![PSR-12 Compliant](https://img.shields.io/badge/Pint-PSR--12_Passed-success?style=flat&logo=php&logoColor=white)](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md)
+[![CI](https://github.com/JexyDev/Bitanic/actions/workflows/ci.yml/badge.svg)](https://github.com/JexyDev/Bitanic/actions/workflows/ci.yml)
+[![Security](https://github.com/JexyDev/Bitanic/actions/workflows/security.yml/badge.svg)](https://github.com/JexyDev/Bitanic/actions/workflows/security.yml)
+[![Code Style: Pint](https://img.shields.io/badge/code%20style-Pint-success?style=flat&logo=php&logoColor=white)](CONTRIBUTING.md)
 
 ---
 
@@ -26,12 +27,12 @@ Untuk memahami arsitektur, skema basis data, hak akses, dan alur operasional sis
 
 | No | Berkas Dokumentasi | Fokus & Isi Pembahasan |
 |:---:|---|---|
-| **01** | [**01_ARSITEKTUR_SISTEM.md**](file:///docs/01_ARSITEKTUR_SISTEM.md) | Arsitektur 3-Tier Modular (Controller-Action-Service), batas platform vs tenant, aliran data telemetri, dan prinsip *fail-closed multi-tenancy*. |
-| **02** | [**02_SKEMA_DATABASE_DAN_ERD.md**](file:///docs/02_SKEMA_DATABASE_DAN_ERD.md) | Diagram Relasi Entitas (ERD), kamus data seluruh tabel (PostgreSQL), tipe atribut, dan strategi *composite indexing* kecepatan tinggi. |
-| **03** | [**03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md**](file:///docs/03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md) | Matriks hak akses untuk 5 peran (`superuser`, `admin_sekolah`, `guru`, `siswa`, `guest`), kebijakan ganti kata sandi awal, dan pencegahan IDOR. |
-| **04** | [**04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md**](file:///docs/04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md) | Siklus onboarding sekolah, manajemen kelas & kelompok, jadwal praktikum, pengumpulan LKS, hingga penilaian rubrik 4-skala. |
-| **05** | [**05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md**](file:///docs/05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md) | Spesifikasi Trainer Kit, peta register Modbus RS485 RTU sensor 7-in-1, aktuator relai, kalibrasi software linear, dan REST Ingestion API. |
-| **06** | [**06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md**](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md) | Panduan instalasi lokal, perintah artisan, menjalankan test suite PHPUnit, linter Pint, dan konfigurasi server produksi (Nginx/Supervisor/Cron). |
+| **01** | [**01_ARSITEKTUR_SISTEM.md**](docs/01_ARSITEKTUR_SISTEM.md) | Arsitektur 3-Tier Modular (Controller-Action-Service), batas platform vs tenant, aliran data telemetri, dan prinsip *fail-closed multi-tenancy*. |
+| **02** | [**02_SKEMA_DATABASE_DAN_ERD.md**](docs/02_SKEMA_DATABASE_DAN_ERD.md) | Diagram Relasi Entitas (ERD), kamus data seluruh tabel (PostgreSQL), tipe atribut, dan strategi *composite indexing* kecepatan tinggi. |
+| **03** | [**03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md**](docs/03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md) | Matriks hak akses untuk 5 peran (`superuser`, `admin_sekolah`, `guru`, `siswa`, `guest`), kebijakan ganti kata sandi awal, dan pencegahan IDOR. |
+| **04** | [**04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md**](docs/04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md) | Siklus onboarding sekolah, manajemen kelas & kelompok, jadwal praktikum, pengumpulan LKS, hingga penilaian rubrik 4-skala. |
+| **05** | [**05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md**](docs/05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md) | Spesifikasi Trainer Kit, peta register Modbus RS485 RTU sensor 7-in-1, aktuator relai, kalibrasi software linear, dan REST Ingestion API. |
+| **06** | [**06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md**](docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md) | Panduan instalasi lokal, perintah artisan, menjalankan test suite PHPUnit, linter Pint, dan konfigurasi server produksi (Nginx/Supervisor/Cron). |
 
 ---
 
@@ -58,18 +59,19 @@ Untuk memahami arsitektur, skema basis data, hak akses, dan alur operasional sis
 
 ### 4.1 Instalasi Lokal
 ```bash
-# 1. Masuk ke direktori
-cd bitanic-app
+# 1. Klon & masuk ke direktori
+git clone https://github.com/JexyDev/Bitanic.git
+cd Bitanic
 
 # 2. Pasang dependensi
 composer install
-npm install
+npm ci
 
 # 3. Konfigurasi file environment
 cp .env.example .env
 php artisan key:generate
 
-# 4. Migrasi & Seed Basis Data
+# 4. Atur DB_PASSWORD di .env (PostgreSQL), lalu migrasi & seed
 php artisan migrate --seed
 
 # 5. Jalankan server lokal
@@ -79,8 +81,11 @@ npm run dev
 
 ### 4.2 Menjalankan Pengujian Kualitas (Testing Suite)
 ```bash
-# Menjalankan seluruh pengujian (631 tests, 3,803 assertions)
+# Menjalankan seluruh pengujian (SQLite in-memory)
 php artisan test
+
+# Pengujian tenancy/race pada PostgreSQL terisolasi (bitanic_test)
+php artisan test --env=pgsql_testing
 
 # Menjalankan pengujian kepatuhan format PSR-12
 ./vendor/bin/pint --test
@@ -91,6 +96,22 @@ npm run build
 
 ---
 
-## 5. Lisensi
+## 5. CI/CD & Keamanan
+
+| Workflow | Pemicu | Isi |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | push & PR | Pint, `composer validate`, build Vite, PHPUnit (SQLite) dan PHPUnit (PostgreSQL 17); check gabungan **CI Gate** |
+| [`security.yml`](.github/workflows/security.yml) | push, PR, mingguan | gitleaks (secret scan), `composer audit`, `npm audit`, Dependency Review, CodeQL |
+| [`deploy-staging.yml`](.github/workflows/deploy-staging.yml) | CI sukses di `staging` / manual | Deploy via SSH key (host key di-pin), commit yang sama dengan yang lulus CI |
+
+Dependabot memperbarui Composer, npm, dan GitHub Actions tiap minggu. Kebijakan pelaporan kerentanan: [SECURITY.md](SECURITY.md).
+
+## 6. Berkontribusi
+
+Baca [CONTRIBUTING.md](CONTRIBUTING.md) sebelum membuka PR. Ringkasnya: `main` terproteksi (PR + review + CI hijau), satu perubahan logis per commit, Conventional Commits, dan tidak ada secret di repo. Pengaturan repo untuk pemilik: [docs/runbooks/GITHUB_REPOSITORY_SETUP.md](docs/runbooks/GITHUB_REPOSITORY_SETUP.md).
+
+---
+
+## 7. Lisensi
 
 Platform Bitanic dikembangkan untuk ekosistem pendidikan vokasi dan dilindungi di bawah lisensi resmi institusi Bitanic.
