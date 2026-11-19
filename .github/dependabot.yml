@@ -10,6 +10,9 @@ updates:
     groups:
       symfony:
         patterns: ["symfony/*"]
+    ignore:
+      - dependency-name: "laravel/framework"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /
@@ -20,6 +23,8 @@ updates:
       prefix: "chore(deps)"
     ignore:
       - dependency-name: "vite"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "laravel-vite-plugin"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
