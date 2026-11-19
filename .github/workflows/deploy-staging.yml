@@ -1,0 +1,86 @@
+name: Deploy Staging
+
+# Deploys only after the full CI workflow has passed on `staging`.
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [staging]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false # never interrupt a deployment mid-flight
+
+jobs:
+  deploy:
+    name: Deploy to staging server
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Configure required reviewers + secrets on this environment in
+    # Settings -> Environments -> staging.
+    environment:
+      name: staging
+    steps:
+      - name: Configure SSH (key auth, pinned host key)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          DEPLOY_USER: ${{ secrets.STAGING_SSH_USER }}
+          DEPLOY_PATH: ${{ vars.STAGING_DEPLOY_PATH }}
+          # Deploy exactly the commit that passed CI, not whatever is on the branch tip.
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          ssh -i ~/.ssh/id_deploy \
+              -o StrictHostKeyChecking=yes \
+              -o BatchMode=yes \
+              -o ConnectTimeout=30 \
+              "$DEPLOY_USER@$DEPLOY_HOST" \
+              "DEPLOY_PATH='$DEPLOY_PATH' DEPLOY_SHA='$DEPLOY_SHA' bash -s" <<'REMOTE'
+            set -euo pipefail
+            cd "$DEPLOY_PATH"
+
+            echo "== maintenance on =="
+            php artisan down --retry=30 || true
+            trap 'php artisan up || true' EXIT
+
+            echo "== fetch $DEPLOY_SHA =="
+            git fetch --prune origin staging
+            git checkout --detach "$DEPLOY_SHA"
+
+            echo "== backend =="
+            composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+            echo "== frontend =="
+            npm ci --ignore-scripts
+            npm run build
+
+            echo "== migrate + cache =="
+            php artisan migrate --force
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            php artisan queue:restart || true
+
+            echo "== done =="
+          REMOTE
+
+      - name: Cleanup SSH material
+        if: always()
+        run: rm -rf ~/.ssh/id_deploy ~/.ssh/known_hosts
