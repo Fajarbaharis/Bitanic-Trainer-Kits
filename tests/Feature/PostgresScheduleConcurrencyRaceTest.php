@@ -93,7 +93,7 @@ class PostgresScheduleConcurrencyRaceTest extends TestCase
             $db->selectOne('SELECT id FROM devices WHERE id = ? FOR UPDATE', [$device->id]);
             $mainBackendPid = (int) $db->getPdo()->query('SELECT pg_backend_pid()')->fetchColumn();
             $descriptors = [
-                0 => ['file', 'NUL', 'r'],
+                0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'],
                 1 => ['file', $paths['stdout'], 'a'],
                 2 => ['file', $paths['stderr'], 'a'],
             ];
