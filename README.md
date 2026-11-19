@@ -109,6 +109,8 @@ Dependabot memperbarui Composer, npm, dan GitHub Actions tiap minggu. Kebijakan 
 
 ## 6. Berkontribusi
 
+Daftar skill AI yang wajib di-tag saat ngoding: [SKILLS_GUIDE.md](SKILLS_GUIDE.md).
+
 Alur kolaborasi: `./scripts/setup-dev.sh` (sekali) → `./scripts/dev-sync.sh feature/<topik>` → commit → `./scripts/pre-pr-check.sh` → push branch → PR → review dan squash-merge oleh pemilik. Detail di [CONTRIBUTING.md](CONTRIBUTING.md). Ringkasnya: `main` terproteksi (PR + review + CI hijau), satu perubahan logis per commit, Conventional Commits, dan tidak ada secret di repo. Pengaturan repo untuk pemilik: [docs/runbooks/GITHUB_REPOSITORY_SETUP.md](docs/runbooks/GITHUB_REPOSITORY_SETUP.md).
 
 ---

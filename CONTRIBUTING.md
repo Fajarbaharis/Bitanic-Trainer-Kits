@@ -45,7 +45,7 @@ Commit: Conventional Commits `feat|fix|refactor|style|test|docs|chore|ci|perf|bu
 - **Security** (`security.yml`): gitleaks, `composer audit`, `npm audit`, dependency review.
 
 ### Pakai Antigravity / agent AI
-Repo memuat skill di `.agents/skills/` (`bitanic-contributor-workflow`, `bitanic-pr-review` untuk pemilik, `bitanic-security-hygiene`) dan aturan di `.agents/rules/collaboration.md`. Agent akan mengikuti alur di atas otomatis.
+Repo memuat 6 skills resmi di `.agents/skills/` (`@bitanic-contributor-workflow`, `@bitanic-backend-dev`, `@bitanic-frontend-blade`, `@bitanic-iot-telemetry`, `@bitanic-security-hygiene`, `@bitanic-pr-review`). Panduan lengkap cara tag dan template prompt tersedia di [SKILLS_GUIDE.md](SKILLS_GUIDE.md).
 
 ## 3. Aturan wajib arsitektur
 
