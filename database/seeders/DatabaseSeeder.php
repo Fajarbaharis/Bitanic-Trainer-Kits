@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -48,6 +49,39 @@ class DatabaseSeeder extends Seeder
         $legacyDump = dirname(base_path()).DIRECTORY_SEPARATOR.'dump_upiedge.sql';
         if (file_exists($legacyDump)) {
             $this->command->call('bitanic:import-legacy', $params);
+        }
+
+        $this->syncPostgresSequences();
+    }
+
+    /**
+     * Synchronize all PostgreSQL sequences with current MAX(id) to prevent primary key collision.
+     */
+    protected function syncPostgresSequences(): void
+    {
+        $connection = DB::connection();
+        if ($connection->getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        $tables = $connection->select("
+            SELECT table_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND column_name = 'id'
+        ");
+
+        foreach ($tables as $table) {
+            $tableName = $table->table_name;
+            try {
+                $connection->statement("
+                    SELECT setval(
+                        pg_get_serial_sequence('\"{$tableName}\"', 'id'),
+                        COALESCE((SELECT MAX(id) FROM \"{$tableName}\"), 1)
+                    )
+                ");
+            } catch (\Throwable $e) {
+                // Ignore tables without an associated sequence or sequence permissions
+            }
         }
     }
 }
