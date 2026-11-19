@@ -1,0 +1,86 @@
+name: PR Policy
+
+on:
+  pull_request:
+    branches: [main, staging]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main, staging]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: PR Policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate PR title, branch name and attribution
+        env:
+          # Untrusted input: pass through env, never interpolate into the script.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          fail=0
+          if ! printf '%s' "$PR_TITLE" | grep -qE '^(feat|fix|refactor|style|test|docs|chore|ci|perf|build)(\([a-z0-9._/-]+\))?!?: .{3,}$'; then
+            echo "::error::Judul PR harus Conventional Commits, mis. 'feat(schedule): cegah bentrok meja lab'"; fail=1
+          fi
+          if ! printf '%s' "$HEAD_REF" | grep -qE '^(feature|fix|chore|docs|refactor|test|hotfix|dependabot)/[A-Za-z0-9._/-]+$'; then
+            echo "::error::Nama branch harus feature|fix|chore|docs|refactor|test|hotfix/<topik>"; fail=1
+          fi
+          if printf '%s' "$PR_BODY" | grep -qiE '(co-authored-by:.*(claude|gemini|copilot|chatgpt|openai|anthropic)|generated (with|by) (claude|gemini|copilot|chatgpt))'; then
+            echo "::error::Hapus atribusi AI dari deskripsi PR (aturan proyek)"; fail=1
+          fi
+          exit $fail
+
+      - name: Block forbidden files in the diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")
+          bad=$(printf '%s\n' "$files" | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$|\.sql$|\.sqlite3?$|^upi-edge/|^dump_upiedge' | grep -v '^\.env\.example$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::File terlarang di PR (env/kunci/dump/baseline):"; printf '%s\n' "$bad"; exit 1
+          fi
+
+      - name: Flag sensitive paths for owner attention
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sens=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -E '^(\.github/|\.githooks/|config/|database/migrations/|app/Http/Middleware/|app/Policies/|composer\.(json|lock)|package(-lock)?\.json)' || true)
+          if [ -n "$sens" ]; then
+            echo "::warning::PR menyentuh area sensitif. Wajib review teliti oleh pemilik:"; printf '%s\n' "$sens"
+          fi
+
+  main-guard:
+    name: Direct push guard
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Flag pushes to protected branches that did not come from a merged PR
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Merges performed by the owner through the GitHub UI/CLI are associated with a PR.
+          prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length' 2>/dev/null || echo 0)
+          if [ "$prs" = "0" ] && [ "$ACTOR" != "$OWNER" ]; then
+            echo "::error::Push langsung ke $REF oleh '$ACTOR' tanpa PR. Pemilik harus meninjau dan, bila perlu, mem-revert."
+            exit 1
+          fi
+          echo "OK: actor=$ACTOR prs=$prs"

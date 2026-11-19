@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Block direct pushes to protected branches and any force push. Changes go through PRs.
+set -euo pipefail
+
+protected='^refs/heads/(main|staging)$'
+zero=0000000000000000000000000000000000000000
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if echo "$remote_ref" | grep -qE "$protected"; then
+    echo "✖ Push langsung ke ${remote_ref#refs/heads/} diblokir." >&2
+    echo "  Buat branch (feature/<topik>), push branch itu, lalu buka Pull Request." >&2
+    echo "  Pemilik repo yang akan me-review dan merge." >&2
+    exit 1
+  fi
+  # Block force-push (non-fast-forward) on any branch
+  if [ "$remote_sha" != "$zero" ] && [ "$local_sha" != "$zero" ]; then
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+      echo "✖ Force-push terdeteksi pada ${remote_ref#refs/heads/}. Diblokir." >&2
+      echo "  Gunakan merge/rebase lokal terhadap main lalu push biasa." >&2
+      exit 1
+    fi
+  fi
+done
+exit 0

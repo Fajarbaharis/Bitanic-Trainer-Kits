@@ -2,38 +2,50 @@
 
 Terima kasih sudah ikut mengembangkan Bitanic. Dokumen ini berlaku untuk seluruh kontributor.
 
-## 1. Setup lokal
+## 1. Setup lokal (sekali saja)
 
 ```bash
 git clone https://github.com/JexyDev/Bitanic.git && cd Bitanic
-composer install
-npm ci
-cp .env.example .env && php artisan key:generate
+./scripts/setup-dev.sh          # aktifkan git hooks, buat .env dari .env.example
+composer install && npm ci
+php artisan key:generate
 # Siapkan PostgreSQL lokal (bitanic_db), isi DB_PASSWORD di .env
 php artisan migrate --seed
-composer dev            # server + queue + log + vite
-```
-
-Perintah kualitas (harus lulus sebelum PR):
-
-```bash
-./vendor/bin/pint --test                 # gaya kode
-php artisan test                         # SQLite in-memory
-php artisan test --env=pgsql_testing     # PostgreSQL (khusus tenancy/race), DB bitanic_test
-npm run build                            # build frontend
+composer dev                    # server + queue + log + vite
 ```
 
 > Jangan pernah menjalankan test terhadap `bitanic_db` (development). Test hanya memakai `bitanic_test`.
 
-## 2. Alur kerja Git
+## 2. Alur kerja harian (wajib)
 
-- `main` = branch stabil, **terproteksi**: tidak boleh push langsung, wajib PR + CI hijau + 1 review.
-- `staging` = integrasi/pra-rilis; push ke sini men-trigger deploy staging setelah CI lulus.
-- Kerjakan di branch dari `main`: `feature/<topik>`, `fix/<topik>`, `chore/<topik>`.
-- **Satu perubahan logis per commit**; stage file secara eksplisit (`git add <file...>`), hindari `git add .`.
-- Format commit (Conventional Commits): `feat|fix|refactor|style|test|docs|chore(scope): pesan`.
-- Tanpa force-push dan tanpa menulis ulang histori pada `main`/`staging`.
-- PR kecil dan fokus; isi template PR; minta review kontributor lain.
+Pemilik repo (`@JexyDev`) adalah **satu-satunya yang merge ke `main`**. Kontributor tidak pernah push ke `main` atau `staging`.
+
+```text
+pull terbaru  ->  branch sendiri  ->  commit kecil  ->  cek lokal  ->  push branch  ->  PR  ->  review pemilik  ->  squash merge
+```
+
+| Langkah | Perintah |
+|---|---|
+| 1. Ambil kode terbaru + buat branch sendiri | `./scripts/dev-sync.sh feature/<topik>` |
+| 2. Kerjakan, commit kecil | `git add <file...>` lalu `git commit -m "feat(scope): pesan"` |
+| 3. Sinkron lagi dengan `main` saat bekerja lama | `./scripts/dev-sync.sh` |
+| 4. Jalankan gate yang sama dengan CI | `./scripts/pre-pr-check.sh` (tambah `--with-postgres` bila menyentuh tenancy/jadwal/migrasi) |
+| 5. Push branch Anda | `git push -u origin feature/<topik>` |
+| 6. Buka PR ke `main` | `gh pr create --fill`, lengkapi template PR |
+| 7. Perbaiki sesuai review | commit baru di branch yang sama (tanpa force-push) |
+| 8. Setelah dimerge pemilik | `git switch main && ./scripts/dev-sync.sh`, lalu task berikutnya |
+
+Penamaan branch: `feature|fix|chore|docs|refactor|test|hotfix/<topik-huruf-kecil>`.
+Commit: Conventional Commits `feat|fix|refactor|style|test|docs|chore|ci|perf|build(scope): pesan`, satu perubahan logis per commit, stage file secara eksplisit (hindari `git add .`), tanpa atribusi AI.
+
+### Yang menegakkan aturan ini
+- **Git hooks lokal** (`.githooks/`, diaktifkan oleh `setup-dev.sh`): `pre-commit` (blokir `.env`/kunci/dump, gitleaks bila terpasang, Pint), `commit-msg` (Conventional Commits, tanpa atribusi AI), `pre-push` (blokir push ke `main`/`staging` dan force-push). Jangan memakai `--no-verify`.
+- **CI** (`ci.yml`): Pint, build Vite, PHPUnit SQLite + PostgreSQL 17, check gabungan **CI Gate**.
+- **PR Policy** (`pr-policy.yml`): judul PR Conventional Commits, nama branch valid, tanpa atribusi AI, file terlarang diblokir, area sensitif ditandai, dan push langsung ke `main` oleh non-pemilik ditandai gagal.
+- **Security** (`security.yml`): gitleaks, `composer audit`, `npm audit`, dependency review.
+
+### Pakai Antigravity / agent AI
+Repo memuat skill di `.agents/skills/` (`bitanic-contributor-workflow`, `bitanic-pr-review` untuk pemilik, `bitanic-security-hygiene`) dan aturan di `.agents/rules/collaboration.md`. Agent akan mengikuti alur di atas otomatis.
 
 ## 3. Aturan wajib arsitektur
 

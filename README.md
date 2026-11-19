@@ -102,13 +102,14 @@ npm run build
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | push & PR | Pint, `composer validate`, build Vite, PHPUnit (SQLite) dan PHPUnit (PostgreSQL 17); check gabungan **CI Gate** |
 | [`security.yml`](.github/workflows/security.yml) | push, PR, mingguan | gitleaks (secret scan), `composer audit`, `npm audit`, Dependency Review, CodeQL |
+| [`pr-policy.yml`](.github/workflows/pr-policy.yml) | PR & push ke `main`/`staging` | Judul PR + nama branch + tanpa atribusi AI, blokir file terlarang, tandai area sensitif |
 | [`deploy-staging.yml`](.github/workflows/deploy-staging.yml) | CI sukses di `staging` / manual | Deploy via SSH key (host key di-pin), commit yang sama dengan yang lulus CI |
 
 Dependabot memperbarui Composer, npm, dan GitHub Actions tiap minggu. Kebijakan pelaporan kerentanan: [SECURITY.md](SECURITY.md).
 
 ## 6. Berkontribusi
 
-Baca [CONTRIBUTING.md](CONTRIBUTING.md) sebelum membuka PR. Ringkasnya: `main` terproteksi (PR + review + CI hijau), satu perubahan logis per commit, Conventional Commits, dan tidak ada secret di repo. Pengaturan repo untuk pemilik: [docs/runbooks/GITHUB_REPOSITORY_SETUP.md](docs/runbooks/GITHUB_REPOSITORY_SETUP.md).
+Alur kolaborasi: `./scripts/setup-dev.sh` (sekali) → `./scripts/dev-sync.sh feature/<topik>` → commit → `./scripts/pre-pr-check.sh` → push branch → PR → review dan squash-merge oleh pemilik. Detail di [CONTRIBUTING.md](CONTRIBUTING.md). Ringkasnya: `main` terproteksi (PR + review + CI hijau), satu perubahan logis per commit, Conventional Commits, dan tidak ada secret di repo. Pengaturan repo untuk pemilik: [docs/runbooks/GITHUB_REPOSITORY_SETUP.md](docs/runbooks/GITHUB_REPOSITORY_SETUP.md).
 
 ---
 
