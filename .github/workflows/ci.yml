@@ -147,6 +147,16 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Build frontend assets (views require the Vite manifest)
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
       - name: Prepare Laravel environment
         run: |
           cp .env.example .env
