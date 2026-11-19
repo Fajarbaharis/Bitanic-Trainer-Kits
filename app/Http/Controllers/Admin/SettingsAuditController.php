@@ -8,8 +8,10 @@ use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\SchoolSetting;
 use App\Services\Agronomy\AgronomicThresholdResolver;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,23 +20,112 @@ use Illuminate\View\View;
 class SettingsAuditController extends Controller
 {
     /**
-     * Resolve the authenticated user's school_id or abort 403/404.
-     * Fail-closed: no fallback to a default school.
+     * Resolve settings context for index (read) requests.
+     * Superusers without a selected/own valid school enter a selection state instead of 403.
+     *
+     * @return array{
+     *     schoolId: int|null,
+     *     needsSelection: bool,
+     *     schools: Collection<int, School>,
+     *     isSuperuser: bool
+     * }
      */
-    private function resolveSchoolIdOrFail(): int
+    private function resolveForIndex(Request $request): array
     {
         $user = Auth::user();
 
         if (! $user) {
-            abort(403, 'Akses ditolak: akun Anda belum terdaftar pada sekolah manapun.');
+            abort(403, 'Akses ditolak: autentikasi diperlukan.');
         }
 
         if ($user->isSuperuser()) {
-            $requestedSchoolId = request()->query('school_id') ?? request()->input('school_id');
+            $schools = School::where('status', 'active')->orderBy('name')->get();
+            $requestedSchoolId = $request->query('school_id') ?? $request->input('school_id');
+
             if ($requestedSchoolId !== null && $requestedSchoolId !== '') {
-                if (! is_numeric($requestedSchoolId)) {
+                if (is_array($requestedSchoolId) || ! is_numeric($requestedSchoolId)) {
                     abort(404, 'Parameter sekolah tidak valid.');
                 }
+
+                $school = $schools->firstWhere('id', (int) $requestedSchoolId);
+                if (! $school) {
+                    abort(404, 'Sekolah tidak ditemukan atau tidak aktif.');
+                }
+
+                return [
+                    'schoolId' => (int) $school->id,
+                    'needsSelection' => false,
+                    'schools' => $schools,
+                    'isSuperuser' => true,
+                ];
+            }
+
+            if ($user->school_id) {
+                $ownSchool = $user->school;
+                if ($ownSchool && $ownSchool->status === 'active') {
+                    return [
+                        'schoolId' => (int) $ownSchool->id,
+                        'needsSelection' => false,
+                        'schools' => $schools,
+                        'isSuperuser' => true,
+                    ];
+                }
+            }
+
+            return [
+                'schoolId' => null,
+                'needsSelection' => true,
+                'schools' => $schools,
+                'isSuperuser' => true,
+            ];
+        }
+
+        if (! $user->school_id) {
+            abort(403, 'Akses ditolak: akun Anda belum terasosiasi ke sekolah aktif. Hubungi superuser untuk penugasan sekolah.');
+        }
+
+        $requestedSchoolId = $request->query('school_id') ?? $request->input('school_id');
+        if ($requestedSchoolId !== null && $requestedSchoolId !== '') {
+            if (is_array($requestedSchoolId) || ! is_numeric($requestedSchoolId)) {
+                abort(403, 'Akses ditolak: Parameter sekolah tidak valid.');
+            }
+
+            if ((int) $requestedSchoolId !== (int) $user->school_id) {
+                abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses pengaturan sekolah lain.');
+            }
+        }
+
+        $school = $user->school;
+        if (! $school || $school->status !== 'active') {
+            abort(403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
+        }
+
+        return [
+            'schoolId' => (int) $school->id,
+            'needsSelection' => false,
+            'schools' => collect(),
+            'isSuperuser' => false,
+        ];
+    }
+
+    /**
+     * Resolve a concrete school_id for write operations or abort fail-closed.
+     */
+    private function resolveSchoolIdForWriteOrFail(Request $request): int
+    {
+        $user = Auth::user();
+
+        if (! $user) {
+            abort(403, 'Akses ditolak: autentikasi diperlukan.');
+        }
+
+        if ($user->isSuperuser()) {
+            $requestedSchoolId = $request->query('school_id') ?? $request->input('school_id');
+            if ($requestedSchoolId !== null && $requestedSchoolId !== '') {
+                if (is_array($requestedSchoolId) || ! is_numeric($requestedSchoolId)) {
+                    abort(404, 'Parameter sekolah tidak valid.');
+                }
+
                 $school = School::where('id', (int) $requestedSchoolId)->where('status', 'active')->first();
                 if (! $school) {
                     abort(404, 'Sekolah tidak ditemukan atau tidak aktif.');
@@ -50,16 +141,20 @@ class SettingsAuditController extends Controller
                 }
             }
 
-            abort(403, 'Akses ditolak: akun Anda belum terdaftar pada sekolah manapun.');
+            abort(403, 'Akses ditolak: pilih sekolah aktif sebelum menyimpan pengaturan.');
         }
 
         if (! $user->school_id) {
-            abort(403, 'Akses ditolak: akun Anda belum terdaftar pada sekolah manapun.');
+            abort(403, 'Akses ditolak: akun Anda belum terasosiasi ke sekolah aktif. Hubungi superuser untuk penugasan sekolah.');
         }
 
-        $requestedSchoolId = request()->query('school_id') ?? request()->input('school_id');
+        $requestedSchoolId = $request->query('school_id') ?? $request->input('school_id');
         if ($requestedSchoolId !== null && $requestedSchoolId !== '') {
-            if ((string) $requestedSchoolId !== (string) $user->school_id) {
+            if (is_array($requestedSchoolId) || ! is_numeric($requestedSchoolId)) {
+                abort(403, 'Akses ditolak: Parameter sekolah tidak valid.');
+            }
+
+            if ((int) $requestedSchoolId !== (int) $user->school_id) {
                 abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses pengaturan sekolah lain.');
             }
         }
@@ -73,19 +168,53 @@ class SettingsAuditController extends Controller
     }
 
     /**
+     * @return LengthAwarePaginator<int, AuditLog>
+     */
+    private function emptyAuditLogs(Request $request): LengthAwarePaginator
+    {
+        return AuditLog::query()
+            ->whereRaw('1 = 0')
+            ->paginate(15)
+            ->withQueryString()
+            ->setPath($request->url());
+    }
+
+    /**
      * Display the laboratory settings and audit trail view.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $schoolId = $this->resolveSchoolIdOrFail();
-        $user = Auth::user();
-        $isSuperuser = (bool) $user?->isSuperuser();
-        $schools = $isSuperuser ? School::where('status', 'active')->orderBy('name')->get() : collect();
+        $context = $this->resolveForIndex($request);
+        $defaultThresholds = AgronomicThresholdResolver::defaultFormThresholds();
+
+        if ($context['needsSelection']) {
+            $setting = (object) [
+                'school_id' => null,
+                'school_name' => 'Pilih sekolah',
+                'academic_year' => '2026/2027',
+                'semester' => 'Ganjil',
+                'course_name' => 'Agribisnis Tanaman Pangan & Hortikultura (ATPH)',
+                'lead_teacher' => '-',
+                'sensor_thresholds' => $defaultThresholds,
+                'audio_alarm_enabled' => true,
+                'auto_sync_interval_sec' => 3,
+            ];
+
+            return view('pages.settings.settings', [
+                'setting' => $setting,
+                'auditLogs' => $this->emptyAuditLogs($request),
+                'isSuperuser' => $context['isSuperuser'],
+                'schools' => $context['schools'],
+                'selectedSchoolId' => null,
+                'license' => null,
+                'needsSchoolSelection' => true,
+            ]);
+        }
+
+        $schoolId = (int) $context['schoolId'];
         $school = School::find($schoolId);
 
         $setting = SchoolSetting::where('school_id', $schoolId)->first();
-
-        $defaultThresholds = AgronomicThresholdResolver::defaultFormThresholds();
 
         if (! $setting) {
             $setting = (object) [
@@ -106,7 +235,8 @@ class SettingsAuditController extends Controller
         $auditLogs = AuditLog::with('user')
             ->where('school_id', $schoolId)
             ->latest('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $license = SchoolLicense::with(['terms.authorizer', 'latestTerm'])
             ->where('school_id', $schoolId)
@@ -115,10 +245,11 @@ class SettingsAuditController extends Controller
         return view('pages.settings.settings', [
             'setting' => $setting,
             'auditLogs' => $auditLogs,
-            'isSuperuser' => $isSuperuser,
-            'schools' => $schools,
+            'isSuperuser' => $context['isSuperuser'],
+            'schools' => $context['schools'],
             'selectedSchoolId' => $schoolId,
             'license' => $license,
+            'needsSchoolSelection' => false,
         ]);
     }
 
@@ -127,7 +258,7 @@ class SettingsAuditController extends Controller
      */
     public function updateSchool(Request $request): RedirectResponse
     {
-        $schoolId = $this->resolveSchoolIdOrFail();
+        $schoolId = $this->resolveSchoolIdForWriteOrFail($request);
 
         $validated = $request->validate([
             'school_name' => 'required|string|max:255',

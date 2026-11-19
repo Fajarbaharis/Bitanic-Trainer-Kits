@@ -21,11 +21,16 @@
                 <form method="GET" action="{{ route('settings.index') }}" class="flex items-center gap-2">
                     <label for="school_id" class="text-xs text-slate-500 font-medium">Sekolah:</label>
                     <select id="school_id" name="school_id" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
+                        <option value="" {{ empty($selectedSchoolId) ? 'selected' : '' }} disabled>Pilih sekolah aktif...</option>
                         @foreach($schools as $school)
                             <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
                         @endforeach
                     </select>
                 </form>
+            @elseif(!empty($isSuperuser) && !empty($needsSchoolSelection))
+                <span class="text-xs text-amber-700 font-medium bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200/80 shadow-2xs">
+                    Belum ada sekolah aktif
+                </span>
             @else
                 <span class="text-xs text-slate-600 font-medium bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
                     {{ $setting->school_name }}
@@ -56,41 +61,69 @@
         </div>
     @endif
 
-    <!-- Section Tabs -->
-    <div class="flex items-center gap-2 border-b border-slate-200/80 pb-2">
-        <button
-            type="button"
-            @click="activeTab = 'config'"
-            :class="activeTab === 'config' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-            class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
-        >
-            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
-            <span>Konfigurasi Laboratorium</span>
-        </button>
-        <button
-            type="button"
-            @click="activeTab = 'license'"
-            :class="activeTab === 'license' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-            class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
-        >
-            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-            <span>Lisensi LMS</span>
-            @if($license && $license->computed_status === 'active')
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            @elseif($license && $license->computed_status === 'expired')
-                <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+    @if(!empty($needsSchoolSelection))
+        <div class="p-6 sm:p-8 rounded-xl bg-white border border-slate-200/80 shadow-2xs text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto">
+                <i data-lucide="school" class="w-6 h-6"></i>
+            </div>
+            @if($schools->isNotEmpty())
+                <div class="space-y-1.5">
+                    <h2 class="text-sm font-bold text-slate-900">Pilih sekolah untuk melanjutkan</h2>
+                    <p class="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
+                        Pilih sekolah aktif pada menu di atas untuk mengelola profil laboratorium, ambang batas agronomi, lisensi LMS, dan riwayat aktivitas (audit trail). Data hanya ditampilkan per sekolah yang dipilih.
+                    </p>
+                </div>
+            @else
+                <div class="space-y-1.5">
+                    <h2 class="text-sm font-bold text-slate-900">Belum ada sekolah aktif terdaftar</h2>
+                    <p class="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
+                        Pengaturan laboratorium memerlukan konteks sekolah aktif. Saat ini belum ada sekolah aktif yang dapat dipilih. Daftarkan atau aktifkan sekolah terlebih dahulu melalui menu master sekolah.
+                    </p>
+                </div>
+                @if(Route::has('master.schools.index'))
+                    <a href="{{ route('master.schools.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors">
+                        <i data-lucide="building-2" class="w-4 h-4"></i>
+                        <span>Buka Master Sekolah</span>
+                    </a>
+                @endif
             @endif
-        </button>
-        <button
-            type="button"
-            @click="activeTab = 'audit'"
-            :class="activeTab === 'audit' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-            class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
-        >
-            <i data-lucide="history" class="w-3.5 h-3.5"></i>
-            <span>Riwayat Aktivitas (Audit Trail)</span>
-        </button>
-    </div>
+        </div>
+    @else
+        <!-- Section Tabs -->
+        <div class="flex items-center gap-2 border-b border-slate-200/80 pb-2">
+            <button
+                type="button"
+                @click="activeTab = 'config'"
+                :class="activeTab === 'config' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+            >
+                <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+                <span>Konfigurasi Laboratorium</span>
+            </button>
+            <button
+                type="button"
+                @click="activeTab = 'license'"
+                :class="activeTab === 'license' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+            >
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                <span>Lisensi LMS</span>
+                @if($license && $license->computed_status === 'active')
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                @elseif($license && $license->computed_status === 'expired')
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+                @endif
+            </button>
+            <button
+                type="button"
+                @click="activeTab = 'audit'"
+                :class="activeTab === 'audit' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+            >
+                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                <span>Riwayat Aktivitas (Audit Trail)</span>
+            </button>
+        </div>
 
     <!-- Tab 1: Konfigurasi Laboratorium Form -->
     <div x-show="activeTab === 'config'" class="space-y-6">
@@ -541,5 +574,6 @@
             @endif
         </div>
     </div>
+    @endif
 </div>
 @endsection
