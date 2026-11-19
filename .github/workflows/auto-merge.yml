@@ -1,0 +1,35 @@
+name: Auto Merge
+
+on:
+  workflow_run:
+    workflows: [CI, PR Policy, Security]
+    types: [completed]
+  schedule:
+    - cron: '*/15 * * * *' # Every 15 minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-queue
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    name: Auto Merge Green PRs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run Auto Merge on Open PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x scripts/auto-merge.sh
+          ./scripts/auto-merge.sh
