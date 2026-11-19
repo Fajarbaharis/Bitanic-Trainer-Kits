@@ -182,13 +182,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      DB_CONNECTION: pgsql
-      DB_HOST: 127.0.0.1
-      DB_PORT: '5432'
-      DB_DATABASE: bitanic_anomaly_test
-      DB_USERNAME: bitanic_ci
-      DB_PASSWORD: ci-only-throwaway-password
     steps:
       - uses: actions/checkout@v7
         with:
@@ -211,6 +204,13 @@ jobs:
           mkdir -p storage/framework/{sessions,views,cache/data} storage/logs storage/app/public bootstrap/cache
 
       - name: Check Database Migrations & Seeding Idempotency
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_DATABASE: bitanic_anomaly_test
+          DB_USERNAME: bitanic_ci
+          DB_PASSWORD: ci-only-throwaway-password
         run: |
           echo "Verifying migrate:fresh --seed executes cleanly on PostgreSQL 17..."
           php artisan migrate:fresh --seed --force
@@ -218,14 +218,20 @@ jobs:
       - name: Check Immutable Baseline Integrity
         run: |
           echo "Verifying immutable assets are intact..."
-          # upi-edge and dump_upiedge.sql must not be modified in any PR/branch
-          if git status --porcelain | grep -E '^ M (upi-edge/|dump_upiedge\.sql)'; then
+          git diff --exit-code -- upi-edge dump_upiedge.sql || {
             echo "::error::Baseline asset modified!"
             exit 1
-          fi
+          }
           echo "Baseline immutable assets verified."
 
       - name: Focused Anti-Anomaly Tenancy & Security Verification
+        env:
+          DB_CONNECTION: pgsql_testing
+          DB_TEST_HOST: 127.0.0.1
+          DB_TEST_PORT: '5432'
+          DB_TEST_DATABASE: bitanic_anomaly_test
+          DB_TEST_USERNAME: bitanic_ci
+          DB_TEST_PASSWORD: ci-only-throwaway-password
         run: |
           php artisan test --filter=RouteHealthAndSecurityMatrixTest
           php artisan test --filter=TrainerKitManagerTenancyAndSecurityTest
