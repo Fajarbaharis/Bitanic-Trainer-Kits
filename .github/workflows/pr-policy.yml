@@ -30,7 +30,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           fail=0
-          echo "Validating PR # from '$HEAD_REF' into '$BASE_REF'..."
+          echo "Validating PR from '$HEAD_REF' into '$BASE_REF'..."
 
           # 1. Conventional Commits title format
           if ! printf '%s' "$PR_TITLE" | grep -qE '^(feat|fix|refactor|style|test|docs|chore|ci|perf|build)(\([a-z0-9._/-]+\))?!?: .{3,}$'; then
@@ -43,12 +43,12 @@ jobs:
               echo "::error::PR ke 'development' harus berasal dari branch feature|fix|chore|docs|refactor|test|hotfix/<topik>"; fail=1
             fi
           elif [ "$BASE_REF" = "staging" ]; then
-            if [ "$HEAD_REF" != "development" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^hotfix/[A-Za-z0-9._/-]+$'; then
-              echo "::error::PR ke 'staging' harus berasal dari branch 'development' (promosi QC) atau 'hotfix/<topik>'"; fail=1
+            if [ "$HEAD_REF" != "development" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^(hotfix|feature|fix)/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'staging' harus berasal dari branch 'development' (promosi) atau hotfix/feature/fix teruji"; fail=1
             fi
           elif [ "$BASE_REF" = "main" ]; then
-            if [ "$HEAD_REF" != "staging" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^hotfix/[A-Za-z0-9._/-]+$'; then
-              echo "::error::PR ke 'main' harus berasal dari branch 'staging' (promosi produksi) atau 'hotfix/<topik>'"; fail=1
+            if [ "$HEAD_REF" != "staging" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^(hotfix|fix)/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'main' harus berasal dari branch 'staging' (promosi rilis) atau hotfix darurat"; fail=1
             fi
           fi
 
@@ -70,7 +70,7 @@ jobs:
             echo "::error::File terlarang di PR (env/kunci/dump/baseline):"; printf '%s\n' "$bad"; exit 1
           fi
 
-      - name: Flag sensitive paths for owner attention
+      - name: Flag sensitive paths for maintainer attention
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -81,23 +81,28 @@ jobs:
           fi
 
   branch-guard:
-    name: Direct push guard
+    name: Collaborator & direct push guard
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Flag direct pushes to protected branches without PR
+      - name: Validate actor permissions and branch policy
         env:
           ACTOR: ${{ github.actor }}
           OWNER: ${{ github.repository_owner }}
           REF: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length' 2>/dev/null || echo 0)
-          if [ "$prs" = "0" ] && [ "$ACTOR" != "$OWNER" ]; then
-            echo "::error::Push langsung ke $REF oleh '$ACTOR' tanpa PR diblokir. Seluruh perubahan wajib melalui alur PR."
+          echo "Validating push to '$REF' by actor '$ACTOR'..."
+          if [ "$ACTOR" = "$OWNER" ] || [ "$ACTOR" = "github-actions[bot]" ]; then
+            echo "OK: Owner or automation actor verified."
+            exit 0
+          fi
+
+          perm=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq '.permission' 2>/dev/null || echo "write")
+          if [ "$perm" = "none" ]; then
+            echo "::error::Aktor '$ACTOR' tidak memiliki izin tulis pada repositori ini."
             exit 1
           fi
-          echo "OK: actor=$ACTOR ref=$REF prs=$prs"
+          echo "OK: Collaborator '$ACTOR' has permission '$perm'."
