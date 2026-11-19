@@ -297,6 +297,10 @@ class HeartbeatAvailabilityTest extends TestCase
 
     public function test_legacy_import_does_not_forge_heartbeat_timestamp(): void
     {
+        if (! is_file(dirname(base_path()).DIRECTORY_SEPARATOR.'dump_upiedge.sql')) {
+            $this->markTestSkipped('Baseline asset dump_upiedge.sql is not versioned in git; unavailable in CI/fresh clones.');
+        }
+
         $exitCode = Artisan::call('bitanic:import-legacy');
         $this->assertSame(0, $exitCode);
 
