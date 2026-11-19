@@ -34,6 +34,7 @@
         sidebarCollapsed: window.__bitanic_sidebar_collapsed ?? false,
         aiDrawerOpen: false,
         isCompact: false,
+        showLogoutModal: false,
         init() {
             const mq = window.matchMedia('(max-width: 1023px)');
             const sync = (e) => {
@@ -52,7 +53,7 @@
             localStorage.setItem('bitanic_sidebar_collapsed', this.sidebarCollapsed ? 'true' : 'false');
         }
     }"
-    @keydown.escape.window="sidebarOpen = false"
+    @keydown.escape.window="sidebarOpen = false; showLogoutModal = false"
     @open-ai-drawer.window="aiDrawerOpen = true"
     @close-ai-drawer.window="aiDrawerOpen = false"
 >
