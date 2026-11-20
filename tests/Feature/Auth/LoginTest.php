@@ -184,6 +184,7 @@ class LoginTest extends TestCase
         $response->assertSee('Apakah Anda yakin ingin keluar dari sistem Bitanic?');
         $response->assertSee('Ya, Keluar');
         $response->assertSee('Batal');
+        $response->assertSee('data-turbo="false"', false);
         $response->assertSee('x-ref="cancelButton"', false);
         $response->assertSee('Tutup dialog konfirmasi');
     }
