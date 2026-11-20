@@ -33,4 +33,13 @@ if [ -n "$php_files" ] && [ -x vendor/bin/pint ]; then
     exit 1
   }
 fi
+
+# 4. Vite frontend build check if JS/CSS/package assets staged
+frontend_staged=$(echo "$staged" | grep -E '^(resources/(js|css)/|package\.json|package-lock\.json|vite\.config\.js)' || true)
+if [ -n "$frontend_staged" ]; then
+  if ! npm run build >/dev/null 2>&1; then
+    echo "✖ Kompilasi frontend (npm run build) gagal. Periksa dependensi dan sintaks JS/CSS Anda sebelum commit." >&2
+    exit 1
+  fi
+fi
 exit 0

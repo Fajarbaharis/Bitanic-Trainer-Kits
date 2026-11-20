@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, staging, development, 'feature/**', 'fix/**', 'chore/**', 'hotfix/**', 'refactor/**']
+    branches: [main, staging, development]
   pull_request:
     branches: [main, staging, development]
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
