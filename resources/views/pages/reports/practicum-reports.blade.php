@@ -20,7 +20,7 @@
                     <select
                         id="school_id"
                         name="school_id"
-                        onchange="this.form.submit()"
+                        onchange="this.form.requestSubmit()"
                         class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs cursor-pointer"
                     >
                         <option value="">Semua Sekolah</option>
@@ -91,7 +91,7 @@
                 <select
                     id="status"
                     name="status"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                     class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                     <option value="">Semua Status</option>
@@ -106,7 +106,7 @@
                 <select
                     id="module_id"
                     name="module_id"
-                    onchange="this.form.submit()"
+                    onchange="this.form.requestSubmit()"
                     class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-xs"
                 >
                     <option value="">Semua Modul Praktikum</option>
@@ -124,7 +124,7 @@
                     <select
                         id="class"
                         name="class"
-                        onchange="this.form.submit()"
+                        onchange="this.form.requestSubmit()"
                         class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
                         <option value="">Semua Kelas</option>

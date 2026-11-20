@@ -28,17 +28,32 @@ class MasterLicenseController extends Controller
         $today = Carbon::today()->toDateString();
         $query = School::with(['license.terms', 'license.latestTerm', 'provinceRelation', 'regencyRelation'])->orderBy('name');
 
-        // Search by License Number, School Name, or NPSN
+        // Smart search by License Number, School Name, NPSN, Slug, Region, or Status
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
-            $lowerSearch = '%'.strtolower($search).'%';
-            $query->where(function ($q) use ($lowerSearch) {
-                $q->whereRaw('LOWER(name) LIKE ?', [$lowerSearch])
-                    ->orWhereRaw('LOWER(npsn) LIKE ?', [$lowerSearch])
-                    ->orWhereHas('license', function ($lq) use ($lowerSearch) {
-                        $lq->whereRaw('LOWER(license_number) LIKE ?', [$lowerSearch]);
-                    });
-            });
+            $tokens = array_filter(preg_split('/\s+/', $search));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(npsn, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(slug, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(province, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('license', function ($lq) use ($like) {
+                            $lq->whereRaw('LOWER(license_number) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('provinceRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('regencyRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        });
+                });
+            }
         }
 
         // Canonical status conditions aligned strictly with SchoolLicenseResolver semantics

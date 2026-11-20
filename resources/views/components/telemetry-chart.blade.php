@@ -120,7 +120,11 @@
             if (this.enableRangeNavigation) {
                 const url = new URL(window.location.href);
                 url.searchParams.set('range', rangeKey);
-                window.location.href = url.toString();
+                if (window.Turbo) {
+                    window.Turbo.visit(url.toString());
+                } else {
+                    window.location.href = url.toString();
+                }
                 return;
             }
             this.updateChart();

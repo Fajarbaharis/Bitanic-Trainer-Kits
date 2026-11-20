@@ -22,7 +22,7 @@ class SchoolLicenseResolver
      */
     public function resolve(SchoolLicense $license, ?Carbon $date = null): array
     {
-        $targetDate = ($date ? $date->copy() : Carbon::today())->startOfDay();
+        $targetDate = ($date ? $date->copy() : Carbon::today('Asia/Jakarta'))->startOfDay();
 
         // Load terms in chronological sequence
         $terms = $license->relationLoaded('terms')
@@ -31,8 +31,8 @@ class SchoolLicenseResolver
 
         if ($terms->isEmpty()) {
             if ($license->start_date && $license->expiration_date) {
-                $start = Carbon::parse($license->start_date)->startOfDay();
-                $exp = Carbon::parse($license->expiration_date)->startOfDay();
+                $start = $this->parseCalendarDate($license->start_date, $targetDate->timezone);
+                $exp = $this->parseCalendarDate($license->expiration_date, $targetDate->timezone);
 
                 if ($targetDate->gte($start) && $targetDate->lt($exp)) {
                     return [
@@ -70,8 +70,8 @@ class SchoolLicenseResolver
         $activeTermIndex = null;
 
         foreach ($terms as $index => $term) {
-            $start = Carbon::parse($term->start_date)->startOfDay();
-            $exp = Carbon::parse($term->expiration_date)->startOfDay();
+            $start = $this->parseCalendarDate($term->start_date, $targetDate->timezone);
+            $exp = $this->parseCalendarDate($term->expiration_date, $targetDate->timezone);
 
             if ($targetDate->gte($start) && $targetDate->lt($exp)) {
                 $activeTerm = $term;
@@ -82,13 +82,13 @@ class SchoolLicenseResolver
 
         // 2. If active term found: resolve continuous chained expiration
         if ($activeTerm) {
-            $continuousExp = Carbon::parse($activeTerm->expiration_date)->startOfDay();
+            $continuousExp = $this->parseCalendarDate($activeTerm->expiration_date, $targetDate->timezone);
 
             // Look ahead for seamless chaining (next term start_date <= current continuousExp)
             for ($i = $activeTermIndex + 1; $i < $terms->count(); $i++) {
                 $nextTerm = $terms[$i];
-                $nextStart = Carbon::parse($nextTerm->start_date)->startOfDay();
-                $nextExp = Carbon::parse($nextTerm->expiration_date)->startOfDay();
+                $nextStart = $this->parseCalendarDate($nextTerm->start_date, $targetDate->timezone);
+                $nextExp = $this->parseCalendarDate($nextTerm->expiration_date, $targetDate->timezone);
 
                 if ($nextStart->lte($continuousExp) && $nextExp->gt($continuousExp)) {
                     $continuousExp = $nextExp;
@@ -112,7 +112,7 @@ class SchoolLicenseResolver
         // Check if there was any prior term that expired before or on targetDate
         $hasPriorExpiredTerm = false;
         foreach ($terms as $term) {
-            $exp = Carbon::parse($term->expiration_date)->startOfDay();
+            $exp = $this->parseCalendarDate($term->expiration_date, $targetDate->timezone);
             if ($targetDate->gte($exp)) {
                 $hasPriorExpiredTerm = true;
                 break;
@@ -138,6 +138,19 @@ class SchoolLicenseResolver
             'days_remaining' => 0,
             'continuous_expiration_date' => null,
         ];
+    }
+
+    /**
+     * Parse calendar date (Y-m-d) into a Carbon instance matching the target date's timezone
+     * to prevent cross-timezone epoch timestamp comparison skew.
+     */
+    protected function parseCalendarDate(mixed $date, \DateTimeZone|string $timezone): Carbon
+    {
+        $dateString = $date instanceof \DateTimeInterface
+            ? $date->format('Y-m-d')
+            : Carbon::parse($date)->format('Y-m-d');
+
+        return Carbon::createFromFormat('Y-m-d', $dateString, $timezone)->startOfDay();
     }
 
     /**

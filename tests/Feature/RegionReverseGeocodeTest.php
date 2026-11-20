@@ -78,4 +78,95 @@ class RegionReverseGeocodeTest extends TestCase
             ->assertJsonPath('data.regencies.0.code', '3202')
             ->assertJsonPath('data.districts.0.code', '3202170');
     }
+
+    public function test_reverse_geocode_formats_indonesian_standard_address(): void
+    {
+        $user = User::factory()->create(['role' => 'superuser']);
+
+        $province = Province::create([
+            'code' => '32',
+            'name' => 'JAWA BARAT',
+        ]);
+
+        $regency = Regency::create([
+            'code' => '3213',
+            'province_code' => $province->code,
+            'name' => 'KABUPATEN SUBANG',
+        ]);
+
+        $district = District::create([
+            'code' => '3213010',
+            'regency_code' => $regency->code,
+            'name' => 'SUBANG',
+        ]);
+
+        Http::fake([
+            'https://nominatim.openstreetmap.org/reverse*' => Http::response([
+                'address' => [
+                    'state' => 'Jawa Barat',
+                    'county' => 'Kabupaten Subang',
+                    'town' => 'Subang',
+                    'village' => 'Cigadung',
+                    'road' => 'Arief Rahman Hakim',
+                    'house_number' => '35',
+                    'postcode' => '41213',
+                ],
+                'display_name' => '35, Arief Rahman Hakim, Cigadung, Subang, Jawa Barat, 41213, Indonesia',
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user)->getJson('/api/regions/reverse-geocode?lat=-6.5715&lng=107.7587');
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.province_code', '32')
+            ->assertJsonPath('data.regency_code', '3213')
+            ->assertJsonPath('data.district_code', '3213010')
+            ->assertJsonPath('data.address', 'Jl. Arief Rahman Hakim No. 35, Kel. Cigadung, Kec. Subang, Kab. Subang, Jawa Barat 41213');
+    }
+
+    public function test_reverse_geocode_detects_district_from_subdistrict_field(): void
+    {
+        $user = User::factory()->create(['role' => 'superuser']);
+
+        $province = Province::create([
+            'code' => '32',
+            'name' => 'JAWA BARAT',
+        ]);
+
+        $regency = Regency::create([
+            'code' => '3202',
+            'province_code' => $province->code,
+            'name' => 'KABUPATEN SUKABUMI',
+        ]);
+
+        $district = District::create([
+            'code' => '3202150',
+            'regency_code' => $regency->code,
+            'name' => 'CIBADAK',
+        ]);
+
+        Http::fake([
+            'https://nominatim.openstreetmap.org/reverse*' => Http::response([
+                'address' => [
+                    'state' => 'Jawa Barat',
+                    'county' => 'Kabupaten Sukabumi',
+                    'subdistrict' => 'Kecamatan Cibadak',
+                    'village' => 'Batununggal',
+                    'road' => 'Jl. Perintis Kemerdekaan',
+                    'postcode' => '43351',
+                ],
+                'display_name' => 'Batununggal, Cibadak, Sukabumi, Jawa Barat, 43351, Indonesia',
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user)->getJson('/api/regions/reverse-geocode?lat=-6.892&lng=106.781');
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.province_code', '32')
+            ->assertJsonPath('data.regency_code', '3202')
+            ->assertJsonPath('data.district_code', '3202150')
+            ->assertJsonPath('data.district_name', 'CIBADAK');
+    }
 }

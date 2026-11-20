@@ -742,10 +742,16 @@ def run_tests():
             resp = page.goto(f"{BASE_URL}/master/regions")
             assert resp.status == 200, f"Expected 200 for /master/regions, got {resp.status}"
             content = page.content()
-            assert "Master Wilayah Indonesia" in content, "Expected Region Master title"
-            assert "Provinsi" in content and "38" in content, "Expected metadata displaying 38 Provinsi"
-            assert "JAWA BARAT" in content, "Expected JAWA BARAT in default province list"
-            print("  ✓ Superuser accessed Region Master page (38 Provinsi Kemendagri metadata verified)")
+            assert "Persebaran Sekolah Mitra" in content, "Expected Distribution dashboard title"
+            assert "JAWA BARAT" in content, "Expected JAWA BARAT in distribution hierarchy"
+
+            # 13.3b Reference view keeps national metadata
+            resp_ref = page.goto(f"{BASE_URL}/master/regions?view=reference")
+            assert resp_ref.status == 200
+            content_ref = page.content()
+            assert "Master Wilayah Indonesia" in content_ref, "Expected Region Master reference title"
+            assert "JAWA BARAT" in content_ref, "Expected JAWA BARAT in default province list"
+            print("  ✓ Superuser accessed Region Master page (distribution + reference view verified)")
 
             # 13.4 Level Tab Switching: Regencies (Kab/Kota)
             resp_kab = page.goto(f"{BASE_URL}/master/regions?level=regencies&province_code=32&search=SUKABUMI")

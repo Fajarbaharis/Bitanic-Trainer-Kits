@@ -30,88 +30,241 @@
         </div>
     </div>
 
-    <!-- Feedback Alerts -->
-    @if(session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('success') }}</span>
+    <!-- Reactive Content Container for Schools Directory & KPI Cards -->
+    <turbo-frame
+        id="schools_content"
+        target="_top"
+        class="block space-y-6"
+    >
+        <!-- Summary KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Sekolah Mitra -->
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-slate-500">Total Sekolah Mitra</span>
+                    <span class="w-8 h-8 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl sm:text-3xl font-bold text-slate-900 font-tabular">{{ $summary['total_schools'] }}</span>
+                    <span class="text-xs text-slate-500 font-medium">Institusi Mitra</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
+                    <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>{{ $summary['npsn_verified'] }} NPSN Terdata</span>
+                </p>
+            </div>
+
+            <!-- Sekolah Aktif -->
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-slate-500">Status Sekolah</span>
+                    <span class="w-8 h-8 rounded-xl bg-leaf-100 text-[#0c3c26] flex items-center justify-center">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl sm:text-3xl font-bold text-emerald-700 font-tabular">{{ $summary['active_schools'] }}</span>
+                    <span class="text-xs text-slate-500 font-medium">Sekolah Aktif</span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>{{ $summary['inactive_schools'] }} Nonaktif (Arsip)</span>
+                </div>
+            </div>
+
+            <!-- Total Pengguna Terdaftar -->
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-slate-500">Pengguna Terdaftar</span>
+                    <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl sm:text-3xl font-bold text-slate-900 font-tabular">{{ $summary['total_users'] }}</span>
+                    <span class="text-xs text-slate-500 font-medium">Akun Terhubung</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span>Guru, Siswa, &amp; Admin</span>
+                </p>
+            </div>
+
+            <!-- Total Perangkat IoT Aktif -->
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-slate-500">Perangkat IoT</span>
+                    <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                        <i data-lucide="cpu" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl sm:text-3xl font-bold text-slate-900 font-tabular">{{ $summary['total_devices'] }}</span>
+                    <span class="text-xs text-slate-500 font-medium">Unit Terpasang</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
+                    <i data-lucide="radio" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>Trainer Kit &amp; Node</span>
+                </p>
             </div>
         </div>
-    @endif
 
-    @if(session('error'))
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span class="font-medium">{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
+        <!-- Filter and Search Toolbar -->
+        <div
+            class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs"
+            x-data="{
+                search: '{{ addslashes($search ?? '') }}',
+                status: '{{ addslashes($status ?? '') }}',
+                province: '{{ addslashes($provinceCode ?? '') }}',
+                regency: '{{ addslashes($regencyCode ?? '') }}',
+                regencies: @js($regencies->map(fn($r) => ['code' => $r->code, 'name' => $r->name])),
+                loadingRegencies: false,
+                isTableLoading: false,
+                init() {
+                    const form = document.getElementById('schools-filter-form');
+                    if (form) {
+                        form.addEventListener('turbo:submit-start', () => { this.isTableLoading = true; });
+                        form.addEventListener('turbo:submit-end', () => { this.isTableLoading = false; });
+                    }
+                    const frame = document.getElementById('schools_content');
+                    if (frame) {
+                        frame.addEventListener('turbo:before-fetch-request', () => { this.isTableLoading = true; });
+                        frame.addEventListener('turbo:frame-load', () => {
+                            this.isTableLoading = false;
+                            if (window.createIcons && window.lucideIcons) {
+                                window.createIcons({ icons: window.lucideIcons });
+                            }
+                        });
+                        frame.addEventListener('turbo:fetch-error', () => { this.isTableLoading = false; });
+                    }
+                },
+                onProvinceChange() {
+                    // 1. Reset nilai kabupaten yang dipilih saat provinsi berganti
+                    this.regency = '';
 
-    <!-- Filter and Search Toolbar -->
-    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
-        <form method="GET" action="{{ route('master.schools.index') }}" class="flex flex-col sm:flex-row gap-3">
-            <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ $search }}"
-                    placeholder="Cari nama sekolah, NPSN, slug, alamat..."
-                    class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                >
-            </div>
+                    // 2. Langsung trigger submit filter tabel secara instan (tidak perlu menunggu API kabupaten selesai)
+                    this.$nextTick(() => {
+                        const form = document.getElementById('schools-filter-form');
+                        if (form) form.requestSubmit();
+                    });
 
-            <div class="sm:w-48">
-                <select
-                    name="status"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.submit()"
-                >
-                    <option value="">Semua Status</option>
-                    <option value="active" {{ $status === 'active' ? 'selected' : '' }}>Aktif</option>
-                    <option value="inactive" {{ $status === 'inactive' ? 'selected' : '' }}>Nonaktif (Arsip)</option>
-                </select>
-            </div>
+                    // 3. Jika kembali ke Semua Provinsi, kosongkan opsi kabupaten
+                    if (!this.province) {
+                        this.regencies = [];
+                        return;
+                    }
 
-            <div class="sm:w-56">
-                <select
-                    name="province_code"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.submit()"
-                >
-                    <option value="">Semua Wilayah Provinsi</option>
-                    @foreach($provinces as $prov)
-                        <option value="{{ $prov->code }}" {{ $provinceCode === $prov->code ? 'selected' : '' }}>
-                            {{ $prov->code }} - {{ $prov->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <button
-                    type="submit"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] transition-colors"
-                >
-                    Cari
-                </button>
-                @if(!empty($search) || !empty($status) || !empty($provinceCode))
-                    <a
-                        href="{{ route('master.schools.index') }}"
-                        class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+                    // 4. Muat opsi kabupaten di background secara paralel
+                    this.loadingRegencies = true;
+                    fetch(`/api/regions/regencies?province_code=${this.province}`)
+                        .then(res => res.json())
+                        .then(json => {
+                            if (json.success && Array.isArray(json.data)) {
+                                this.regencies = json.data;
+                            } else {
+                                this.regencies = [];
+                            }
+                        })
+                        .catch(e => {
+                            console.error('Gagal mengambil data kabupaten:', e);
+                            this.regencies = [];
+                        })
+                        .finally(() => {
+                            this.loadingRegencies = false;
+                        });
+                }
+            }"
+        >
+            <form
+                id="schools-filter-form"
+                method="GET"
+                action="{{ route('master.schools.index') }}"
+                data-turbo-frame="schools_content"
+                data-turbo-action="advance"
+                class="flex flex-col sm:flex-row gap-3"
+            >
+                <div class="relative flex-1">
+                    <template x-if="!isTableLoading">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    </template>
+                    <template x-if="isTableLoading">
+                        <svg class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </template>
+                    <input
+                        type="text"
+                        name="search"
+                        x-model="search"
+                        @input.debounce.250ms="$el.form.requestSubmit()"
+                        value="{{ $search }}"
+                        placeholder="Cari nama sekolah, NPSN, slug, wilayah, kota, alamat..."
+                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                     >
-                        Reset
-                    </a>
-                @endif
-            </div>
-        </form>
-    </div>
+                    <button
+                        type="button"
+                        x-show="search && search.length > 0"
+                        x-cloak
+                        @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                        title="Bersihkan pencarian"
+                    >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
 
-    <!-- Schools Directory Table -->
-    <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
-        <div class="overflow-x-auto">
+                <div class="sm:w-40">
+                    <select
+                        name="status"
+                        x-model="status"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        onchange="this.form.requestSubmit()"
+                    >
+                        <option value="">Semua Status</option>
+                        <option value="active">Aktif</option>
+                        <option value="inactive">Nonaktif (Arsip)</option>
+                    </select>
+                </div>
+
+                <div class="sm:w-48">
+                    <select
+                        name="province_code"
+                        x-model="province"
+                        @change="onProvinceChange()"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                    >
+                        <option value="">Semua Provinsi</option>
+                        @foreach($provinces as $prov)
+                            <option value="{{ $prov->code }}">
+                                {{ $prov->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="sm:w-48">
+                    <select
+                        name="regency_code"
+                        x-model="regency"
+                        :disabled="!province || loadingRegencies"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/70 cursor-pointer"
+                        onchange="this.form.requestSubmit()"
+                    >
+                        <option value="" x-text="!province ? 'Kab/Kota' : (loadingRegencies ? 'Memuat Kab/Kota...' : 'Semua Kab / Kota')"></option>
+                        <template x-for="item in regencies" :key="item.code">
+                            <option :value="item.code" x-text="item.name" :selected="item.code === regency"></option>
+                        </template>
+                    </select>
+                </div>
+            </form>
+        </div>
+
+        <!-- Schools Directory Table -->
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden relative">
+            <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -165,6 +318,17 @@
                                         <span class="text-slate-400">&bull; Kec. {{ $school->districtRelation->name }}</span>
                                     @endif
                                 </div>
+                                @if($school->hasVerifiedCoordinates())
+                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200/80 text-[10px] text-emerald-700 font-medium font-tabular" title="Koordinat aktif di peta persebaran">
+                                        <i data-lucide="map-pin" class="w-2.5 h-2.5 text-emerald-600 shrink-0"></i>
+                                        <span>{{ number_format($school->latitude, 4) }}, {{ number_format($school->longitude, 4) }}</span>
+                                    </div>
+                                @elseif($school->latitude !== null && $school->longitude !== null)
+                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/80 text-[10px] text-amber-700 font-medium font-tabular" title="Menunggu verifikasi">
+                                        <i data-lucide="map-pin" class="w-2.5 h-2.5 text-amber-600 shrink-0"></i>
+                                        <span>Menunggu Verifikasi</span>
+                                    </div>
+                                @endif
                             </td>
 
                             <td class="py-3.5 px-4 text-center font-tabular font-medium text-slate-800">
@@ -253,6 +417,7 @@
             </div>
         @endif
     </div>
+    </turbo-frame>
 </div>
 @endsection
 

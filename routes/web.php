@@ -220,6 +220,7 @@ Route::middleware(['auth'])->prefix('api/regions')->name('api.regions.')->group(
     Route::get('/provinces', [RegionMasterController::class, 'provinces'])->name('provinces');
     Route::get('/regencies', [RegionMasterController::class, 'regencies'])->name('regencies');
     Route::get('/districts', [RegionMasterController::class, 'districts'])->name('districts');
+    Route::get('/search-locations', [RegionMasterController::class, 'searchLocations'])->name('search_locations');
     Route::get('/reverse-geocode', [RegionMasterController::class, 'reverseGeocode'])->name('reverse_geocode');
 });
 

@@ -27,12 +27,13 @@ class SchoolDistributionService
         ?string $search = null,
         ?string $selectedProvinceCode = null,
         ?string $selectedRegencyCode = null,
-        ?string $selectedDistrictCode = null
+        ?string $selectedDistrictCode = null,
+        bool $includeArchived = false
     ): array {
         $today = Carbon::today('Asia/Jakarta');
 
-        // 1. Query real schools that have at least one authorized entitlement term
-        // A pending empty license initialization without terms is NOT a subscribed partner.
+        // 1. Query real schools that have at least one authorized entitlement term.
+        // Inactive / archived schools are hidden by default to keep distribution KPIs and map pins honest.
         $schoolsQuery = School::with([
             'license.terms',
             'provinceRelation',
@@ -40,6 +41,10 @@ class SchoolDistributionService
             'districtRelation',
             'trainerKitInventories',
         ])->whereHas('license.terms');
+
+        if (! $includeArchived) {
+            $schoolsQuery->where('status', 'active');
+        }
 
         $allPartnerSchools = $schoolsQuery->orderBy('name')->get();
 
@@ -97,6 +102,8 @@ class SchoolDistributionService
                 'start_date' => $license->start_date,
                 'expiration_date' => $resolution['continuous_expiration_date']?->toDateString() ?? $license->expiration_date,
                 'trainer_kits_count' => $school->trainerKitInventories->count(),
+                'school_status' => $school->status,
+                'is_archived' => $school->status !== 'active',
             ];
         });
 
@@ -173,16 +180,28 @@ class SchoolDistributionService
             $filteredSchools = $filteredSchools->where('district_code', $selectedDistrictCode);
         }
 
-        // 7. Apply search filter if specified
+        // 7. Apply smart search filter if specified
         if ($search !== null && trim($search) !== '') {
-            $lowerSearch = strtolower(trim($search));
-            $filteredSchools = $filteredSchools->filter(function ($item) use ($lowerSearch) {
-                return str_contains(strtolower($item['name']), $lowerSearch)
-                    || str_contains(strtolower($item['npsn'] ?? ''), $lowerSearch)
-                    || str_contains(strtolower($item['province_name']), $lowerSearch)
-                    || str_contains(strtolower($item['regency_name']), $lowerSearch)
-                    || str_contains(strtolower($item['district_name']), $lowerSearch)
-                    || str_contains(strtolower($item['license_number']), $lowerSearch);
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            $filteredSchools = $filteredSchools->filter(function ($item) use ($tokens) {
+                foreach ($tokens as $token) {
+                    $lowerToken = mb_strtolower($token, 'UTF-8');
+                    $matched = str_contains(mb_strtolower($item['name'] ?? '', 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['npsn'] ?? ''), 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['slug'] ?? ''), 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['province_name'] ?? ''), 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['regency_name'] ?? ''), 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['district_name'] ?? ''), 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['address'] ?? ''), 'UTF-8'), $lowerToken)
+                        || str_contains(mb_strtolower((string) ($item['license_number'] ?? ''), 'UTF-8'), $lowerToken);
+
+                    if (! $matched) {
+                        return false;
+                    }
+                }
+
+                return true;
             });
         }
 
@@ -195,11 +214,18 @@ class SchoolDistributionService
 
         // 8. Build Interactive Map Markers payload (STRICTLY VERIFIED coordinates only)
         $mapMarkers = $filteredSchools->filter(fn ($s) => $s['has_coordinates'])->map(function ($s) {
-            $badgeColor = match ($s['license_status']) {
-                'active' => 'emerald',
-                'pending' => 'amber',
-                default => 'rose',
-            };
+            $isArchived = ($s['school_status'] ?? 'active') === 'inactive';
+            $badgeColor = $isArchived
+                ? 'slate'
+                : match ($s['license_status']) {
+                    'active' => 'emerald',
+                    'pending' => 'amber',
+                    default => 'rose',
+                };
+
+            $statusLabel = $isArchived
+                ? 'Nonaktif (Arsip)'
+                : $s['license_status_label'];
 
             return [
                 'id' => (int) $s['id'],
@@ -210,9 +236,10 @@ class SchoolDistributionService
                 'province' => $s['province_name'],
                 'regency' => $s['regency_name'],
                 'district' => $s['district_name'],
-                'status' => $s['license_status'],
-                'status_label' => $s['license_status_label'],
+                'status' => $isArchived ? 'archived' : $s['license_status'],
+                'status_label' => $statusLabel,
                 'status_color' => $badgeColor,
+                'is_archived' => $isArchived,
                 'license_number' => $s['license_number'],
                 'days_remaining' => $s['days_remaining'],
                 'expiration_date' => $s['expiration_date'],
@@ -287,6 +314,7 @@ class SchoolDistributionService
                 'selected_province' => $selectedProvinceCode,
                 'selected_regency' => $selectedRegencyCode,
                 'selected_district' => $selectedDistrictCode,
+                'show_archived' => $includeArchived,
             ],
             'breadcrumbs' => $breadcrumbs,
             'selected_region' => [
