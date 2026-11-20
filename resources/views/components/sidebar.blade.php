@@ -720,13 +720,14 @@
                 >
                     Batal
                 </button>
-                <form method="POST" action="{{ route('logout') }}" class="inline">
+                <form method="POST" action="{{ route('logout') }}" class="inline-flex m-0 p-0" data-turbo="false">
                     @csrf
                     <button
                         type="submit"
-                        class="min-h-[42px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-rose-500/40 cursor-pointer inline-flex items-center justify-center"
+                        class="min-h-[42px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-rose-500/40 cursor-pointer inline-flex items-center justify-center gap-2"
                     >
-                        Ya, Keluar
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span>Ya, Keluar</span>
                     </button>
                 </form>
             </div>

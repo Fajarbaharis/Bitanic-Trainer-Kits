@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="login-page">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="turbo-visit-control" content="reload">
     <title>Masuk — BITANIC LMS</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -28,8 +29,8 @@
         }
 
         *,*::before,*::after { box-sizing: border-box; }
-        html, body { margin: 0; height: 100%; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
-        body { overflow: hidden; }
+        html.login-page, body.login-page { margin: 0; height: 100%; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+        body.login-page { overflow: hidden; }
 
         /* Kanvas desain — mengisi seluruh viewport; --u hanya menskalakan isi */
         .stage {
@@ -173,7 +174,7 @@
             color: var(--muted); text-align: center;
         }
 
-        form { position: absolute; inset: 0; }
+        .login-card form { position: absolute; inset: 0; }
 
         .field {
             position: absolute; left: calc(var(--u) * 45);
@@ -294,12 +295,12 @@
                 display: flex; flex-direction: column; gap: 14px;
             }
             .card-logo, .login-card h2, .login-card .sub,
-            form, .field, .row, .form-actions, .btn { position: static; transform: none; left: auto; top: auto; }
+            .login-card form, .field, .row, .form-actions, .btn { position: static; transform: none; left: auto; top: auto; }
 
             .card-logo { width: 180px; margin: 0 auto 8px; }
             .login-card h2 { font-size: 28px; }
             .login-card .sub { font-size: 15px; white-space: normal; }
-            form { display: flex; flex-direction: column; gap: 14px; }
+            .login-card form { display: flex; flex-direction: column; gap: 14px; }
             .field { width: 100%; height: 56px; padding: 0 18px; gap: 12px; border-width: 1.5px; }
             .field > svg, .eye svg { width: 24px; height: 24px; }
             .field input { font-size: 16px; }
@@ -313,7 +314,7 @@
         }
     </style>
 </head>
-<body>
+<body class="login-page">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <clipPath id="heroClip" clipPathUnits="objectBoundingBox">
             <path transform="scale(0.000598086 0.001062699)" d="M0 0 H1182 C1098 118 1006 196 985 376 C966 520 1002 640 904 760 C790 880 520 872 200 941 H0 Z" />
@@ -409,6 +410,7 @@
             <p class="sub">Masuk dengan akun sekolah untuk melanjutkan pembelajaran.</p>
 
             <form method="POST" action="{{ route('login.store') }}" id="loginForm"
+                  data-turbo="false"
                   x-data="{ submitting: false }"
                   x-on:submit="submitting = true">
                 @csrf
