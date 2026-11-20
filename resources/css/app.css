@@ -130,3 +130,32 @@
     height: 2.5px;
     background-color: #0c3c26;
 }
+
+/* Zero-Shift Layout Stability & FOUC Prevention */
+html.is-loading *,
+html.is-loading *::before,
+html.is-loading *::after {
+    transition: none !important;
+    animation-duration: 0s !important;
+}
+
+@media (min-width: 1024px) {
+    html.sidebar-collapsed .main-content-shell {
+        padding-left: 7rem !important; /* 112px = lg:pl-28 */
+    }
+    html.sidebar-collapsed #app-sidebar {
+        width: 5rem !important; /* 80px = lg:w-20 */
+    }
+    html.sidebar-collapsed #bitanic-desktop-clock {
+        width: 5rem !important; /* 80px = lg:w-20 */
+    }
+}
+
+/* Prevent icon placeholder collapse before client hydration */
+[data-lucide], svg.lucide {
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+

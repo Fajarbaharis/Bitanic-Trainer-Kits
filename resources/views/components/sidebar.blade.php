@@ -100,12 +100,12 @@
     x-init="initClock()"
     x-on:unmount.window="destroyClock()"
     :class="sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'"
-    class="hidden lg:flex fixed z-40 left-3 top-3 h-16 items-center justify-center bg-white border border-slate-200/90 rounded-2xl shadow-xs transition-[width] duration-200 ease-in-out px-3 select-none"
+    class="hidden lg:flex fixed z-40 left-3 top-3 h-16 items-center justify-center bg-white border border-slate-200/90 rounded-2xl shadow-xs transition-[width] duration-200 ease-in-out px-3 select-none lg:w-64"
     role="timer"
     aria-label="Waktu dan tanggal sistem real-time (WIB)"
 >
     <!-- Expanded Clock Display -->
-    <div x-show="!sidebarCollapsed" class="flex flex-col items-center justify-center text-center">
+    <div x-show="!sidebarCollapsed" x-cloak class="flex flex-col items-center justify-center text-center">
         <div class="flex items-baseline gap-1.5 justify-center">
             <span class="font-mono text-base font-bold tracking-tight text-slate-800 font-tabular" x-text="timeString">{{ now()->timezone('Asia/Jakarta')->format('H:i:s') }}</span>
             <span class="text-[11px] font-semibold text-slate-500 tracking-wide">WIB</span>
@@ -114,7 +114,7 @@
     </div>
 
     <!-- Collapsed Clock Display -->
-    <div x-show="sidebarCollapsed" class="flex flex-col items-center justify-center text-center">
+    <div x-show="sidebarCollapsed" x-cloak class="flex flex-col items-center justify-center text-center">
         <span class="font-mono text-xs font-bold tracking-tight text-slate-800 font-tabular" x-text="timeString ? timeString.substring(0, 5) : '{{ now()->timezone('Asia/Jakarta')->format('H:i') }}'">{{ now()->timezone('Asia/Jakarta')->format('H:i') }}</span>
         <span class="text-[10px] font-medium text-slate-500 leading-tight" x-text="shortDateString">{{ now()->timezone('Asia/Jakarta')->locale('id')->isoFormat('D MMM') }}</span>
         <span class="text-[9px] font-bold text-slate-400 tracking-wider">WIB</span>
@@ -141,11 +141,10 @@
     data-turbo-permanent
     :class="[
         sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-        sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
-        'w-72'
+        sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
     ]"
     class="fixed z-40 bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between transition-[width] duration-200 ease-in-out
-           inset-y-0 left-0 lg:inset-y-auto lg:top-[5.25rem] lg:bottom-3 lg:left-3 lg:h-[calc(100vh-6rem)] lg:rounded-2xl overflow-hidden"
+           inset-y-0 left-0 lg:inset-y-auto lg:top-[5.25rem] lg:bottom-3 lg:left-3 lg:h-[calc(100vh-6rem)] lg:rounded-2xl overflow-hidden w-72 lg:w-64"
     role="navigation"
     aria-label="Navigasi utama Bitanic"
     ref="sidebar"
@@ -159,11 +158,11 @@
             class="lg:hidden absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             aria-label="Tutup navigasi"
         >
-            <i data-lucide="x" class="w-4 h-4"></i>
+            <x-icon name="x" class="w-4 h-4" />
         </button>
 
         <!-- Expanded Desktop / Mobile Brand View (Centered) -->
-        <div x-show="!sidebarCollapsed" class="relative flex flex-col items-center justify-center text-center py-1 px-4">
+        <div x-show="!sidebarCollapsed" x-cloak class="relative flex flex-col items-center justify-center text-center py-1 px-4">
             <!-- Desktop Collapse Button (Only inside expanded view) -->
             <button
                 type="button"
@@ -172,7 +171,7 @@
                 title="Ciutkan navigasi"
                 aria-label="Ciutkan navigasi"
             >
-                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                <x-icon name="chevron-left" class="w-4 h-4" />
             </button>
 
             <a href="{{ url('/') }}" class="inline-flex items-center justify-center" aria-label="Bitanic - Kembali ke dashboard">
@@ -188,7 +187,7 @@
         </div>
 
         <!-- Collapsed Desktop Brand View -->
-        <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2 py-1">
+        <div x-show="sidebarCollapsed" x-cloak class="hidden lg:flex flex-col items-center gap-2 py-1">
             <a href="{{ url('/') }}" class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors" title="Bitanic - Kembali ke dashboard" aria-label="Bitanic - Kembali ke dashboard">
                 <img
                     src="{{ asset('logo-dark.png') }}"
@@ -203,7 +202,7 @@
                 title="Perluas navigasi"
                 aria-label="Perluas navigasi"
             >
-                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                <x-icon name="chevron-right" class="w-4 h-4" />
             </button>
         </div>
     </div>
@@ -230,7 +229,7 @@
                         {{ Request::is('/') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('/') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="layout-dashboard" class="w-4.5 h-4.5 shrink-0 {{ Request::is('/') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="layout-dashboard" class="w-4.5 h-4.5 shrink-0 {{ Request::is('/') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Dashboard Pusat</span>
                 </a>
             </div>
@@ -251,7 +250,7 @@
                         {{ Request::is('master/schools*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/schools*') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="building-2" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/schools*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="building-2" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/schools*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Sekolah Mitra</span>
                 </a>
 
@@ -264,7 +263,7 @@
                         {{ Request::is('master/regions*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/regions*') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="map-pin" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/regions*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="map-pin" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/regions*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Wilayah &amp; Peta</span>
                 </a>
 
@@ -277,7 +276,7 @@
                         {{ Request::is('master/licenses*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/licenses*') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="shield-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/licenses*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="shield-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/licenses*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Lisensi LMS</span>
                 </a>
             </div>
@@ -298,7 +297,7 @@
                         {{ Request::is('master/trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/trainer-kits*') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Fleet Trainer Kit</span>
                 </a>
 
@@ -311,7 +310,7 @@
                         {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger RS485</span>
                 </a>
 
@@ -324,7 +323,7 @@
                         {{ Request::is('settings*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('settings*') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="settings" class="w-4.5 h-4.5 shrink-0 {{ Request::is('settings*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="settings" class="w-4.5 h-4.5 shrink-0 {{ Request::is('settings*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Pengaturan &amp; Audit</span>
                 </a>
             </div>
@@ -348,7 +347,7 @@
                         {{ Request::is('/') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('/') ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="layout-dashboard" class="w-4.5 h-4.5 shrink-0 {{ Request::is('/') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <x-icon name="layout-dashboard" class="w-4.5 h-4.5 shrink-0 {{ Request::is('/') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Dashboard</span>
                 </a>
 
@@ -362,7 +361,7 @@
                             {{ Request::is('iot*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('iot*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="gauge" class="w-4.5 h-4.5 shrink-0 {{ Request::is('iot*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="gauge" class="w-4.5 h-4.5 shrink-0 {{ Request::is('iot*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Monitoring IoT</span>
                     </a>
                 @endif
@@ -377,7 +376,7 @@
                             {{ Request::is('media*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('media*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="sprout" class="w-4.5 h-4.5 shrink-0 {{ Request::is('media*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="sprout" class="w-4.5 h-4.5 shrink-0 {{ Request::is('media*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Media Tanam</span>
                     </a>
                 @endif
@@ -392,7 +391,7 @@
                             {{ Request::is('analytics*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('analytics*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="line-chart" class="w-4.5 h-4.5 shrink-0 {{ Request::is('analytics*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="line-chart" class="w-4.5 h-4.5 shrink-0 {{ Request::is('analytics*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Analitik Agronomi</span>
                     </a>
                 @endif
@@ -407,7 +406,7 @@
                             {{ Request::is('telemetry/history*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('telemetry/history*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="database" class="w-4.5 h-4.5 shrink-0 {{ Request::is('telemetry/history*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="database" class="w-4.5 h-4.5 shrink-0 {{ Request::is('telemetry/history*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Riwayat Telemetri</span>
                     </a>
                 @endif
@@ -430,7 +429,7 @@
                             {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Modul Praktikum</span>
                     </a>
                 @endif
@@ -445,7 +444,7 @@
                             {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="calendar" class="w-4.5 h-4.5 shrink-0 {{ Request::is('schedules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="calendar" class="w-4.5 h-4.5 shrink-0 {{ Request::is('schedules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Jadwal Praktikum</span>
                     </a>
                 @endif
@@ -460,7 +459,7 @@
                             {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="graduation-cap" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="graduation-cap" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Kelas</span>
                     </a>
                 @endif
@@ -475,7 +474,7 @@
                             {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'LKS Saya' : 'Laporan LKS' }}</span>
                     </a>
                 @endif
@@ -490,7 +489,7 @@
                             {{ Request::is('assessment*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('assessment*') ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="award" class="w-4.5 h-4.5 shrink-0 {{ Request::is('assessment*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <x-icon name="award" class="w-4.5 h-4.5 shrink-0 {{ Request::is('assessment*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'Rapor Saya' : 'Rapor Kompetensi' }}</span>
                     </a>
                 @endif
@@ -514,7 +513,7 @@
                                 {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
                         >
-                            <i data-lucide="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <x-icon name="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                             <span x-show="!sidebarCollapsed" class="text-sm truncate">Trainer Kit</span>
                         </a>
                     @endif
@@ -529,7 +528,7 @@
                                 {{ Request::is('school/license*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('school/license*') ? 'page' : 'false' }}"
                         >
-                            <i data-lucide="shield-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('school/license*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <x-icon name="shield-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('school/license*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                             <span x-show="!sidebarCollapsed" class="text-sm truncate">Status Lisensi</span>
                         </a>
                     @endif
@@ -544,7 +543,7 @@
                                 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
                         >
-                            <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <x-icon name="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                             <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger RS485</span>
                         </a>
                     @endif
@@ -559,7 +558,7 @@
                                 {{ Request::is('users-data*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('users-data*') ? 'page' : 'false' }}"
                         >
-                            <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <x-icon name="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                             <span x-show="!sidebarCollapsed" class="text-sm truncate">Direktori</span>
                         </a>
                     @endif
@@ -574,7 +573,7 @@
                                 {{ Request::is('settings*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('settings*') ? 'page' : 'false' }}"
                         >
-                            <i data-lucide="settings" class="w-4.5 h-4.5 shrink-0 {{ Request::is('settings*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <x-icon name="settings" class="w-4.5 h-4.5 shrink-0 {{ Request::is('settings*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" />
                             <span x-show="!sidebarCollapsed" class="text-sm truncate">Pengaturan</span>
                         </a>
                     @endif
@@ -586,7 +585,7 @@
     <!-- Sidebar Footer: Profile & Logout -->
     <div class="p-3 border-t border-slate-100 bg-slate-50/70 shrink-0">
         <!-- Expanded Profile View -->
-        <div x-show="!sidebarCollapsed" class="flex items-center justify-between gap-2">
+        <div x-show="!sidebarCollapsed" x-cloak class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
                     {{ $userInitials }}
@@ -609,7 +608,7 @@
                     title="Keluar"
                     aria-label="Keluar dari Bitanic"
                 >
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <x-icon name="log-out" class="w-4 h-4" />
                 </button>
             @else
                 <a
@@ -618,13 +617,13 @@
                     title="Masuk"
                     aria-label="Masuk ke Bitanic"
                 >
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <x-icon name="log-in" class="w-4 h-4" />
                 </a>
             @endif
         </div>
 
         <!-- Collapsed Profile View -->
-        <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2">
+        <div x-show="sidebarCollapsed" x-cloak class="hidden lg:flex flex-col items-center gap-2">
             <div
                 class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0"
                 title="{{ $isGuest ? 'Pengunjung' : ($user->name ?? 'Pengguna Bitanic') }} ({{ $userRoleLabel }})"
@@ -640,7 +639,7 @@
                     title="Keluar"
                     aria-label="Keluar dari Bitanic"
                 >
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <x-icon name="log-out" class="w-4 h-4" />
                 </button>
             @else
                 <a
@@ -649,7 +648,7 @@
                     title="Masuk"
                     aria-label="Masuk ke Bitanic"
                 >
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <x-icon name="log-in" class="w-4 h-4" />
                 </a>
             @endif
         </div>
@@ -692,13 +691,13 @@
                 title="Tutup"
                 aria-label="Tutup dialog konfirmasi"
             >
-                <i data-lucide="x" class="w-4 h-4"></i>
+                <x-icon name="x" class="w-4 h-4" />
             </button>
 
             <!-- Header Konten: Ikon + Judul + Deskripsi -->
             <div class="flex items-start gap-4 pr-6 sm:pr-8">
                 <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100/80 shadow-2xs">
-                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                    <x-icon name="log-out" class="w-5 h-5" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <h3 id="logout-modal-title" class="font-bold text-slate-900 text-base leading-snug">
@@ -726,7 +725,7 @@
                         type="submit"
                         class="min-h-[42px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-rose-500/40 cursor-pointer inline-flex items-center justify-center gap-2"
                     >
-                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <x-icon name="log-out" class="w-4 h-4" />
                         <span>Ya, Keluar</span>
                     </button>
                 </form>

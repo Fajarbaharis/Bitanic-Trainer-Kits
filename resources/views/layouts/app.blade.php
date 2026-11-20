@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-slate-50">
+<html lang="id" class="h-full bg-slate-50 is-loading">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,9 +20,17 @@
         (function() {
             try {
                 window.__bitanic_sidebar_collapsed = localStorage.getItem('bitanic_sidebar_collapsed') === 'true';
+                if (window.__bitanic_sidebar_collapsed) {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
             } catch (e) {
                 window.__bitanic_sidebar_collapsed = false;
             }
+            window.addEventListener('DOMContentLoaded', function() {
+                requestAnimationFrame(function() {
+                    document.documentElement.classList.remove('is-loading');
+                });
+            });
         })();
     </script>
 
@@ -48,10 +56,20 @@
             if (saved !== null) {
                 this.sidebarCollapsed = saved === 'true';
             }
+            if (this.sidebarCollapsed) {
+                document.documentElement.classList.add('sidebar-collapsed');
+            } else {
+                document.documentElement.classList.remove('sidebar-collapsed');
+            }
         },
         toggleSidebarCollapse() {
             this.sidebarCollapsed = ! this.sidebarCollapsed;
             localStorage.setItem('bitanic_sidebar_collapsed', this.sidebarCollapsed ? 'true' : 'false');
+            if (this.sidebarCollapsed) {
+                document.documentElement.classList.add('sidebar-collapsed');
+            } else {
+                document.documentElement.classList.remove('sidebar-collapsed');
+            }
         }
     }"
     @keydown.escape.window="sidebarOpen = false; showLogoutModal = false"
@@ -64,7 +82,7 @@
 
         <!-- Main Content Area -->
         <div
-            class="flex-1 flex flex-col min-w-0"
+            class="main-content-shell flex-1 flex flex-col min-w-0 lg:pl-72 transition-[padding] duration-200 ease-in-out"
             :class="sidebarCollapsed ? 'lg:pl-28' : 'lg:pl-72'"
         >
             <!-- Mobile Navigation Bar (compact viewports only) -->
