@@ -14,6 +14,8 @@ use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TrainerKitInventory;
+use App\Services\Hardware\TrainerKitBastNumberGenerator;
+use App\Services\Hardware\TrainerKitSaleReferenceGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -138,6 +140,22 @@ class MasterTrainerKitController extends Controller
             ->orderBy('batch_number')
             ->pluck('batch_number');
 
+        $currentYear = now()->year;
+        $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', "BTK-{$currentYear}-%")
+            ->orderByDesc('id')
+            ->value('serial_number');
+
+        $nextSeq = 1;
+        if ($latestSerial && preg_match('/BTK-\d{4}-(\d+)/', $latestSerial, $matches)) {
+            $nextSeq = (int) $matches[1] + 1;
+        } else {
+            $nextSeq = TrainerKitInventory::count() + 1;
+        }
+        $suggestedSerialNumber = sprintf('BTK-%d-%04d', $currentYear, $nextSeq);
+
+        $currentQuarter = (int) ceil(now()->month / 3);
+        $suggestedBatchNumber = sprintf('BATCH-%d-Q%d', $currentYear, $currentQuarter);
+
         return view('pages.master.trainer-kits.index', compact(
             'inventories',
             'search',
@@ -155,7 +173,9 @@ class MasterTrainerKitController extends Controller
             'assignedCount',
             'lifecycleDistribution',
             'schools',
-            'batches'
+            'batches',
+            'suggestedSerialNumber',
+            'suggestedBatchNumber'
         ));
     }
 
@@ -165,6 +185,23 @@ class MasterTrainerKitController extends Controller
     public function store(Request $request, RegisterTrainerKitInventoryAction $action): RedirectResponse
     {
         Gate::authorize('create', TrainerKitInventory::class);
+
+        if (empty($request->input('serial_number'))) {
+            $currentYear = now()->year;
+            $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', "BTK-{$currentYear}-%")
+                ->orderByDesc('id')
+                ->value('serial_number');
+
+            $nextSeq = 1;
+            if ($latestSerial && preg_match('/BTK-\d{4}-(\d+)/', $latestSerial, $matches)) {
+                $nextSeq = (int) $matches[1] + 1;
+            } else {
+                $nextSeq = TrainerKitInventory::count() + 1;
+            }
+            $request->merge([
+                'serial_number' => sprintf('BTK-%d-%04d', $currentYear, $nextSeq),
+            ]);
+        }
 
         $validated = $request->validate([
             'serial_number' => ['required', 'string', 'max:100', 'unique:trainer_kit_inventories,serial_number'],
@@ -196,15 +233,18 @@ class MasterTrainerKitController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return redirect()->route('master.trainer-kits.show', $inventory)
+        return redirect()->route('master.trainer-kits.index')
             ->with('status', "Nomor seri unit '{$inventory->serial_number}' berhasil didaftarkan ke inventaris pabrik.");
     }
 
     /**
      * Display the specified trainer kit inventory details, ownership, and audit trail.
      */
-    public function show(TrainerKitInventory $inventory): View
-    {
+    public function show(
+        TrainerKitInventory $inventory,
+        TrainerKitSaleReferenceGenerator $references,
+        TrainerKitBastNumberGenerator $bastGenerator
+    ): View {
         Gate::authorize('view', $inventory);
 
         $inventory->load([
@@ -233,7 +273,16 @@ class MasterTrainerKitController extends Controller
                 ->get(['id', 'code', 'name', 'bench_location']);
         }
 
-        return view('pages.master.trainer-kits.show', compact('inventory', 'schools', 'availableDevices'));
+        $suggestedSaleReference = $references->generate();
+        $suggestedBastNumber = $bastGenerator->generate($inventory);
+
+        return view('pages.master.trainer-kits.show', compact(
+            'inventory',
+            'schools',
+            'availableDevices',
+            'suggestedSaleReference',
+            'suggestedBastNumber'
+        ));
     }
 
     /**
@@ -283,9 +332,17 @@ class MasterTrainerKitController extends Controller
     /**
      * Record a sale or transfer of the kit to an educational tenant school.
      */
-    public function recordSale(Request $request, TrainerKitInventory $inventory, RecordTrainerKitSaleAction $action): RedirectResponse
-    {
+    public function recordSale(
+        Request $request,
+        TrainerKitInventory $inventory,
+        RecordTrainerKitSaleAction $action,
+        TrainerKitSaleReferenceGenerator $references
+    ): RedirectResponse {
         Gate::authorize('recordSale', $inventory);
+
+        if (blank($request->input('sale_reference'))) {
+            $request->merge(['sale_reference' => $references->generate()]);
+        }
 
         $validated = $request->validate([
             'school_id' => ['required', 'exists:schools,id'],

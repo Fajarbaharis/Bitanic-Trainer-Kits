@@ -7,7 +7,6 @@ use App\Actions\License\InitializeSchoolLicenseAction;
 use App\Models\AuditLog;
 use App\Models\School;
 use App\Models\SchoolLicense;
-use App\Models\SchoolLicenseTerm;
 use App\Models\TrainerKitHandover;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
@@ -182,26 +181,14 @@ class RecordTrainerKitHandoverAction
                 'created_at' => now(),
             ]);
 
-            // 7. Auto-entitle First-Year School LMS License upon physical BAST handover (Bundling 1-Year)
+            // 7. Ensure School LMS License is initialized in pending state upon physical BAST handover (Bundling 1-Year eligible)
             if ($lockedInventory->school_id) {
                 $school = School::find($lockedInventory->school_id);
                 if ($school) {
                     $license = SchoolLicense::where('school_id', $school->id)->first();
                     if (! $license) {
-                        $license = $this->initLicenseAction->execute($school, [
-                            'notes' => "Inisialisasi otomatis hak akses lisensi institusi dari pencatatan BAST fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
-                            'recorded_by' => $recordedBy,
-                        ]);
-                    }
-
-                    $hasInitialTerm = SchoolLicenseTerm::where('license_id', $license->id)
-                        ->where('term_number', 1)
-                        ->exists();
-
-                    if (! $hasInitialTerm) {
-                        $this->activateLicenseAction->execute($license, [
-                            'start_date' => $handoverDate->toDateString(),
-                            'notes' => "Aktivasi otomatis hak akses lisensi LMS tahun pertama dari pencatatan BAST fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                        $this->initLicenseAction->execute($school, [
+                            'notes' => "Inisialisasi otomatis hak akses lisensi institusi dari pencatatan BAST fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}). Menunggu aktivasi resmi di Master Lisensi LMS.",
                             'recorded_by' => $recordedBy,
                         ]);
                     }

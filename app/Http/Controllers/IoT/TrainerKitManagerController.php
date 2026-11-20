@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\IoT;
 
+use App\Actions\Hardware\AssignTrainerKitDeviceAction;
 use App\Actions\Hardware\CreateSensorCalibrationProfileAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\DeviceApiKey;
 use App\Models\School;
+use App\Models\TrainerKitInventory;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
@@ -60,14 +62,32 @@ class TrainerKitManagerController extends Controller
         $totalCount = $resolver->countTotal($targetSchoolId);
         $onlineCount = $resolver->countOnline($targetSchoolId);
 
+        $canManageKits = $user && ($user->isAdmin() || $user->isSuperuser());
+        $availableInventories = collect();
+        if ($targetSchoolId && $canViewSensitiveMetadata) {
+            $availableInventories = TrainerKitInventory::where('school_id', $targetSchoolId)
+                ->whereNotIn('status', [TrainerKitInventory::STATUS_DECOMMISSIONED])
+                ->orderBy('serial_number')
+                ->get(['id', 'serial_number', 'model_name', 'status', 'device_id']);
+        }
+
+        $inventoryStats = [
+            'total' => $availableInventories->count(),
+            'mounted' => $availableInventories->whereNotNull('device_id')->count(),
+            'unmounted' => $availableInventories->whereNull('device_id')->count(),
+        ];
+
         return view('pages.kits.trainer-kits', [
             'kits' => $kits,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
             'isSuperuser' => $isSuperuser,
             'canViewSensitiveMetadata' => $canViewSensitiveMetadata,
+            'canManageKits' => $canManageKits,
             'canReboot' => $canReboot,
             'canRotateApiKey' => $canRotateApiKey,
+            'availableInventories' => $availableInventories,
+            'inventoryStats' => $inventoryStats,
             'stats' => [
                 'total' => $totalCount,
                 'online' => $onlineCount,
@@ -114,6 +134,61 @@ class TrainerKitManagerController extends Controller
 
         return redirect()->route('kits.index')
             ->with('warning', 'Permintaan simulasi reboot dicatat. Perintah fisik tidak dikirim karena Trainer Kit belum memiliki transport hardware dan ACK terverifikasi.');
+    }
+
+    /**
+     * Bind or unbind a physical Trainer Kit inventory to a workstation device.
+     */
+    public function bindInventory(
+        Request $request,
+        Device $device,
+        AssignTrainerKitDeviceAction $assignAction
+    ): RedirectResponse {
+        $user = $request->user();
+        if (! $user || (! $user->isAdmin() && ! $user->isSuperuser())) {
+            abort(403, 'Aksi ditolak: Hanya Admin Sekolah atau Superuser yang dapat mengaitkan hardware ke meja praktikum.');
+        }
+
+        // Fail-closed tenant validation: Admin Sekolah can only manage devices in their own school
+        if (! $user->isSuperuser() && (int) $user->school_id !== (int) $device->school_id) {
+            abort(403, 'Aksi ditolak: Perangkat bukan milik sekolah Anda.');
+        }
+
+        $validated = $request->validate([
+            'inventory_id' => ['nullable', 'integer'],
+        ]);
+
+        $inventoryId = $validated['inventory_id'] ?? null;
+
+        // If inventory_id is empty, unbind existing kit if any
+        if (empty($inventoryId)) {
+            $currentKit = TrainerKitInventory::where('device_id', $device->id)->first();
+            if ($currentKit) {
+                $assignAction->execute($currentKit, [
+                    'device_id' => null,
+                    'user_id' => $user->id,
+                ]);
+            }
+
+            return redirect()->route('kits.index')
+                ->with('success', "Meja praktikum {$device->name} ({$device->code}) berhasil dilepas dari boks hardware.");
+        }
+
+        // Find the selected inventory kit
+        $inventory = TrainerKitInventory::where('id', $inventoryId)->firstOrFail();
+
+        // Strict tenancy check: inventory must belong to the exact same school
+        if ((int) $inventory->school_id !== (int) $device->school_id) {
+            abort(403, 'Unit Trainer Kit bukan milik sekolah yang sama dengan meja praktikum.');
+        }
+
+        $assignAction->execute($inventory, [
+            'device_id' => $device->id,
+            'user_id' => $user->id,
+        ]);
+
+        return redirect()->route('kits.index')
+            ->with('success', "Boks hardware {$inventory->serial_number} berhasil dipasangkan ke meja praktikum {$device->name} ({$device->code}).");
     }
 
     /**

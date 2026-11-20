@@ -37,10 +37,10 @@ class LoginTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('schedules.index'));
+        $response->assertRedirect(route('dashboard'));
     }
 
-    public function test_student_is_redirected_to_modules_after_login(): void
+    public function test_student_is_redirected_to_dashboard_after_login(): void
     {
         $student = User::factory()->create([
             'email' => 'siswa@smk.id',
@@ -54,7 +54,7 @@ class LoginTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('modules.index'));
+        $response->assertRedirect(route('dashboard'));
     }
 
     public function test_admin_is_redirected_to_dashboard_after_login(): void

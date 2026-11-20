@@ -267,8 +267,8 @@
                         <th class="py-3 px-4">Wilayah Administratif</th>
                         <th class="py-3 px-4 text-center">Pengguna</th>
                         <th class="py-3 px-4 text-center">Perangkat</th>
-                        <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-right">Aksi</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs">
@@ -337,7 +337,7 @@
                                 </span>
                             </td>
 
-                            <td class="py-3.5 px-4">
+                            <td class="py-3.5 px-4 text-center">
                                 @if($school->status === 'active')
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -351,8 +351,8 @@
                                 @endif
                             </td>
 
-                            <td class="py-3.5 px-4 text-right">
-                                <div class="flex items-center justify-end gap-1.5">
+                            <td class="py-3.5 px-4 text-center">
+                                <div class="flex items-center justify-center gap-1.5">
                                     <a
                                         href="{{ route('master.schools.edit', $school) }}"
                                         data-turbo-prefetch="false"

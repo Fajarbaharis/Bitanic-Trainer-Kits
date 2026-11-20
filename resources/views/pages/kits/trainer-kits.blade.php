@@ -116,6 +116,31 @@
         </div>
     </div>
 
+    {{-- School Inventory Distribution Banner --}}
+    @if(!empty($canViewSensitiveMetadata) && !empty($inventoryStats['total']))
+        <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="p-2 rounded-lg bg-emerald-50 text-[#0c3c26] shrink-0">
+                    <i data-lucide="boxes" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold text-slate-900">Alokasi Boks Hardware Sekolah</h4>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                        Total Aset Fisik: <span class="font-semibold text-slate-800 font-tabular">{{ $inventoryStats['total'] }} unit boks</span>
+                        &bull; Terpasang di Meja: <span class="font-semibold text-emerald-700 font-tabular">{{ $inventoryStats['mounted'] }} unit</span>
+                        &bull; Cadangan/Di Gudang: <span class="font-semibold text-amber-700 font-tabular">{{ $inventoryStats['unmounted'] }} unit</span>
+                    </p>
+                </div>
+            </div>
+            @if(!empty($inventoryStats['unmounted']) && !empty($canManageKits))
+                <div class="text-[11px] text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2.5 py-1 rounded-lg shrink-0 flex items-center gap-1.5 font-medium">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-amber-600"></i>
+                    <span>Tersedia {{ $inventoryStats['unmounted'] }} unit boks siap dipasang ke meja kosong</span>
+                </div>
+            @endif
+        </div>
+    @endif
+
     {{-- Fleet Device Grid --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         @forelse($kits as $kit)
@@ -126,7 +151,7 @@
                 $relays = $kit->relays_state ?? [];
             @endphp
             <div
-                x-data="{ showConfig: false, showCalib: false }"
+                x-data="{ showConfig: false, showCalib: false, showBindKit: false }"
                 class="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-colors flex flex-col justify-between p-5 space-y-4"
             >
                 {{-- Card Header: Identification & Availability --}}
@@ -179,6 +204,24 @@
                                         <p class="text-[10px] text-slate-400 font-sans">
                                             BAST: <span class="font-mono text-slate-600">{{ $kit->trainerKitInventory->handover->bast_number }}</span>
                                         </p>
+                                    @endif
+                                </div>
+                            @else
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                    <span class="inline-flex items-center gap-1 text-[11px] text-slate-400 italic">
+                                        <i data-lucide="package-open" class="w-3.5 h-3.5 text-slate-300"></i>
+                                        <span>Belum ada boks hardware</span>
+                                    </span>
+                                    @if(!empty($canManageKits))
+                                        <button
+                                            type="button"
+                                            @click="showBindKit = true"
+                                            class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0c3c26] hover:text-[#082819] hover:underline cursor-pointer"
+                                            title="Pilih boks fisik untuk meja ini"
+                                        >
+                                            <i data-lucide="plus-circle" class="w-3 h-3"></i>
+                                            <span>Pasang Boks</span>
+                                        </button>
                                     @endif
                                 </div>
                             @endif
@@ -329,6 +372,18 @@
                         <span>Buka Stasiun</span>
                         <i data-lucide="external-link" class="w-3 h-3"></i>
                     </a>
+
+                    @if(!empty($canManageKits))
+                        <button
+                            type="button"
+                            @click="showBindKit = true"
+                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs"
+                            title="{{ $kit->trainerKitInventory ? 'Ganti / Lepas Boks Hardware' : 'Pasang Boks Hardware ke Meja Ini' }}"
+                        >
+                            <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
+                            <span class="sr-only">Pasang Boks Hardware</span>
+                        </button>
+                    @endif
 
                     @if(!empty($canViewSensitiveMetadata))
                         <button
@@ -496,6 +551,89 @@
                                         class="px-3.5 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
                                     >
                                         Simpan Kalibrasi
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
+                @if(!empty($canManageKits))
+                    {{-- Modal Pasang / Hubungkan Boks Hardware --}}
+                    <div
+                        x-show="showBindKit"
+                        x-cloak
+                        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+                    >
+                        <div
+                            @click.away="showBindKit = false"
+                            class="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-md p-6 space-y-4"
+                        >
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <div>
+                                    <h3 class="font-bold text-slate-900 text-sm">Pasang / Lepas Boks Hardware</h3>
+                                    <p class="text-xs text-slate-500">Stasiun Meja: <span class="font-semibold text-slate-700">{{ $kit->name }} ({{ $kit->code }})</span></p>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="showBindKit = false"
+                                    class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                >
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <form method="POST" action="{{ route('kits.bind-inventory', $kit->id) }}" class="space-y-4">
+                                @csrf
+
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-3 text-xs text-slate-600 leading-relaxed">
+                                    Pilih boks fisik Trainer Kit (dari inventaris aset sekolah Anda) yang saat ini ditaruh di meja lab ini.
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label for="inventory_id_{{ $kit->id }}" class="block text-xs font-semibold text-slate-700">
+                                        Pilih Unit Boks Fisik (Serial Number)
+                                    </label>
+                                    <select
+                                        name="inventory_id"
+                                        id="inventory_id_{{ $kit->id }}"
+                                        class="w-full text-xs rounded-lg border-slate-300 focus:border-[#0c3c26] focus:ring-[#0c3c26]"
+                                    >
+                                        <option value="">-- Kosongkan (Lepas Boks dari Meja Ini) --</option>
+                                        @foreach($availableInventories as $inv)
+                                            <option
+                                                value="{{ $inv->id }}"
+                                                @selected($kit->trainer_kit_inventory_id === $inv->id)
+                                            >
+                                                {{ $inv->serial_number }} ({{ $inv->model_name }})
+                                                @if($inv->device_id && $inv->device_id !== $kit->id)
+                                                    [Sedang di {{ $inv->device?->name ?? 'Meja Lain' }}]
+                                                @elseif($inv->device_id === $kit->id)
+                                                    [Saat Ini Terpasang di Sini]
+                                                @else
+                                                    [Tersedia / Di Gudang]
+                                                @endif
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <p class="text-[11px] text-slate-500">
+                                        Memilih unit yang sedang berada di meja lain akan secara otomatis memindahkannya ke meja ini.
+                                    </p>
+                                </div>
+
+                                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                    <button
+                                        type="button"
+                                        @click="showBindKit = false"
+                                        class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors"
+                                    >
+                                        Batal
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        class="px-3.5 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
+                                    >
+                                        Simpan Penempatan
                                     </button>
                                 </div>
                             </form>

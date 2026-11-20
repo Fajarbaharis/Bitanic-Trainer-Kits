@@ -27,7 +27,12 @@ class MasterLicenseController extends Controller
 
         $today = Carbon::today()->toDateString();
         $query = School::with(['license.terms', 'license.latestTerm', 'provinceRelation', 'regencyRelation'])
-            ->withCount('trainerKitInventories')
+            ->withCount([
+                'trainerKitInventories',
+                'trainerKitInventories as handed_over_kits_count' => function ($q) {
+                    $q->whereNotNull('handover_date');
+                },
+            ])
             ->orderBy('name');
 
         // Smart search by License Number, School Name, NPSN, Slug, Region, or Status

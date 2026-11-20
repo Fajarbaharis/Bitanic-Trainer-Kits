@@ -64,7 +64,7 @@ class RememberMeTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('schedules.index'));
+        $response->assertRedirect(route('dashboard'));
         $response->assertCookie($this->recallerName());
         $this->assertNotNull(User::where('email', 'guru@smk.id')->value('remember_token'));
     }

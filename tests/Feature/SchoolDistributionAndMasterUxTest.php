@@ -99,6 +99,9 @@ class SchoolDistributionAndMasterUxTest extends TestCase
             'model_name' => 'Bitanic Trainer Kit v1.0',
             'status' => TrainerKitInventory::STATUS_SOLD,
             'school_id' => $school->id,
+            'handover_date' => Carbon::today('Asia/Jakarta')->subDays(5),
+            'warranty_start_date' => Carbon::today('Asia/Jakarta')->subDays(5),
+            'warranty_expiration_date' => Carbon::today('Asia/Jakarta')->subDays(5)->addYearNoOverflow(),
         ]);
     }
 

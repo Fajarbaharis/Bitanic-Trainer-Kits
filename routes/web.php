@@ -143,6 +143,9 @@ Route::post('/trainer-kits/{device}/reboot', [TrainerKitManagerController::class
 Route::post('/trainer-kits/{device}/calibration', [TrainerKitManagerController::class, 'updateCalibration'])
     ->middleware(['auth', 'role:guru'])
     ->name('kits.calibration');
+Route::post('/trainer-kits/{device}/bind-inventory', [TrainerKitManagerController::class, 'bindInventory'])
+    ->middleware(['auth', 'role:admin,superuser'])
+    ->name('kits.bind-inventory');
 Route::post('/trainer-kits/{device}/api-key/rotate', [TrainerKitManagerController::class, 'rotateApiKey'])
     ->middleware(['auth', 'role:superuser'])
     ->name('kits.api-key.rotate');

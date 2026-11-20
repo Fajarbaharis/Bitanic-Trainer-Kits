@@ -40,11 +40,14 @@ class ActivateFirstYearLicenseAction
             /** @var SchoolLicense $lockedLicense */
             $lockedLicense = SchoolLicense::where('id', $license->id)->lockForUpdate()->firstOrFail();
 
-            // 1. Hardware ownership validation: School must own at least 1 Trainer Kit
-            $hasTrainerKit = TrainerKitInventory::where('school_id', $lockedLicense->school_id)->exists();
-            if (! $hasTrainerKit) {
+            // 1. Hardware BAST handover validation: School must have at least 1 Trainer Kit with completed BAST handover
+            $hasHandoverKit = TrainerKitInventory::where('school_id', $lockedLicense->school_id)
+                ->whereNotNull('handover_date')
+                ->exists();
+
+            if (! $hasHandoverKit) {
                 throw ValidationException::withMessages([
-                    'school_id' => 'Aktivasi lisensi tahun pertama ditolak: Sekolah belum memiliki unit Trainer Kit terdaftar di inventaris.',
+                    'school_id' => 'Aktivasi lisensi tahun pertama ditolak: Sekolah belum menyelesaikan serah terima fisik (BAST) unit Trainer Kit di Master Inventaris.',
                 ]);
             }
 

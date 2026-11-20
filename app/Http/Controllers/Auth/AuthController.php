@@ -92,19 +92,6 @@ class AuthController extends Controller
                 ->with('warning', 'Demi keamanan akun vokasi Anda, silakan ubah kata sandi awal sebelum melanjutkan.');
         }
 
-        // Redirect sesuai peran pengguna vokasi
-        if ($user && ($user->isSuperuser() || $user->isAdmin())) {
-            return redirect()->intended(route('dashboard'));
-        }
-
-        if ($user && $user->role === 'guru') {
-            return redirect()->intended(route('schedules.index'));
-        }
-
-        if ($user && $user->role === 'siswa') {
-            return redirect()->intended(route('modules.index'));
-        }
-
         return redirect()->intended(route('dashboard'));
     }
 

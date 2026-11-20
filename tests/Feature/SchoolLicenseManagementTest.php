@@ -99,6 +99,9 @@ class SchoolLicenseManagementTest extends TestCase
             'model_name' => 'Bitanic Trainer Kit v1.0',
             'status' => TrainerKitInventory::STATUS_SOLD,
             'school_id' => $school->id,
+            'handover_date' => Carbon::today('Asia/Jakarta')->subDays(5),
+            'warranty_start_date' => Carbon::today('Asia/Jakarta')->subDays(5),
+            'warranty_expiration_date' => Carbon::today('Asia/Jakarta')->subDays(5)->addYearNoOverflow(),
         ]);
     }
 
@@ -115,6 +118,29 @@ class SchoolLicenseManagementTest extends TestCase
         $actAction->execute($license, [
             'start_date' => Carbon::today()->toDateString(),
             'notes' => 'Aktivasi tanpa perangkat kit harus ditolak.',
+        ]);
+    }
+
+    public function test_activation_is_rejected_when_school_kit_has_no_bast_handover(): void
+    {
+        $initAction = app(InitializeSchoolLicenseAction::class);
+        $actAction = app(ActivateFirstYearLicenseAction::class);
+
+        $license = $initAction->execute($this->schoolA);
+
+        // Create kit without BAST handover
+        TrainerKitInventory::create([
+            'serial_number' => "BTK-NO-BAST-{$this->schoolA->id}",
+            'model_name' => 'Bitanic Trainer Kit v1.0',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $this->schoolA->id,
+            'handover_date' => null,
+        ]);
+
+        $this->expectException(ValidationException::class);
+        $actAction->execute($license, [
+            'start_date' => Carbon::today()->toDateString(),
+            'notes' => 'Aktivasi sebelum BAST harus ditolak.',
         ]);
     }
 

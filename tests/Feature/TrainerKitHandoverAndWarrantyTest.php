@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Actions\Hardware\RecordTrainerKitHandoverAction;
 use App\Actions\Hardware\RecordTrainerKitSaleAction;
+use App\Actions\License\ActivateFirstYearLicenseAction;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\SchoolLicense;
-use App\Models\SchoolLicenseTerm;
 use App\Models\TrainerKitHandover;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
@@ -654,7 +654,7 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
         $resExpired->assertDontSee('BTK-WARR-ACTIVE');
     }
 
-    public function test_first_trainer_kit_bast_handover_automatically_activates_first_year_lms_license(): void
+    public function test_first_trainer_kit_bast_handover_initializes_pending_school_license_ready_for_activation(): void
     {
         // 1. Create a school with zero licenses
         $school = School::create([
@@ -675,7 +675,6 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
         ]);
 
         $handoverDate = Carbon::today()->subDays(10)->toDateString();
-        $expectedExpirationDate = Carbon::parse($handoverDate)->addYearNoOverflow()->toDateString();
 
         // 3. Record physical handover (BAST)
         $action = app(RecordTrainerKitHandoverAction::class);
@@ -689,25 +688,26 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
 
         $this->assertNotNull($handover);
 
-        // 4. Verify school license is now automatically initialized and active
+        // 4. Verify school license is initialized in pending state (ready for manual activation via master license)
         $school->refresh();
         $license = $school->license;
         $this->assertNotNull($license);
-        $this->assertSame(SchoolLicense::STATUS_ACTIVE, $license->status);
-        $this->assertSame($handoverDate, $license->start_date->toDateString());
-        $this->assertSame($expectedExpirationDate, $license->expiration_date->toDateString());
-        $this->assertSame(SchoolLicense::ENTITLEMENT_FIRST_YEAR, $license->entitlement_type);
+        $this->assertSame(SchoolLicense::STATUS_PENDING, $license->status);
+        $this->assertCount(0, $license->terms);
 
-        // 5. Verify initial term (Term 1)
-        $this->assertCount(1, $license->terms);
-        $term1 = $license->terms->first();
-        $this->assertSame(1, $term1->term_number);
-        $this->assertSame(SchoolLicenseTerm::TYPE_INITIAL_INCLUDED, $term1->term_type);
-        $this->assertSame($handoverDate, $term1->start_date->toDateString());
-        $this->assertSame($expectedExpirationDate, $term1->expiration_date->toDateString());
+        // 5. Verify Superuser can now activate first year license because school has completed BAST
+        $activateAction = app(ActivateFirstYearLicenseAction::class);
+        $activatedLicense = $activateAction->execute($license, [
+            'start_date' => $handoverDate,
+            'recorded_by' => $this->superuser->id,
+            'notes' => 'Aktivasi lisensi resmi via Master Lisensi.',
+        ]);
+
+        $this->assertSame(SchoolLicense::STATUS_ACTIVE, $activatedLicense->status);
+        $this->assertCount(1, $activatedLicense->terms);
     }
 
-    public function test_subsequent_trainer_kit_bast_handover_does_not_duplicate_or_alter_active_lms_license(): void
+    public function test_subsequent_trainer_kit_bast_handover_does_not_duplicate_school_license(): void
     {
         // 1. Create a school and record BAST for first kit
         $school = School::create([
@@ -736,7 +736,6 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
 
         $school->refresh();
         $initialLicenseId = $school->license->id;
-        $initialStartDate = $school->license->start_date->toDateString();
 
         // 2. Buy and record BAST for second kit (e.g. 10 days later)
         $kit2 = TrainerKitInventory::create([
@@ -754,11 +753,38 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
             'recorded_by' => $this->superuser->id,
         ]);
 
-        // 3. Verify exactly 1 license record remains and term 1 start date was not altered
+        // 3. Verify exactly 1 license record remains without duplicate
         $school->refresh();
         $this->assertSame(1, SchoolLicense::where('school_id', $school->id)->count());
         $this->assertSame($initialLicenseId, $school->license->id);
-        $this->assertSame($initialStartDate, $school->license->start_date->toDateString());
-        $this->assertCount(1, $school->license->terms);
+    }
+
+    public function test_superuser_sees_suggested_bast_number_and_can_submit_with_auto_generated_bast(): void
+    {
+        $kit = TrainerKitInventory::create([
+            'serial_number' => 'BTK-2026-AUTO-BAST',
+            'model_name' => 'Trainer Kit Auto',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $this->schoolA->id,
+        ]);
+
+        $viewResponse = $this->actingAs($this->superuser)->get(route('master.trainer-kits.show', $kit));
+        $viewResponse->assertOk();
+        $viewResponse->assertViewHas('suggestedBastNumber');
+
+        $suggested = $viewResponse->viewData('suggestedBastNumber');
+        $this->assertStringStartsWith('BAST/'.now()->year.'/', $suggested);
+
+        // Submit with suggested bast_number as auto-filled by the form
+        $handoverResponse = $this->actingAs($this->superuser)->post(route('master.trainer-kits.handover', $kit), [
+            'bast_number' => $suggested,
+            'handover_date' => Carbon::today()->subDay()->toDateString(),
+            'recipient_name' => 'Kepala Lab Otomatis',
+        ]);
+
+        $handoverResponse->assertRedirect(route('master.trainer-kits.show', $kit));
+        $handover = TrainerKitHandover::where('inventory_id', $kit->id)->first();
+        $this->assertNotNull($handover);
+        $this->assertSame($suggested, $handover->bast_number);
     }
 }

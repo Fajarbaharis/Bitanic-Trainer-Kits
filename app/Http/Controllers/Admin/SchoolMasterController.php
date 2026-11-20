@@ -323,11 +323,6 @@ class SchoolMasterController extends Controller
             ->get();
         $reportsCount = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id))->count();
 
-        $recentAudits = AuditLog::where('school_id', $school->id)
-            ->latest()
-            ->take(10)
-            ->get();
-
         return view('pages.master.schools.show', compact(
             'school',
             'license',
@@ -343,8 +338,7 @@ class SchoolMasterController extends Controller
             'devices',
             'schedules',
             'reports',
-            'reportsCount',
-            'recentAudits'
+            'reportsCount'
         ));
     }
 

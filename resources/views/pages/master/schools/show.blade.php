@@ -34,14 +34,19 @@
 
                 <!-- License Status Badge -->
                 @php
-                    $licStatus = $licenseResolution['status'] ?? 'uninitialized';
+                    $licStatus = $licenseResolution['status'] ?? ($license ? $license->computed_status : 'uninitialized');
+                    $licStatusLabel = match($licStatus) {
+                        'active' => 'Aktif',
+                        'pending' => 'Belum Diaktivasi',
+                        'expired' => 'Kedaluwarsa',
+                        default => 'Belum Ada Lisensi',
+                    };
                     $licBadgeColor = match($licStatus) {
                         'active' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
                         'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
                         'expired' => 'bg-rose-50 text-rose-800 border-rose-200',
                         default => 'bg-slate-100 text-slate-600 border-slate-200',
                     };
-                    $licStatusLabel = $licenseResolution['status_label'] ?? 'Belum Ada Lisensi';
                 @endphp
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border {{ $licBadgeColor }}">
                     <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
@@ -549,50 +554,6 @@
             @endif
         </div>
 
-        <!-- Sub-panel C: Audit Trail Tenant -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <i data-lucide="history" class="w-4 h-4 text-[#0c3c26]"></i>
-                <span>Riwayat Audit Terakhir Tenant</span>
-            </h3>
-
-            @if($recentAudits->isNotEmpty())
-                <div class="border border-slate-200 rounded-xl overflow-hidden">
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                            <tr>
-                                <th class="py-2.5 px-3">Waktu (WIB)</th>
-                                <th class="py-2.5 px-3">Aksi</th>
-                                <th class="py-2.5 px-3">Pelaksana</th>
-                                <th class="py-2.5 px-3">Rincian</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @foreach($recentAudits as $log)
-                                <tr class="hover:bg-slate-50/60">
-                                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 font-tabular whitespace-nowrap">
-                                        {{ $log->created_at->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s') }}
-                                    </td>
-                                    <td class="py-2.5 px-3 font-medium text-slate-900">
-                                        <span class="px-2 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700">
-                                            {{ $log->action }}
-                                        </span>
-                                    </td>
-                                    <td class="py-2.5 px-3 text-slate-700">
-                                        {{ $log->actor_name }} ({{ $log->actor_role }})
-                                    </td>
-                                    <td class="py-2.5 px-3 text-slate-600 truncate max-w-xs">
-                                        {{ $log->details ?: '—' }}
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @else
-                <p class="text-xs text-slate-400 italic">Belum ada riwayat aktivitas yang tercatat untuk tenant ini.</p>
-            @endif
-        </div>
     </div>
 
     <!-- TAB 2: KELAS & SISWA -->
