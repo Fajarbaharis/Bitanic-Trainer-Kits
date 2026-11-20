@@ -1,6 +1,9 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $kitCount = $license->school?->trainerKitInventories?->count() ?? 0;
+@endphp
 <div
     class="space-y-6"
     x-data="{
@@ -44,14 +47,33 @@
         {{-- Action Buttons --}}
         <div class="flex items-center gap-2 flex-wrap">
             @if($license->terms->isEmpty())
-                <button
-                    type="button"
-                    @click="showActivateModal = true"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors"
-                >
-                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                    <span>Aktivasi Tahun Pertama</span>
-                </button>
+                @if($kitCount > 0)
+                    <button
+                        type="button"
+                        @click="showActivateModal = true"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors"
+                    >
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>Aktivasi Tahun Pertama</span>
+                    </button>
+                @else
+                    <button
+                        type="button"
+                        disabled
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 text-xs font-semibold cursor-not-allowed shadow-none"
+                        title="Sekolah belum memiliki unit Trainer Kit di inventaris"
+                    >
+                        <i data-lucide="lock" class="w-4 h-4 text-slate-400"></i>
+                        <span>Aktivasi Tahun Pertama (Terkunci)</span>
+                    </button>
+                    <a
+                        href="{{ route('master.trainer-kits.index', ['school_id' => $license->school_id]) }}"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition-colors"
+                    >
+                        <i data-lucide="cpu" class="w-4 h-4 text-amber-600"></i>
+                        <span>Kelola / Alokasikan Kit</span>
+                    </a>
+                @endif
             @else
                 <button
                     type="button"
@@ -95,6 +117,28 @@
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
+        </div>
+    @endif
+
+    {{-- Hardware Ownership Requirement Banner --}}
+    @if($license->terms->isEmpty() && $kitCount === 0)
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3 shadow-2xs">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+            <div class="space-y-1">
+                <p class="font-bold text-amber-900">Aktivasi Lisensi Memerlukan Kepemilikan Trainer Kit</p>
+                <p class="text-[11px] text-amber-800 leading-relaxed">
+                    Sesuai standar operasional Bitanic, hak akses lisensi LMS tahun pertama terikat pada kepemilikan unit Trainer Kit. Daftarkan minimal 1 unit Trainer Kit ke inventaris sekolah ini dan catat serah terima (BAST) untuk mengaktifkan lisensi secara otomatis atau manual.
+                </p>
+                <div class="pt-1">
+                    <a
+                        href="{{ route('master.trainer-kits.index', ['school_id' => $license->school_id]) }}"
+                        class="inline-flex items-center gap-1.5 font-semibold text-amber-900 underline hover:text-amber-950"
+                    >
+                        <span>Kelola Trainer Kit Sekolah</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                </div>
+            </div>
         </div>
     @endif
 
@@ -187,6 +231,30 @@
                             <span class="text-slate-400 font-tabular">({{ $license->last_authorized_at->translatedFormat('d M Y H:i') }} WIB)</span>
                         @endif
                     </span>
+                </div>
+                <div class="pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-medium text-slate-400">Inventaris Trainer Kit:</span>
+                        <a href="{{ route('master.trainer-kits.index', ['school_id' => $license->school_id]) }}" class="text-[11px] text-[#0c3c26] hover:underline font-semibold inline-flex items-center gap-1">
+                            <span>Kelola Kit</span>
+                            <i data-lucide="external-link" class="w-3 h-3"></i>
+                        </a>
+                    </div>
+                    @if($kitCount > 0)
+                        <div class="mt-1 flex items-center gap-1.5 text-xs text-emerald-700 font-medium">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>{{ $kitCount }} unit terdaftar (Memenuhi syarat)</span>
+                        </div>
+                        <div class="mt-0.5 text-[11px] text-slate-500 font-mono">
+                            {{ $license->school->trainerKitInventories->pluck('serial_number')->take(3)->implode(', ') }}
+                            @if($kitCount > 3) (+{{ $kitCount - 3 }} lainnya) @endif
+                        </div>
+                    @else
+                        <div class="mt-1 flex items-center gap-1.5 text-xs text-amber-700 font-medium">
+                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600"></i>
+                            <span>0 unit terdaftar (Belum memenuhi syarat)</span>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

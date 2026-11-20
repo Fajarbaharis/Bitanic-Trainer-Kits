@@ -1011,30 +1011,28 @@
                     @endphp
 
                     @if(! $hasActiveTerms)
-                        {{-- Opsi Aktivasi Lisensi LMS --}}
-                        <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 space-y-2">
-                            <div class="flex items-start gap-3">
-                                <div class="pt-0.5">
-                                    <input
-                                        type="checkbox"
-                                        id="auto_activate_license"
-                                        name="auto_activate_license"
-                                        value="1"
-                                        checked
-                                        class="w-4 h-4 text-[#0c3c26] bg-white border-emerald-300 rounded focus:ring-[#0c3c26] cursor-pointer"
-                                    >
+                        {{-- Status Lisensi LMS Belum Aktif --}}
+                        <div class="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 flex items-center justify-between text-xs">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                                    <i data-lucide="clock" class="w-4 h-4"></i>
                                 </div>
-                                <div class="space-y-1">
-                                    <label for="auto_activate_license" class="text-xs font-bold text-slate-900 cursor-pointer flex flex-wrap items-center gap-2">
-                                        <i data-lucide="shield-check" class="w-4 h-4 text-[#0c3c26]"></i>
-                                        <span>Aktifkan Lisensi LMS Tahun Pertama Sekarang (Bundling 1 Tahun)</span>
-                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-white uppercase tracking-wider">Status: Menunggu</span>
-                                    </label>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        Sekolah ini belum memiliki masa aktif lisensi. Centang untuk langsung mengaktifkan masa berlaku 1 tahun kalender terhitung mulai hari ini agar sekolah langsung berstatus <strong class="text-emerald-800 font-semibold">AKTIF (Pin Hijau)</strong>.
+                                <div>
+                                    <div class="text-[10px] text-amber-700 font-bold uppercase tracking-wider">Status Lisensi LMS: Menunggu BAST</div>
+                                    <p class="text-[11px] text-slate-600 mt-0.5">
+                                        Lisensi 1 tahun kalender (bundling) otomatis terbit dan aktif saat Berita Acara Serah Terima (BAST) fisik Trainer Kit dicatat.
                                     </p>
                                 </div>
                             </div>
+                            @if($license)
+                                <a
+                                    href="{{ route('master.licenses.show', $license) }}"
+                                    class="text-[11px] font-semibold text-amber-800 hover:underline inline-flex items-center gap-1 shrink-0 ml-2"
+                                >
+                                    <span>Workstation Lisensi</span>
+                                    <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                                </a>
+                            @endif
                         </div>
                     @else
                         {{-- Status Lisensi Saat Ini Sudah Aktif --}}

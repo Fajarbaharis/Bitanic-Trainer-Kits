@@ -26,7 +26,9 @@ class MasterLicenseController extends Controller
         Gate::authorize('viewAny', SchoolLicense::class);
 
         $today = Carbon::today()->toDateString();
-        $query = School::with(['license.terms', 'license.latestTerm', 'provinceRelation', 'regencyRelation'])->orderBy('name');
+        $query = School::with(['license.terms', 'license.latestTerm', 'provinceRelation', 'regencyRelation'])
+            ->withCount('trainerKitInventories')
+            ->orderBy('name');
 
         // Smart search by License Number, School Name, NPSN, Slug, Region, or Status
         if ($request->filled('search')) {
@@ -197,7 +199,7 @@ class MasterLicenseController extends Controller
         Gate::authorize('view', $license);
 
         $license->load([
-            'school',
+            'school.trainerKitInventories',
             'terms.authorizer',
             'logs.user',
             'lastAuthorizedBy',

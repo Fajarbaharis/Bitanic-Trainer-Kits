@@ -185,17 +185,16 @@ class SchoolMasterCrudTest extends TestCase
         ]);
     }
 
-    public function test_superuser_can_create_new_school_with_auto_license_activation(): void
+    public function test_superuser_can_create_new_school_without_premature_license_activation(): void
     {
         $payload = [
-            'name' => 'SMK Pertanian Auto Lisensi',
+            'name' => 'SMK Pertanian Tanpa Lisensi Prematur',
             'npsn' => '20202099',
-            'slug' => 'smk-pertanian-auto-lisensi',
+            'slug' => 'smk-pertanian-tanpa-lisensi-prematur',
             'province_code' => '32',
             'regency_code' => '3202',
             'district_code' => '3202210',
             'status' => 'active',
-            'auto_activate_license' => '1',
         ];
 
         $response = $this->actingAs($this->superuser)
@@ -204,14 +203,11 @@ class SchoolMasterCrudTest extends TestCase
         $response->assertRedirect(route('master.schools.index'))
             ->assertSessionHas('success');
 
-        $createdSchool = School::where('slug', 'smk-pertanian-auto-lisensi')->first();
+        $createdSchool = School::where('slug', 'smk-pertanian-tanpa-lisensi-prematur')->first();
         $this->assertNotNull($createdSchool);
 
-        $license = $createdSchool->license;
-        $this->assertNotNull($license);
-        $this->assertSame('active', $license->status);
-        $this->assertCount(1, $license->terms);
-        $this->assertSame('initial_included', $license->terms->first()->term_type);
+        // Under Opsi A, license is not prematurely activated upon school creation
+        $this->assertNull($createdSchool->license);
     }
 
     public function test_unique_npsn_validation(): void
@@ -364,7 +360,7 @@ class SchoolMasterCrudTest extends TestCase
         ]);
     }
 
-    public function test_school_update_can_activate_unlicensed_school(): void
+    public function test_school_update_preserves_unlicensed_state_until_bast(): void
     {
         $newSchool = School::create([
             'name' => 'SMK Tanpa Lisensi Awal',
@@ -377,12 +373,11 @@ class SchoolMasterCrudTest extends TestCase
         $this->assertNull($newSchool->license);
 
         $payload = [
-            'name' => 'SMK Tanpa Lisensi Awal (Aktifkan)',
+            'name' => 'SMK Tanpa Lisensi Awal (Update)',
             'slug' => 'smk-tanpa-lisensi-awal',
             'province_code' => '32',
             'regency_code' => '3202',
             'status' => 'active',
-            'auto_activate_license' => '1',
         ];
 
         $response = $this->actingAs($this->superuser)
@@ -392,10 +387,8 @@ class SchoolMasterCrudTest extends TestCase
             ->assertSessionHas('success');
 
         $newSchool->refresh();
-        $license = $newSchool->license;
-        $this->assertNotNull($license);
-        $this->assertSame('active', $license->status);
-        $this->assertCount(1, $license->terms);
+        // Under Opsi A, update does not prematurely activate license without BAST
+        $this->assertNull($newSchool->license);
     }
 
     public function test_school_with_associated_records_cannot_be_hard_deleted(): void

@@ -87,6 +87,19 @@ class SchoolDistributionAndMasterUxTest extends TestCase
             'coordinate_verified_at' => null,
             'coordinate_verified_by' => null,
         ]);
+
+        $this->assignTrainerKit($this->schoolA, 'A01');
+        $this->assignTrainerKit($this->schoolB, 'B01');
+    }
+
+    protected function assignTrainerKit(School $school, string $suffix = '01'): TrainerKitInventory
+    {
+        return TrainerKitInventory::create([
+            'serial_number' => "BTK-{$school->id}-{$suffix}",
+            'model_name' => 'Bitanic Trainer Kit v1.0',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
     }
 
     public function test_superuser_can_view_partner_school_distribution_dashboard(): void
@@ -179,6 +192,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         $licA = $initAction->execute($this->schoolA);
         $actAction->execute($licA, ['start_date' => Carbon::today()->subMonths(1)->toDateString()]);
 
+        $this->assignTrainerKit($schoolC);
         $licC = $initAction->execute($schoolC);
         $actAction->execute($licC, ['start_date' => Carbon::today()->subMonths(1)->toDateString()]);
 
@@ -230,6 +244,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
             'coordinate_verified_at' => now(),
             'coordinate_verified_by' => $this->superuser->id,
         ]);
+        $this->assignTrainerKit($schoolD);
         $licD = $initAction->execute($schoolD);
         $actAction->execute($licD, ['start_date' => Carbon::today()->subMonths(1)->toDateString()]);
 
@@ -334,6 +349,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
             'coordinate_verified_by' => $this->superuser->id,
         ]);
 
+        $this->assignTrainerKit($maliciousSchool);
         $lic = $initAction->execute($maliciousSchool);
         $actAction->execute($lic, ['start_date' => Carbon::today()->subMonths(1)->toDateString()]);
 
@@ -362,21 +378,25 @@ class SchoolDistributionAndMasterUxTest extends TestCase
 
         // State 3: Pending Future Term (School 3)
         $school3 = School::factory()->create(['name' => 'SMK State 3 Future Pending']);
+        $this->assignTrainerKit($school3);
         $lic3 = $initAction->execute($school3);
         $actAction->execute($lic3, ['start_date' => $today->copy()->addMonths(1)->toDateString()]);
 
         // State 4: Active Entitlement (School 4)
         $school4 = School::factory()->create(['name' => 'SMK State 4 Active Current']);
+        $this->assignTrainerKit($school4);
         $lic4 = $initAction->execute($school4);
         $actAction->execute($lic4, ['start_date' => $today->copy()->subMonths(2)->toDateString()]);
 
         // State 5: Expired Entitlement (School 5)
         $school5 = School::factory()->create(['name' => 'SMK State 5 Expired Past']);
+        $this->assignTrainerKit($school5);
         $lic5 = $initAction->execute($school5);
         $actAction->execute($lic5, ['start_date' => $today->copy()->subYears(2)->toDateString()]);
 
         // State 6: Expired with Future Renewal Gap (School 6)
         $school6 = School::factory()->create(['name' => 'SMK State 6 Renewal Gap']);
+        $this->assignTrainerKit($school6);
         $lic6 = $initAction->execute($school6);
         $actAction->execute($lic6, ['start_date' => $today->copy()->subYears(2)->toDateString()]);
         // Add future renewal starting next month
@@ -391,6 +411,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
 
         // State 7: Multiple Consecutive Renewals (School 7)
         $school7 = School::factory()->create(['name' => 'SMK State 7 Consecutive']);
+        $this->assignTrainerKit($school7);
         $lic7 = $initAction->execute($school7);
         $actAction->execute($lic7, ['start_date' => $today->copy()->subMonths(6)->toDateString()]);
         // Add consecutive renewal
@@ -723,6 +744,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
             'coordinate_verified_at' => now(),
             'coordinate_verified_by' => $this->superuser->id,
         ]);
+        $this->assignTrainerKit($schoolD);
         $licD = $initAction->execute($schoolD);
         $actAction->execute($licD, ['start_date' => Carbon::today()->subMonths(1)->toDateString()]);
 

@@ -14,6 +14,7 @@ use App\Models\TrainerKitSaleRecord;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class SchoolLicenseManagementTest extends TestCase
@@ -91,6 +92,53 @@ class SchoolLicenseManagementTest extends TestCase
         ]);
     }
 
+    protected function createTrainerKitForSchool(School $school, string $suffix = '01'): TrainerKitInventory
+    {
+        return TrainerKitInventory::create([
+            'serial_number' => "BTK-{$school->id}-{$suffix}",
+            'model_name' => 'Bitanic Trainer Kit v1.0',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+    }
+
+    public function test_activation_is_rejected_when_school_has_no_trainer_kit_inventory(): void
+    {
+        $initAction = app(InitializeSchoolLicenseAction::class);
+        $actAction = app(ActivateFirstYearLicenseAction::class);
+
+        $license = $initAction->execute($this->schoolA);
+
+        $this->assertEquals(0, TrainerKitInventory::where('school_id', $this->schoolA->id)->count());
+
+        $this->expectException(ValidationException::class);
+        $actAction->execute($license, [
+            'start_date' => Carbon::today()->toDateString(),
+            'notes' => 'Aktivasi tanpa perangkat kit harus ditolak.',
+        ]);
+    }
+
+    public function test_superuser_can_manually_activate_when_school_owns_trainer_kit(): void
+    {
+        $initAction = app(InitializeSchoolLicenseAction::class);
+
+        $license = $initAction->execute($this->schoolA);
+        $this->createTrainerKitForSchool($this->schoolA);
+
+        $response = $this->actingAs($this->superuser)->post(route('master.licenses.activate', $license), [
+            'start_date' => '2026-11-20',
+            'notes' => 'Aktivasi manual Superuser dengan tanggal mulai khusus.',
+        ]);
+
+        $response->assertRedirect(route('master.licenses.show', $license));
+        $response->assertSessionHas('status');
+
+        $license->refresh();
+        $this->assertEquals('2026-11-20', $license->start_date->toDateString());
+        $this->assertEquals('2027-11-20', $license->expiration_date->toDateString());
+        $this->assertEquals(SchoolLicense::STATUS_ACTIVE, $license->status);
+    }
+
     public function test_one_school_has_one_canonical_license(): void
     {
         $action = app(InitializeSchoolLicenseAction::class);
@@ -154,7 +202,8 @@ class SchoolLicenseManagementTest extends TestCase
         $this->assertNull($license->expiration_date);
         $this->assertEquals(0, $license->terms()->count());
 
-        // Superuser explicitly activates first year entitlement
+        // Superuser explicitly activates first year entitlement (school must own kit)
+        $this->createTrainerKitForSchool($this->schoolA);
         $actAction = app(ActivateFirstYearLicenseAction::class);
         $startDate = '2026-11-12';
         $activatedLicense = $actAction->execute($license, [
@@ -182,6 +231,9 @@ class SchoolLicenseManagementTest extends TestCase
     {
         $initAction = app(InitializeSchoolLicenseAction::class);
         $actAction = app(ActivateFirstYearLicenseAction::class);
+
+        $this->createTrainerKitForSchool($this->schoolA, 'A01');
+        $this->createTrainerKitForSchool($this->schoolB, 'B01');
 
         // Standard year: 2026-11-12 -> 2027-11-12
         $licenseA = $initAction->execute($this->schoolA);
@@ -235,6 +287,7 @@ class SchoolLicenseManagementTest extends TestCase
 
     public function test_superuser_can_correct_license_dates_with_mandatory_reason(): void
     {
+        $this->createTrainerKitForSchool($this->schoolA);
         $initAction = app(InitializeSchoolLicenseAction::class);
         $actAction = app(ActivateFirstYearLicenseAction::class);
         $license = $initAction->execute($this->schoolA);
@@ -271,6 +324,7 @@ class SchoolLicenseManagementTest extends TestCase
 
     public function test_superuser_can_renew_license_annually_without_overwriting_past_history(): void
     {
+        $this->createTrainerKitForSchool($this->schoolA);
         $initAction = app(InitializeSchoolLicenseAction::class);
         $actAction = app(ActivateFirstYearLicenseAction::class);
         $renewAction = app(RenewSchoolLicenseAction::class);
@@ -313,6 +367,7 @@ class SchoolLicenseManagementTest extends TestCase
 
     public function test_admin_sekolah_can_view_own_school_license_read_only(): void
     {
+        $this->createTrainerKitForSchool($this->schoolA);
         $initAction = app(InitializeSchoolLicenseAction::class);
         $actAction = app(ActivateFirstYearLicenseAction::class);
         $license = $initAction->execute($this->schoolA);
@@ -334,6 +389,7 @@ class SchoolLicenseManagementTest extends TestCase
 
     public function test_cross_school_license_idor_denied(): void
     {
+        $this->createTrainerKitForSchool($this->schoolB);
         $initAction = app(InitializeSchoolLicenseAction::class);
         $actAction = app(ActivateFirstYearLicenseAction::class);
         $licenseB = $initAction->execute($this->schoolB);
@@ -378,6 +434,7 @@ class SchoolLicenseManagementTest extends TestCase
 
     public function test_filter_and_search_in_master_license_index(): void
     {
+        $this->createTrainerKitForSchool($this->schoolA);
         $initAction = app(InitializeSchoolLicenseAction::class);
         $actAction = app(ActivateFirstYearLicenseAction::class);
 

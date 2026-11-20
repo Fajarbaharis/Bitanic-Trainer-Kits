@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\SchoolLicense;
 use App\Models\SchoolLicenseLog;
 use App\Models\SchoolLicenseTerm;
+use App\Models\TrainerKitInventory;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,7 +40,15 @@ class ActivateFirstYearLicenseAction
             /** @var SchoolLicense $lockedLicense */
             $lockedLicense = SchoolLicense::where('id', $license->id)->lockForUpdate()->firstOrFail();
 
-            // 1. Idempotency and double-activation validation
+            // 1. Hardware ownership validation: School must own at least 1 Trainer Kit
+            $hasTrainerKit = TrainerKitInventory::where('school_id', $lockedLicense->school_id)->exists();
+            if (! $hasTrainerKit) {
+                throw ValidationException::withMessages([
+                    'school_id' => 'Aktivasi lisensi tahun pertama ditolak: Sekolah belum memiliki unit Trainer Kit terdaftar di inventaris.',
+                ]);
+            }
+
+            // 2. Idempotency and double-activation validation
             $existingTerm = SchoolLicenseTerm::where('license_id', $lockedLicense->id)
                 ->where('term_number', 1)
                 ->first();

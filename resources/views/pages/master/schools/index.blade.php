@@ -30,13 +30,7 @@
         </div>
     </div>
 
-    <!-- Reactive Content Container for Schools Directory & KPI Cards -->
-    <turbo-frame
-        id="schools_content"
-        target="_top"
-        class="block space-y-6"
-    >
-        <!-- Summary KPI Cards -->
+    <!-- Summary KPI Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Total Sekolah Mitra -->
             <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
@@ -128,9 +122,8 @@
                         form.addEventListener('turbo:submit-start', () => { this.isTableLoading = true; });
                         form.addEventListener('turbo:submit-end', () => { this.isTableLoading = false; });
                     }
-                    const frame = document.getElementById('schools_content');
+                    const frame = document.getElementById('schools_table');
                     if (frame) {
-                        frame.addEventListener('turbo:before-fetch-request', () => { this.isTableLoading = true; });
                         frame.addEventListener('turbo:frame-load', () => {
                             this.isTableLoading = false;
                             if (window.createIcons && window.lucideIcons) {
@@ -181,8 +174,8 @@
                 id="schools-filter-form"
                 method="GET"
                 action="{{ route('master.schools.index') }}"
-                data-turbo-frame="schools_content"
-                data-turbo-action="advance"
+                data-turbo-frame="schools_table"
+                data-turbo-action="replace"
                 class="flex flex-col sm:flex-row gap-3"
             >
                 <div class="relative flex-1">
@@ -199,7 +192,7 @@
                         type="text"
                         name="search"
                         x-model="search"
-                        @input.debounce.250ms="$el.form.requestSubmit()"
+                        @input.debounce.450ms="$el.form.requestSubmit()"
                         value="{{ $search }}"
                         placeholder="Cari nama sekolah, NPSN, slug, wilayah, kota, alamat..."
                         class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
@@ -263,6 +256,7 @@
         </div>
 
         <!-- Schools Directory Table -->
+        <turbo-frame id="schools_table" target="_top" class="block">
         <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden relative">
             <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -281,7 +275,7 @@
                     @forelse($schools as $school)
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-3.5 px-4">
-                                <a href="{{ route('master.schools.show', $school) }}" class="group block" title="Buka Workspace Hub {{ $school->name }}">
+                                <a href="{{ route('master.schools.show', $school) }}" data-turbo-prefetch="false" class="group block" title="Buka Workspace Hub {{ $school->name }}">
                                     <div class="font-bold text-slate-900 group-hover:text-emerald-700 transition-colors flex items-center gap-1.5">
                                         <span>{{ $school->name }}</span>
                                         <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 opacity-0 group-hover:opacity-100 transition-all"></i>
@@ -361,6 +355,7 @@
                                 <div class="flex items-center justify-end gap-1.5">
                                     <a
                                         href="{{ route('master.schools.edit', $school) }}"
+                                        data-turbo-prefetch="false"
                                         class="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                                         title="Edit Data"
                                     >

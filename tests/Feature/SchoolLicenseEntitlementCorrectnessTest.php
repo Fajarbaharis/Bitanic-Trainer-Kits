@@ -8,6 +8,7 @@ use App\Actions\License\RenewSchoolLicenseAction;
 use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\SchoolLicenseTerm;
+use App\Models\TrainerKitInventory;
 use App\Models\User;
 use App\Services\Geo\SchoolDistributionService;
 use App\Services\License\SchoolLicenseResolver;
@@ -41,6 +42,20 @@ class SchoolLicenseEntitlementCorrectnessTest extends TestCase
             'name' => 'SMK Swasta 2 Berdikari',
             'npsn' => '20201002',
             'status' => 'active',
+        ]);
+
+        TrainerKitInventory::create([
+            'serial_number' => 'BTK-ENT-A01',
+            'model_name' => 'Bitanic Trainer Kit v1.0',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $this->schoolA->id,
+        ]);
+
+        TrainerKitInventory::create([
+            'serial_number' => 'BTK-ENT-B01',
+            'model_name' => 'Bitanic Trainer Kit v1.0',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $this->schoolB->id,
         ]);
 
         $this->superuser = User::factory()->create([
