@@ -247,6 +247,75 @@ class SchoolMasterCrudTest extends TestCase
         ]);
     }
 
+    public function test_npsn_must_be_strictly_eight_digits(): void
+    {
+        // Letters rejected
+        $payloadLetter = [
+            'name' => 'SMK Validasi NPSN Huruf',
+            'npsn' => '2020ABCD',
+            'slug' => 'smk-npsn-huruf',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadLetter)
+            ->assertSessionHasErrors(['npsn' => 'NPSN harus berupa 8 digit angka.']);
+
+        // Less than 8 digits rejected
+        $payloadShort = [
+            'name' => 'SMK Validasi NPSN Pendek',
+            'npsn' => '12345',
+            'slug' => 'smk-npsn-pendek',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadShort)
+            ->assertSessionHasErrors(['npsn' => 'NPSN harus berupa 8 digit angka.']);
+    }
+
+    public function test_phone_validation_accepts_valid_format_and_rejects_alphabetic(): void
+    {
+        // Alphabetic characters rejected
+        $payloadInvalid = [
+            'name' => 'SMK Validasi Telepon Salah',
+            'npsn' => '20209991',
+            'phone' => '0812-ABCD-1234',
+            'slug' => 'smk-validasi-telepon-salah',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadInvalid)
+            ->assertSessionHasErrors(['phone']);
+
+        // Valid formatted phone accepted
+        $payloadValid = [
+            'name' => 'SMK Validasi Telepon Benar',
+            'npsn' => '20209992',
+            'phone' => '+62 (22) 123-4567',
+            'slug' => 'smk-validasi-telepon-benar',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadValid)
+            ->assertRedirect(route('master.schools.index'));
+
+        $this->assertDatabaseHas('schools', [
+            'slug' => 'smk-validasi-telepon-benar',
+            'phone' => '+62 (22) 123-4567',
+        ]);
+    }
+
     public function test_unique_slug_validation_and_auto_generation(): void
     {
         // 1. Auto-generate slug when empty

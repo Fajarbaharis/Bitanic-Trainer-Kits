@@ -722,12 +722,9 @@
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <label class="block text-xs font-semibold text-slate-700">
-                                    No. Referensi Transaksi / PO <span class="text-rose-500">*</span>
-                                </label>
-                                <span class="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded-md">Otomatis</span>
-                            </div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                No. Referensi Transaksi / PO <span class="text-rose-500">*</span>
+                            </label>
                             <input
                                 type="text"
                                 name="sale_reference"
@@ -845,12 +842,9 @@
                     @csrf
 
                     <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="block text-xs font-semibold text-slate-700">
-                                Nomor Berita Acara Serah Terima (BAST) <span class="text-rose-500">*</span>
-                            </label>
-                            <span class="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/60 px-1.5 py-0.5 rounded-md">Otomatis</span>
-                        </div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Nomor Berita Acara Serah Terima (BAST) <span class="text-rose-500">*</span>
+                        </label>
                         <input
                             type="text"
                             name="bast_number"
@@ -927,16 +921,6 @@
                             placeholder="Contoh: 0812-3456-7890"
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-tabular"
                         >
-                    </div>
-
-                    <div class="p-3 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed space-y-1">
-                        <div class="font-bold flex items-center gap-1.5">
-                            <i data-lucide="shield-check" class="w-4 h-4 text-amber-700"></i>
-                            <span>Aturan Garansi 1 Tahun Kalender</span>
-                        </div>
-                        <p>
-                            Sistem secara otomatis menetapkan masa kedaluwarsa garansi tepat 1 tahun kalender dari tanggal mulai garansi (memperhitungkan tahun kabisat).
-                        </p>
                     </div>
 
                     <div>

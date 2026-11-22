@@ -135,23 +135,27 @@ class SchoolMasterController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'npsn' => ['nullable', 'string', 'max:20', 'unique:schools,npsn'],
+            'npsn' => ['nullable', 'digits:8', 'unique:schools,npsn'],
             'slug' => ['nullable', 'string', 'max:100', 'unique:schools,slug'],
             'province_code' => ['required', 'string', 'exists:provinces,code'],
             'regency_code' => ['required', 'string', 'exists:regencies,code'],
             'district_code' => ['nullable', 'string', 'exists:districts,code'],
             'address' => ['nullable', 'string', 'max:500'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'min:7', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
             'status' => ['required', 'in:active,inactive'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'coordinate_source' => ['nullable', 'string', 'max:50'],
         ], [
             'name.required' => 'Nama sekolah wajib diisi.',
+            'npsn.digits' => 'NPSN harus berupa 8 digit angka.',
             'npsn.unique' => 'NPSN sudah terdaftar pada sekolah lain.',
             'slug.unique' => 'Slug sekolah sudah digunakan.',
             'province_code.required' => 'Provinsi wajib dipilih.',
             'regency_code.required' => 'Kabupaten/Kota wajib dipilih.',
+            'phone.regex' => 'Format nomor telepon tidak valid. Gunakan angka atau format telepon resmi (+, -, ()).',
+            'phone.min' => 'Nomor telepon minimal 7 karakter.',
+            'phone.max' => 'Nomor telepon maksimal 20 karakter.',
         ]);
 
         // Hierarchical validation: Regency must belong to Province
@@ -422,17 +426,28 @@ class SchoolMasterController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'npsn' => ['nullable', 'string', 'max:20', Rule::unique('schools', 'npsn')->ignore($school->id)],
+            'npsn' => ['nullable', 'digits:8', Rule::unique('schools', 'npsn')->ignore($school->id)],
             'slug' => ['required', 'string', 'max:100', Rule::unique('schools', 'slug')->ignore($school->id)],
             'province_code' => ['required', 'string', 'exists:provinces,code'],
             'regency_code' => ['required', 'string', 'exists:regencies,code'],
             'district_code' => ['nullable', 'string', 'exists:districts,code'],
             'address' => ['nullable', 'string', 'max:500'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'min:7', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
             'status' => ['required', 'in:active,inactive'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'coordinate_source' => ['nullable', 'string', 'max:50'],
+        ], [
+            'name.required' => 'Nama sekolah wajib diisi.',
+            'npsn.digits' => 'NPSN harus berupa 8 digit angka.',
+            'npsn.unique' => 'NPSN sudah terdaftar pada sekolah lain.',
+            'slug.required' => 'Slug sekolah wajib diisi.',
+            'slug.unique' => 'Slug sekolah sudah digunakan.',
+            'province_code.required' => 'Provinsi wajib dipilih.',
+            'regency_code.required' => 'Kabupaten/Kota wajib dipilih.',
+            'phone.regex' => 'Format nomor telepon tidak valid. Gunakan angka atau format telepon resmi (+, -, ()).',
+            'phone.min' => 'Nomor telepon minimal 7 karakter.',
+            'phone.max' => 'Nomor telepon maksimal 20 karakter.',
         ]);
 
         // Hierarchical validation: Regency must belong to Province

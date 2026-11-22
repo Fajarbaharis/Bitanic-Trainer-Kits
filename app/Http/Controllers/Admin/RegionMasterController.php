@@ -7,7 +7,10 @@ use App\Models\District;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\RegionDatasetMetadata;
+use App\Models\School;
+use App\Models\SchoolReference;
 use App\Services\Geo\SchoolDistributionService;
+use App\Services\Geo\SmartQueryNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -217,121 +220,410 @@ class RegionMasterController extends Controller
      */
     public function searchLocations(Request $request): JsonResponse
     {
-        $query = trim((string) $request->query('q', ''));
+        $rawQuery = trim((string) $request->query('q', ''));
 
-        if (mb_strlen($query, 'UTF-8') < 2) {
+        if (mb_strlen($rawQuery, 'UTF-8') < 2) {
             return response()->json([
                 'success' => true,
                 'data' => [],
             ]);
         }
 
-        $cacheKey = 'location_search_'.md5(mb_strtolower($query, 'UTF-8'));
+        $normalizedQuery = SmartQueryNormalizer::normalize($rawQuery);
+        $cacheKey = 'location_search_v2_'.md5(mb_strtolower($normalizedQuery, 'UTF-8'));
 
-        $results = Cache::remember($cacheKey, 1800, function () use ($query) {
-            try {
-                $response = Http::withoutVerifying()->withHeaders([
-                    'User-Agent' => 'Bitanic-Precision-Agriculture/1.0 (smk@bitanic.id)',
-                    'Accept-Language' => 'id,en',
-                ])->timeout(5)->get('https://nominatim.openstreetmap.org/search', [
-                    'format' => 'jsonv2',
-                    'q' => $query,
-                    'countrycodes' => 'id',
-                    'limit' => 3,
-                    'addressdetails' => 1,
-                ]);
+        $results = Cache::remember($cacheKey, 1800, function () use ($rawQuery, $normalizedQuery) {
+            $combined = [];
+            $seenKeys = [];
 
-                if ($response->successful()) {
-                    $items = $response->json();
-                    if (is_array($items) && ! empty($items)) {
-                        return array_map(function ($item) {
-                            $addr = $item['address'] ?? [];
-                            $type = $item['type'] ?? 'place';
-                            $class = $item['category'] ?? ($item['class'] ?? '');
+            $helperAdd = function (array $item) use (&$combined, &$seenKeys) {
+                $dedupKey = ($item['npsn'] ?? '').'_'.mb_strtolower($item['name'] ?? '', 'UTF-8');
+                if (isset($seenKeys[$dedupKey])) {
+                    return;
+                }
+                $seenKeys[$dedupKey] = true;
+                $combined[] = $item;
+            };
 
-                            // Categorize item
-                            $category = 'general';
-                            $categoryLabel = 'Lokasi / Landmark';
-                            if ($class === 'amenity' && in_array($type, ['school', 'college', 'university', 'kindergarten'])) {
-                                $category = 'school';
-                                $categoryLabel = 'Sekolah / Vokasi';
-                            } elseif (in_array($type, ['administrative', 'city', 'town', 'village', 'subdistrict', 'district', 'county', 'state'])) {
-                                $category = 'administrative';
-                                $categoryLabel = 'Wilayah Administratif';
-                            } elseif ($class === 'highway' || in_array($type, ['residential', 'road', 'street', 'living_street'])) {
-                                $category = 'street';
-                                $categoryLabel = 'Jalan / Alamat';
+            // -------------------------------------------------------------
+            // TIER 1: Instant Local Search (SchoolReference & Registered Schools)
+            // -------------------------------------------------------------
+            $isNpsn = SmartQueryNormalizer::isNpsn($rawQuery);
+            $tokens = SmartQueryNormalizer::extractTokens($rawQuery);
+            $coreKeywords = SmartQueryNormalizer::extractCoreKeywords($rawQuery);
+
+            if ($isNpsn) {
+                $digits = preg_replace('/\D/', '', $rawQuery);
+                // Check SchoolReference by NPSN
+                $refs = SchoolReference::where('npsn', 'LIKE', "{$digits}%")->limit(3)->get();
+                foreach ($refs as $ref) {
+                    $helperAdd([
+                        'place_id' => 'school_ref_'.$ref->id,
+                        'npsn' => $ref->npsn,
+                        'name' => $ref->name,
+                        'display_name' => $ref->name.', '.$ref->regency_name.', '.$ref->province_name,
+                        'hierarchy' => $ref->regency_name.', '.$ref->province_name,
+                        'address' => $ref->address,
+                        'category' => 'school',
+                        'category_label' => ($ref->level ?? 'Sekolah').' (Kemendikbud)',
+                        'lat' => (float) $ref->latitude,
+                        'lng' => (float) $ref->longitude,
+                    ]);
+                }
+            } else {
+                // Generic tokens that don't uniquely identify a school
+                $genericTokens = ['smk', 'smkn', 'smks', 'sma', 'sman', 'smas', 'smp', 'sd', 'negeri', 'swasta', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'kota', 'kab', 'kabupaten', 'kec', 'kecamatan', 'prov', 'provinsi'];
+                $distinctiveTokens = array_values(array_filter($tokens, function ($t) use ($genericTokens) {
+                    return ! in_array(mb_strtolower($t, 'UTF-8'), $genericTokens, true) && mb_strlen($t, 'UTF-8') >= 2;
+                }));
+
+                // Search SchoolReference by token matching across name, status, level, and regions
+                $schoolQuery = SchoolReference::query();
+                if (! empty($tokens)) {
+                    // Enforce distinctive keywords (every distinctive keyword must match)
+                    if (! empty($distinctiveTokens)) {
+                        foreach ($distinctiveTokens as $dt) {
+                            $lower = mb_strtolower($dt, 'UTF-8');
+                            $schoolQuery->where(function ($sub) use ($lower) {
+                                $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lower}%"])
+                                    ->orWhereRaw('LOWER(normalized_name) LIKE ?', ["%{$lower}%"])
+                                    ->orWhereRaw('LOWER(regency_name) LIKE ?', ["%{$lower}%"])
+                                    ->orWhereRaw('LOWER(district_name) LIKE ?', ["%{$lower}%"])
+                                    ->orWhereRaw('LOWER(address) LIKE ?', ["%{$lower}%"]);
+                            });
+                        }
+                    } else {
+                        foreach ($tokens as $token) {
+                            $lower = mb_strtolower($token, 'UTF-8');
+                            $schoolQuery->where(function ($sub) use ($lower) {
+                                $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lower}%"])
+                                    ->orWhereRaw('LOWER(normalized_name) LIKE ?', ["%{$lower}%"]);
+                            });
+                        }
+                    }
+
+                    // Enforce school level (SMK vs SMA) if explicitly specified in query
+                    $hasSmk = in_array('smk', $tokens, true) || in_array('smkn', $tokens, true) || in_array('smks', $tokens, true);
+                    $hasSma = in_array('sma', $tokens, true) || in_array('sman', $tokens, true) || in_array('smas', $tokens, true);
+                    if ($hasSmk && ! $hasSma) {
+                        $schoolQuery->whereRaw('LOWER(level) LIKE ?', ['%smk%']);
+                    } elseif ($hasSma && ! $hasSmk) {
+                        $schoolQuery->whereRaw('LOWER(level) LIKE ?', ['%sma%']);
+                    }
+
+                    // Enforce status (Negeri vs Swasta) if explicitly specified
+                    $hasNegeri = in_array('negeri', $tokens, true) || in_array('smkn', $tokens, true) || in_array('sman', $tokens, true);
+                    $hasSwasta = in_array('swasta', $tokens, true) || in_array('smks', $tokens, true) || in_array('smas', $tokens, true);
+                    if ($hasNegeri && ! $hasSwasta) {
+                        $schoolQuery->whereRaw('LOWER(status) LIKE ?', ['%negeri%']);
+                    } elseif ($hasSwasta && ! $hasNegeri) {
+                        $schoolQuery->whereRaw('LOWER(status) LIKE ?', ['%swasta%']);
+                    }
+
+                    $candidateRefs = $schoolQuery->limit(20)->get();
+
+                    // Discard partial substring matches (e.g. Cibinong) when exact whole word matches exist (e.g. Binong)
+                    foreach ($distinctiveTokens as $dt) {
+                        $t = mb_strtolower($dt, 'UTF-8');
+                        $hasExactWord = false;
+                        foreach ($candidateRefs as $c) {
+                            if (preg_match('/\b'.preg_quote($t, '/').'\b/i', $c->name) ||
+                                preg_match('/\b'.preg_quote($t, '/').'\b/i', (string) $c->regency_name) ||
+                                preg_match('/\b'.preg_quote($t, '/').'\b/i', (string) $c->district_name)) {
+                                $hasExactWord = true;
+                                break;
+                            }
+                        }
+                        if ($hasExactWord) {
+                            $candidateRefs = $candidateRefs->filter(function ($c) use ($t) {
+                                return preg_match('/\b'.preg_quote($t, '/').'\b/i', $c->name) ||
+                                       preg_match('/\b'.preg_quote($t, '/').'\b/i', (string) $c->regency_name) ||
+                                       preg_match('/\b'.preg_quote($t, '/').'\b/i', (string) $c->district_name);
+                            });
+                        }
+                    }
+
+                    // Calculate relevance score for each candidate
+                    $scoredRefs = [];
+                    foreach ($candidateRefs as $ref) {
+                        $score = 0;
+                        $refName = mb_strtolower($ref->name, 'UTF-8');
+                        $refNorm = mb_strtolower((string) $ref->normalized_name, 'UTF-8');
+                        $refRegency = mb_strtolower((string) $ref->regency_name, 'UTF-8');
+                        $refDistrict = mb_strtolower((string) $ref->district_name, 'UTF-8');
+                        $refStatus = mb_strtolower((string) $ref->status, 'UTF-8');
+
+                        foreach ($tokens as $token) {
+                            $t = mb_strtolower($token, 'UTF-8');
+
+                            // Whole word boundary in name (+100) vs partial substring (+10)
+                            if (preg_match('/\b'.preg_quote($t, '/').'\b/i', $refName) || preg_match('/\b'.preg_quote($t, '/').'\b/i', $refNorm)) {
+                                $score += 100;
+                            } elseif (str_contains($refName, $t) || str_contains($refNorm, $t)) {
+                                $score += 10;
                             }
 
-                            // Extract title name
-                            $name = $item['name'] ?? '';
-                            if (empty($name)) {
-                                $parts = explode(',', $item['display_name'] ?? '');
-                                $name = trim($parts[0] ?? '');
+                            // Match in regency / kabupaten (+60)
+                            if (preg_match('/\b'.preg_quote($t, '/').'\b/i', $refRegency)) {
+                                $score += 60;
                             }
 
-                            // Hierarchy (kabupaten, provinsi)
-                            $hierarchyParts = [];
-                            if (! empty($addr['town']) || ! empty($addr['district']) || ! empty($addr['suburb'])) {
-                                $hierarchyParts[] = 'Kec. '.($addr['town'] ?? ($addr['district'] ?? $addr['suburb']));
+                            // Match in district / kecamatan (+40)
+                            if (preg_match('/\b'.preg_quote($t, '/').'\b/i', $refDistrict)) {
+                                $score += 40;
                             }
-                            if (! empty($addr['city']) || ! empty($addr['county'])) {
-                                $hierarchyParts[] = $addr['city'] ?? $addr['county'];
-                            }
-                            if (! empty($addr['state'])) {
-                                $hierarchyParts[] = $addr['state'];
-                            }
-                            $hierarchy = ! empty($hierarchyParts) ? implode(', ', $hierarchyParts) : ($item['display_name'] ?? '');
 
-                            return [
-                                'place_id' => $item['place_id'] ?? null,
-                                'name' => $name,
-                                'display_name' => $item['display_name'] ?? '',
-                                'hierarchy' => $hierarchy,
-                                'category' => $category,
-                                'category_label' => $categoryLabel,
-                                'lat' => (float) $item['lat'],
-                                'lng' => (float) $item['lon'],
-                            ];
-                        }, array_slice($items, 0, 3));
+                            // Match in school status (+30)
+                            if (preg_match('/\b'.preg_quote($t, '/').'\b/i', $refStatus)) {
+                                $score += 30;
+                            }
+                        }
+
+                        $scoredRefs[] = [
+                            'score' => $score,
+                            'ref' => $ref,
+                        ];
+                    }
+
+                    // Sort by relevance score descending
+                    usort($scoredRefs, function ($a, $b) {
+                        return $b['score'] <=> $a['score'];
+                    });
+
+                    $topRefs = array_slice($scoredRefs, 0, 3);
+                    foreach ($topRefs as $item) {
+                        $ref = $item['ref'];
+                        $helperAdd([
+                            'place_id' => 'school_ref_'.$ref->id,
+                            'npsn' => $ref->npsn,
+                            'name' => $ref->name,
+                            'display_name' => $ref->name.', '.$ref->regency_name.', '.$ref->province_name,
+                            'hierarchy' => $ref->regency_name.', '.$ref->province_name,
+                            'address' => $ref->address,
+                            'category' => 'school',
+                            'category_label' => ($ref->level ?? 'Sekolah').' (Kemendikbud)',
+                            'lat' => (float) $ref->latitude,
+                            'lng' => (float) $ref->longitude,
+                        ]);
                     }
                 }
-            } catch (\Throwable $e) {
-                // If OSM fails or network error, fallback to local Kemendagri DB
+
+                // Also check registered School if slots remaining
+                if (count($combined) < 3 && ! empty($distinctiveTokens)) {
+                    $existingSchoolQuery = School::query();
+                    foreach ($distinctiveTokens as $token) {
+                        $lower = mb_strtolower($token, 'UTF-8');
+                        $existingSchoolQuery->where(function ($sub) use ($lower) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lower}%"])
+                                ->orWhereRaw('LOWER(city) LIKE ?', ["%{$lower}%"]);
+                        });
+                    }
+                    $existingSchools = $existingSchoolQuery->whereNotNull('latitude')->whereNotNull('longitude')->limit(3 - count($combined))->get();
+                    foreach ($existingSchools as $sch) {
+                        $helperAdd([
+                            'place_id' => 'school_reg_'.$sch->id,
+                            'npsn' => $sch->npsn,
+                            'name' => $sch->name,
+                            'display_name' => $sch->name.', '.($sch->city ?? '').', '.($sch->province ?? ''),
+                            'hierarchy' => ($sch->city ?? '').', '.($sch->province ?? ''),
+                            'address' => $sch->address,
+                            'category' => 'school',
+                            'category_label' => 'Mitra Bitanic Terdaftar',
+                            'lat' => (float) $sch->latitude,
+                            'lng' => (float) $sch->longitude,
+                        ]);
+                    }
+                }
             }
 
-            // Fallback: Local Kemendagri Search (up to 3 items)
-            $tokens = array_filter(preg_split('/\s+/', $query));
-            $localResults = [];
+            // -------------------------------------------------------------
+            // TIER 1.5: National School API Gateway (Kemendikbud Open Data)
+            // Only invoked when local database has ZERO matches (prevents slow external network round-trips)
+            // -------------------------------------------------------------
+            if (empty($combined)) {
+                $apiCandidates = array_unique(array_filter([
+                    $rawQuery,
+                    $coreKeywords,
+                ]));
 
-            // 1. Check districts
-            $districtQuery = District::with(['regency.province']);
-            foreach ($tokens as $token) {
-                $districtQuery->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($token, 'UTF-8').'%']);
-            }
-            $districts = $districtQuery->limit(3)->get();
-            foreach ($districts as $d) {
-                $localResults[] = [
-                    'place_id' => 'dist_'.$d->code,
-                    'name' => 'Kecamatan '.$d->name,
-                    'display_name' => 'Kec. '.$d->name.', '.$d->regency?->name.', '.$d->regency?->province?->name,
-                    'hierarchy' => ($d->regency?->name ?? '').', '.($d->regency?->province?->name ?? ''),
-                    'category' => 'administrative',
-                    'category_label' => 'Kecamatan (Kemendagri)',
-                    'lat' => -6.9175,
-                    'lng' => 107.6191,
-                ];
+                foreach ($apiCandidates as $cand) {
+                    if (count($combined) >= 3) {
+                        break;
+                    }
+                    try {
+                        $apiRes = Http::timeout(1.5)->get('https://api-sekolah-indonesia.vercel.app/sekolah/s', [
+                            'sekolah' => $cand,
+                            'perPage' => 3 - count($combined),
+                        ]);
+
+                        if ($apiRes->successful() && ! empty($apiRes->json('dataSekolah'))) {
+                            foreach ($apiRes->json('dataSekolah') as $sch) {
+                                $lat = ! empty($sch['lintang']) ? (float) $sch['lintang'] : null;
+                                $lng = ! empty($sch['bujur']) ? (float) $sch['bujur'] : null;
+                                if ($lat === null || $lng === null) {
+                                    continue;
+                                }
+
+                                // Auto-cache into local SchoolReference for instant future queries
+                                if (! empty($sch['npsn'])) {
+                                    try {
+                                        SchoolReference::updateOrCreate(
+                                            ['npsn' => (string) $sch['npsn']],
+                                            [
+                                                'name' => $sch['sekolah'],
+                                                'normalized_name' => SmartQueryNormalizer::normalize($sch['sekolah']),
+                                                'level' => $sch['bentuk'] ?? 'SMK',
+                                                'status' => $sch['status'] ?? 'Swasta',
+                                                'province_name' => $sch['propinsi'] ?? '',
+                                                'regency_name' => $sch['kabupaten_kota'] ?? '',
+                                                'district_name' => $sch['kecamatan'] ?? '',
+                                                'address' => $sch['alamat_jalan'] ?? '',
+                                                'latitude' => $lat,
+                                                'longitude' => $lng,
+                                            ]
+                                        );
+                                    } catch (\Throwable $saveEx) {
+                                        // Ignore unique/DB constraint collisions
+                                    }
+                                }
+
+                                $helperAdd([
+                                    'place_id' => 'school_api_'.$sch['npsn'],
+                                    'npsn' => $sch['npsn'] ?? null,
+                                    'name' => $sch['sekolah'],
+                                    'display_name' => $sch['sekolah'].', '.($sch['kabupaten_kota'] ?? '').', '.($sch['propinsi'] ?? ''),
+                                    'hierarchy' => ($sch['kabupaten_kota'] ?? '').', '.($sch['propinsi'] ?? ''),
+                                    'address' => $sch['alamat_jalan'] ?? '',
+                                    'category' => 'school',
+                                    'category_label' => ($sch['bentuk'] ?? 'Sekolah').' (Kemendikbud)',
+                                    'lat' => $lat,
+                                    'lng' => $lng,
+                                ]);
+                            }
+                        }
+                    } catch (\Throwable $apiEx) {
+                        // Suppress API timeout and continue to OSM
+                    }
+                }
             }
 
-            // If not full, check regencies
-            if (count($localResults) < 3) {
+            // -------------------------------------------------------------
+            // TIER 2: Fallback to Multi-Candidate OpenStreetMap (Nominatim)
+            // Only invoked when no school was found locally or in Kemendikbud API
+            // -------------------------------------------------------------
+            if (empty($combined)) {
+                $osmCandidates = array_unique(array_filter([
+                    $rawQuery,
+                    $coreKeywords,
+                    $normalizedQuery,
+                ]));
+
+                foreach ($osmCandidates as $candQuery) {
+                    if (count($combined) >= 3) {
+                        break;
+                    }
+                    try {
+                        $response = Http::withoutVerifying()->withHeaders([
+                            'User-Agent' => 'Bitanic-Precision-Agriculture/1.0 (smk@bitanic.id)',
+                            'Accept-Language' => 'id,en',
+                        ])->timeout(1.5)->get('https://nominatim.openstreetmap.org/search', [
+                            'format' => 'jsonv2',
+                            'q' => $candQuery,
+                            'countrycodes' => 'id',
+                            'limit' => 3 - count($combined),
+                            'addressdetails' => 1,
+                        ]);
+
+                        if ($response->successful()) {
+                            $items = $response->json();
+                            if (is_array($items) && ! empty($items)) {
+                                foreach ($items as $item) {
+                                    $addr = $item['address'] ?? [];
+                                    $type = $item['type'] ?? 'place';
+                                    $class = $item['category'] ?? ($item['class'] ?? '');
+
+                                    $category = 'general';
+                                    $categoryLabel = 'Lokasi / Landmark';
+                                    if ($class === 'amenity' && in_array($type, ['school', 'college', 'university', 'kindergarten'])) {
+                                        $category = 'school';
+                                        $categoryLabel = 'Sekolah / Vokasi (Peta)';
+                                    } elseif (in_array($type, ['administrative', 'city', 'town', 'village', 'subdistrict', 'district', 'county', 'state'])) {
+                                        $category = 'administrative';
+                                        $categoryLabel = 'Wilayah Administratif';
+                                    } elseif ($class === 'highway' || in_array($type, ['residential', 'road', 'street', 'living_street'])) {
+                                        $category = 'street';
+                                        $categoryLabel = 'Jalan / Alamat';
+                                    }
+
+                                    $name = $item['name'] ?? '';
+                                    if (empty($name)) {
+                                        $parts = explode(',', $item['display_name'] ?? '');
+                                        $name = trim($parts[0] ?? '');
+                                    }
+
+                                    $hierarchyParts = [];
+                                    if (! empty($addr['town']) || ! empty($addr['district']) || ! empty($addr['suburb'])) {
+                                        $hierarchyParts[] = 'Kec. '.($addr['town'] ?? ($addr['district'] ?? $addr['suburb']));
+                                    }
+                                    if (! empty($addr['city']) || ! empty($addr['county'])) {
+                                        $hierarchyParts[] = $addr['city'] ?? $addr['county'];
+                                    }
+                                    if (! empty($addr['state'])) {
+                                        $hierarchyParts[] = $addr['state'];
+                                    }
+                                    $hierarchy = ! empty($hierarchyParts) ? implode(', ', $hierarchyParts) : ($item['display_name'] ?? '');
+
+                                    $helperAdd([
+                                        'place_id' => $item['place_id'] ?? null,
+                                        'name' => $name,
+                                        'display_name' => $item['display_name'] ?? '',
+                                        'hierarchy' => $hierarchy,
+                                        'category' => $category,
+                                        'category_label' => $categoryLabel,
+                                        'lat' => (float) $item['lat'],
+                                        'lng' => (float) $item['lon'],
+                                    ]);
+                                }
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        // Suppress OSM network error and proceed
+                    }
+                }
+            }
+
+            // -------------------------------------------------------------
+            // TIER 3: Fallback to Local Kemendagri Administrative DB
+            // Only invoked when no school was found (user searching for district/city)
+            // -------------------------------------------------------------
+            if (empty($combined) && ! empty($tokens)) {
+                $districtQuery = District::with(['regency.province']);
+                foreach ($tokens as $token) {
+                    $districtQuery->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($token, 'UTF-8').'%']);
+                }
+                $districts = $districtQuery->limit(3 - count($combined))->get();
+                foreach ($districts as $d) {
+                    $helperAdd([
+                        'place_id' => 'dist_'.$d->code,
+                        'name' => 'Kecamatan '.$d->name,
+                        'display_name' => 'Kec. '.$d->name.', '.$d->regency?->name.', '.$d->regency?->province?->name,
+                        'hierarchy' => ($d->regency?->name ?? '').', '.($d->regency?->province?->name ?? ''),
+                        'category' => 'administrative',
+                        'category_label' => 'Kecamatan (Kemendagri)',
+                        'lat' => -6.9175,
+                        'lng' => 107.6191,
+                    ]);
+                }
+            }
+
+            if (empty($combined) && ! empty($tokens)) {
                 $regencyQuery = Regency::with('province');
                 foreach ($tokens as $token) {
                     $regencyQuery->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($token, 'UTF-8').'%']);
                 }
-                $regencies = $regencyQuery->limit(3 - count($localResults))->get();
+                $regencies = $regencyQuery->limit(3 - count($combined))->get();
                 foreach ($regencies as $r) {
-                    $localResults[] = [
+                    $helperAdd([
                         'place_id' => 'reg_'.$r->code,
                         'name' => $r->name,
                         'display_name' => $r->name.', '.$r->province?->name,
@@ -340,11 +632,11 @@ class RegionMasterController extends Controller
                         'category_label' => 'Kabupaten / Kota (Kemendagri)',
                         'lat' => -6.9175,
                         'lng' => 107.6191,
-                    ];
+                    ]);
                 }
             }
 
-            return array_slice($localResults, 0, 3);
+            return array_slice($combined, 0, 3);
         });
 
         return response()->json([

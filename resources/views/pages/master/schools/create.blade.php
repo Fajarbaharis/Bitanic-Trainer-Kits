@@ -255,6 +255,40 @@
                 }
             },
 
+            onManualCoordinatesInput() {
+                if (!this.latitude || !this.longitude) return;
+
+                let latStr = String(this.latitude).trim();
+                let lngStr = String(this.longitude).trim();
+
+                // Smart Paste detection: if user pasted combined "lat, lng" into latitude or longitude
+                if (latStr.includes(',') || (latStr.includes(' ') && !latStr.startsWith('- '))) {
+                    const parts = latStr.split(/[\s,]+/).filter(Boolean);
+                    if (parts.length >= 2) {
+                        latStr = parts[0];
+                        lngStr = parts[1];
+                        this.latitude = latStr;
+                        this.longitude = lngStr;
+                    }
+                } else if (lngStr.includes(',') || (lngStr.includes(' ') && !lngStr.startsWith('- '))) {
+                    const parts = lngStr.split(/[\s,]+/).filter(Boolean);
+                    if (parts.length >= 2) {
+                        latStr = parts[0];
+                        lngStr = parts[1];
+                        this.latitude = latStr;
+                        this.longitude = lngStr;
+                    }
+                }
+
+                const lat = parseFloat(latStr);
+                const lng = parseFloat(lngStr);
+
+                if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                    this.placeMarker(lat, lng, true);
+                    this.detectRegionAndFill(lat, lng);
+                }
+            },
+
             async fetchLocationSuggestions(query) {
                 if (!query || query.trim().length < 2) {
                     this.locationSuggestions = [];
@@ -269,6 +303,15 @@
                 try {
                     const res = await fetch(`/api/regions/search-locations?q=${encodeURIComponent(query)}`);
                     const json = await res.json();
+
+                    // Discard if user cleared the input while request was in-flight
+                    if (!this.searchQuery || this.searchQuery.trim().length < 2) {
+                        this.locationSuggestions = [];
+                        this.showSuggestions = false;
+                        this.noLocationFound = false;
+                        return;
+                    }
+
                     if (json.success && Array.isArray(json.data)) {
                         this.locationSuggestions = json.data;
                         this.showSuggestions = this.locationSuggestions.length > 0;
@@ -293,6 +336,21 @@
                 const lng = Number(item.lng).toFixed(7);
                 this.latitude = lat;
                 this.longitude = lng;
+
+                // Auto-fill School Name and NPSN if selected item is a school and fields are empty
+                if (item.category === 'school') {
+                    if (item.npsn) {
+                        const npsnInput = document.getElementById('npsn');
+                        if (npsnInput && (!npsnInput.value || npsnInput.value.trim() === '')) {
+                            npsnInput.value = item.npsn;
+                            npsnInput.dispatchEvent(new Event('input'));
+                        }
+                    }
+                    if (!this.schoolName || this.schoolName.trim() === '') {
+                        this.schoolName = item.name;
+                        this.onSchoolNameInput();
+                    }
+                }
 
                 this.placeMarker(lat, lng, true);
                 this.detectRegionAndFill(lat, lng);
@@ -618,13 +676,20 @@
                         </div>
 
                         <div>
-                            <label for="npsn" class="block text-xs font-semibold text-slate-700 mb-1">
-                                NPSN <span class="text-slate-400 font-normal">(Nomor Pokok Sekolah Nasional)</span>
-                            </label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="npsn" class="block text-xs font-semibold text-slate-700">
+                                    NPSN <span class="text-slate-400 font-normal">(Nomor Pokok Sekolah Nasional)</span>
+                                </label>
+                                <span class="text-[11px] text-slate-400">Tepat 8 digit angka</span>
+                            </div>
                             <input
                                 type="text"
                                 id="npsn"
                                 name="npsn"
+                                inputmode="numeric"
+                                maxlength="8"
+                                pattern="[0-9]{8}"
+                                @input="$el.value = $el.value.replace(/\D/g, '').slice(0, 8)"
                                 value="{{ old('npsn') }}"
                                 placeholder="Contoh: 20202020"
                                 class="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
@@ -647,13 +712,19 @@
                         </div>
 
                         <div>
-                            <label for="phone" class="block text-xs font-semibold text-slate-700 mb-1">
-                                Nomor Telepon Sekolah
-                            </label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="phone" class="block text-xs font-semibold text-slate-700">
+                                    Nomor Telepon Sekolah
+                                </label>
+                                <span class="text-[11px] text-slate-400">Format telepon / angka</span>
+                            </div>
                             <input
-                                type="text"
+                                type="tel"
                                 id="phone"
                                 name="phone"
+                                inputmode="tel"
+                                maxlength="20"
+                                @input="$el.value = $el.value.replace(/[^0-9+\-\s()]/g, '')"
                                 value="{{ old('phone') }}"
                                 placeholder="Contoh: 0266-531234"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
@@ -759,8 +830,8 @@
                             <input
                                 type="text"
                                 x-model="searchQuery"
-                                @input.debounce.300ms="fetchLocationSuggestions(searchQuery)"
-                                @focus="if (locationSuggestions.length > 0) showSuggestions = true"
+                                @input.debounce.200ms="if (!searchQuery || searchQuery.trim().length < 2) { locationSuggestions = []; showSuggestions = false; noLocationFound = false; } else { fetchLocationSuggestions(searchQuery); }"
+                                @focus="if (searchQuery && searchQuery.trim().length >= 2 && locationSuggestions.length > 0) showSuggestions = true"
                                 @keydown="onSearchKeyDown($event)"
                                 placeholder="Ketik nama sekolah, jalan, kecamatan, atau kota (contoh: SMKN 1 Cibadak, Sukabumi)..."
                                 class="w-full text-xs pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
@@ -779,7 +850,7 @@
 
                         {{-- Floating Top 3 Suggestions Dropdown --}}
                         <div
-                            x-show="showSuggestions && locationSuggestions.length > 0"
+                            x-show="showSuggestions && locationSuggestions.length > 0 && searchQuery && searchQuery.trim().length >= 2"
                             x-cloak
                             x-transition:enter="transition ease-out duration-100"
                             x-transition:enter-start="opacity-0 translate-y-1"
@@ -816,7 +887,11 @@
                                         </div>
                                         <div class="min-w-0">
                                             <div class="font-bold text-slate-900 truncate" x-text="item.name"></div>
-                                            <div class="text-[11px] text-slate-500 truncate mt-0.5" x-text="item.hierarchy"></div>
+                                            <div class="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-1.5">
+                                                <span x-show="item.npsn" class="font-mono text-emerald-700 font-semibold" x-text="`NPSN: ${item.npsn}`"></span>
+                                                <span x-show="item.npsn" class="text-slate-300">•</span>
+                                                <span x-text="item.hierarchy"></span>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -879,6 +954,51 @@
                         </div>
                     </div>
 
+                    {{-- Manual Coordinate Inputs (Two-Way Sync with Map) --}}
+                    <div class="p-3.5 bg-slate-50/90 border border-slate-200 rounded-2xl space-y-2.5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="crosshair" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+                                <span class="text-xs font-semibold text-slate-800">Koordinat Titik Lokasi (Latitude & Longitude)</span>
+                            </div>
+                            <span class="text-[11px] text-slate-500">
+                                Otomatis terisi saat peta diklik, atau Anda bisa ketik / paste koordinat langsung di bawah
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="manual-latitude" class="block text-[11px] font-medium text-slate-600 mb-1">
+                                    Latitude (Garis Lintang)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="manual-latitude"
+                                    x-model="latitude"
+                                    @input.debounce.500ms="onManualCoordinatesInput()"
+                                    @paste="setTimeout(() => onManualCoordinatesInput(), 50)"
+                                    placeholder="Contoh: -6.917464"
+                                    class="w-full text-xs font-mono font-tabular bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                                >
+                            </div>
+
+                            <div>
+                                <label for="manual-longitude" class="block text-[11px] font-medium text-slate-600 mb-1">
+                                    Longitude (Garis Bujur)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="manual-longitude"
+                                    x-model="longitude"
+                                    @input.debounce.500ms="onManualCoordinatesInput()"
+                                    @paste="setTimeout(() => onManualCoordinatesInput(), 50)"
+                                    placeholder="Contoh: 107.619123"
+                                    class="w-full text-xs font-mono font-tabular bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                                >
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Step 2 Actions -->
                     <div class="border-t border-slate-100 pt-4 flex items-center justify-between">
                         <button
@@ -938,15 +1058,9 @@
                                 </span>
                             </div>
                         </div>
-                        <template x-if="latitude && longitude">
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold self-start sm:self-auto">
-                                <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
-                                <span>Koordinat Terhubung (Langsung Aktif di Peta Persebaran)</span>
-                            </span>
-                        </template>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="province_code" class="block text-xs font-semibold text-slate-700 mb-1">
                                 Provinsi <span class="text-rose-500">*</span>
@@ -975,7 +1089,6 @@
                                 id="regency_code"
                                 name="regency_code"
                                 x-model="selectedRegency"
-                                @change="fetchDistricts(selectedRegency)"
                                 :disabled="!selectedProvince || loadingRegencies"
                                 required
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] disabled:opacity-50"
@@ -987,26 +1100,7 @@
                             </select>
                         </div>
 
-                        <div>
-                            <label for="district_code" class="block text-xs font-semibold text-slate-700 mb-1">
-                                Kecamatan <span class="text-slate-400 font-normal">(Opsional)</span>
-                                <span x-show="loadingDistricts" class="text-slate-400 italic text-[11px]">(Memuat...)</span>
-                            </label>
-                            <select
-                                id="district_code"
-                                name="district_code"
-                                x-model="selectedDistrict"
-                                :disabled="!selectedRegency || loadingDistricts"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] disabled:opacity-50"
-                            >
-                                <option value="">Pilih Kecamatan...</option>
-                                <template x-for="d in districts" :key="d.code">
-                                    <option :value="d.code" x-text="d.name" :selected="d.code === selectedDistrict"></option>
-                                </template>
-                            </select>
-                        </div>
-
-                        <div class="sm:col-span-3">
+                        <div class="sm:col-span-2">
                             <div class="flex items-center justify-between mb-1">
                                 <label for="address" class="block text-xs font-semibold text-slate-700">
                                     Alamat Lengkap
