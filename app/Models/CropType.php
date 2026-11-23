@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class CropType extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'school_id',
+        'is_global',
+        'name',
+        'scientific_name',
+        'category',
+        'description',
+        'growing_days',
+        'optimal_ph_min',
+        'optimal_ph_max',
+        'optimal_ec_min',
+        'optimal_ec_max',
+        'optimal_temp_min',
+        'optimal_temp_max',
+        'optimal_moisture_min',
+        'optimal_moisture_max',
+        'optimal_n_min',
+        'optimal_n_max',
+        'optimal_p_min',
+        'optimal_p_max',
+        'optimal_k_min',
+        'optimal_k_max',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'school_id' => 'integer',
+            'is_global' => 'boolean',
+            'growing_days' => 'integer',
+            'optimal_ph_min' => 'decimal:2',
+            'optimal_ph_max' => 'decimal:2',
+            'optimal_ec_min' => 'decimal:2',
+            'optimal_ec_max' => 'decimal:2',
+            'optimal_temp_min' => 'decimal:2',
+            'optimal_temp_max' => 'decimal:2',
+            'optimal_moisture_min' => 'decimal:2',
+            'optimal_moisture_max' => 'decimal:2',
+            'optimal_n_min' => 'decimal:2',
+            'optimal_n_max' => 'decimal:2',
+            'optimal_p_min' => 'decimal:2',
+            'optimal_p_max' => 'decimal:2',
+            'optimal_k_min' => 'decimal:2',
+            'optimal_k_max' => 'decimal:2',
+        ];
+    }
+
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
+
+    public function scopeGlobal(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where('is_global', true)->orWhereNull('school_id');
+        });
+    }
+
+    public function scopeForSchool(Builder $query, ?int $schoolId): Builder
+    {
+        if (! $schoolId) {
+            return $query->where(function (Builder $q) {
+                $q->where('is_global', true)->orWhereNull('school_id');
+            });
+        }
+
+        return $query->where(function (Builder $q) use ($schoolId) {
+            $q->where('is_global', true)
+                ->orWhereNull('school_id')
+                ->orWhere('school_id', $schoolId);
+        });
+    }
+}

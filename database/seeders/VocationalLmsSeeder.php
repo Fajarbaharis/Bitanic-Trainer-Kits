@@ -69,7 +69,6 @@ class VocationalLmsSeeder extends Seeder
                     'irrigationPump' => false,
                     'fertigationValve' => false,
                     'mistingFan' => true,
-                    'growLight' => true,
                 ],
                 'calibration_offsets' => [
                     'phOffset' => 0.05,
@@ -94,7 +93,6 @@ class VocationalLmsSeeder extends Seeder
                     'irrigationPump' => true,
                     'fertigationValve' => false,
                     'mistingFan' => false,
-                    'growLight' => true,
                 ],
                 'calibration_offsets' => [
                     'phOffset' => -0.1,
@@ -119,7 +117,6 @@ class VocationalLmsSeeder extends Seeder
                     'irrigationPump' => false,
                     'fertigationValve' => true,
                     'mistingFan' => true,
-                    'growLight' => false,
                 ],
                 'calibration_offsets' => [
                     'phOffset' => 0.0,
@@ -144,7 +141,6 @@ class VocationalLmsSeeder extends Seeder
                     'irrigationPump' => false,
                     'fertigationValve' => false,
                     'mistingFan' => false,
-                    'growLight' => true,
                 ],
                 'calibration_offsets' => [
                     'phOffset' => 0.02,
@@ -169,7 +165,6 @@ class VocationalLmsSeeder extends Seeder
                     'irrigationPump' => false,
                     'fertigationValve' => false,
                     'mistingFan' => true,
-                    'growLight' => true,
                 ],
                 'calibration_offsets' => [
                     'phOffset' => -0.15,
@@ -194,7 +189,6 @@ class VocationalLmsSeeder extends Seeder
                     'irrigationPump' => false,
                     'fertigationValve' => false,
                     'mistingFan' => false,
-                    'growLight' => false,
                 ],
                 'calibration_offsets' => [
                     'phOffset' => 0.0,

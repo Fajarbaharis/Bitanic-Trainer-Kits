@@ -6,12 +6,14 @@ use App\Http\Controllers\Academic\CompetencyAssessmentController;
 use App\Http\Controllers\Academic\ModulePracticumController;
 use App\Http\Controllers\Academic\PracticumReportController;
 use App\Http\Controllers\Academic\UserDirectoryController;
+use App\Http\Controllers\Admin\CropTypeMasterController;
 use App\Http\Controllers\Admin\MasterLicenseController;
 use App\Http\Controllers\Admin\MasterTrainerKitController;
 use App\Http\Controllers\Admin\RegionMasterController;
 use App\Http\Controllers\Admin\SchoolLicenseController;
 use App\Http\Controllers\Admin\SchoolMasterController;
 use App\Http\Controllers\Admin\SettingsAuditController;
+use App\Http\Controllers\Admin\SoilTypeMasterController;
 use App\Http\Controllers\Admin\UserImportController;
 use App\Http\Controllers\Agronomy\AnalyticsController;
 use App\Http\Controllers\Agronomy\PlantingMediaController;
@@ -208,6 +210,17 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     Route::post('/licenses/{license}/activate', [MasterLicenseController::class, 'activate'])->name('licenses.activate');
     Route::post('/licenses/{license}/renew', [MasterLicenseController::class, 'renew'])->name('licenses.renew');
     Route::post('/licenses/{license}/correct', [MasterLicenseController::class, 'correct'])->name('licenses.correct');
+
+    // Master Jenis Tanah (Soil Types) & Jenis Tanaman (Crop Types)
+    Route::get('/soil-types', [SoilTypeMasterController::class, 'index'])->name('soil-types.index');
+    Route::post('/soil-types', [SoilTypeMasterController::class, 'store'])->name('soil-types.store');
+    Route::put('/soil-types/{soilType}', [SoilTypeMasterController::class, 'update'])->name('soil-types.update');
+    Route::delete('/soil-types/{soilType}', [SoilTypeMasterController::class, 'destroy'])->name('soil-types.destroy');
+
+    Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
+    Route::post('/crop-types', [CropTypeMasterController::class, 'store'])->name('crop-types.store');
+    Route::put('/crop-types/{cropType}', [CropTypeMasterController::class, 'update'])->name('crop-types.update');
+    Route::delete('/crop-types/{cropType}', [CropTypeMasterController::class, 'destroy'])->name('crop-types.destroy');
 });
 
 // 14. Lisensi LMS Sekolah (Read-Only Tenant Visibility & Expiration Notice)
