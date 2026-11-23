@@ -190,7 +190,7 @@
             {{-- CTA to Login --}}
             <div class="p-6 rounded-2xl bg-white border border-slate-200 text-center shadow-2xs">
                 <h3 class="text-base font-bold text-slate-900">Siap Menggunakan Workstation Laboratorium?</h3>
-                <p class="text-xs text-slate-600 mt-1 max-w-xl mx-auto">Masuk menggunakan akun sekolah untuk mengakses stasiun telemetri meja, pengisian LKS digital, dan penilaian kompetensi.</p>
+                <p class="text-xs text-slate-600 mt-1 max-w-xl mx-auto">Masuk menggunakan akun sekolah untuk mengakses stasiun telemetri meja, pengisian laporan praktikum digital, dan evaluasi hasil belajar.</p>
                 <div class="flex flex-wrap items-center justify-center gap-3 mt-4">
                     <a href="{{ url('/login') }}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs">
                         Masuk ke Bitanic
@@ -495,7 +495,7 @@
                         <span>Direktori Sekolah Mitra &amp; School Workspace Hub</span>
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Pilih sekolah mitra untuk membuka Workspace Hub lengkap (profil, kelas, siswa, guru, jadwal, LKS, dan Trainer Kit).
+                        Pilih sekolah mitra untuk membuka Workspace Hub lengkap (profil, kelas, siswa, guru, jadwal, laporan praktikum, dan Trainer Kit).
                     </p>
                 </div>
                 <a
@@ -775,17 +775,10 @@
                         <a
                             href="{{ url('/reports') }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
-                            title="Laporan Praktikum Saya (LKS)"
+                            title="Laporan Praktikum Saya"
                         >
                             <i data-lucide="file-check" class="w-3.5 h-3.5 text-slate-500"></i>
                             <span>Laporan Praktikum</span>
-                        </a>
-                        <a
-                            href="{{ url('/assessment') }}"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
-                        >
-                            <i data-lucide="award" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Rapor Capaian</span>
                         </a>
                     @else
                         <a
@@ -920,7 +913,7 @@
                     <div class="space-y-1">
                         <dt class="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                             <i data-lucide="file-check" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>{{ $isSiswa ? 'Tugas LKS Saya' : 'Laporan Praktikum Masuk' }}</span>
+                            <span>{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum Masuk' }}</span>
                         </dt>
                         <dd class="flex items-baseline gap-1.5 mt-1">
                             <span class="font-tabular text-2xl font-bold {{ $isSiswa && $studentReportsNeedingRevisionCount ? 'text-indigo-700' : ($isSiswa ? 'text-slate-900' : ($pendingReportsCount > 0 ? 'text-amber-700' : 'text-slate-900')) }}">{{ $isSiswa ? $studentOwnReportsCount : $pendingReportsCount }}</span>

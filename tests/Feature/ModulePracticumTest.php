@@ -41,7 +41,7 @@ class ModulePracticumTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee($module->title);
         $response->assertSee('Skema Terminal');
-        $response->assertSee('Form Lembar Kerja Siswa (LKS)');
+        $response->assertSee('Form Pengisian Laporan Praktikum');
     }
 
     public function test_student_can_submit_lks_with_automatic_telemetry_snapshot(): void

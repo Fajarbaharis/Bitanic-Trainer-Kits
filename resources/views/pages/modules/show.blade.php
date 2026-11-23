@@ -139,7 +139,7 @@
             class="py-3 px-4 flex items-center gap-2 transition-colors shrink-0"
         >
             <i data-lucide="file-text" class="w-4 h-4"></i>
-            <span>4. Tugas Lembar Kerja (LKS)</span>
+            <span>4. Laporan Praktikum</span>
         </button>
 
         <button
@@ -264,12 +264,12 @@
         @endforeach
     </div>
 
-    <!-- Tab 4: Lembar Kerja Siswa (LKS) -->
+    <!-- Tab 4: Laporan Praktikum -->
     <div x-show="activeTab === 'lks'" class="space-y-6">
         <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6">
             <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
-                    <h3 class="text-sm font-bold text-slate-900">Form Lembar Kerja Siswa (LKS)</h3>
+                    <h3 class="text-sm font-bold text-slate-900">Form Pengisian Laporan Praktikum</h3>
                     <p class="text-xs text-slate-500">Jawab pertanyaan observasi berbasis data sensor telemetri aktual</p>
                 </div>
                 @if($currentReport)

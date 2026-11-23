@@ -78,7 +78,7 @@
                     <span>Data Praktikum & Hasil Belajar Tersimpan Aman</span>
                 </div>
                 <p>
-                    Seluruh lembar kerja siswa (LKS), penilaian guru, rapor capaian kompetensi, dan histori telemetri perangkat Trainer Kit Anda tetap tersimpan utuh dan tidak dihapus.
+                    Seluruh laporan praktikum siswa, penilaian guru, dan histori telemetri perangkat Trainer Kit Anda tetap tersimpan utuh dan tidak dihapus.
                 </p>
             </div>
 
@@ -95,7 +95,7 @@
                     <p class="font-semibold text-slate-800">Informasi Aktivasi Otomatis:</p>
                     <ol class="list-decimal list-inside space-y-1 pl-1">
                         <li>Lisensi sekolah Anda telah terdaftar dan dijadwalkan aktif mulai tanggal <strong>{{ $license?->start_date ? $license->start_date->translatedFormat('d F Y') : 'jadwal efektif' }}</strong>.</li>
-                        <li>Seluruh modul praktikum, workstation IoT, dan LKS akan terbuka otomatis saat tanggal efektif tercapai.</li>
+                        <li>Seluruh modul praktikum, workstation IoT, dan laporan praktikum akan terbuka otomatis saat tanggal efektif tercapai.</li>
                         <li>Jika sekolah memerlukan penyesuaian jadwal lebih awal, hubungi Administrator Sekolah atau Dukungan Bitanic.</li>
                     </ol>
                 @else

@@ -61,6 +61,8 @@
             selectedSuggestionIndex: -1,
             noLocationFound: false,
             step1Error: '',
+            step3Error: '',
+            isSubmitting: false,
             loadingRegencies: false,
             loadingDistricts: false,
             loadingGeocode: false,
@@ -142,7 +144,39 @@
             },
 
             goToStep3() {
+                this.step3Error = '';
                 this.setStep(3);
+            },
+
+            submitForm(event) {
+                this.step1Error = '';
+                this.step3Error = '';
+
+                // 1. Validasi Nama Sekolah (Langkah 1)
+                if (!this.schoolName || this.schoolName.trim() === '') {
+                    this.step1Error = 'Nama Sekolah wajib diisi sebelum menyimpan data.';
+                    this.currentStep = 1;
+                    event.preventDefault();
+                    return false;
+                }
+
+                // 2. Validasi Wilayah (Langkah 3)
+                if (!this.selectedProvince || this.selectedProvince.trim() === '') {
+                    this.step3Error = 'Silakan pilih Provinsi terlebih dahulu.';
+                    this.currentStep = 3;
+                    event.preventDefault();
+                    return false;
+                }
+
+                if (!this.selectedRegency || this.selectedRegency.trim() === '') {
+                    this.step3Error = 'Silakan pilih Kabupaten / Kota terlebih dahulu.';
+                    this.currentStep = 3;
+                    event.preventDefault();
+                    return false;
+                }
+
+                this.isSubmitting = true;
+                return true;
             },
 
             initMapIfNeeded() {
@@ -632,7 +666,7 @@
 
         <!-- Form Card -->
         <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-            <form action="{{ route('master.schools.store') }}" method="POST" class="space-y-6">
+            <form action="{{ route('master.schools.store') }}" method="POST" @submit="submitForm($event)" novalidate class="space-y-6">
                 @csrf
 
                 {{-- Hidden Inputs to preserve coordinates across steps --}}
@@ -1046,6 +1080,11 @@
                         </button>
                     </div>
 
+                    <div x-show="step3Error" x-cloak class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                        <span class="font-medium" x-text="step3Error"></span>
+                    </div>
+
                     {{-- Summary Card of Selected Location --}}
                     <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                         <div class="space-y-1">
@@ -1136,10 +1175,15 @@
 
                         <button
                             type="submit"
-                            class="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-bold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs shadow-[#0c3c26]/20 transition-all"
+                            :disabled="isSubmitting"
+                            class="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-bold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs shadow-[#0c3c26]/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                         >
-                            <i data-lucide="check" class="w-4 h-4"></i>
-                            <span>Simpan &amp; Daftarkan Sekolah</span>
+                            <svg x-show="isSubmitting" x-cloak class="w-4 h-4 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <i data-lucide="check" x-show="!isSubmitting" class="w-4 h-4"></i>
+                            <span x-text="isSubmitting ? 'Menyimpan Data...' : 'Simpan & Daftarkan Sekolah'"></span>
                         </button>
                     </div>
                 </div>

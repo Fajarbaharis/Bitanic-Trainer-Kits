@@ -16,7 +16,7 @@ class DeleteModulePracticumAction
         $reportCount = $module->studentReports()->count();
         if ($reportCount > 0) {
             throw ValidationException::withMessages([
-                'module' => "Modul ini tidak dapat dihapus karena sudah memiliki {$reportCount} laporan LKS siswa yang tercatat.",
+                'module' => "Modul ini tidak dapat dihapus karena sudah memiliki {$reportCount} laporan praktikum siswa yang tercatat.",
             ]);
         }
 

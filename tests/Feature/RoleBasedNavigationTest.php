@@ -43,8 +43,8 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Monitoring IoT');
         $response->assertSee('Modul Praktikum');
         $response->assertSee('Jadwal Praktikum');
-        $response->assertSee('LKS Saya');
-        $response->assertSee('Rapor Saya');
+        $response->assertSee('Laporan Praktikum Saya');
+        $response->assertDontSee('Rapor Saya');
 
         // Administrative / Teacher-only items absent from Siswa sidebar
         $response->assertDontSee('href="'.url('/analytics').'"', false);
@@ -78,11 +78,9 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Modul Praktikum');
         $response->assertSee('Jadwal Praktikum');
         $response->assertSee('Kelas');
-        $response->assertSee('Laporan LKS');
         $response->assertSee('Laporan Praktikum');
-        $response->assertSee('Rapor Kompetensi');
+        $response->assertDontSee('Rapor Kompetensi');
         $response->assertSee('Trainer Kit');
-        $response->assertSee('Debugger RS485');
         $response->assertSee('Debugger RS485');
         $response->assertSee('Direktori');
 

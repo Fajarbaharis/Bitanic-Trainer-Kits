@@ -374,4 +374,42 @@ class PracticumReportHubTest extends TestCase
         $response->assertSee('EC: 1420');
         $response->assertSee('Tidak ada snapshot');
     }
+
+    public function test_reports_export_downloads_csv(): void
+    {
+        $school = School::create([
+            'npsn' => '20200209',
+            'name' => 'SMK Export Test',
+            'slug' => 'smk-export-test',
+            'status' => 'active',
+        ]);
+        $teacher = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $school->id,
+        ]);
+        $student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $school->id,
+            'name' => 'Siswa Export Test',
+        ]);
+        $module = ModulePracticum::create([
+            'meeting_number' => 1,
+            'title' => 'Modul Export Test',
+            'duration_minutes' => 60,
+        ]);
+        StudentReport::create([
+            'user_id' => $student->id,
+            'module_id' => $module->id,
+            'status' => 'graded',
+            'final_grade' => 88.5,
+            'lks_answers' => [],
+        ]);
+
+        $response = $this->actingAs($teacher)->get('/reports/export');
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('Siswa Export Test', $response->streamedContent());
+        $this->assertStringContainsString('Modul Export Test', $response->streamedContent());
+    }
 }

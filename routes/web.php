@@ -99,12 +99,15 @@ Route::delete('/schedules/{id}', [ActivityScheduleController::class, 'destroy'])
     ->middleware(['auth', 'role:guru'])
     ->name('schedules.destroy');
 
-// 7. Hub Laporan Lembar Kerja Siswa (LKS)
+// 7. Hub Laporan Praktikum
 Route::get('/reports', [PracticumReportController::class, 'index'])
     ->middleware('auth')
     ->name('reports.index');
+Route::get('/reports/export', [PracticumReportController::class, 'exportCsv'])
+    ->middleware('auth')
+    ->name('reports.export');
 
-// 8. Rapor Capaian Kompetensi Siswa SMK ATPH
+// 8. Rapor Capaian Kompetensi Siswa (Underlying Controller - Hidden from primary UI navigation)
 Route::get('/assessment', [CompetencyAssessmentController::class, 'index'])
     ->middleware('auth')
     ->name('assessment.index');

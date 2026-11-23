@@ -275,7 +275,7 @@
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $school->schedules_count }}</span>
             </button>
 
-            <!-- Tab 6: Laporan LKS & Rapor -->
+            <!-- Tab 6: Laporan Praktikum -->
             <button
                 type="button"
                 @click="activeTab = 'reports'"
@@ -283,7 +283,7 @@
                 class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
             >
                 <i data-lucide="file-check" class="w-4 h-4"></i>
-                <span>Laporan LKS &amp; Rapor</span>
+                <span>Laporan Praktikum</span>
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $reportsCount }}</span>
             </button>
         </nav>
@@ -437,12 +437,7 @@
                         </dd>
                     </div>
 
-                    <div class="sm:col-span-2">
-                        <dt class="text-slate-500 mb-0.5">Nama Laboratorium Smart Greenhouse</dt>
-                        <dd class="font-medium text-slate-900">
-                            {{ $school->schoolSetting?->lab_name ?? 'Laboratorium Smart Greenhouse & ATPH' }}
-                        </dd>
-                    </div>
+
                 </dl>
             </div>
         </div>
@@ -707,22 +702,6 @@
                         </tbody>
                     </table>
                 </div>
-            @else
-                <div class="p-5 rounded-xl border border-amber-200 bg-amber-50/60 flex items-start justify-between gap-4">
-                    <div class="flex items-start gap-3">
-                        <i data-lucide="alert-circle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
-                        <div class="space-y-1 text-xs">
-                            <p class="font-bold text-amber-900">Belum Ada Akun Admin Sekolah Terdaftar</p>
-                            <p class="text-amber-800">
-                                Sekolah ini belum memiliki akun pengelola institusi (<code class="font-mono">admin_sekolah</code>). Superuser dapat langsung membuat akun Admin Sekolah di bawah ini.
-                            </p>
-                        </div>
-                    </div>
-                    <button type="button" @click="showCreateAdminModal = true" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition-colors">
-                        <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-                        <span>Buat Akun Admin</span>
-                    </button>
-                </div>
             @endif
         </div>
 
@@ -907,25 +886,21 @@
         </div>
     </div>
 
-    <!-- TAB 6: LAPORAN LKS & RAPOR -->
+    <!-- TAB 6: LAPORAN PRAKTIKUM -->
     <div x-show="activeTab === 'reports'" class="space-y-6">
         <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <i data-lucide="file-check" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Rekap Lembar Kerja Siswa (LKS) &amp; Nilai Rapor</span>
+                        <span>Rekap Laporan Praktikum Siswa</span>
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Hasil pengerjaan praktikum siswa dan evaluasi rubrik 4-skala.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a href="{{ url('/reports') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
-                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                        <span>Buka Hub LKS</span>
-                    </a>
-                    <a href="{{ url('/assessment') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
-                        <i data-lucide="award" class="w-3.5 h-3.5"></i>
-                        <span>Rapor Kompetensi</span>
+                    <a href="{{ url('/reports?school_id='.$school->id) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
+                        <i data-lucide="file-check" class="w-3.5 h-3.5"></i>
+                        <span>Buka Laporan Praktikum</span>
                     </a>
                 </div>
             </div>
@@ -953,7 +928,7 @@
                                 <td class="py-2.5 px-3">
                                     @php
                                         $repBadge = match($rep->status) {
-                                            'graded', 'approved' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                                             'graded', 'approved' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
                                             'revision_requested' => 'bg-rose-50 text-rose-800 border-rose-200',
                                             default => 'bg-amber-50 text-amber-800 border-amber-200',
                                         };
@@ -965,7 +940,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-6 text-center text-slate-400 italic">Belum ada laporan LKS terkumpul dari siswa di sekolah ini.</td>
+                                <td colspan="5" class="py-6 text-center text-slate-400 italic">Belum ada laporan praktikum terkumpul dari siswa di sekolah ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

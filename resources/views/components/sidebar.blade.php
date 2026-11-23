@@ -22,7 +22,6 @@
     $canViewMedia = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
     $canViewReports = $user !== null && ! $isSuperuser; // Student practicum reports
     $canViewClasses = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
-    $canViewAssessment = $user !== null && ! $isSuperuser; // Student assessments
     $canViewUsers = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
     $canViewSettings = $user && in_array($role, ['admin', 'admin_sekolah'], true);
     $canViewDataMaster = $user && $isSuperuser;
@@ -503,7 +502,7 @@
                     <!-- Laporan Praktikum -->
                     <a
                         href="{{ url('/reports') }}"
-                        title="{{ $isSiswa ? 'Laporan Praktikum Saya (LKS Saya)' : 'Laporan Praktikum (Laporan LKS)' }}"
+                        title="{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}"
                         :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                         class="flex items-center rounded-xl transition-colors group
                             {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
@@ -511,21 +510,6 @@
                     >
                         <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}</span>
-                    </a>
-                @endif
-
-                @if($canViewAssessment)
-                    <!-- Rapor Kompetensi -->
-                    <a
-                        href="{{ url('/assessment') }}"
-                        title="{{ $isSiswa ? 'Rapor Saya' : 'Rapor Kompetensi' }}"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('assessment*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('assessment*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="award" class="w-4.5 h-4.5 shrink-0 {{ Request::is('assessment*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'Rapor Saya' : 'Rapor Kompetensi' }}</span>
                     </a>
                 @endif
             </div>

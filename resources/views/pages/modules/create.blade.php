@@ -14,7 +14,7 @@
                 Tambah Modul Praktikum Baru
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Susun silabus, langkah kerja, rubrik penilaian 4-skala, dan pertanyaan LKS digital untuk praktikum siswa.
+                Susun silabus, langkah kerja, rubrik penilaian 4-skala, dan pertanyaan laporan praktikum untuk siswa.
             </p>
         </div>
 
@@ -519,12 +519,12 @@
             </div>
         </div>
 
-        <!-- Section 7: Soal-Soal Lembar Kerja Siswa (LKS) -->
+        <!-- Section 7: Pertanyaan Laporan Praktikum -->
         <div class="p-5 sm:p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <i data-lucide="help-circle" class="w-4 h-4 text-emerald-600"></i>
-                    <span>7. Pertanyaan Lembar Kerja Siswa (LKS) Digital</span>
+                    <span>7. Pertanyaan Laporan Praktikum</span>
                 </h2>
                 <button
                     type="button"
@@ -532,7 +532,7 @@
                     class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800"
                 >
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                    <span>Tambah Soal LKS</span>
+                    <span>Tambah Pertanyaan</span>
                 </button>
             </div>
 

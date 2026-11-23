@@ -220,7 +220,6 @@ class SchoolMasterController extends Controller
                 'school_id' => $school->id,
             ], [
                 'school_name' => $school->name,
-                'lab_name' => 'Laboratorium Smart Greenhouse & ATPH',
                 'auto_refresh_interval' => 10,
                 'chart_history_points' => 30,
             ]);

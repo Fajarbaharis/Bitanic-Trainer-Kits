@@ -502,7 +502,7 @@
                         <textarea
                             name="agenda"
                             rows="2"
-                            placeholder="Materi kalibrasi elektroda kaca, pencatatan buffer, dan tugas LKS pertemuan 4..."
+                            placeholder="Materi kalibrasi elektroda kaca, pencatatan buffer, dan tugas laporan praktikum pertemuan 4..."
                             class="w-full text-xs p-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none"
                         ></textarea>
                     </div>

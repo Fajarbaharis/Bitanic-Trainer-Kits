@@ -9,7 +9,7 @@
                 Laporan Praktikum
             </h1>
             <p class="text-xs text-slate-500">
-                Pengumpulan, pemeriksaan, dan penilaian hasil praktikum (Laporan LKS)
+                Pengumpulan, pemeriksaan, dan penilaian hasil praktikum siswa
             </p>
         </div>
 
@@ -31,6 +31,17 @@
                         @endforeach
                     </select>
                 </form>
+            @endif
+
+            @if(!empty($user) && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin()))
+                <a
+                    href="{{ url('/reports/export' . ($currentClass ? '?class=' . urlencode($currentClass) : '') . ($currentModuleId ? ($currentClass ? '&' : '?') . 'module_id=' . $currentModuleId : '') . ($selectedSchoolId ? (($currentClass || $currentModuleId) ? '&' : '?') . 'school_id=' . $selectedSchoolId : '')) }}"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
+                    title="Unduh rekapitulasi laporan praktikum siswa format CSV"
+                >
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Ekspor CSV</span>
+                </a>
             @endif
 
             <a
@@ -149,7 +160,7 @@
     <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-                <h2 class="text-sm font-bold text-slate-900">Arsip Pengumpulan Lembar Kerja Siswa</h2>
+                <h2 class="text-sm font-bold text-slate-900">Daftar Laporan Praktikum Siswa</h2>
                 <p class="text-[11px] text-slate-500">Penilaian rubrik 4-skala dan bukti telemetri sensor praktikum</p>
             </div>
             <div class="text-[11px] text-slate-500 font-medium">
@@ -247,7 +258,7 @@
                                 </div>
                                 <h3 class="text-sm font-semibold text-slate-800">Belum Ada Laporan Praktikum</h3>
                                 <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                                    Pengumpulan lembar kerja siswa akan terdaftar di sini setelah praktikan mengumpulkan LKS.
+                                    Pengumpulan laporan praktikum akan terdaftar di sini setelah siswa mengumpulkan laporan dari modul praktikum.
                                 </p>
                             </td>
                         </tr>

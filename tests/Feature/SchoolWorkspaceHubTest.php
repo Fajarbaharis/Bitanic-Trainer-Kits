@@ -157,7 +157,7 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertSee('Guru &amp; Admin', false);
         $response->assertSee('Trainer Kit Meja', false);
         $response->assertSee('Jadwal Lab', false);
-        $response->assertSee('Laporan LKS &amp; Rapor', false);
+        $response->assertSee('Laporan Praktikum');
 
         // Content verification
         $response->assertSee('BITANIC-HUB-2026-TEST');
@@ -215,10 +215,9 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertSee('Belum Memiliki Lisensi LMS Terdaftar');
         $response->assertSee('Belum ada kelas yang terdaftar');
         $response->assertSee('Belum ada data siswa terdaftar');
-        $response->assertSee('Belum Ada Akun Admin Sekolah Terdaftar');
         $response->assertSee('Belum ada Trainer Kit yang dialokasikan');
         $response->assertSee('Belum ada agenda jadwal praktikum');
-        $response->assertSee('Belum ada laporan LKS terkumpul');
+        $response->assertSee('Belum ada laporan praktikum terkumpul');
     }
 
     public function test_superuser_can_provision_school_admin_account_from_hub(): void

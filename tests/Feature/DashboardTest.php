@@ -170,7 +170,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs(User::factory()->create(['role' => 'guru']))->get('/reports');
 
         $response->assertStatus(200);
-        $response->assertSee('Laporan LKS');
+        $response->assertSee('Laporan Praktikum');
     }
 
     public function test_trainer_kits_route_renders_hardware_fleet(): void
@@ -388,7 +388,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($student)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Tugas LKS Saya');
+        $response->assertSee('Laporan Praktikum Saya');
         $response->assertDontSee('LKS Menunggu Review');
         $response->assertSee('1</span>', false); // 1 Laporan Terkumpul for this student
         $response->assertDontSee('4 Laporan Praktikan');
