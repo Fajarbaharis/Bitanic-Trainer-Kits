@@ -141,19 +141,19 @@ class MasterTrainerKitController extends Controller
             ->orderBy('batch_number')
             ->pluck('batch_number');
 
-        $currentYear = now()->year;
-        $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', "BTK-{$currentYear}-%")
+        $latestV2Serial = TrainerKitInventory::where('serial_number', 'LIKE', 'Bitanic Trainer Kit V2 - %')
             ->orderByDesc('id')
             ->value('serial_number');
 
         $nextSeq = 1;
-        if ($latestSerial && preg_match('/BTK-\d{4}-(\d+)/', $latestSerial, $matches)) {
+        if ($latestV2Serial && preg_match('/Bitanic Trainer Kit V2 - (\d+)/', $latestV2Serial, $matches)) {
             $nextSeq = (int) $matches[1] + 1;
         } else {
             $nextSeq = TrainerKitInventory::count() + 1;
         }
-        $suggestedSerialNumber = sprintf('BTK-%d-%04d', $currentYear, $nextSeq);
+        $suggestedSerialNumber = sprintf('Bitanic Trainer Kit V2 - %03d', $nextSeq);
 
+        $currentYear = now()->year;
         $currentQuarter = (int) ceil(now()->month / 3);
         $suggestedBatchNumber = sprintf('BATCH-%d-Q%d', $currentYear, $currentQuarter);
 
@@ -188,19 +188,18 @@ class MasterTrainerKitController extends Controller
         Gate::authorize('create', TrainerKitInventory::class);
 
         if (empty($request->input('serial_number'))) {
-            $currentYear = now()->year;
-            $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', "BTK-{$currentYear}-%")
+            $latestV2Serial = TrainerKitInventory::where('serial_number', 'LIKE', 'Bitanic Trainer Kit V2 - %')
                 ->orderByDesc('id')
                 ->value('serial_number');
 
             $nextSeq = 1;
-            if ($latestSerial && preg_match('/BTK-\d{4}-(\d+)/', $latestSerial, $matches)) {
+            if ($latestV2Serial && preg_match('/Bitanic Trainer Kit V2 - (\d+)/', $latestV2Serial, $matches)) {
                 $nextSeq = (int) $matches[1] + 1;
             } else {
                 $nextSeq = TrainerKitInventory::count() + 1;
             }
             $request->merge([
-                'serial_number' => sprintf('BTK-%d-%04d', $currentYear, $nextSeq),
+                'serial_number' => sprintf('Bitanic Trainer Kit V2 - %03d', $nextSeq),
             ]);
         }
 

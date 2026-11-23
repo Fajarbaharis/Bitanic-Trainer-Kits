@@ -18,7 +18,7 @@ class IngestTelemetryAction
      */
     public function execute(Device $device, array $rawPayload, string $provenance = 'fixture'): TelemetryReading
     {
-        $samples = $rawPayload['soilrs485'] ?? $rawPayload;
+        $samples = array_merge($rawPayload, is_array($rawPayload['soilrs485'] ?? null) ? $rawPayload['soilrs485'] : []);
         $now = Carbon::now();
 
         $offsets = $device->calibration_offsets ?? [];
@@ -30,9 +30,14 @@ class IngestTelemetryAction
             'phosphorus' => ['phosphorus', 'Phosphorus', 'Phosporus'],
             'potassium' => ['potassium', 'Potassium', 'Kalium'],
             'temperature' => ['temperature', 'Temperature'],
+            'flow_rate' => ['flow_rate', 'flowOffset', 'debit', 'flow'],
         ];
 
         $getLegacyOffset = static function (string $sensor) use ($offsets, $offsetAliases): float {
+            if (! isset($offsetAliases[$sensor])) {
+                return 0.0;
+            }
+
             foreach ($offsetAliases[$sensor] as $key) {
                 if (array_key_exists($key, $offsets)) {
                     return (float) $offsets[$key];
@@ -42,10 +47,13 @@ class IngestTelemetryAction
             return 0.0;
         };
 
-        $extractRaw = static function (array $keys) use ($samples): ?float {
+        $extractRaw = static function (array $keys) use ($samples, $rawPayload): ?float {
             foreach ($keys as $key) {
                 if (array_key_exists($key, $samples) && $samples[$key] !== null && $samples[$key] !== '') {
                     return (float) $samples[$key];
+                }
+                if (array_key_exists($key, $rawPayload) && $rawPayload[$key] !== null && $rawPayload[$key] !== '') {
+                    return (float) $rawPayload[$key];
                 }
             }
 
@@ -59,6 +67,7 @@ class IngestTelemetryAction
         $rawPh = $extractRaw(['Ph', 'pH', 'ph']);
         $rawTemperature = $extractRaw(['Temperature', 'temperature']);
         $rawHumidity = $extractRaw(['Humidity', 'humidity']);
+        $rawFlowRate = $extractRaw(['flow_rate', 'FlowRate', 'flow', 'Flow', 'debit', 'Debit', 'water_flow']);
 
         $rawMetrics = [
             'nitrogen' => $rawNitrogen,
@@ -68,6 +77,7 @@ class IngestTelemetryAction
             'ph' => $rawPh,
             'temperature' => $rawTemperature,
             'humidity' => $rawHumidity,
+            'flow_rate' => $rawFlowRate,
         ];
 
         // Resolve active versioned calibration profile or legacy offset per parameter
@@ -178,6 +188,7 @@ class IngestTelemetryAction
             'ph' => $calibratedValues['ph'],
             'temperature' => $calibratedValues['temperature'],
             'humidity' => $calibratedValues['humidity'],
+            'flow_rate' => $calibratedValues['flow_rate'],
             'raw_payload' => $rawPayload,
             'raw_metrics' => $rawMetrics,
             'applied_offsets' => $appliedOffsets,

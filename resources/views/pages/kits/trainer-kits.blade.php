@@ -266,7 +266,7 @@
                             <span class="font-medium text-slate-700">Relai Aktuator</span>
                             <span class="text-[10px] text-slate-400">Terkonfirmasi Live</span>
                         </div>
-                        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                        <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
                             <div class="py-1 px-1 rounded-md border {{ !empty($relays['irrigationPump']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}">
                                 Pompa
                             </div>
@@ -276,9 +276,6 @@
                             <div class="py-1 px-1 rounded-md border {{ !empty($relays['mistingFan']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}">
                                 Kipas
                             </div>
-                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['growLight']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}">
-                                Lampu
-                            </div>
                         </div>
                     </div>
                 @else
@@ -287,7 +284,7 @@
                             <span class="font-medium text-slate-500">Relai Aktuator</span>
                             <span class="text-[10px] text-slate-400 italic">Offline — Tidak Terkonfirmasi</span>
                         </div>
-                        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                        <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
                             <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
                                 Pompa
                             </div>
@@ -296,9 +293,6 @@
                             </div>
                             <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
                                 Kipas
-                            </div>
-                            <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                Lampu
                             </div>
                         </div>
                     </div>

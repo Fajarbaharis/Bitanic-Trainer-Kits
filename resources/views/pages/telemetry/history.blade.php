@@ -272,6 +272,7 @@
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Lengas (%)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Suhu (°C)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">N-P-K (<span class="normal-case">mg/kg</span>)</th>
+                        <th class="py-2.5 px-3 text-right whitespace-nowrap">Debit (<span class="normal-case">L/min</span>)</th>
                         <th class="py-2.5 px-3 text-center whitespace-nowrap">Asal Data</th>
                         <th class="py-2.5 px-3 text-center whitespace-nowrap">Status</th>
                     </tr>
@@ -354,6 +355,15 @@
                                 <span class="text-slate-900 font-semibold">{{ $p !== null ? number_format($p, 0, ',', '.') : '—' }}</span>
                                 <span class="text-slate-300">/</span>
                                 <span class="text-slate-900 font-semibold">{{ $k !== null ? number_format($k, 0, ',', '.') : '—' }}</span>
+                            </td>
+
+                            <!-- Debit (Flow Rate) -->
+                            <td class="py-3 px-3 text-right font-tabular text-xs text-slate-800 whitespace-nowrap">
+                                @if($row->flow_rate !== null)
+                                    <span class="font-bold">{{ number_format((float) $row->flow_rate, 1, ',', '.') }}</span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <!-- Provenance Badge -->

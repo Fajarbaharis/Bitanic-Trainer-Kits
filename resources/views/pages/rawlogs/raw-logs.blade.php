@@ -49,10 +49,10 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                Debugger RS485
+                Debugger RS485 &amp; Log Sensor
             </h1>
             <p class="text-sm text-slate-500 mt-1">
-                Inspeksi frame komunikasi dan diagnostik sensor
+                Inspeksi frame komunikasi telemetri dan diagnostik sensor RS485
             </p>
         </div>
 

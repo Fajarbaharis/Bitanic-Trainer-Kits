@@ -4,7 +4,6 @@
         'irrigationPump' => false,
         'fertigationValve' => false,
         'mistingFan' => false,
-        'growLight' => false,
     ],
     'canControl' => true,
     'isOnline' => false,
@@ -74,7 +73,7 @@
         <button type="button" @click="errorMessage = ''" class="text-amber-500 hover:text-amber-800 text-xs font-bold">✕</button>
     </div>
 
-    <!-- Actuators Stack (4 Rows) -->
+    <!-- Actuators Stack (3 Rows) -->
     <div class="space-y-2">
         <!-- Row 1: Pompa Irigasi -->
         <div
@@ -166,35 +165,7 @@
             </div>
         </div>
 
-        <!-- Row 4: Grow Light -->
-        <div
-            @if($canControl) data-relay-clickable="true" @endif
-            @click="toggleRelay('growLight')"
-            class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-slate-50/60 {{ $canControl ? 'cursor-pointer hover:bg-slate-100/80 transition-colors' : 'cursor-not-allowed opacity-75' }}"
-        >
-            <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-slate-600">
-                    <i data-lucide="sun" class="w-3.5 h-3.5"></i>
-                </div>
-                <span class="text-xs font-medium text-slate-800">Grow light</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <span
-                    class="text-[10px] font-mono font-bold"
-                    :class="relays.growLight ? 'text-emerald-700' : 'text-slate-400'"
-                    x-text="relays.growLight ? 'ON' : 'OFF'"
-                >OFF</span>
-                <div
-                    class="w-9 h-5 rounded-full transition-colors relative flex items-center p-0.5"
-                    :class="relays.growLight ? 'bg-emerald-600' : 'bg-slate-200'"
-                >
-                    <div
-                        class="w-4 h-4 rounded-full bg-white shadow-2xs transition-transform transform"
-                        :class="relays.growLight ? 'translate-x-4' : 'translate-x-0'"
-                    ></div>
-                </div>
-            </div>
-        </div>
+
     </div>
 
     <!-- Footnote / Offline Note -->

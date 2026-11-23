@@ -280,30 +280,47 @@
                     riskNote="{{ $thresholds['potassium']['riskNote'] }}"
                 />
 
-                <!-- Indeks Kesuburan (4th Card) -->
-                <div class="w-full h-[200px] p-4 rounded-2xl bg-[#f4f9f6] border border-emerald-100/70 shadow-2xs flex flex-col justify-between">
-                    <div>
-                        <h3 class="text-xs font-semibold text-slate-900 leading-tight">Indeks kesuburan</h3>
-                        <span class="text-[10px] text-slate-400 font-normal block mt-0.5">Ringkasan seluruh parameter</span>
-                    </div>
+                <!-- Debit Aliran (Flow Sensor) -->
+                <x-sensor-card
+                    parameter="Debit Aliran"
+                    :value="$telemetry['flow_rate']"
+                    unit="L/min"
+                    :scaleMin="0"
+                    :scaleMax="30"
+                    :idealMin="1.0"
+                    :idealMax="15.0"
+                    :status="$telemetry['flow_rate'] !== null ? ($telemetry['flow_rate'] > 0 ? 'optimal' : 'warning') : 'optimal'"
+                    :statusLabel="$telemetry['flow_rate'] !== null ? ($telemetry['flow_rate'] > 0 ? 'Mengalir' : 'Siaga / Nol') : 'Menunggu Sensor'"
+                    icon="gauge"
+                    sublabel="Debit Irigasi & Fertigasi"
+                    definition="Laju volume fluida fertigasi atau irigasi yang mengalir melalui pipa per satuan waktu (L/min)."
+                    importance="Memastikan dosis aplikasi air dan pupuk cair terdistribusi merata ke seluruh nozzle perakaran."
+                    riskNote="Aliran nol saat pompa aktif mengindikasikan sumbatan pipa; debit terlalu deras berisiko merusak nozzle tetes."
+                />
+            </div>
+        </div>
 
-                    <div class="space-y-1 my-auto">
-                        <div class="flex items-baseline gap-1">
-                            <span class="font-tabular text-2xl font-bold text-slate-800 tracking-tight">
-                                {{ $healthScore !== null ? $healthScore . '%' : '—' }}
-                            </span>
-                        </div>
-                        <div class="flex items-center gap-1.5 text-xs">
-                            <span class="w-2 h-2 rounded-full {{ $healthScore !== null ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                            <span class="{{ $healthScore !== null ? 'text-emerald-700 font-medium' : 'text-slate-400' }}">
-                                {{ $healthScore !== null ? ($healthScore >= 80 ? 'Optimal Horti' : 'Perlu Kalibrasi') : 'Menunggu Telemetri' }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="pt-1.5 border-t border-emerald-100/60 text-[11px] text-slate-500 leading-relaxed">
-                        Terisi setelah ketujuh parameter terbaca.
-                    </div>
+        <!-- Indeks Kesuburan & Status Sensor Lahan -->
+        <div class="p-4 rounded-2xl bg-[#f4f9f6] border border-emerald-100/70 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <i data-lucide="activity" class="w-4.5 h-4.5"></i>
+                </div>
+                <div>
+                    <h3 class="text-xs font-bold text-slate-900 leading-tight">Indeks Kesuburan &amp; Status Sensor Lahan</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Kompilasi 8 parameter: 7-in-1 Soil Sensor (N, P, K, pH, EC, Lengas, Suhu) + 1 Flow Sensor (Debit Aliran Air/Pupuk)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-5">
+                <div class="text-right">
+                    <span class="text-[10px] text-slate-400 font-medium block">Indeks Kesuburan</span>
+                    <span class="font-tabular text-xl font-bold text-slate-900">
+                        {{ $healthScore !== null ? $healthScore . '%' : '—' }}
+                    </span>
+                </div>
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold {{ $healthScore !== null ? ($healthScore >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') : 'bg-slate-100 text-slate-500' }}">
+                    <span class="w-2 h-2 rounded-full {{ $healthScore !== null ? ($healthScore >= 80 ? 'bg-emerald-600' : 'bg-amber-600') : 'bg-slate-400' }}"></span>
+                    <span>{{ $healthScore !== null ? ($healthScore >= 80 ? 'Optimal Horti' : 'Perlu Kalibrasi') : 'Menunggu Telemetri' }}</span>
                 </div>
             </div>
         </div>
@@ -319,7 +336,7 @@
             <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" />
         </div>
 
-        <!-- Kanan: Aktuator Trainer Kit 4-Kanal -->
+        <!-- Kanan: Aktuator Trainer Kit 3-Kanal -->
         <div class="lg:col-span-4">
             <x-relay-controls
                 :deviceId="$activeDevice?->id"
@@ -354,6 +371,7 @@
                         <th class="py-2.5 px-3">P (mg/kg)</th>
                         <th class="py-2.5 px-3">K (mg/kg)</th>
                         <th class="py-2.5 px-3">Suhu (°C)</th>
+                        <th class="py-2.5 px-3">Debit (L/min)</th>
                         <th class="py-2.5 px-3 text-right">Asal Data</th>
                     </tr>
                 </thead>
@@ -384,6 +402,9 @@
                             <td class="py-2.5 px-3 font-tabular text-slate-800">
                                 {{ $reading->temperature !== null ? number_format((float)$reading->temperature, 1) . '°C' : '—' }}
                             </td>
+                            <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                {{ $reading->flow_rate !== null ? number_format((float)$reading->flow_rate, 1) : '—' }}
+                            </td>
                             <td class="py-2.5 px-3 text-right">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-medium font-sans {{ $reading->provenance === 'hardware' ? 'bg-emerald-100 text-emerald-800' : ($reading->provenance === 'simulation' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700') }}">
                                     {{ $reading->provenance === 'hardware' ? 'Hardware' : ($reading->provenance === 'simulation' ? 'Simulasi' : 'Fixture') }}
@@ -392,7 +413,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="py-4 text-center text-slate-400 font-sans">
+                            <td colspan="10" class="py-4 text-center text-slate-400 font-sans">
                                 Belum ada data telemetri tercatat untuk trainer kit ini.
                             </td>
                         </tr>

@@ -79,6 +79,7 @@ class IotMonitoringController extends Controller
             'ec' => $latest ? (float) $latest->ec : null,
             'temperature' => $latest ? (float) $latest->temperature : null,
             'humidity' => $latest ? (float) $latest->humidity : null,
+            'flow_rate' => $latest ? (float) $latest->flow_rate : null,
             'recorded_at' => $latest?->recorded_at?->diffForHumans() ?? 'Belum Ada Transmisi Data',
             'has_telemetry' => $hasTelemetry,
             'is_live' => $isLive,
@@ -197,6 +198,9 @@ class IotMonitoringController extends Controller
             'temperature' => [
                 'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->temperature !== null ? (float) $r->temperature : null])->all(),
             ],
+            'flow_rate' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->flow_rate !== null ? (float) $r->flow_rate : null])->all(),
+            ],
         ];
 
         return view('pages.iot.monitoring', [
@@ -223,7 +227,7 @@ class IotMonitoringController extends Controller
     {
         $validated = $request->validate([
             'device_id' => 'nullable',
-            'relay_key' => 'required|string|in:irrigationPump,fertigationValve,mistingFan,growLight',
+            'relay_key' => 'required|string|in:waterPump,irrigationPump,fertigationValve,mistingFan',
             'state' => 'required|boolean',
         ]);
 

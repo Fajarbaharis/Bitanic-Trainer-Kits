@@ -23,6 +23,12 @@ class TelemetryIngestController extends Controller
             'soilrs485.Ph' => 'nullable|numeric',
             'soilrs485.Temperature' => 'nullable|numeric',
             'soilrs485.Humidity' => 'nullable|numeric',
+            'soilrs485.FlowRate' => 'nullable|numeric',
+            'soilrs485.flow_rate' => 'nullable|numeric',
+            'soilrs485.Debit' => 'nullable|numeric',
+            'flow_rate' => 'nullable|numeric',
+            'FlowRate' => 'nullable|numeric',
+            'debit' => 'nullable|numeric',
         ]);
 
         /** @var Device $device */
@@ -70,6 +76,7 @@ class TelemetryIngestController extends Controller
                     'ph' => $formatReading($reading->ph),
                     'temperature' => $formatReading($reading->temperature),
                     'humidity' => $formatReading($reading->humidity),
+                    'flow_rate' => $formatReading($reading->flow_rate),
                 ],
                 'threshold_flags' => $reading->threshold_flags,
             ],

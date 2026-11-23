@@ -39,8 +39,8 @@ class RegisterTrainerKitInventoryAction
         return DB::transaction(function () use ($data, $serial) {
             $inventory = TrainerKitInventory::create([
                 'serial_number' => $serial,
-                'model_name' => $data['model_name'] ?? 'Bitanic Trainer Kit v1.0',
-                'hardware_revision' => $data['hardware_revision'] ?? 'rev1.0',
+                'model_name' => $data['model_name'] ?? 'Bitanic Trainer Kit V2',
+                'hardware_revision' => $data['hardware_revision'] ?? 'rev2.0',
                 'batch_number' => $data['batch_number'] ?? null,
                 'status' => TrainerKitInventory::STATUS_REGISTERED,
                 'school_id' => null,
