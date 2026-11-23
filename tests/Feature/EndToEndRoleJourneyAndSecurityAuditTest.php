@@ -150,7 +150,6 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
 
         // 2. Admin changes password to satisfy gate
         $changePasswordResponse = $this->actingAs($admin)->post(route('password.first_change.update'), [
-            'current_password' => 'InitialPassword123!',
             'password' => 'NewStrongPassword2026@#',
             'password_confirmation' => 'NewStrongPassword2026@#',
         ]);

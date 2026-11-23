@@ -80,21 +80,48 @@ class EnsureSchoolLicenseIsValid
         // 7. Check school license entitlement
         $license = $school->license;
 
-        // If no license exists or status is not expired, allow (safe rollout)
+        // Condition A: School license is not initialized yet
         if (! $license) {
-            return $next($request);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Lisensi LMS Bitanic untuk sekolah Anda belum diinisialisasi.',
+                    'license_status' => 'uninitialized',
+                    'redirect' => route('school.license.expired'),
+                ], 403);
+            }
+
+            // Tenant Admins: allow viewing basic settings (GET), otherwise redirect to license show
+            if ($user->isAdmin() && $request->isMethod('GET') && $request->routeIs('settings.index')) {
+                return $next($request);
+            }
+
+            if ($user->isAdmin()) {
+                return redirect()->route('school.license.show')
+                    ->with('error', 'Lisensi LMS Bitanic untuk sekolah Anda belum diinisialisasi oleh Superuser Bitanic. Operasi sistem dibatasi.');
+            }
+
+            // Guru and Siswa: redirect to polite suspension / waiting notice page
+            return redirect()->route('school.license.expired');
         }
 
         $status = $license->computed_status;
-        if ($status !== SchoolLicense::STATUS_EXPIRED) {
+
+        // Condition B: License is active -> allow full operational access
+        if ($status === SchoolLicense::STATUS_ACTIVE) {
             return $next($request);
         }
 
-        // 7. License is EXPIRED: Handle enforcement
+        // Condition C: License is NOT active (expired, pending, suspended, etc.)
         if ($request->expectsJson()) {
+            $jsonMessage = match ($status) {
+                SchoolLicense::STATUS_EXPIRED => 'Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir.',
+                SchoolLicense::STATUS_PENDING => 'Lisensi LMS Bitanic sekolah Anda berstatus Menunggu Efektif dan belum aktif.',
+                default => 'Lisensi LMS Bitanic sekolah Anda saat ini tidak aktif.',
+            };
+
             return response()->json([
-                'message' => 'Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir.',
-                'license_status' => 'expired',
+                'message' => $jsonMessage,
+                'license_status' => $status,
                 'redirect' => route('school.license.expired'),
             ], 403);
         }
@@ -105,12 +132,24 @@ class EnsureSchoolLicenseIsValid
             return $next($request);
         }
 
-        // Tenant Admins get redirected to the license overview page with a warning
+        // Tenant Admins get redirected to the license overview page with specific status warning
         if ($user->isAdmin()) {
-            $formattedExp = $license->expiration_date?->translatedFormat('d F Y') ?? 'sebelumnya';
+            if ($status === SchoolLicense::STATUS_EXPIRED) {
+                $formattedExp = $license->expiration_date?->translatedFormat('d F Y') ?? 'sebelumnya';
+
+                return redirect()->route('school.license.show')
+                    ->with('error', "Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir pada {$formattedExp}. Operasi sistem dibatasi hingga lisensi diperpanjang.");
+            }
+
+            if ($status === SchoolLicense::STATUS_PENDING) {
+                $formattedStart = $license->start_date?->translatedFormat('d F Y') ?? 'jadwal efektif';
+
+                return redirect()->route('school.license.show')
+                    ->with('error', "Lisensi LMS Bitanic sekolah Anda berstatus Menunggu Efektif (mulai {$formattedStart}). Operasi sistem belum dapat digunakan.");
+            }
 
             return redirect()->route('school.license.show')
-                ->with('error', "Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir pada {$formattedExp}. Operasi sistem dibatasi hingga lisensi diperpanjang.");
+                ->with('error', 'Status lisensi LMS Bitanic sekolah Anda saat ini tidak aktif. Silakan hubungi Superuser Bitanic.');
         }
 
         // Guru and Siswa: Redirect to polite suspension notice page

@@ -74,15 +74,18 @@ class SchoolLicenseController extends Controller
             ->where('school_id', $schoolId)
             ->first();
 
-        // If license is active or missing or not expired, redirect to dashboard
-        if (! $license || $license->computed_status !== SchoolLicense::STATUS_EXPIRED) {
+        // If license is active, user doesn't belong on the suspension screen -> send to dashboard
+        if ($license && $license->computed_status === SchoolLicense::STATUS_ACTIVE) {
             return redirect()->route('dashboard');
         }
+
+        $licenseStatus = $license ? $license->computed_status : 'uninitialized';
 
         return view('pages.licenses.expired', [
             'school' => $school,
             'license' => $license,
             'user' => $user,
+            'licenseStatus' => $licenseStatus,
         ]);
     }
 }

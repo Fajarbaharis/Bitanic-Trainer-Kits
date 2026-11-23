@@ -1,10 +1,36 @@
 <!DOCTYPE html>
 <html lang="id">
+@php
+    $effectiveStatus = $licenseStatus ?? ($license ? $license->computed_status : 'uninitialized');
+    $headerTitle = match($effectiveStatus) {
+        'uninitialized' => 'LMS Sekolah Belum Diinisialisasi',
+        'pending' => 'Lisensi Menunggu Tanggal Efektif',
+        'expired' => 'Masa Berlaku Lisensi Berakhir',
+        default => 'Akses Layanan Ditangguhkan',
+    };
+    $headerSubtitle = match($effectiveStatus) {
+        'uninitialized' => 'Registri lisensi resmi pembelajaran digital untuk institusi Anda sedang dalam proses penyiapan oleh tim Bitanic.',
+        'pending' => 'Lisensi pembelajaran digital untuk institusi Anda telah terdaftar dan akan aktif otomatis pada tanggal mulai yang ditentukan.',
+        'expired' => 'Akses pembelajaran digital untuk institusi Anda sementara ditangguhkan hingga perpanjangan lisensi diselesaikan.',
+        default => 'Akses pembelajaran digital untuk institusi Anda saat ini tidak aktif.',
+    };
+    $statusBadgeLabel = match($effectiveStatus) {
+        'uninitialized' => 'Belum Diinisialisasi',
+        'pending' => 'Menunggu Efektif (Pending)',
+        'expired' => 'Kedaluwarsa (Expired)',
+        default => 'Tidak Aktif',
+    };
+    $statusBadgeClass = match($effectiveStatus) {
+        'uninitialized', 'pending' => 'bg-amber-50 text-amber-700 border-amber-200',
+        'expired' => 'bg-rose-50 text-rose-700 border-rose-200',
+        default => 'bg-slate-100 text-slate-700 border-slate-200',
+    };
+@endphp
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Masa Berlaku Lisensi Berakhir — BITANIC LMS</title>
+    <title>{{ $headerTitle }} — BITANIC LMS</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center px-4 py-12">
@@ -17,9 +43,9 @@
                 </svg>
             </div>
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800 font-sans">Bitanic IoT LMS • SMK Pertanian</p>
-            <h1 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-sans">Masa Berlaku Lisensi Berakhir</h1>
+            <h1 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-sans">{{ $headerTitle }}</h1>
             <p class="mt-2 text-sm text-slate-600 max-w-md mx-auto">
-                Akses pembelajaran digital untuk institusi Anda sementara ditangguhkan hingga perpanjangan lisensi diselesaikan.
+                {{ $headerSubtitle }}
             </p>
         </div>
 
@@ -33,12 +59,12 @@
                 </div>
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200/60">
                     <span class="text-xs font-medium text-slate-500">Nomor Lisensi LMS</span>
-                    <span class="font-mono text-xs font-bold text-slate-900">{{ $license->license_number ?? '—' }}</span>
+                    <span class="font-mono text-xs font-bold text-slate-900">{{ $license->license_number ?? 'Belum Diinisialisasi' }}</span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-medium text-slate-500">Status Lisensi</span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                        Kedaluwarsa (Expired)
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border {{ $statusBadgeClass }}">
+                        {{ $statusBadgeLabel }}
                     </span>
                 </div>
             </div>
@@ -58,12 +84,28 @@
 
             {{-- Action Steps --}}
             <div class="space-y-2 text-xs text-slate-600 leading-relaxed">
-                <p class="font-semibold text-slate-800">Langkah untuk Mengaktifkan Kembali:</p>
-                <ol class="list-decimal list-inside space-y-1 pl-1">
-                    <li>Hubungi Koordinator / Kepala Laboratorium di sekolah Anda.</li>
-                    <li>Pihak sekolah mengonfirmasi perpanjangan lisensi tahunan ke Tim Kemitraan Bitanic.</li>
-                    <li>Setelah lisensi diotorisasi ulang oleh Pusat, seluruh akses guru dan siswa akan pulih seketika tanpa perlu konfigurasi ulang.</li>
-                </ol>
+                @if($effectiveStatus === 'uninitialized')
+                    <p class="font-semibold text-slate-800">Langkah untuk Mengaktifkan:</p>
+                    <ol class="list-decimal list-inside space-y-1 pl-1">
+                        <li>Pihak sekolah mengonfirmasi penerimaan unit Trainer Kit / BAST kepada tim kemitraan Bitanic.</li>
+                        <li>Superuser Platform Bitanic akan menginisialisasi nomor registri lisensi resmi institusi Anda.</li>
+                        <li>Setelah lisensi aktif, akun guru dan siswa dapat langsung mengakses seluruh modul dan stasiun IoT.</li>
+                    </ol>
+                @elseif($effectiveStatus === 'pending')
+                    <p class="font-semibold text-slate-800">Informasi Aktivasi Otomatis:</p>
+                    <ol class="list-decimal list-inside space-y-1 pl-1">
+                        <li>Lisensi sekolah Anda telah terdaftar dan dijadwalkan aktif mulai tanggal <strong>{{ $license?->start_date ? $license->start_date->translatedFormat('d F Y') : 'jadwal efektif' }}</strong>.</li>
+                        <li>Seluruh modul praktikum, workstation IoT, dan LKS akan terbuka otomatis saat tanggal efektif tercapai.</li>
+                        <li>Jika sekolah memerlukan penyesuaian jadwal lebih awal, hubungi Administrator Sekolah atau Dukungan Bitanic.</li>
+                    </ol>
+                @else
+                    <p class="font-semibold text-slate-800">Langkah untuk Mengaktifkan Kembali:</p>
+                    <ol class="list-decimal list-inside space-y-1 pl-1">
+                        <li>Hubungi Koordinator / Kepala Laboratorium di sekolah Anda.</li>
+                        <li>Pihak sekolah mengonfirmasi perpanjangan lisensi tahunan ke Tim Kemitraan Bitanic.</li>
+                        <li>Setelah lisensi diotorisasi ulang oleh Pusat, seluruh akses guru dan siswa akan pulih seketika tanpa perlu konfigurasi ulang.</li>
+                    </ol>
+                @endif
             </div>
 
             {{-- Support & Helpdesk --}}

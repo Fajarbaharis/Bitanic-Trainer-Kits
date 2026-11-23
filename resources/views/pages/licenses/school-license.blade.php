@@ -35,7 +35,7 @@
         <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
             <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
             <div>
-                <p class="font-bold">Pemberitahuan Lisensi Kedaluwarsa</p>
+                <p class="font-bold">Pemberitahuan Akses Lisensi LMS</p>
                 <p class="mt-0.5">{{ session('error') }}</p>
             </div>
         </div>
@@ -45,6 +45,14 @@
             <div>
                 <p class="font-bold">Masa Berlaku Lisensi Telah Berakhir</p>
                 <p class="mt-0.5">Akses LMS modul praktikum bagi guru dan siswa ditangguhkan hingga perpanjangan lisensi diselesaikan. Seluruh data akademik dan telemetri Anda tersimpan aman.</p>
+            </div>
+        </div>
+    @elseif($license && $license->computed_status === 'pending')
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
+            <i data-lucide="clock" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+            <div>
+                <p class="font-bold">Lisensi Terdaftar Menunggu Tanggal Efektif</p>
+                <p class="mt-0.5">Akses modul praktikum akan aktif otomatis saat tanggal efektif tercapai. Hubungi Superuser Bitanic jika institusi Anda memerlukan percepatan jadwal.</p>
             </div>
         </div>
     @endif

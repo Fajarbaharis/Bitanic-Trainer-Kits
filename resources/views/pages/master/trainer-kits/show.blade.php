@@ -828,17 +828,51 @@
                 </div>
 
                 <!-- Recipient School Banner -->
+                @php
+                    $hasExistingLicense = $schoolLicense && $schoolLicense->terms->isNotEmpty();
+                    $currentExpirationString = $hasExistingLicense ? ($licenseResolution['continuous_expiration_date']?->toDateString() ?? $schoolLicense->expiration_date?->toDateString()) : null;
+                    $currentLicenseStatus = $hasExistingLicense ? ($licenseResolution['status'] ?? $schoolLicense->computed_status) : ($schoolLicense ? 'pending' : 'none');
+                    $currentDaysRemaining = $hasExistingLicense ? ($licenseResolution['days_remaining'] ?? 0) : 0;
+                @endphp
                 <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 text-xs text-amber-950">
                     <div class="flex items-center gap-2">
                         <i data-lucide="building-2" class="w-4 h-4 text-amber-700 shrink-0"></i>
                         <span class="font-bold">{{ $inventory->school?->name ?? 'Sekolah Penerima' }}</span>
                     </div>
                     <p class="text-[11px] text-amber-800/90 mt-1 leading-relaxed">
-                        Pencatatan BAST fisik ini otomatis mengaktifkan <strong>Garansi Hardware 1 Tahun</strong> resmi dan <strong>Lisensi LMS Bitanic 1 Tahun</strong> untuk sekolah ini.
+                        Pencatatan BAST fisik ini resmi memulai <strong>Garansi Hardware 1 Tahun</strong> untuk unit ini dan memperbarui hak akses <strong>Lisensi LMS Sekolah</strong>.
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('master.trainer-kits.handover', $inventory) }}" class="space-y-3.5">
+                <form
+                    method="POST"
+                    action="{{ route('master.trainer-kits.handover', $inventory) }}"
+                    class="space-y-3.5"
+                    x-data="{
+                        handoverDate: '{{ date('Y-m-d') }}',
+                        hasExistingLicense: @js($hasExistingLicense),
+                        currentExpiration: @js($currentExpirationString),
+                        currentStatus: @js($currentLicenseStatus),
+                        currentDaysRemaining: @js($currentDaysRemaining),
+                        get newExpiration() {
+                            if (!this.handoverDate) return null;
+                            const d = new Date(this.handoverDate);
+                            if (isNaN(d.getTime())) return null;
+                            d.setFullYear(d.getFullYear() + 1);
+                            return d.toISOString().split('T')[0];
+                        },
+                        get effectiveExpiration() {
+                            if (!this.hasExistingLicense || !this.currentExpiration) {
+                                return this.newExpiration;
+                            }
+                            if (!this.newExpiration) return this.currentExpiration;
+                            return this.newExpiration > this.currentExpiration ? this.newExpiration : this.currentExpiration;
+                        },
+                        get isFloorProtected() {
+                            return this.hasExistingLicense && this.currentExpiration && this.newExpiration && this.currentExpiration >= this.newExpiration;
+                        }
+                    }"
+                >
                     @csrf
 
                     <div>
@@ -866,6 +900,7 @@
                                 name="handover_date"
                                 max="{{ date('Y-m-d') }}"
                                 value="{{ date('Y-m-d') }}"
+                                x-model="handoverDate"
                                 required
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                             >
@@ -882,6 +917,61 @@
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                             >
                             <span class="text-[10px] text-slate-400">Default: Sama dengan tanggal BAST</span>
+                        </div>
+                    </div>
+
+                    <!-- Impact Preview Card -->
+                    <div class="p-3.5 rounded-xl border bg-slate-50/80 border-slate-200 text-xs space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Estimasi Dampak Lisensi LMS Sekolah</span>
+                            </span>
+                            <template x-if="hasExistingLicense">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                                    :class="currentStatus === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
+                                    Status Saat Ini: <span x-text="currentStatus === 'active' ? 'Aktif' : 'Kedaluwarsa'"></span>
+                                </span>
+                            </template>
+                            <template x-if="!hasExistingLicense">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                    Unit Pertama (Menunggu Aktivasi)
+                                </span>
+                            </template>
+                        </div>
+
+                        <div class="text-[11px] text-slate-600 space-y-1">
+                            <template x-if="hasExistingLicense">
+                                <div>
+                                    <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
+                                        <span class="text-slate-500">Masa Aktif Berjalan:</span>
+                                        <span class="font-mono font-medium text-slate-800" x-text="currentExpiration ? currentExpiration + ' (' + currentDaysRemaining + ' hari lagi)' : '—'"></span>
+                                    </div>
+                                    <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
+                                        <span class="text-slate-500">Tanggal Kedaluwarsa Baru:</span>
+                                        <span class="font-mono font-bold text-emerald-700" x-text="effectiveExpiration ?? '—'"></span>
+                                    </div>
+                                    <div class="pt-1 text-[11px]">
+                                        <template x-if="isFloorProtected">
+                                            <p class="text-amber-700 flex items-start gap-1">
+                                                <i data-lucide="info" class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"></i>
+                                                <span><strong>Floor Protection:</strong> Masa aktif saat ini lebih panjang dari BAST unit ini, sehingga tanggal kedaluwarsa tetap dipertahankan.</span>
+                                            </p>
+                                        </template>
+                                        <template x-if="!isFloorProtected">
+                                            <p class="text-emerald-700 flex items-start gap-1">
+                                                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
+                                                <span>Masa aktif lisensi sekolah diperbarui menjadi 365 hari ke depan terhitung sejak tanggal BAST ini.</span>
+                                            </p>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="!hasExistingLicense">
+                                <p class="text-slate-500 leading-relaxed">
+                                    Sekolah ini belum memiliki term lisensi aktif. Pencatatan BAST unit ini akan menginisialisasi lisensi sekolah dan membuka akses tombol <strong>Aktivasi</strong> di modul Master Lisensi.
+                                </p>
+                            </template>
                         </div>
                     </div>
 

@@ -16,6 +16,7 @@ use App\Models\School;
 use App\Models\TrainerKitInventory;
 use App\Services\Hardware\TrainerKitBastNumberGenerator;
 use App\Services\Hardware\TrainerKitSaleReferenceGenerator;
+use App\Services\License\SchoolLicenseResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -243,12 +244,13 @@ class MasterTrainerKitController extends Controller
     public function show(
         TrainerKitInventory $inventory,
         TrainerKitSaleReferenceGenerator $references,
-        TrainerKitBastNumberGenerator $bastGenerator
+        TrainerKitBastNumberGenerator $bastGenerator,
+        SchoolLicenseResolver $licenseResolver
     ): View {
         Gate::authorize('view', $inventory);
 
         $inventory->load([
-            'school',
+            'school.license.terms',
             'device',
             'registeredBy',
             'saleRecords.school',
@@ -276,12 +278,17 @@ class MasterTrainerKitController extends Controller
         $suggestedSaleReference = $references->generate();
         $suggestedBastNumber = $bastGenerator->generate($inventory);
 
+        $schoolLicense = $inventory->school?->license;
+        $licenseResolution = $schoolLicense ? $licenseResolver->resolve($schoolLicense) : null;
+
         return view('pages.master.trainer-kits.show', compact(
             'inventory',
             'schools',
             'availableDevices',
             'suggestedSaleReference',
-            'suggestedBastNumber'
+            'suggestedBastNumber',
+            'schoolLicense',
+            'licenseResolution'
         ));
     }
 

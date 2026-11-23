@@ -8,6 +8,7 @@ use App\Actions\License\ActivateFirstYearLicenseAction;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\SchoolLicense;
+use App\Models\SchoolLicenseTerm;
 use App\Models\TrainerKitHandover;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
@@ -786,5 +787,191 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
         $handover = TrainerKitHandover::where('inventory_id', $kit->id)->first();
         $this->assertNotNull($handover);
         $this->assertSame($suggested, $handover->bast_number);
+    }
+
+    public function test_subsequent_trainer_kit_bast_handover_extends_active_license_with_floor_protection(): void
+    {
+        $school = School::create([
+            'name' => 'SMK Pertanian Subang',
+            'slug' => 'smk-pertanian-subang',
+            'status' => 'active',
+        ]);
+
+        $kit1 = TrainerKitInventory::create([
+            'serial_number' => 'BTK-EXT-01',
+            'model_name' => 'Trainer Kit 1',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+
+        $action = app(RecordTrainerKitHandoverAction::class);
+        $activateAction = app(ActivateFirstYearLicenseAction::class);
+
+        // Kit 1 BAST 100 days ago
+        $handoverDate1 = Carbon::today()->subDays(100)->toDateString();
+        $action->execute($kit1, [
+            'bast_number' => 'BAST/2026/001',
+            'handover_date' => $handoverDate1,
+            'recipient_name' => 'Guru 1',
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $school->refresh();
+        $license = $school->license;
+        $activateAction->execute($license, [
+            'start_date' => $handoverDate1,
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $this->assertSame(1, $license->terms()->count());
+        $originalExpiry = Carbon::parse($handoverDate1)->addYear();
+        $this->assertEquals($originalExpiry->toDateString(), $license->fresh()->expiration_date->toDateString());
+
+        // Kit 2 BAST today
+        $kit2 = TrainerKitInventory::create([
+            'serial_number' => 'BTK-EXT-02',
+            'model_name' => 'Trainer Kit 2',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+
+        $handoverDate2 = Carbon::today()->toDateString();
+        $action->execute($kit2, [
+            'bast_number' => 'BAST/2026/002',
+            'handover_date' => $handoverDate2,
+            'recipient_name' => 'Guru 2',
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $license->refresh();
+        $expectedNewExpiry = Carbon::parse($handoverDate2)->addYear();
+
+        $this->assertSame(2, $license->terms()->count());
+        $this->assertEquals($expectedNewExpiry->toDateString(), $license->expiration_date->toDateString());
+        $this->assertSame(SchoolLicense::STATUS_ACTIVE, $license->status);
+
+        $latestTerm = $license->terms()->reorder('term_number', 'desc')->first();
+        $this->assertSame(SchoolLicenseTerm::TYPE_BUNDLING_ADDITIONAL_KIT, $latestTerm->term_type);
+        $this->assertSame($handoverDate2, $latestTerm->start_date->toDateString());
+        $this->assertSame($expectedNewExpiry->toDateString(), $latestTerm->expiration_date->toDateString());
+    }
+
+    public function test_subsequent_trainer_kit_bast_handover_revives_expired_license(): void
+    {
+        $school = School::create([
+            'name' => 'SMK Pertanian Lembang',
+            'slug' => 'smk-pertanian-lembang',
+            'status' => 'active',
+        ]);
+
+        $kit1 = TrainerKitInventory::create([
+            'serial_number' => 'BTK-REV-01',
+            'model_name' => 'Trainer Kit 1',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+
+        $action = app(RecordTrainerKitHandoverAction::class);
+        $activateAction = app(ActivateFirstYearLicenseAction::class);
+
+        // Kit 1 BAST 500 days ago (expired)
+        $handoverDate1 = Carbon::today()->subDays(500)->toDateString();
+        $action->execute($kit1, [
+            'bast_number' => 'BAST/2024/001',
+            'handover_date' => $handoverDate1,
+            'recipient_name' => 'Guru Lama',
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $school->refresh();
+        $license = $school->license;
+        $activateAction->execute($license, [
+            'start_date' => $handoverDate1,
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $this->assertSame(SchoolLicense::STATUS_EXPIRED, $license->fresh()->status);
+
+        // Kit 2 BAST today
+        $kit2 = TrainerKitInventory::create([
+            'serial_number' => 'BTK-REV-02',
+            'model_name' => 'Trainer Kit 2',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+
+        $handoverDate2 = Carbon::today()->toDateString();
+        $action->execute($kit2, [
+            'bast_number' => 'BAST/2026/002',
+            'handover_date' => $handoverDate2,
+            'recipient_name' => 'Guru Baru',
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $license->refresh();
+        $expectedNewExpiry = Carbon::parse($handoverDate2)->addYear();
+
+        $this->assertSame(2, $license->terms()->count());
+        $this->assertSame(SchoolLicense::STATUS_ACTIVE, $license->status);
+        $this->assertEquals($expectedNewExpiry->toDateString(), $license->expiration_date->toDateString());
+    }
+
+    public function test_subsequent_trainer_kit_bast_handover_does_not_shorten_longer_existing_license(): void
+    {
+        $school = School::create([
+            'name' => 'SMK Pertanian Garut',
+            'slug' => 'smk-pertanian-garut',
+            'status' => 'active',
+        ]);
+
+        $kit1 = TrainerKitInventory::create([
+            'serial_number' => 'BTK-PROT-01',
+            'model_name' => 'Trainer Kit 1',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+
+        $action = app(RecordTrainerKitHandoverAction::class);
+        $activateAction = app(ActivateFirstYearLicenseAction::class);
+
+        // Kit 1 BAST today
+        $handoverDate1 = Carbon::today()->toDateString();
+        $action->execute($kit1, [
+            'bast_number' => 'BAST/2026/001',
+            'handover_date' => $handoverDate1,
+            'recipient_name' => 'Guru 1',
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $school->refresh();
+        $license = $school->license;
+        $activateAction->execute($license, [
+            'start_date' => $handoverDate1,
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        // Manually extend expiration 3 years into the future (simulating multi-year renewal)
+        $farFutureExpiry = Carbon::today()->addYears(3)->toDateString();
+        $license->update(['expiration_date' => $farFutureExpiry]);
+
+        // Kit 2 BAST today (1 year from now is shorter than 3 years)
+        $kit2 = TrainerKitInventory::create([
+            'serial_number' => 'BTK-PROT-02',
+            'model_name' => 'Trainer Kit 2',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+        ]);
+
+        $action->execute($kit2, [
+            'bast_number' => 'BAST/2026/002',
+            'handover_date' => $handoverDate1,
+            'recipient_name' => 'Guru 2',
+            'recorded_by' => $this->superuser->id,
+        ]);
+
+        $license->refresh();
+        // Expiration should remain farFutureExpiry due to Floor Protection!
+        $this->assertEquals($farFutureExpiry, $license->expiration_date->toDateString());
+        $this->assertSame(2, $license->terms()->count());
     }
 }
