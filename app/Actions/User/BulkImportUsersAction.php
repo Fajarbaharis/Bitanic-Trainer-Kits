@@ -192,7 +192,7 @@ class BulkImportUsersAction
                     continue;
                 }
 
-                $initialPassword = $this->generateInitialPassword($identifier);
+                $initialPassword = ($role === 'siswa' && ! empty($identifier)) ? $identifier : $this->generateInitialPassword($identifier);
 
                 $user = User::create([
                     'school_id' => $schoolId,

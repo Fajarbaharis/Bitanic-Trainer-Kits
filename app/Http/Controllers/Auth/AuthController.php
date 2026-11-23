@@ -29,16 +29,19 @@ class AuthController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
+        $loginInput = trim((string) ($request->input('login') ?? $request->input('email', '')));
+
         $request->validate([
-            'email' => 'required|string|email',
+            'email' => 'required_without:login|string',
+            'login' => 'nullable|string',
             'password' => 'required|string',
         ], [
-            'email.required' => 'Alamat email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'email.required_without' => 'Alamat email atau NIS siswa wajib diisi.',
+            'email.required' => 'Alamat email atau NIS siswa wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $throttleKey = 'login:'.Str::lower($request->input('email')).'|'.$request->ip();
+        $throttleKey = 'login:'.Str::lower($loginInput).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -47,8 +50,21 @@ class AuthController extends Controller
             ]);
         }
 
-        $credentials = $request->only('email', 'password');
-        $loggedIn = Auth::attempt($credentials, $request->boolean('remember'));
+        // Support authentication via Email or Student NIS (identifier_number in user profile)
+        $targetUser = User::where('email', Str::lower($loginInput))->first();
+        if (! $targetUser) {
+            $targetUser = User::whereHas('profile', function ($q) use ($loginInput) {
+                $q->where('identifier_number', $loginInput);
+            })->first();
+        }
+
+        $loggedIn = false;
+        if ($targetUser) {
+            $loggedIn = Auth::attempt([
+                'email' => $targetUser->email,
+                'password' => $request->input('password'),
+            ], $request->boolean('remember'));
+        }
 
         if (! $loggedIn) {
             RateLimiter::hit($throttleKey, 60);

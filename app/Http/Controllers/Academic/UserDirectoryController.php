@@ -156,7 +156,9 @@ class UserDirectoryController extends Controller
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $initialPassword = Str::random(16);
+        $initialPassword = ($validated['role'] === 'siswa' && ! empty($validated['identifier_number']))
+            ? trim($validated['identifier_number'])
+            : Str::random(16);
 
         DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([

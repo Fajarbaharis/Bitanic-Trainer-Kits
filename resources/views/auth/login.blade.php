@@ -415,18 +415,18 @@
                   x-on:submit="submitting = true">
                 @csrf
 
-                {{-- Email field - email only per binding decision #10 --}}
+                {{-- Email / NIS field for vocational teachers and students --}}
                 <label class="field" for="email">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7" />
                         <path d="M3.8 7l8.2 6 8.2-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
                     </svg>
                     <input
-                        id="email" name="email" type="email"
+                        id="email" name="email" type="text"
                         value="{{ old('email') }}"
                         autocomplete="username"
-                        placeholder="Email sekolah"
-                        aria-label="Email sekolah"
+                        placeholder="Email sekolah atau NIS siswa"
+                        aria-label="Email sekolah atau NIS siswa"
                         required
                         autofocus
                         @error('email') aria-describedby="email-error" aria-invalid="true" @enderror
