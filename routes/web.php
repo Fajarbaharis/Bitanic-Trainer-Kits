@@ -5,6 +5,8 @@ use App\Http\Controllers\Academic\ClassroomController;
 use App\Http\Controllers\Academic\CompetencyAssessmentController;
 use App\Http\Controllers\Academic\ModulePracticumController;
 use App\Http\Controllers\Academic\PracticumReportController;
+use App\Http\Controllers\Academic\StudentMasterController;
+use App\Http\Controllers\Academic\TeacherMasterController;
 use App\Http\Controllers\Academic\UserDirectoryController;
 use App\Http\Controllers\Admin\CropTypeMasterController;
 use App\Http\Controllers\Admin\MasterLicenseController;
@@ -115,9 +117,26 @@ Route::get('/assessment/export', [CompetencyAssessmentController::class, 'export
     ->middleware('auth')
     ->name('assessment.export');
 
-// 9. Direktori Akademik Siswa & Guru Pembimbing
+// 9. Master Data Pengguna (Guru & Siswa) - Khusus Admin Sekolah & Superuser
+Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(function () {
+    // Master Guru
+    Route::get('/master-data/guru', [TeacherMasterController::class, 'index'])->name('master.teachers.index');
+    Route::post('/master-data/guru', [TeacherMasterController::class, 'store'])->name('master.teachers.store');
+    Route::put('/master-data/guru/{user}', [TeacherMasterController::class, 'update'])->name('master.teachers.update');
+    Route::match(['PATCH', 'POST'], '/master-data/guru/{user}/toggle-status', [TeacherMasterController::class, 'toggleStatus'])->name('master.teachers.toggle-status');
+    Route::delete('/master-data/guru/{user}', [TeacherMasterController::class, 'destroy'])->name('master.teachers.destroy');
+
+    // Master Siswa
+    Route::get('/master-data/siswa', [StudentMasterController::class, 'index'])->name('master.students.index');
+    Route::post('/master-data/siswa', [StudentMasterController::class, 'store'])->name('master.students.store');
+    Route::put('/master-data/siswa/{user}', [StudentMasterController::class, 'update'])->name('master.students.update');
+    Route::match(['PATCH', 'POST'], '/master-data/siswa/{user}/toggle-status', [StudentMasterController::class, 'toggleStatus'])->name('master.students.toggle-status');
+    Route::delete('/master-data/siswa/{user}', [StudentMasterController::class, 'destroy'])->name('master.students.destroy');
+});
+
+// 10. Direktori Pengguna & Import (Kompatibilitas Layanan)
 Route::get('/users-data', [UserDirectoryController::class, 'index'])
-    ->middleware(['auth', 'role:guru,superuser'])
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
     ->name('users.index');
 
 Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(function () {

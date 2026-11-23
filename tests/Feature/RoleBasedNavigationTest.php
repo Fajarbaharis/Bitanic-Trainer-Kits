@@ -54,7 +54,7 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertDontSee('href="'.url('/raw-logs').'"', false);
         $response->assertDontSee('href="'.url('/users-data').'"', false);
         $response->assertDontSee('href="'.url('/settings').'"', false);
-        $response->assertDontSee('Fleet Trainer Kit');
+        $response->assertDontSee('Inventaris Trainer Kit');
         $response->assertDontSee('Sekolah Mitra');
     }
 
@@ -87,7 +87,7 @@ class RoleBasedNavigationTest extends TestCase
         // Superuser-only macro items absent
         $response->assertDontSee('Dashboard Pusat');
         $response->assertDontSee('Sekolah Mitra');
-        $response->assertDontSee('Fleet Trainer Kit');
+        $response->assertDontSee('Inventaris Trainer Kit');
     }
 
     public function test_admin_sekolah_sidebar_includes_license_and_institutional_management(): void
@@ -101,11 +101,13 @@ class RoleBasedNavigationTest extends TestCase
 
         $response->assertOk();
 
-        $response->assertSee('Administrasi Sekolah');
+        $response->assertSee('Master Data');
+        $response->assertSee('Data Guru');
+        $response->assertSee('Data Siswa');
+        $response->assertSee('Administrasi &amp; Lisensi', false);
         $response->assertSee('Status Lisensi');
         $response->assertSee(route('school.license.show'));
-        $response->assertSee('Trainer Kit');
-        $response->assertSee('Direktori');
+        $response->assertSee('Armada Trainer Kit');
         $response->assertSee('Pengaturan');
     }
 
@@ -122,11 +124,17 @@ class RoleBasedNavigationTest extends TestCase
         // Macro platform navigation
         $response->assertSee('Platform Pusat');
         $response->assertSee('Dashboard Pusat');
+        $response->assertSee('Kemitraan &amp; Lisensi', false);
         $response->assertSee('Sekolah Mitra');
-        $response->assertSee('Wilayah &amp; Peta', false);
         $response->assertSee('Lisensi LMS');
-        $response->assertSee('Fleet Trainer Kit');
-        $response->assertSee('Debugger RS485');
+        $response->assertSee('Peta &amp; Sebaran', false);
+        $response->assertSee('Armada IoT &amp; Diagnostik', false);
+        $response->assertSee('Inventaris Trainer Kit');
+        $response->assertSee('Debugger Raw RS485');
+        $response->assertSee('Standar Agronomi');
+        $response->assertSee('Jenis Tanaman');
+        $response->assertSee('Jenis Tanah');
+        $response->assertSee('Tata Kelola Sistem');
         $response->assertSee('Pengaturan &amp; Audit', false);
 
         // Single-school operational items absent from primary sidebar

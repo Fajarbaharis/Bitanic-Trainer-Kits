@@ -1,0 +1,359 @@
+<?php
+
+namespace App\Http\Controllers\Academic;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Classroom;
+use App\Models\School;
+use App\Models\User;
+use App\Models\UserProfile;
+use App\Services\Tenancy\SchoolContextResolver;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class TeacherMasterController extends Controller
+{
+    /**
+     * Tampilkan data master guru untuk sekolah aktif.
+     */
+    public function index(Request $request, SchoolContextResolver $contextResolver): View
+    {
+        $currentUser = $request->user();
+        $context = $contextResolver->resolve($request, $currentUser);
+
+        $targetSchoolId = $context->targetSchoolId;
+        $selectedSchoolId = $context->selectedSchoolId;
+        $schools = $context->schools;
+        $isSuperuser = $context->isSuperuser;
+
+        if (! $isSuperuser && ! $targetSchoolId) {
+            abort(403, 'Akses ditolak: Akun administrator belum terasosiasi dengan sekolah aktif.');
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        $status = $request->query('status');
+
+        $query = User::with(['profile', 'school'])
+            ->where('role', 'guru')
+            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->orderBy('name');
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        }
+
+        if ($search !== '') {
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($pq) use ($like) {
+                            $pq->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(specialization, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(department, \'\')) LIKE ?', [$like]);
+                        });
+                });
+            }
+        }
+
+        $teachers = $query->paginate(15)->withQueryString();
+
+        $stats = [
+            'total' => User::where('role', 'guru')
+                ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+                ->count(),
+            'active' => User::where('role', 'guru')
+                ->where('is_active', true)
+                ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+                ->count(),
+            'inactive' => User::where('role', 'guru')
+                ->where('is_active', false)
+                ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+                ->count(),
+            'homeroom' => $targetSchoolId
+                ? Classroom::where('school_id', $targetSchoolId)->whereNotNull('homeroom_teacher_id')->distinct('homeroom_teacher_id')->count()
+                : 0,
+        ];
+
+        $classrooms = $targetSchoolId
+            ? Classroom::where('school_id', $targetSchoolId)->orderBy('name')->get()
+            : collect();
+
+        return view('pages.master.teachers.index', [
+            'teachers' => $teachers,
+            'stats' => $stats,
+            'search' => $search,
+            'currentStatus' => $status,
+            'schoolName' => $context->schoolName,
+            'schools' => $schools,
+            'selectedSchoolId' => $selectedSchoolId,
+            'isSuperuser' => $isSuperuser,
+            'classrooms' => $classrooms,
+        ]);
+    }
+
+    /**
+     * Daftarkan guru baru di sekolah aktif (via Pop-up Modal).
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $currentUser = $request->user();
+        if (! $currentUser || (! $currentUser->isSuperuser() && ! $currentUser->isSchoolAdmin())) {
+            abort(403, 'Akses ditolak: Hanya administrator yang dapat mendaftarkan guru.');
+        }
+
+        if ($currentUser->isSuperuser()) {
+            $targetSchoolId = $request->input('school_id') ?? $request->query('school_id');
+            if (! $targetSchoolId || ! School::where('id', $targetSchoolId)->where('status', 'active')->exists()) {
+                return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih oleh superuser.'])->withInput();
+            }
+            $targetSchoolId = (int) $targetSchoolId;
+        } else {
+            $targetSchoolId = $currentUser->school_id;
+            if (! $targetSchoolId) {
+                abort(403, 'Akun admin belum diasosiasikan dengan sekolah.');
+            }
+        }
+
+        $validated = $request->validate([
+            'school_id' => ['nullable', 'integer', 'exists:schools,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'department' => ['nullable', 'string', 'max:255'],
+            'specialization' => ['nullable', 'string', 'max:255'],
+            'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
+        ]);
+
+        $initialPassword = Str::random(16);
+
+        DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
+            $user = User::create([
+                'school_id' => $targetSchoolId,
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+                'role' => 'guru',
+                'password' => Hash::make($initialPassword),
+                'must_change_password' => true,
+                'is_active' => true,
+            ]);
+
+            UserProfile::create([
+                'user_id' => $user->id,
+                'type' => 'guru',
+                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'department' => ! empty($validated['department']) ? trim($validated['department']) : 'Agribisnis Tanaman Pangan & Hortikultura',
+                'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
+                'classroom_id' => ! empty($validated['classroom_id']) ? (int) $validated['classroom_id'] : null,
+                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+            ]);
+
+            if (! empty($validated['classroom_id'])) {
+                Classroom::where('id', $validated['classroom_id'])
+                    ->where('school_id', $targetSchoolId)
+                    ->update(['homeroom_teacher_id' => $user->id]);
+            }
+
+            try {
+                $token = app('auth.password.broker')->createToken($user);
+                $user->sendPasswordResetNotification($token);
+            } catch (\Throwable $e) {
+                // Ignore mail transport in offline/demo
+            }
+
+            AuditLog::create([
+                'school_id' => $targetSchoolId,
+                'user_id' => $currentUser->id,
+                'actor_name' => $currentUser->name,
+                'actor_role' => $currentUser->role,
+                'action' => 'Pendaftaran Akun Guru',
+                'details' => "Menambahkan guru baru: {$user->name} ({$user->email}). Akun aktif dan instruksi login dikirimkan.",
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
+
+        return redirect()->route('master.teachers.index', $redirectParams)
+            ->with('success', "Akun guru {$validated['name']} berhasil ditambahkan.");
+    }
+
+    /**
+     * Perbarui data guru (via Pop-up Modal).
+     */
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $currentUser = $request->user();
+        if (! $currentUser || (! $currentUser->isSuperuser() && ! $currentUser->isSchoolAdmin())) {
+            abort(403, 'Akses ditolak: Hanya administrator yang dapat memperbarui data guru.');
+        }
+
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+            abort(403, 'Akses ditolak: Tidak dapat mengubah data pengguna sekolah lain.');
+        }
+
+        if ($user->role !== 'guru') {
+            abort(403, 'Akses ditolak: Target pengguna bukan merupakan akun guru.');
+        }
+
+        $targetSchoolId = $user->school_id ?? $currentUser->school_id;
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'department' => ['nullable', 'string', 'max:255'],
+            'specialization' => ['nullable', 'string', 'max:255'],
+            'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
+        ]);
+
+        DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
+            $user->update([
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+            ]);
+
+            $profile = $user->profile()->firstOrCreate([], ['type' => 'guru']);
+            $profile->update([
+                'type' => 'guru',
+                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'department' => ! empty($validated['department']) ? trim($validated['department']) : $profile->department,
+                'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
+                'classroom_id' => ! empty($validated['classroom_id']) ? (int) $validated['classroom_id'] : null,
+                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+            ]);
+
+            if (array_key_exists('classroom_id', $validated)) {
+                // Hapus penugasan wali kelas lama jika ada
+                Classroom::where('school_id', $targetSchoolId)
+                    ->where('homeroom_teacher_id', $user->id)
+                    ->update(['homeroom_teacher_id' => null]);
+
+                if (! empty($validated['classroom_id'])) {
+                    Classroom::where('id', $validated['classroom_id'])
+                        ->where('school_id', $targetSchoolId)
+                        ->update(['homeroom_teacher_id' => $user->id]);
+                }
+            }
+
+            AuditLog::create([
+                'school_id' => $targetSchoolId,
+                'user_id' => $currentUser->id,
+                'actor_name' => $currentUser->name,
+                'actor_role' => $currentUser->role,
+                'action' => 'Pembaruan Data Guru',
+                'details' => "Memperbarui profil akun guru: {$user->name} ({$user->email}).",
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
+
+        return redirect()->route('master.teachers.index', $redirectParams)
+            ->with('success', "Data guru {$user->name} berhasil diperbarui.");
+    }
+
+    /**
+     * Aktifkan / Nonaktifkan status akun guru.
+     */
+    public function toggleStatus(Request $request, User $user): RedirectResponse
+    {
+        $currentUser = $request->user();
+        if (! $currentUser || (! $currentUser->isSuperuser() && ! $currentUser->isSchoolAdmin())) {
+            abort(403, 'Akses ditolak: Hanya administrator yang dapat mengubah status akun.');
+        }
+
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+            abort(403, 'Akses ditolak: Tidak dapat mengubah status guru sekolah lain.');
+        }
+
+        if ($user->role !== 'guru') {
+            abort(403, 'Akses ditolak: Target pengguna bukan merupakan akun guru.');
+        }
+
+        if ($currentUser->id === $user->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
+        $user->update(['is_active' => ! $user->is_active]);
+        $statusLabel = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        AuditLog::create([
+            'school_id' => $user->school_id,
+            'user_id' => $currentUser->id,
+            'actor_name' => $currentUser->name,
+            'actor_role' => $currentUser->role,
+            'action' => 'Perubahan Status Akun Guru',
+            'details' => "Akun guru {$user->name} ({$user->email}) berhasil {$statusLabel}.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        return back()->with('success', "Akun guru {$user->name} berhasil {$statusLabel}.");
+    }
+
+    /**
+     * Hapus akun guru yang belum memiliki riwayat aktivitas.
+     */
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        $currentUser = $request->user();
+        if (! $currentUser || (! $currentUser->isSuperuser() && ! $currentUser->isSchoolAdmin())) {
+            abort(403, 'Akses ditolak: Hanya administrator yang dapat menghapus akun guru.');
+        }
+
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+            abort(403, 'Akses ditolak: Tidak dapat menghapus guru sekolah lain.');
+        }
+
+        if ($user->role !== 'guru') {
+            abort(403, 'Akses ditolak: Target pengguna bukan merupakan akun guru.');
+        }
+
+        $hasAuditLogs = AuditLog::where('user_id', $user->id)->exists();
+        $hasHomeroom = Classroom::where('homeroom_teacher_id', $user->id)->exists();
+
+        if ($hasAuditLogs || $hasHomeroom) {
+            return back()->withErrors([
+                'user' => 'Guru memiliki riwayat penugasan atau log aktivitas. Gunakan tombol Nonaktifkan Akun untuk mengarsipkan akun ini tanpa merusak integritas data.',
+            ]);
+        }
+
+        $userName = $user->name;
+        $userEmail = $user->email;
+        $schoolId = $user->school_id;
+
+        DB::transaction(function () use ($user, $currentUser, $userName, $userEmail, $schoolId) {
+            $user->profile()?->delete();
+            $user->delete();
+
+            AuditLog::create([
+                'school_id' => $schoolId,
+                'user_id' => $currentUser->id,
+                'actor_name' => $currentUser->name,
+                'actor_role' => $currentUser->role,
+                'action' => 'Penghapusan Akun Guru',
+                'details' => "Akun guru tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.",
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('master.teachers.index', $redirectParams)
+            ->with('success', "Akun guru {$userName} berhasil dihapus.");
+    }
+}

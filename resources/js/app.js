@@ -84,21 +84,71 @@ function syncSidebarActiveState() {
     });
 }
 
-// Inisialisasi ikon saat pertama kali halaman dimuat
+const SIDEBAR_SCROLL_KEY = 'bitanic_sidebar_scroll_top';
+
+function getSidebarNav() {
+    return document.getElementById('app-sidebar-nav');
+}
+
+function saveSidebarScroll() {
+    const nav = getSidebarNav();
+    if (nav) {
+        sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(nav.scrollTop));
+    }
+}
+
+function restoreSidebarScroll() {
+    const nav = getSidebarNav();
+    if (!nav) return;
+
+    const savedScroll = sessionStorage.getItem(SIDEBAR_SCROLL_KEY);
+    if (savedScroll !== null && savedScroll !== '') {
+        const target = parseInt(savedScroll, 10);
+        if (!isNaN(target)) {
+            nav.scrollTop = target;
+            return;
+        }
+    }
+
+    const activeLink = nav.querySelector('a[aria-current="page"]');
+    if (activeLink) {
+        activeLink.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    }
+}
+
+// Bind scroll saving & restoration events
+document.addEventListener('turbo:before-visit', saveSidebarScroll);
+window.addEventListener('beforeunload', saveSidebarScroll);
+
+document.addEventListener('click', (e) => {
+    const link = e.target.closest('#app-sidebar-nav a[href]');
+    if (link) {
+        saveSidebarScroll();
+    }
+});
+
+// Inisialisasi ikon dan state navigasi saat halaman dimuat
 document.addEventListener('DOMContentLoaded', () => {
     refreshIcons();
     syncSidebarActiveState();
+    restoreSidebarScroll();
 });
 document.addEventListener('turbo:load', () => {
     refreshIcons();
     syncSidebarActiveState();
+    restoreSidebarScroll();
 });
 document.addEventListener('turbo:render', () => {
     refreshIcons();
     syncSidebarActiveState();
+    restoreSidebarScroll();
 });
 document.addEventListener('turbo:frame-load', refreshIcons);
-document.addEventListener('alpine:initialized', refreshIcons);
+document.addEventListener('alpine:initialized', () => {
+    refreshIcons();
+    restoreSidebarScroll();
+});
 
 Alpine.start();
+
 

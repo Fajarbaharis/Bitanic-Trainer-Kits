@@ -138,14 +138,21 @@
     <!-- Page Header (Unboxed, Bitanic Standard) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+            <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                    Master Data
+                </span>
+                <span class="text-xs text-slate-400">/</span>
+                <span class="text-xs font-medium text-slate-500">Struktur Rombel</span>
+            </div>
             <div class="flex items-center gap-2">
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                    Kelas &amp; Akademik
+                    Kelas &amp; Rombongan Belajar
                 </h1>
                 <span class="sr-only">Manajemen Kelas &amp; Alokasi Praktikum</span>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Pengelolaan kelas, kelompok kerja, alokasi siswa, dan konfigurasi tahun ajaran
+                Pengelolaan rombongan belajar, kelompok kerja laboratorium, alokasi siswa, dan konfigurasi tahun ajaran
             </p>
         </div>
 

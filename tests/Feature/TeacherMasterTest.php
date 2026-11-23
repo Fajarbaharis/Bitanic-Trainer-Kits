@@ -1,0 +1,214 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Classroom;
+use App\Models\School;
+use App\Models\User;
+use App\Models\UserProfile;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class TeacherMasterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private School $schoolA;
+
+    private School $schoolB;
+
+    private User $superuser;
+
+    private User $adminA;
+
+    private User $adminB;
+
+    private User $guruA;
+
+    private User $guruB;
+
+    private User $siswaA;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->schoolA = School::create([
+            'name' => 'SMK Negeri 1 Pertanian A',
+            'slug' => 'smk-negeri-1-pertanian-a',
+            'status' => 'active',
+        ]);
+
+        $this->schoolB = School::create([
+            'name' => 'SMK Negeri 2 Pertanian B',
+            'slug' => 'smk-negeri-2-pertanian-b',
+            'status' => 'active',
+        ]);
+
+        $this->superuser = User::create([
+            'name' => 'Global Superuser',
+            'email' => 'superuser@bitanic.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'superuser',
+            'school_id' => null,
+            'is_active' => true,
+        ]);
+
+        $this->adminA = User::create([
+            'name' => 'Admin Sekolah A',
+            'email' => 'admin.a@smk.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'admin_sekolah',
+            'school_id' => $this->schoolA->id,
+            'is_active' => true,
+        ]);
+
+        $this->adminB = User::create([
+            'name' => 'Admin Sekolah B',
+            'email' => 'admin.b@smk.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'admin_sekolah',
+            'school_id' => $this->schoolB->id,
+            'is_active' => true,
+        ]);
+
+        $this->guruA = User::create([
+            'name' => 'Guru Pertanian A',
+            'email' => 'guru.a@smk.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'guru',
+            'school_id' => $this->schoolA->id,
+            'is_active' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $this->guruA->id,
+            'type' => 'guru',
+            'identifier_number' => '198501012010011001',
+            'specialization' => 'Hidroponik IoT',
+        ]);
+
+        $this->guruB = User::create([
+            'name' => 'Guru Pertanian B',
+            'email' => 'guru.b@smk.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'guru',
+            'school_id' => $this->schoolB->id,
+            'is_active' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $this->guruB->id,
+            'type' => 'guru',
+            'identifier_number' => '199002022015022002',
+            'specialization' => 'Sensor Tanah',
+        ]);
+
+        $this->siswaA = User::create([
+            'name' => 'Siswa Praktikan A',
+            'email' => 'siswa.a@smk.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'siswa',
+            'school_id' => $this->schoolA->id,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_admin_sekolah_can_view_teacher_master_page(): void
+    {
+        $response = $this->actingAs($this->adminA)->get(route('master.teachers.index'));
+
+        $response->assertOk();
+        $response->assertSee('Data Guru Pembimbing');
+        $response->assertSee($this->guruA->name);
+        $response->assertDontSee($this->guruB->name);
+    }
+
+    public function test_admin_sekolah_can_create_teacher(): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XII ATPH 1',
+            'department' => 'ATPH',
+        ]);
+
+        $response = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
+            'name' => 'Guru Baru Sukses',
+            'email' => 'guru.baru@smk.id',
+            'identifier_number' => '199501012020011003',
+            'phone' => '081234567899',
+            'specialization' => 'Fertigasi Presisi',
+            'classroom_id' => $classroom->id,
+        ]);
+
+        $response->assertRedirect(route('master.teachers.index'));
+        $response->assertSessionHas('success');
+
+        $user = User::where('email', 'guru.baru@smk.id')->first();
+        $this->assertNotNull($user);
+        $this->assertEquals($this->schoolA->id, $user->school_id);
+        $this->assertEquals('guru', $user->role);
+        $this->assertTrue($user->must_change_password);
+        $this->assertTrue($user->is_active);
+
+        $this->assertEquals('Fertigasi Presisi', $user->profile?->specialization);
+        $this->assertEquals($classroom->id, $user->profile?->classroom_id);
+    }
+
+    public function test_admin_sekolah_cannot_update_teacher_from_another_school(): void
+    {
+        $response = $this->actingAs($this->adminA)->put(route('master.teachers.update', $this->guruB->id), [
+            'name' => 'Hacked Teacher Name',
+            'email' => 'guru.b@smk.id',
+        ]);
+
+        $response->assertStatus(403);
+        $this->guruB->refresh();
+        $this->assertEquals('Guru Pertanian B', $this->guruB->name);
+    }
+
+    public function test_admin_sekolah_can_update_own_school_teacher(): void
+    {
+        $response = $this->actingAs($this->adminA)->put(route('master.teachers.update', $this->guruA->id), [
+            'name' => 'Guru A Updated',
+            'email' => 'guru.a@smk.id',
+            'specialization' => 'Aeroponik Modern',
+        ]);
+
+        $response->assertRedirect(route('master.teachers.index'));
+        $this->guruA->refresh();
+        $this->assertEquals('Guru A Updated', $this->guruA->name);
+        $this->assertEquals('Aeroponik Modern', $this->guruA->profile->specialization);
+    }
+
+    public function test_admin_sekolah_can_toggle_teacher_active_status(): void
+    {
+        $this->assertTrue($this->guruA->is_active);
+
+        $response = $this->actingAs($this->adminA)->patch(route('master.teachers.toggle-status', $this->guruA->id));
+        $response->assertRedirect();
+        $this->guruA->refresh();
+        $this->assertFalse($this->guruA->is_active);
+
+        $response2 = $this->actingAs($this->adminA)->patch(route('master.teachers.toggle-status', $this->guruA->id));
+        $response2->assertRedirect();
+        $this->guruA->refresh();
+        $this->assertTrue($this->guruA->is_active);
+    }
+
+    public function test_admin_sekolah_cannot_toggle_teacher_from_another_school(): void
+    {
+        $response = $this->actingAs($this->adminA)->patch(route('master.teachers.toggle-status', $this->guruB->id));
+        $response->assertStatus(403);
+    }
+
+    public function test_guru_and_siswa_cannot_access_teacher_master(): void
+    {
+        $this->actingAs($this->guruA)->get(route('master.teachers.index'))->assertStatus(403);
+        $this->actingAs($this->siswaA)->get(route('master.teachers.index'))->assertStatus(403);
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $this->get(route('master.teachers.index'))->assertRedirect(route('login'));
+    }
+}
