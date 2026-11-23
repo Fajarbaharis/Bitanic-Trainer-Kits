@@ -115,4 +115,53 @@ class StudentNisLoginTest extends TestCase
         $this->assertNotNull($profile);
         $this->assertEquals('NIS2026099', $profile->identifier_number);
     }
+
+    public function test_multiple_students_with_same_nis_across_different_schools_can_authenticate_with_own_password(): void
+    {
+        $schoolB = School::create([
+            'npsn' => '10203099',
+            'name' => 'SMK Negeri 2 Sigli Pertanian',
+            'slug' => 'smkn-2-sigli-pertanian',
+            'status' => 'active',
+        ]);
+
+        $sharedNis = '20269999';
+
+        $studentA = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siswa Sekolah A',
+            'email' => 'siswaA@smk.id',
+            'password' => Hash::make('passwordSchoolA'),
+            'role' => 'siswa',
+            'must_change_password' => false,
+        ]);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'identifier_number' => $sharedNis,
+            'type' => 'siswa',
+        ]);
+
+        $studentB = User::create([
+            'school_id' => $schoolB->id,
+            'name' => 'Siswa Sekolah B',
+            'email' => 'siswaB@smk.id',
+            'password' => Hash::make('passwordSchoolB'),
+            'role' => 'siswa',
+            'must_change_password' => false,
+        ]);
+        UserProfile::create([
+            'user_id' => $studentB->id,
+            'identifier_number' => $sharedNis,
+            'type' => 'siswa',
+        ]);
+
+        // Student B logs in using shared NIS with School B's password
+        $responseB = $this->post('/login', [
+            'email' => $sharedNis,
+            'password' => 'passwordSchoolB',
+        ]);
+
+        $this->assertAuthenticatedAs($studentB);
+        $this->assertEquals($schoolB->id, auth()->user()->school_id);
+    }
 }

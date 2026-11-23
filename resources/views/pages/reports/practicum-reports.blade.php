@@ -6,10 +6,10 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                Laporan LKS
+                Laporan Praktikum
             </h1>
             <p class="text-xs text-slate-500">
-                Pengumpulan, pemeriksaan, dan penilaian hasil praktikum
+                Pengumpulan, pemeriksaan, dan penilaian hasil praktikum (Laporan LKS)
             </p>
         </div>
 

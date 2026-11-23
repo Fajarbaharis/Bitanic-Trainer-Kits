@@ -91,7 +91,12 @@
                 <div class="space-y-1.5">
                     <span class="text-[11px] text-slate-500">Pilihan Cepat Tanaman Vokasi:</span>
                     <div class="flex flex-wrap gap-1.5">
-                        @foreach(['Cabai Rawit', 'Tomat Cherry', 'Bawang Merah', 'Selada Keriting', 'Pakcoy Hidroponik', 'Melon Golden', 'Terong Ungu', 'Kangkung Darat'] as $preset)
+                        @php
+                            $availableCrops = !empty($cropTypes) && $cropTypes->isNotEmpty()
+                                ? $cropTypes->pluck('name')->all()
+                                : ['Cabai Rawit', 'Tomat Cherry', 'Bawang Merah', 'Selada Keriting', 'Pakcoy Hidroponik', 'Melon Golden', 'Terong Ungu', 'Kangkung Darat'];
+                        @endphp
+                        @foreach($availableCrops as $preset)
                             <button
                                 type="button"
                                 @click="if(!selectedPlants.includes('{{ $preset }}')) selectedPlants.push('{{ $preset }}')"

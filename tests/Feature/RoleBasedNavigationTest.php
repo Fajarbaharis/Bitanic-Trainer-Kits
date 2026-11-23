@@ -79,9 +79,11 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Jadwal Praktikum');
         $response->assertSee('Kelas');
         $response->assertSee('Laporan LKS');
+        $response->assertSee('Laporan Praktikum');
         $response->assertSee('Rapor Kompetensi');
         $response->assertSee('Trainer Kit');
         $response->assertSee('Debugger RS485');
+        $response->assertSee('Serial Monitor');
         $response->assertSee('Direktori');
 
         // Superuser-only macro items absent

@@ -151,4 +151,21 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
         $responseReport = $this->actingAs($this->teacherActive)->get('/reports');
         $responseReport->assertOk();
     }
+
+    public function test_expired_school_license_locks_report_submission(): void
+    {
+        $module = ModulePracticum::create([
+            'meeting_number' => 1,
+            'title' => 'Modul Uji Laporan',
+            'duration_minutes' => 60,
+            'badge' => 'Uji',
+            'is_global' => true,
+        ]);
+
+        $response = $this->actingAs($this->studentExpired)->post("/modules/{$module->id}/submit-report", [
+            'answers' => ['q1' => 'Jawaban uji'],
+        ]);
+
+        $response->assertRedirect(route('school.license.expired'));
+    }
 }

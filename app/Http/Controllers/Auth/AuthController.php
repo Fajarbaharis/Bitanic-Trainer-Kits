@@ -51,19 +51,25 @@ class AuthController extends Controller
         }
 
         // Support authentication via Email or Student NIS (identifier_number in user profile)
+        $candidates = collect();
         $targetUser = User::where('email', Str::lower($loginInput))->first();
-        if (! $targetUser) {
-            $targetUser = User::whereHas('profile', function ($q) use ($loginInput) {
+        if ($targetUser) {
+            $candidates->push($targetUser);
+        } else {
+            $candidates = User::whereHas('profile', function ($q) use ($loginInput) {
                 $q->where('identifier_number', $loginInput);
-            })->first();
+            })->get();
         }
 
         $loggedIn = false;
-        if ($targetUser) {
-            $loggedIn = Auth::attempt([
-                'email' => $targetUser->email,
+        foreach ($candidates as $candidate) {
+            if (Auth::attempt([
+                'email' => $candidate->email,
                 'password' => $request->input('password'),
-            ], $request->boolean('remember'));
+            ], $request->boolean('remember'))) {
+                $loggedIn = true;
+                break;
+            }
         }
 
         if (! $loggedIn) {

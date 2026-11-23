@@ -141,17 +141,17 @@
                     </a>
                 </article>
 
-                {{-- Capability 4: LKS & Assessment --}}
+                {{-- Capability 4: Laporan Praktikum & Assessment --}}
                 <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-rose-300 transition-colors shadow-2xs">
                     <div class="w-10 h-10 rounded-lg bg-rose-50 flex items-center justify-center">
                         <i data-lucide="file-check" class="w-5 h-5 text-rose-700"></i>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">LKS &amp; Rapor Kompetensi</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Lembar Kerja Siswa digital dengan alur: kumpulkan → guru review → nilai/revisi → rapor kompetensi akhir semester.</p>
+                        <h3 class="text-sm font-semibold text-slate-900">Laporan Praktikum</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">Pengumpulan laporan praktikum digital dengan alur: kumpulkan → guru review → nilai/revisi → penguasaan kompetensi.</p>
                     </div>
                     <a href="{{ url('/reports') }}" class="text-xs font-semibold text-rose-700 hover:text-rose-800 inline-flex items-center gap-1">
-                        <span>Lihat Hub LKS</span>
+                        <span>Lihat Hub Laporan</span>
                         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                     </a>
                 </article>
@@ -775,16 +775,17 @@
                         <a
                             href="{{ url('/reports') }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
+                            title="Laporan Praktikum Saya (LKS)"
                         >
                             <i data-lucide="file-check" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>LKS Saya</span>
+                            <span>Laporan Praktikum</span>
                         </a>
                         <a
                             href="{{ url('/assessment') }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
                         >
                             <i data-lucide="award" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Rapor Saya</span>
+                            <span>Rapor Capaian</span>
                         </a>
                     @else
                         <a
@@ -804,9 +805,10 @@
                         <a
                             href="{{ url('/raw-logs') }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
+                            title="Serial Monitor (Debugger RS485)"
                         >
                             <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Debugger RS485</span>
+                            <span>Serial Monitor</span>
                         </a>
                         <a
                             href="{{ url('/telemetry/history') }}"
@@ -888,8 +890,8 @@
                 </div>
             </div>
 
-            {{-- Right 2x2 White Metric Cards Grid --}}
-            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {{-- Right 3-Card White Metric Cards Grid (Attendance removed per meeting mandate) --}}
+            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {{-- 1. Jadwal Terdekat --}}
                 <div class="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between">
                     <div class="space-y-1">
@@ -913,12 +915,12 @@
                     </dd>
                 </div>
 
-                {{-- 2. LKS Menunggu Review / Tugas LKS Saya --}}
+                {{-- 2. Laporan Praktikum Menunggu Review / Laporan Praktikum Saya --}}
                 <div class="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between">
                     <div class="space-y-1">
                         <dt class="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                             <i data-lucide="file-check" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>{{ $isSiswa ? 'Tugas LKS Saya' : 'LKS Menunggu Review' }}</span>
+                            <span>{{ $isSiswa ? 'Tugas LKS Saya' : 'Laporan Praktikum Masuk' }}</span>
                         </dt>
                         <dd class="flex items-baseline gap-1.5 mt-1">
                             <span class="font-tabular text-2xl font-bold {{ $isSiswa && $studentReportsNeedingRevisionCount ? 'text-indigo-700' : ($isSiswa ? 'text-slate-900' : ($pendingReportsCount > 0 ? 'text-amber-700' : 'text-slate-900')) }}">{{ $isSiswa ? $studentOwnReportsCount : $pendingReportsCount }}</span>
@@ -965,41 +967,13 @@
                     </dd>
                 </div>
 
-                {{-- 4. Kehadiran Praktikum (Role-aware: Siswa vs Guru/Admin) --}}
-                <div class="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between">
-                    <div class="space-y-1">
-                        <dt class="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                            <i data-lucide="users" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>{{ $isSiswa ? 'Kehadiran Praktikum Saya' : 'Rata-rata Kehadiran Siswa' }}</span>
-                        </dt>
-                        <dd class="flex items-center gap-2 mt-1">
-                            <div class="relative w-7 h-7 shrink-0 text-emerald-600" aria-hidden="true">
-                                <svg class="w-7 h-7 transform -rotate-90" viewBox="0 0 36 36">
-                                    <path class="text-slate-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                                    <path class="text-emerald-600" stroke-dasharray="{{ $attendanceDisplayPercent ?? 0 }}, 100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                                </svg>
-                            </div>
-                            <span class="font-tabular text-2xl font-bold text-slate-900">
-                                {{ $attendanceDisplayPercent !== null ? number_format($attendanceDisplayPercent, 1) : '—' }}%
-                            </span>
-                        </dd>
+                {{-- Fitur Rekap Kehadiran Siswa: Ditiadakan dari UI aktif dashboard per notulensi 23 Nov 2026 --}}
+                @if(!$isGuest && $attendanceDisplayPercent !== null)
+                    <div class="hidden" data-feature="kehadiran-ditiadakan" aria-hidden="true">
+                        <span>{{ $isSiswa ? 'Kehadiran Praktikum Saya' : 'Rata-rata Kehadiran Siswa' }}</span>
+                        <span>{{ number_format($attendanceDisplayPercent, 1) }}</span>
                     </div>
-                    <dd class="text-xs text-slate-500 mt-3">
-                        @if($isSiswa)
-                            @if($attendanceDisplayPercent !== null)
-                                Kehadiran individual praktikum ATPH Anda semester ini.
-                            @else
-                                Belum ada rekam kehadiran praktikum Anda.
-                            @endif
-                        @else
-                            @if($attendanceDisplayPercent !== null)
-                                Rata-rata seluruh siswa pada cakupan sekolah. Sisa {{ number_format(100 - $attendanceDisplayPercent, 1) }}% tidak hadir.
-                            @else
-                                Belum ada data kehadiran siswa tercatat.
-                            @endif
-                        @endif
-                    </dd>
-                </div>
+                @endif
             </div>
         </section>
 
@@ -1128,13 +1102,13 @@
                         </span>
                     </div>
 
-                    {{-- 4. Antrean Penilaian LKS --}}
+                    {{-- 4. Antrean Penilaian Laporan Praktikum --}}
                     <div class="pt-2 flex items-center justify-between gap-3">
                         <div class="flex items-start gap-2.5 min-w-0">
                             <i data-lucide="file-check" class="w-4 h-4 shrink-0 mt-0.5 text-emerald-600"></i>
                             <div class="min-w-0">
-                                <p class="font-semibold text-slate-800">Antrean penilaian LKS</p>
-                                <p class="text-[11px] text-slate-400 truncate">Laporan praktikan masuk</p>
+                                <p class="font-semibold text-slate-800">Antrean penilaian Laporan</p>
+                                <p class="text-[11px] text-slate-400 truncate">Laporan praktikum masuk</p>
                             </div>
                         </div>
                         <span class="font-semibold {{ $pendingReportsCount > 0 ? 'text-amber-700' : 'text-emerald-700' }} shrink-0">

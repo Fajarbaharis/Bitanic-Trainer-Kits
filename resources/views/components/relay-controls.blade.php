@@ -1,6 +1,7 @@
 @props([
     'deviceId' => null,
     'relays' => [
+        'waterPump' => false,
         'irrigationPump' => false,
         'fertigationValve' => false,
         'mistingFan' => false,
@@ -53,7 +54,7 @@
     <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
             <i data-lucide="power" class="w-4 h-4 text-slate-700"></i>
-            <h4 class="text-xs font-semibold text-slate-900">Aktuator trainer kit</h4>
+            <h4 class="text-xs font-semibold text-slate-900">Aktuator trainer kit (4 Relai)</h4>
         </div>
         <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold uppercase">
             {{ $canControl ? ($isOnline ? 'Tersambung' : 'Standby') : 'Mode Monitor' }}
@@ -73,9 +74,39 @@
         <button type="button" @click="errorMessage = ''" class="text-amber-500 hover:text-amber-800 text-xs font-bold">✕</button>
     </div>
 
-    <!-- Actuators Stack (3 Rows) -->
+    <!-- Actuators Stack (4 Rows) -->
     <div class="space-y-2">
-        <!-- Row 1: Pompa Irigasi -->
+        <!-- Row 1: Pompa Utama -->
+        <div
+            @if($canControl) data-relay-clickable="true" @endif
+            @click="toggleRelay('waterPump')"
+            class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-slate-50/60 {{ $canControl ? 'cursor-pointer hover:bg-slate-100/80 transition-colors' : 'cursor-not-allowed opacity-75' }}"
+        >
+            <div class="flex items-center gap-3">
+                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-slate-600">
+                    <i data-lucide="power" class="w-3.5 h-3.5"></i>
+                </div>
+                <span class="text-xs font-medium text-slate-800">Pompa utama</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span
+                    class="text-[10px] font-mono font-bold"
+                    :class="relays.waterPump ? 'text-emerald-700' : 'text-slate-400'"
+                    x-text="relays.waterPump ? 'ON' : 'OFF'"
+                >OFF</span>
+                <div
+                    class="w-9 h-5 rounded-full transition-colors relative flex items-center p-0.5"
+                    :class="relays.waterPump ? 'bg-emerald-600' : 'bg-slate-200'"
+                >
+                    <div
+                        class="w-4 h-4 rounded-full bg-white shadow-2xs transition-transform transform"
+                        :class="relays.waterPump ? 'translate-x-4' : 'translate-x-0'"
+                    ></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 2: Pompa Irigasi -->
         <div
             @if($canControl) data-relay-clickable="true" @endif
             @click="toggleRelay('irrigationPump')"

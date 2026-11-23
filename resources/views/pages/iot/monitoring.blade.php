@@ -329,97 +329,135 @@
     <!-- Anomaly Alerts Banner jika ada -->
     <x-anomaly-alerts :alerts="$alerts" />
 
-    <!-- Two-Column Section: Tren Telemetri Lahan (Kiri) & Aktuator Trainer Kit (Kanan) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- Kiri: Chart Tren Telemetri Utama -->
-        <div class="lg:col-span-8">
-            <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" />
+    <!-- Section: Pemisahan Grafik Tren Sensor & Tabel Raw Data (Sesuai Notulensi 23 Nov 2026) -->
+    <div x-data="{ activeSection: 'chart' }" class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200/90 pb-3">
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold">
+                <button
+                    type="button"
+                    @click="activeSection = 'chart'"
+                    :class="activeSection === 'chart' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'"
+                    class="px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                    <i data-lucide="line-chart" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Grafik Tren Sensor</span>
+                </button>
+                <button
+                    type="button"
+                    @click="activeSection = 'table'"
+                    :class="activeSection === 'table' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'"
+                    class="px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                    <i data-lucide="table" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>Tabel Raw Data (Riwayat)</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <a
+                    href="{{ url('/telemetry/history') }}"
+                    class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 transition-colors"
+                >
+                    <span>Arsip Riwayat Telemetri Lengkap</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </a>
+            </div>
         </div>
 
-        <!-- Kanan: Aktuator Trainer Kit 3-Kanal -->
-        <div class="lg:col-span-4">
-            <x-relay-controls
-                :deviceId="$activeDevice?->id"
-                :canControl="$activeDevice !== null"
-                :isOnline="$activeDevice?->is_online ?? false"
-            />
-        </div>
-    </div>
+        <!-- Tampilan 1: Grafik Tren Sensor & Aktuator Meja -->
+        <div x-show="activeSection === 'chart'" class="space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- Kiri: Chart Tren Telemetri Utama -->
+                <div class="lg:col-span-8">
+                    <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" />
+                </div>
 
-    <!-- Section: Riwayat Pembacaan Telemetri Terakhir -->
-    <div class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
-        <div class="flex items-center justify-between">
-            <h3 class="text-xs font-semibold text-slate-900">Riwayat pembacaan terakhir</h3>
-            <a
-                href="{{ url('/telemetry/history') }}"
-                class="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-1 transition-colors"
-            >
-                <span>Lihat semua log</span>
-                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </a>
+                <!-- Kanan: Aktuator Trainer Kit 4-Kanal -->
+                <div class="lg:col-span-4">
+                    <x-relay-controls
+                        :deviceId="$activeDevice?->id"
+                        :canControl="$activeDevice !== null"
+                        :isOnline="$activeDevice?->is_online ?? false"
+                    />
+                </div>
+            </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead>
-                    <tr class="border-b border-slate-200 text-slate-600 text-xs font-medium bg-slate-50/70">
-                        <th class="py-2.5 px-3">Waktu rekam</th>
-                        <th class="py-2.5 px-3">pH</th>
-                        <th class="py-2.5 px-3">Lengas (%)</th>
-                        <th class="py-2.5 px-3">EC (µS/cm)</th>
-                        <th class="py-2.5 px-3">N (mg/kg)</th>
-                        <th class="py-2.5 px-3">P (mg/kg)</th>
-                        <th class="py-2.5 px-3">K (mg/kg)</th>
-                        <th class="py-2.5 px-3">Suhu (°C)</th>
-                        <th class="py-2.5 px-3">Debit (L/min)</th>
-                        <th class="py-2.5 px-3 text-right">Asal Data</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 text-xs">
-                    @forelse($recentReadings as $reading)
-                        <tr class="hover:bg-slate-50/80 transition-colors">
-                            <td class="py-2.5 px-3 text-slate-600 font-sans">
-                                {{ $reading->recorded_at ? $reading->recorded_at->format('d/m H:i:s') : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular font-medium {{ $reading->ph !== null && $reading->ph < 5.5 ? 'text-rose-600' : 'text-slate-800' }}">
-                                {{ $reading->ph !== null ? number_format((float)$reading->ph, 2) : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular {{ $reading->humidity !== null && $reading->humidity < 25 ? 'text-rose-600' : 'text-slate-800' }}">
-                                {{ $reading->humidity !== null ? number_format((float)$reading->humidity, 1) . '%' : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                {{ $reading->ec !== null ? number_format((float)$reading->ec, 0) : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                {{ $reading->nitrogen !== null ? number_format((float)$reading->nitrogen, 1) : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                {{ $reading->phosphorus !== null ? number_format((float)$reading->phosphorus, 1) : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                {{ $reading->potassium !== null ? number_format((float)$reading->potassium, 1) : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                {{ $reading->temperature !== null ? number_format((float)$reading->temperature, 1) . '°C' : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                {{ $reading->flow_rate !== null ? number_format((float)$reading->flow_rate, 1) : '—' }}
-                            </td>
-                            <td class="py-2.5 px-3 text-right">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-medium font-sans {{ $reading->provenance === 'hardware' ? 'bg-emerald-100 text-emerald-800' : ($reading->provenance === 'simulation' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700') }}">
-                                    {{ $reading->provenance === 'hardware' ? 'Hardware' : ($reading->provenance === 'simulation' ? 'Simulasi' : 'Fixture') }}
-                                </span>
-                            </td>
+        <!-- Tampilan 2: Tabel Raw Data Telemetri -->
+        <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold text-slate-900">Riwayat pembacaan terakhir</h3>
+                <a
+                    href="{{ url('/telemetry/history') }}"
+                    class="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-1 transition-colors"
+                >
+                    <span>Lihat semua log</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </a>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-600 text-xs font-medium bg-slate-50/70">
+                            <th class="py-2.5 px-3">Waktu rekam</th>
+                            <th class="py-2.5 px-3">pH</th>
+                            <th class="py-2.5 px-3">Lengas (%)</th>
+                            <th class="py-2.5 px-3">EC (µS/cm)</th>
+                            <th class="py-2.5 px-3">N (mg/kg)</th>
+                            <th class="py-2.5 px-3">P (mg/kg)</th>
+                            <th class="py-2.5 px-3">K (mg/kg)</th>
+                            <th class="py-2.5 px-3">Suhu (°C)</th>
+                            <th class="py-2.5 px-3">Debit (L/min)</th>
+                            <th class="py-2.5 px-3 text-right">Asal Data</th>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="10" class="py-4 text-center text-slate-400 font-sans">
-                                Belum ada data telemetri tercatat untuk trainer kit ini.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                        @forelse($recentReadings as $reading)
+                            <tr class="hover:bg-slate-50/80 transition-colors">
+                                <td class="py-2.5 px-3 text-slate-600 font-sans">
+                                    {{ $reading->recorded_at ? $reading->recorded_at->format('d/m H:i:s') : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular font-medium {{ $reading->ph !== null && $reading->ph < 5.5 ? 'text-rose-600' : 'text-slate-800' }}">
+                                    {{ $reading->ph !== null ? number_format((float)$reading->ph, 2) : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular {{ $reading->humidity !== null && $reading->humidity < 25 ? 'text-rose-600' : 'text-slate-800' }}">
+                                    {{ $reading->humidity !== null ? number_format((float)$reading->humidity, 1) . '%' : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                    {{ $reading->ec !== null ? number_format((float)$reading->ec, 0) : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                    {{ $reading->nitrogen !== null ? number_format((float)$reading->nitrogen, 1) : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                    {{ $reading->phosphorus !== null ? number_format((float)$reading->phosphorus, 1) : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                    {{ $reading->potassium !== null ? number_format((float)$reading->potassium, 1) : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                    {{ $reading->temperature !== null ? number_format((float)$reading->temperature, 1) . '°C' : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 font-tabular text-slate-800">
+                                    {{ $reading->flow_rate !== null ? number_format((float)$reading->flow_rate, 1) : '—' }}
+                                </td>
+                                <td class="py-2.5 px-3 text-right">
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-medium font-sans {{ $reading->provenance === 'hardware' ? 'bg-emerald-100 text-emerald-800' : ($reading->provenance === 'simulation' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700') }}">
+                                        {{ $reading->provenance === 'hardware' ? 'Hardware' : ($reading->provenance === 'simulation' ? 'Simulasi' : 'Fixture') }}
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="10" class="py-4 text-center text-slate-400 font-sans">
+                                    Belum ada data telemetri tercatat untuk trainer kit ini.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>

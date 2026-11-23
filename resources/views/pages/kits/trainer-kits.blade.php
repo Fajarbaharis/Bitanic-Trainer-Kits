@@ -259,22 +259,25 @@
                     </div>
                 </div>
 
-                {{-- Actuator Relays: Strict Physical State Honesty (No green when offline) --}}
+                {{-- Actuator Relays: Strict Physical State Honesty (4 Channels) --}}
                 @if($isOnline)
                     <div class="space-y-1.5 pt-2 border-t border-slate-100">
                         <div class="flex items-center justify-between text-[11px]">
                             <span class="font-medium text-slate-700">Relai Aktuator</span>
                             <span class="text-[10px] text-slate-400">Terkonfirmasi Live</span>
                         </div>
-                        <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
-                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['irrigationPump']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}">
-                                Pompa
+                        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['waterPump']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}" title="Pompa Utama">
+                                P. Utama
                             </div>
-                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['fertigationValve']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}">
+                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['fertigationValve']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}" title="Katup Fertigasi">
                                 Fertigasi
                             </div>
-                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['mistingFan']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}">
-                                Kipas
+                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['irrigationPump']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}" title="Pompa Irigasi">
+                                Irigasi
+                            </div>
+                            <div class="py-1 px-1 rounded-md border {{ !empty($relays['mistingFan']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}" title="Kipas Misting">
+                                Misting
                             </div>
                         </div>
                     </div>
@@ -284,15 +287,18 @@
                             <span class="font-medium text-slate-500">Relai Aktuator</span>
                             <span class="text-[10px] text-slate-400 italic">Offline — Tidak Terkonfirmasi</span>
                         </div>
-                        <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
                             <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                Pompa
+                                P. Utama
                             </div>
                             <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
                                 Fertigasi
                             </div>
                             <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                Kipas
+                                Irigasi
+                            </div>
+                            <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
+                                Misting
                             </div>
                         </div>
                     </div>

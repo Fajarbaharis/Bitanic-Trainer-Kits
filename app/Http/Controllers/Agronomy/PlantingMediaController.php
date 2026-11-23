@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Agronomy;
 
 use App\Http\Controllers\Controller;
+use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
 use App\Models\School;
+use App\Models\SoilType;
 use App\Models\TelemetryReading;
 use App\Services\PlantConditionEvaluator;
 use App\Services\Tenancy\SchoolContextResolver;
@@ -33,8 +35,10 @@ class PlantingMediaController extends Controller
     {
         $schoolId = $this->resolveSchoolId($request);
         $devices = $this->devicesForSchool($schoolId);
+        $cropTypes = CropType::orderBy('name')->get();
+        $soilTypes = SoilType::orderBy('name')->get();
 
-        return view('pages.media.create', compact('devices'));
+        return view('pages.media.create', compact('devices', 'cropTypes', 'soilTypes'));
     }
 
     public function store(Request $request, PlantConditionEvaluator $evaluator): RedirectResponse

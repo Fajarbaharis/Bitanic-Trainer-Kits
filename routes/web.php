@@ -80,6 +80,9 @@ Route::post('/modules/{id}/clone', [ModulePracticumController::class, 'clone'])
 Route::post('/modules/{id}/submit-lks', [ModulePracticumController::class, 'submitLks'])
     ->middleware('auth')
     ->name('modules.submit-lks');
+Route::post('/modules/{id}/submit-report', [ModulePracticumController::class, 'submitLks'])
+    ->middleware('auth')
+    ->name('modules.submit-report');
 Route::post('/modules/reports/{id}/grade', [ModulePracticumController::class, 'grade'])
     ->middleware(['auth', 'role:guru,superuser'])
     ->name('modules.grade-report');

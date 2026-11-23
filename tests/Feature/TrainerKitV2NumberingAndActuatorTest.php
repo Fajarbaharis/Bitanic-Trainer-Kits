@@ -112,6 +112,15 @@ class TrainerKitV2NumberingAndActuatorTest extends TestCase
             'state' => true,
         ]);
         $respLight->assertStatus(422);
+
+        // 5. Verify trainer-kits page renders all 4 relay channels and does not render Lampu
+        $kitsPage = $this->actingAs($this->teacher)->get('/trainer-kits');
+        $kitsPage->assertOk();
+        $kitsPage->assertSee('P. Utama');
+        $kitsPage->assertSee('Fertigasi');
+        $kitsPage->assertSee('Irigasi');
+        $kitsPage->assertSee('Misting');
+        $kitsPage->assertDontSee('Lampu');
     }
 
     public function test_telemetry_ingest_records_flow_rate_parameter(): void

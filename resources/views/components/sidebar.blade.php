@@ -336,17 +336,17 @@
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Fleet Trainer Kit</span>
                 </a>
 
-                <!-- Debugger RS485 & Raw Logs -->
+                <!-- Serial Monitor (Debugger RS485) -->
                 <a
                     href="{{ url('/raw-logs') }}"
-                    title="Debugger RS485"
+                    title="Serial Monitor (Debugger RS485)"
                     :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
                 >
                     <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger RS485</span>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Serial Monitor</span>
                 </a>
 
                 <!-- Pengaturan & Audit Trail -->
@@ -500,17 +500,17 @@
                 @endif
 
                 @if($canViewReports)
-                    <!-- Laporan LKS -->
+                    <!-- Laporan Praktikum -->
                     <a
                         href="{{ url('/reports') }}"
-                        title="{{ $isSiswa ? 'LKS Saya' : 'Laporan LKS' }}"
+                        title="{{ $isSiswa ? 'Laporan Praktikum Saya (LKS Saya)' : 'Laporan Praktikum (Laporan LKS)' }}"
                         :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                         class="flex items-center rounded-xl transition-colors group
                             {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
                     >
                         <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'LKS Saya' : 'Laporan LKS' }}</span>
+                        <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}</span>
                     </a>
                 @endif
 
@@ -569,17 +569,17 @@
                     @endif
 
                     @if($canViewRawLogs)
-                        <!-- Debugger RS485 -->
+                        <!-- Serial Monitor (Debugger RS485) -->
                         <a
                             href="{{ url('/raw-logs') }}"
-                            title="Debugger RS485"
+                            title="Serial Monitor (Debugger RS485)"
                             :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
                         >
                             <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger RS485</span>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Serial Monitor</span>
                         </a>
                     @endif
 
