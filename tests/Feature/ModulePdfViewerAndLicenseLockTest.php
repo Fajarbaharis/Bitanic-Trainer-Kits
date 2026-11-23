@@ -32,6 +32,8 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
     {
         parent::setUp();
 
+        config(['license.enforcement_enabled' => true]);
+
         Storage::fake('public');
 
         // Active school with valid 365-day license
