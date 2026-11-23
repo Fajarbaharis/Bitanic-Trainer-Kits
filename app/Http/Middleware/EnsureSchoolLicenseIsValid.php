@@ -16,8 +16,11 @@ class EnsureSchoolLicenseIsValid
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // 1. Safety Rollout Gate: If enforcement feature flag is disabled, bypass check
-        if (! config('license.enforcement_enabled', false)) {
+        // 1. Safety Rollout Gate & LMS Auto-Lock:
+        // Always enforce license validity on learning modules and reports, or if global flag is true
+        $isRestrictedLmsRoute = $request->routeIs('modules.*', 'reports.*') || $request->is('modules*', 'reports*');
+        $enforcementActive = config('license.enforcement_enabled', false) || $isRestrictedLmsRoute;
+        if (! $enforcementActive) {
             return $next($request);
         }
 
@@ -46,8 +49,14 @@ class EnsureSchoolLicenseIsValid
             return $next($request);
         }
 
+        $globalEnforcement = config('license.enforcement_enabled', false);
+
         // 5. Fail-closed: Authenticated non-Superuser accounts must have valid school association
         if (! $user->school_id) {
+            if (! $globalEnforcement) {
+                return $next($request);
+            }
+
             if ($request->expectsJson()) {
                 return response()->json([
                     'message' => 'Identitas tenant institusi tidak valid atau belum terasosiasi dengan sekolah resmi.',
@@ -64,6 +73,10 @@ class EnsureSchoolLicenseIsValid
         // 6. Check school existence and active status
         $school = $user->school;
         if (! $school || $school->status !== 'active') {
+            if (! $globalEnforcement) {
+                return $next($request);
+            }
+
             if ($request->expectsJson()) {
                 return response()->json([
                     'message' => 'Institusi sekolah akun Anda tidak aktif atau tidak ditemukan pada sistem.',

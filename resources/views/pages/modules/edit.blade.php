@@ -67,6 +67,7 @@
         method="POST"
         action="{{ route('modules.update', $module->id) }}"
         x-data="moduleForm()"
+        enctype="multipart/form-data"
         class="space-y-6"
     >
         @csrf
@@ -152,6 +153,28 @@
                         step="15"
                         class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500"
                     />
+                </div>
+
+                <div class="space-y-1 sm:col-span-2 md:col-span-4 p-3 rounded-xl bg-slate-50/80 border border-slate-200">
+                    <label for="pdf_file" class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        <span>Berkas Panduan Praktikum (PDF Viewer)</span>
+                    </label>
+                    <input
+                        type="file"
+                        id="pdf_file"
+                        name="pdf_file"
+                        accept=".pdf,application/pdf"
+                        class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                    />
+                    @if($module->pdf_path)
+                        <p class="text-[11px] text-emerald-700 mt-1 flex items-center gap-1">
+                            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                            <span>Berkas PDF aktif terpasang: {{ basename($module->pdf_path) }}</span>
+                        </p>
+                    @else
+                        <p class="text-[11px] text-slate-400 mt-0.5">Unggah modul format PDF agar dapat dibaca langsung oleh siswa melalui PDF Viewer di meja praktikum (maks. 20MB).</p>
+                    @endif
                 </div>
 
                 @if(Auth::user()->isSuperuser())

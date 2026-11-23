@@ -151,6 +151,16 @@
             <i data-lucide="award" class="w-4 h-4"></i>
             <span>5. Rubrik Penilaian Guru</span>
         </button>
+
+        <button
+            type="button"
+            @click="activeTab = 'pdf'"
+            :class="activeTab === 'pdf' ? 'border-emerald-600 text-emerald-800 border-b-2 font-bold' : 'text-slate-500 hover:text-slate-800'"
+            class="py-3 px-4 flex items-center gap-2 transition-colors shrink-0"
+        >
+            <i data-lucide="file" class="w-4 h-4"></i>
+            <span>6. Materi Modul (PDF Viewer)</span>
+        </button>
     </div>
 
     <!-- Tab 1: Teori & Capaian -->
@@ -509,6 +519,59 @@
                 </div>
             @endif
         </div>
+    </div>
+
+    <!-- Tab 6: Materi Modul (PDF Viewer) -->
+    <div x-show="activeTab === 'pdf'" x-cloak class="space-y-4">
+        @if(!empty($module->pdf_path))
+            <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Buku Panduan / Materi Praktikum #{{ $module->meeting_number }} (PDF)</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Format dokumen panduan resmi untuk siswa dan guru di meja praktikum.</p>
+                </div>
+                <a
+                    href="{{ asset('storage/' . $module->pdf_path) }}"
+                    target="_blank"
+                    download
+                    class="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                >
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Unduh PDF</span>
+                </a>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 overflow-hidden bg-slate-100 shadow-sm">
+                <iframe
+                    src="{{ asset('storage/' . $module->pdf_path) }}"
+                    class="w-full h-[650px] sm:h-[800px] border-0"
+                    title="PDF Viewer Modul Praktikum #{{ $module->meeting_number }}"
+                >
+                    <div class="p-6 text-center text-xs text-slate-500">
+                        Browser Anda tidak mendukung pratinjau PDF langsung. 
+                        <a href="{{ asset('storage/' . $module->pdf_path) }}" class="text-emerald-700 underline font-semibold">Klik di sini untuk mengunduh berkas PDF</a>.
+                    </div>
+                </iframe>
+            </div>
+        @else
+            <div class="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-3 shadow-2xs">
+                <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                    <i data-lucide="file-text" class="w-6 h-6"></i>
+                </div>
+                <h4 class="text-sm font-semibold text-slate-700">Berkas Materi PDF Belum Diunggah</h4>
+                <p class="text-xs text-slate-500 max-w-md mx-auto">
+                    Guru atau Superuser dapat mengunggah buku panduan praktikum format PDF untuk pertemuan #{{ $module->meeting_number }} ini melalui menu Edit Modul.
+                </p>
+                @can('update', $module)
+                    <a href="{{ route('modules.edit', $module->id) }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>Unggah Berkas PDF Sekarang</span>
+                    </a>
+                @endcan
+            </div>
+        @endif
     </div>
 </div>
 @endsection

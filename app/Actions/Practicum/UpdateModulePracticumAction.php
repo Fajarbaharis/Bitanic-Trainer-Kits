@@ -66,6 +66,10 @@ class UpdateModulePracticumAction
                 $attributes['meeting_number'] = (int) $data['meeting_number'];
             }
 
+            if (array_key_exists('pdf_path', $data)) {
+                $attributes['pdf_path'] = $data['pdf_path'];
+            }
+
             // Only superuser can change global status or school assignment
             if ($isSuperuser) {
                 if (isset($data['is_global'])) {

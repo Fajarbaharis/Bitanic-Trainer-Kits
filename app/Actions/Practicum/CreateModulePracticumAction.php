@@ -83,6 +83,7 @@ class CreateModulePracticumAction
                 'steps' => $steps,
                 'rubric' => $rubric,
                 'lks_questions' => $lksQuestions,
+                'pdf_path' => ! empty($data['pdf_path']) ? $data['pdf_path'] : null,
             ]);
         });
     }

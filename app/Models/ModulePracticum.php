@@ -29,6 +29,7 @@ class ModulePracticum extends Model
         'steps',
         'rubric',
         'lks_questions',
+        'pdf_path',
     ];
 
     protected function casts(): array

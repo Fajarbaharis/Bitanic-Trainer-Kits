@@ -107,7 +107,12 @@ class ModulePracticumController extends Controller
             'lks_questions' => 'nullable|array',
             'school_id' => 'nullable|integer|exists:schools,id',
             'is_global' => 'nullable|boolean',
+            'pdf_file' => 'nullable|file|mimes:pdf|max:20480',
         ]);
+
+        if ($request->hasFile('pdf_file')) {
+            $validated['pdf_path'] = $request->file('pdf_file')->store('modules', 'public');
+        }
 
         $module = $action->execute($request->user(), $validated);
 
@@ -192,7 +197,12 @@ class ModulePracticumController extends Controller
             'lks_questions' => 'nullable|array',
             'school_id' => 'nullable|integer|exists:schools,id',
             'is_global' => 'nullable|boolean',
+            'pdf_file' => 'nullable|file|mimes:pdf|max:20480',
         ]);
+
+        if ($request->hasFile('pdf_file')) {
+            $validated['pdf_path'] = $request->file('pdf_file')->store('modules', 'public');
+        }
 
         $updated = $action->execute($module, $request->user(), $validated);
 

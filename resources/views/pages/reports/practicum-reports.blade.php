@@ -49,7 +49,7 @@
         <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
             <div class="text-xs font-medium text-slate-500">Total Pengumpulan</div>
             <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ number_format($stats['total'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">LKS</span>
+                {{ number_format($stats['total'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">Laporan</span>
             </div>
             <div class="text-[11px] text-slate-400 mt-0.5">Seluruh modul praktikum</div>
         </div>
@@ -57,7 +57,7 @@
         <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
             <div class="text-xs font-medium text-slate-500">Menunggu Review</div>
             <div class="text-2xl font-semibold {{ $stats['submitted'] > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums mt-1">
-                {{ number_format($stats['submitted'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">LKS</span>
+                {{ number_format($stats['submitted'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">Laporan</span>
             </div>
             <div class="text-[11px] text-slate-400 mt-0.5">Perlu verifikasi &amp; nilai guru</div>
         </div>
@@ -65,7 +65,7 @@
         <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
             <div class="text-xs font-medium text-slate-500">Selesai Dinilai</div>
             <div class="text-2xl font-semibold {{ $stats['graded'] > 0 ? 'text-emerald-700' : 'text-slate-900' }} tabular-nums mt-1">
-                {{ number_format($stats['graded'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">LKS</span>
+                {{ number_format($stats['graded'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">Laporan</span>
             </div>
             <div class="text-[11px] text-slate-400 mt-0.5">Telah diberi skor rubrik</div>
         </div>
