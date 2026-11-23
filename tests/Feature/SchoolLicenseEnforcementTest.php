@@ -29,8 +29,33 @@ class SchoolLicenseEnforcementTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_license_enforcement_disabled_by_default_permits_all_operations(): void
+    public function test_license_enforcement_config_defaults_to_true_outside_testing(): void
     {
+        $originalAppEnv = $_ENV['APP_ENV'] ?? 'testing';
+        $originalLicenseEnv = $_ENV['LICENSE_ENFORCEMENT_ENABLED'] ?? null;
+
+        unset($_ENV['LICENSE_ENFORCEMENT_ENABLED'], $_SERVER['LICENSE_ENFORCEMENT_ENABLED']);
+        putenv('LICENSE_ENFORCEMENT_ENABLED');
+
+        $_ENV['APP_ENV'] = 'local';
+        $_SERVER['APP_ENV'] = 'local';
+        putenv('APP_ENV=local');
+
+        $config = require config_path('license.php');
+        $this->assertTrue($config['enforcement_enabled']);
+
+        $_ENV['APP_ENV'] = $originalAppEnv;
+        $_SERVER['APP_ENV'] = $originalAppEnv;
+        putenv("APP_ENV={$originalAppEnv}");
+        if ($originalLicenseEnv !== null) {
+            $_ENV['LICENSE_ENFORCEMENT_ENABLED'] = $originalLicenseEnv;
+            putenv("LICENSE_ENFORCEMENT_ENABLED={$originalLicenseEnv}");
+        }
+    }
+
+    public function test_license_enforcement_can_be_disabled_via_config(): void
+    {
+        config(['license.enforcement_enabled' => false]);
         $this->assertFalse(config('license.enforcement_enabled'));
 
         $school = School::create([
@@ -64,7 +89,7 @@ class SchoolLicenseEnforcementTest extends TestCase
             'status' => 'expired',
         ]);
 
-        // When enforcement is disabled (default), guru can still navigate
+        // When enforcement is explicitly disabled via config, guru can still navigate
         $response = $this->actingAs($guru)->get('/schedules');
         $response->assertStatus(200);
     }

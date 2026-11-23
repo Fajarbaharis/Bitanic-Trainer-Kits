@@ -33,15 +33,17 @@ class EnsureSchoolLicenseIsValid
             return $next($request);
         }
 
-        // 4. Allowlist: Routes and paths that must always remain accessible for all users
+        // 4. Allowlist: Routes and paths that must always remain accessible for all users,
+        // or dedicated superuser master management routes where RBAC enforces 403
         if (
             $request->routeIs(
                 'logout',
                 'school.license.show',
                 'school.license.expired',
                 'password.*',
-                'api.regions.*'
-            ) || $request->is('school/license*', 'logout')
+                'api.regions.*',
+                'master.*'
+            ) || $request->is('school/license*', 'logout', 'master/*')
         ) {
             return $next($request);
         }
