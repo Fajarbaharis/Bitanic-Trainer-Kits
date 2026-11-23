@@ -805,10 +805,10 @@
                         <a
                             href="{{ url('/raw-logs') }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
-                            title="Serial Monitor (Debugger RS485)"
+                            title="Debugger RS485 &amp; Log Sensor"
                         >
                             <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Serial Monitor</span>
+                            <span>Debugger RS485</span>
                         </a>
                         <a
                             href="{{ url('/telemetry/history') }}"
