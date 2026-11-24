@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\RawDataLog;
+use App\Models\SchoolLicense;
+use App\Models\SchoolLicenseTerm;
 use App\Models\SchoolSetting;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
@@ -47,6 +49,28 @@ class VocationalLmsSeeder extends Seeder
                 ],
                 'audio_alarm_enabled' => true,
                 'auto_sync_interval_sec' => 3,
+            ]
+        );
+
+        // 1b. School License (Active 1-Year LMS License for School 1)
+        $license = SchoolLicense::updateOrCreate(
+            ['school_id' => 1],
+            [
+                'license_number' => 'LIC-SMK1-ACTIVE-2026',
+                'entitlement_type' => SchoolLicense::ENTITLEMENT_FIRST_YEAR,
+                'start_date' => now()->subDays(30)->toDateString(),
+                'expiration_date' => now()->addDays(335)->toDateString(),
+                'status' => SchoolLicense::STATUS_ACTIVE,
+            ]
+        );
+        SchoolLicenseTerm::updateOrCreate(
+            ['license_id' => $license->id, 'term_number' => 1],
+            [
+                'term_type' => SchoolLicenseTerm::TYPE_INITIAL_INCLUDED,
+                'start_date' => now()->subDays(30)->toDateString(),
+                'expiration_date' => now()->addDays(335)->toDateString(),
+                'status' => 'active',
+                'notes' => 'Lisensi resmi 1 tahun SMK Pertanian Sukaraja',
             ]
         );
 
