@@ -35,7 +35,7 @@ class TrainerKitManagerController extends Controller
         $kits = Device::with(['latestReading', 'activeApiKey', 'school', 'trainerKitInventory.handover'])
             ->when($targetSchoolId, fn ($query) => $query->where('school_id', $targetSchoolId))
             ->orderBy('code')
-            ->paginate(15)
+            ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString();
 
         // Compute deterministic availability per device based on heartbeat

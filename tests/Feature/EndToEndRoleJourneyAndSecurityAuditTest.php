@@ -89,9 +89,17 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
         ]);
 
         // 4. Superuser provisions an active school license
-        $license = SchoolLicense::create([
-            'school_id' => $school->id,
-            'license_number' => 'BITANIC-LIC-TEST-2026',
+        $license = SchoolLicense::firstOrCreate(
+            ['school_id' => $school->id],
+            [
+                'license_number' => 'BITANIC-LIC-TEST-2026',
+                'status' => 'active',
+                'entitlement_type' => 'enterprise',
+                'start_date' => now()->toDateString(),
+                'expiration_date' => now()->addYear()->toDateString(),
+            ]
+        );
+        $license->update([
             'status' => 'active',
             'entitlement_type' => 'enterprise',
             'start_date' => now()->toDateString(),

@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Hardware\ActivateTrainerKitAction;
 use App\Actions\Hardware\AssignTrainerKitDeviceAction;
 use App\Actions\Hardware\CorrectTrainerKitWarrantyAction;
+use App\Actions\Hardware\RecordBatchTrainerKitHandoverAction;
+use App\Actions\Hardware\RecordBatchTrainerKitSaleAction;
 use App\Actions\Hardware\RecordTrainerKitHandoverAction;
 use App\Actions\Hardware\RecordTrainerKitSaleAction;
+use App\Actions\Hardware\RegisterBatchTrainerKitInventoryAction;
 use App\Actions\Hardware\RegisterTrainerKitInventoryAction;
 use App\Actions\Hardware\UpdateTrainerKitMetadataAction;
 use App\Http\Controllers\Controller;
@@ -113,7 +116,7 @@ class MasterTrainerKitController extends Controller
             }
         }
 
-        $inventories = $query->orderByDesc('id')->paginate(15)->withQueryString();
+        $inventories = $query->orderByDesc('id')->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         // Accurate Business KPIs (Semantically Non-Disjoint Metrics)
         $totalCount = TrainerKitInventory::count();
@@ -156,6 +159,8 @@ class MasterTrainerKitController extends Controller
         $currentYear = now()->year;
         $currentQuarter = (int) ceil(now()->month / 3);
         $suggestedBatchNumber = sprintf('BATCH-%d-Q%d', $currentYear, $currentQuarter);
+        $suggestedBastNumber = app(TrainerKitBastNumberGenerator::class)->generate();
+        $suggestedSaleReference = app(TrainerKitSaleReferenceGenerator::class)->generate();
 
         return view('pages.master.trainer-kits.index', compact(
             'inventories',
@@ -176,7 +181,9 @@ class MasterTrainerKitController extends Controller
             'schools',
             'batches',
             'suggestedSerialNumber',
-            'suggestedBatchNumber'
+            'suggestedBatchNumber',
+            'suggestedBastNumber',
+            'suggestedSaleReference'
         ));
     }
 
@@ -235,6 +242,28 @@ class MasterTrainerKitController extends Controller
 
         return redirect()->route('master.trainer-kits.index')
             ->with('status', "Nomor seri unit '{$inventory->serial_number}' berhasil didaftarkan ke inventaris pabrik.");
+    }
+
+    /**
+     * Store multiple newly registered physical trainer kit serials sequentially in central inventory.
+     */
+    public function storeBatch(Request $request, RegisterBatchTrainerKitInventoryAction $action): RedirectResponse
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'model_name' => ['nullable', 'string', 'max:100'],
+            'hardware_revision' => ['nullable', 'string', 'max:50'],
+            'batch_number' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $validated['registered_by'] = Auth::id();
+        $inventories = $action->execute($validated);
+
+        return redirect()->route('master.trainer-kits.index')
+            ->with('status', "Sebanyak {$inventories->count()} unit nomor seri baru berhasil didaftarkan secara massal ({$inventories->first()?->serial_number} s/d {$inventories->last()?->serial_number}).");
     }
 
     /**
@@ -380,6 +409,33 @@ class MasterTrainerKitController extends Controller
     }
 
     /**
+     * Record a batch sale of multiple trainer kits to an educational tenant school under a single PO.
+     */
+    public function recordBatchSale(
+        Request $request,
+        RecordBatchTrainerKitSaleAction $action
+    ): RedirectResponse {
+        Gate::authorize('viewAny', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'inventory_ids' => ['required', 'array', 'min:1'],
+            'inventory_ids.*' => ['required', 'integer', 'exists:trainer_kit_inventories,id'],
+            'school_id' => ['required', 'integer', 'exists:schools,id'],
+            'sale_reference' => ['required', 'string', 'max:100'],
+            'sold_at' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $validated['sold_by'] = Auth::id();
+        $soldInventories = $action->execute($validated['inventory_ids'], $validated);
+
+        $schoolName = $soldInventories->first()?->school?->name ?? 'sekolah';
+
+        return redirect()->route('master.trainer-kits.index')
+            ->with('status', "Kepemilikan {$soldInventories->count()} unit trainer kit berhasil ditetapkan ke '{$schoolName}' (Ref: {$validated['sale_reference']}).");
+    }
+
+    /**
      * Assign the kit to an operational workstation device in the school.
      */
     public function assignDevice(Request $request, TrainerKitInventory $inventory, AssignTrainerKitDeviceAction $action): RedirectResponse
@@ -467,6 +523,7 @@ class MasterTrainerKitController extends Controller
             'recipient_phone' => ['nullable', 'string', 'max:50'],
             'start_warranty_now' => ['nullable', 'boolean'],
             'warranty_start_date' => ['nullable', 'date'],
+            'auto_activate_license' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -475,6 +532,36 @@ class MasterTrainerKitController extends Controller
 
         return redirect()->route('master.trainer-kits.show', $inventory)
             ->with('status', 'Berita Acara Serah Terima (BAST) dan garansi 1 tahun berhasil dicatat.');
+    }
+
+    /**
+     * Record physical handover (BAST) for multiple trainer kit units belonging to the same school.
+     */
+    public function recordBatchHandover(
+        Request $request,
+        RecordBatchTrainerKitHandoverAction $action
+    ): RedirectResponse {
+        Gate::authorize('viewAny', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'inventory_ids' => ['required', 'array', 'min:1'],
+            'inventory_ids.*' => ['required', 'integer', 'exists:trainer_kit_inventories,id'],
+            'bast_number' => ['required', 'string', 'max:100'],
+            'handover_date' => ['required', 'date'],
+            'recipient_name' => ['required', 'string', 'max:150'],
+            'recipient_title' => ['nullable', 'string', 'max:150'],
+            'recipient_phone' => ['nullable', 'string', 'max:50'],
+            'start_warranty_now' => ['nullable', 'boolean'],
+            'warranty_start_date' => ['nullable', 'date'],
+            'auto_activate_license' => ['nullable', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $validated['recorded_by'] = Auth::id();
+        $handovers = $action->execute($validated['inventory_ids'], $validated);
+
+        return redirect()->back()
+            ->with('status', 'Berita Acara Serah Terima (BAST) kolektif untuk '.$handovers->count().' unit berhasil dicatat.');
     }
 
     /**

@@ -54,6 +54,7 @@
     </div>
 
     <!-- Table Card -->
+    <turbo-frame id="soil_types_table" target="_top" class="block">
     <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -138,12 +139,9 @@
             </table>
         </div>
 
-        @if($soilTypes->hasPages())
-            <div class="p-4 border-t border-slate-100">
-                {{ $soilTypes->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$soilTypes" />
     </div>
+    </turbo-frame>
 
     <!-- Modal Tambah Jenis Tanah -->
     <div x-cloak x-show="createModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">

@@ -11,6 +11,10 @@ class LegacySchoolOwnershipMigrationTest extends TestCase
 {
     public function test_legacy_rows_remain_unowned_when_school_ownership_is_added(): void
     {
+        if (! extension_loaded('pdo_sqlite')) {
+            $this->markTestSkipped('PDO SQLite driver is not available.');
+        }
+
         $connectionName = 'ownership_migration_test';
         $originalDefault = config('database.default');
 

@@ -40,7 +40,7 @@ class CropTypeMasterController extends Controller
             $query->where('category', $category);
         }
 
-        $cropTypes = $query->paginate(15)->withQueryString();
+        $cropTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
         $categories = CropType::distinct()->pluck('category')->filter()->values();
 
         return view('pages.master.crop-types.index', [

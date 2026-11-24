@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\Province;
 use App\Models\School;
+use App\Models\SchoolLicense;
 use App\Models\SchoolSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -206,8 +207,10 @@ class SchoolMasterCrudTest extends TestCase
         $createdSchool = School::where('slug', 'smk-pertanian-tanpa-lisensi-prematur')->first();
         $this->assertNotNull($createdSchool);
 
-        // Under Opsi A, license is not prematurely activated upon school creation
-        $this->assertNull($createdSchool->license);
+        // License is auto-provisioned in pending state, but never prematurely activated without BAST
+        $this->assertNotNull($createdSchool->license);
+        $this->assertEquals(SchoolLicense::STATUS_PENDING, $createdSchool->license->status);
+        $this->assertFalse($createdSchool->license->isActive());
     }
 
     public function test_unique_npsn_validation(): void
@@ -456,8 +459,10 @@ class SchoolMasterCrudTest extends TestCase
             ->assertSessionHas('success');
 
         $newSchool->refresh();
-        // Under Opsi A, update does not prematurely activate license without BAST
-        $this->assertNull($newSchool->license);
+        // Update auto-provisions pending license if active, without premature activation before BAST
+        $this->assertNotNull($newSchool->license);
+        $this->assertEquals(SchoolLicense::STATUS_PENDING, $newSchool->license->status);
+        $this->assertFalse($newSchool->license->isActive());
     }
 
     public function test_school_with_associated_records_cannot_be_hard_deleted(): void

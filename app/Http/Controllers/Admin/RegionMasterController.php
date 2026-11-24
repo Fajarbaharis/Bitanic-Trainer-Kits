@@ -58,7 +58,7 @@ class RegionMasterController extends Controller
                     }
                 }
 
-                $items = $query->orderBy('name')->paginate(20)->withQueryString();
+                $items = $query->orderBy('name')->paginate($this->resolvePerPage($request, 10))->withQueryString();
             } elseif ($level === 'districts') {
                 $query = District::with('regency.province');
 
@@ -81,7 +81,7 @@ class RegionMasterController extends Controller
                     }
                 }
 
-                $items = $query->orderBy('name')->paginate(20)->withQueryString();
+                $items = $query->orderBy('name')->paginate($this->resolvePerPage($request, 10))->withQueryString();
             } else {
                 $level = 'provinces';
                 $query = Province::withCount(['regencies', 'schools']);
@@ -97,7 +97,7 @@ class RegionMasterController extends Controller
                     }
                 }
 
-                $items = $query->orderBy('name')->paginate(20)->withQueryString();
+                $items = $query->orderBy('name')->paginate($this->resolvePerPage($request, 10))->withQueryString();
             }
 
             return view('pages.master.regions.reference', compact(

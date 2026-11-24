@@ -5,32 +5,37 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-[#0c3c26]/10 text-[#0c3c26] border border-[#0c3c26]/20">
-                    Platform Superuser
-                </span>
-                <span class="text-slate-400 text-xs">•</span>
-                <span class="text-xs text-slate-500 font-medium">B2B Commercial Entitlement</span>
+            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
+                <span>Data Master</span>
+                <span>/</span>
+                <span class="text-slate-800 font-semibold">Lisensi LMS</span>
             </div>
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans mt-1">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Master Lisensi LMS Sekolah
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
                 Registri dan tata kelola hak akses lisensi perangkat lunak Bitanic LMS (Prinsip: 1 Sekolah = 1 Lisensi).
             </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
             @if($availableSchools->isNotEmpty())
                 <button
                     type="button"
                     @click="selectedSchoolId = ''; showInitModal = true"
-                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
                 >
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>Inisialisasi Lisensi Sekolah</span>
+                    <i data-lucide="key" class="w-4 h-4 text-slate-500"></i>
+                    <span>Inisialisasi Manual ({{ $availableSchools->count() }})</span>
                 </button>
             @endif
+            <a
+                href="{{ route('master.schools.create') }}"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors"
+            >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Daftarkan Sekolah Baru</span>
+            </a>
         </div>
     </div>
 
@@ -195,8 +200,9 @@
                 <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200">
                     <tr>
                         <th class="py-3 px-4">Sekolah / NPSN</th>
+                        <th class="py-3 px-4 text-center">Unit Kit</th>
                         <th class="py-3 px-4">Nomor Lisensi</th>
-                        <th class="py-3 px-4">Status Hak Akses</th>
+                        <th class="py-3 px-4 text-center">Status Hak Akses</th>
                         <th class="py-3 px-4">Periode Efektif</th>
                         <th class="py-3 px-4">Sisa Hari</th>
                         <th class="py-3 px-4">Riwayat Term</th>
@@ -207,27 +213,30 @@
                     @forelse($schools as $school)
                         @php
                             $lic = $school->license;
+                            $kitCount = $school->trainer_kit_inventories_count ?? 0;
+                            $handedOverCount = $school->handed_over_kits_count ?? 0;
                         @endphp
                         <tr id="school-license-row-{{ $school->id }}" class="hover:bg-slate-50/60 transition-colors">
                             {{-- Sekolah / NPSN --}}
                             <td class="py-3.5 px-4">
-                                <div class="flex items-center gap-2">
-                                    <span class="font-medium text-slate-900">{{ $school->name }}</span>
-                                    @if(($school->trainer_kit_inventories_count ?? 0) > 0)
-                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="{{ $school->trainer_kit_inventories_count }} unit Trainer Kit terdaftar">
-                                            <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
-                                            <span>{{ $school->trainer_kit_inventories_count }} Kit</span>
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-50 text-slate-500 border border-slate-200" title="0 unit Trainer Kit terdaftar di inventaris">
-                                            <i data-lucide="cpu" class="w-3 h-3 text-slate-400"></i>
-                                            <span>0 Kit</span>
-                                        </span>
-                                    @endif
-                                </div>
+                                <div class="font-semibold text-slate-900">{{ $school->name }}</div>
                                 <div class="text-[11px] text-slate-400 font-mono mt-0.5">
-                                    NPSN: {{ $school->npsn ?: '—' }} &bull; {{ $school->regencyRelation->name ?? $school->city ?? 'Wilayah —' }}
+                                    NPSN: {{ $school->npsn ?: '—' }}
                                 </div>
+                            </td>
+
+                            {{-- Unit Kit --}}
+                            <td class="py-3.5 px-4 whitespace-nowrap text-center">
+                                @if($kitCount > 0)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="{{ $kitCount }} unit Trainer Kit terdaftar">
+                                        <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
+                                        <span>{{ $kitCount }} Kit</span>
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200" title="Belum memiliki kepemilikan unit Trainer Kit">
+                                        <span>0 Kit</span>
+                                    </span>
+                                @endif
                             </td>
 
                             {{-- Nomor Lisensi --}}
@@ -244,19 +253,32 @@
                             </td>
 
                             {{-- Status Hak Akses --}}
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3.5 px-4 whitespace-nowrap text-center">
                                 @if($lic)
                                     @if($lic->terms->isEmpty())
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-amber-50 text-amber-700 border-amber-200">
-                                            Belum Diaktivasi
-                                        </span>
+                                        @if($kitCount === 0)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border bg-slate-100 text-slate-600 border-slate-200">
+                                                <i data-lucide="package-x" class="w-3 h-3 text-slate-400"></i>
+                                                <span>Belum Ada Unit</span>
+                                            </span>
+                                        @elseif($handedOverCount === 0)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border bg-amber-50 text-amber-700 border-amber-200">
+                                                <i data-lucide="clock" class="w-3 h-3 text-amber-500"></i>
+                                                <span>Menunggu BAST</span>
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">
+                                                <i data-lucide="check-circle" class="w-3 h-3 text-emerald-600"></i>
+                                                <span>Siap Diaktivasi</span>
+                                            </span>
+                                        @endif
                                     @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border {{ $lic->status_badge_class }}">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border {{ $lic->status_badge_class }}">
                                             {{ $lic->status_label }}
                                         </span>
                                     @endif
                                 @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-slate-100 text-slate-600 border-slate-200">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-slate-100 text-slate-500 border-slate-200">
                                         Belum Memiliki Lisensi
                                     </span>
                                 @endif
@@ -266,9 +288,8 @@
                             <td class="py-3.5 px-4 whitespace-nowrap">
                                 @if($lic && $lic->start_date && $lic->expiration_date)
                                     <div class="font-tabular font-medium text-slate-800">
-                                        {{ $lic->start_date->translatedFormat('d M Y') }} s.d. {{ $lic->expiration_date->translatedFormat('d M Y') }}
+                                        {{ $lic->start_date->translatedFormat('d M Y') }} – {{ $lic->expiration_date->translatedFormat('d M Y') }}
                                     </div>
-                                    <div class="text-[10px] text-slate-400">Konvensi [Mulai, Berakhir)</div>
                                 @else
                                     <span class="text-slate-400 italic">Belum Ditetapkan</span>
                                 @endif
@@ -293,13 +314,13 @@
 
                             {{-- Riwayat Term --}}
                             <td class="py-3.5 px-4 whitespace-nowrap">
-                                @if($lic)
+                                @if($lic && $lic->terms->isNotEmpty())
                                     <span class="inline-flex items-center gap-1 text-slate-700 font-tabular">
                                         <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-400"></i>
-                                        <span>Term #{{ $lic->terms->count() }}</span>
+                                        <span>Termin #{{ $lic->terms->count() }}</span>
                                     </span>
                                 @else
-                                    <span class="text-slate-400">—</span>
+                                    <span class="text-slate-400 font-mono text-xs">—</span>
                                 @endif
                             </td>
 
@@ -307,20 +328,29 @@
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                 @if($lic)
                                     @if($lic->terms->isEmpty())
-                                        @if(($school->handed_over_kits_count ?? 0) === 0)
+                                        @if($kitCount === 0)
                                             <button
                                                 type="button"
                                                 disabled
-                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-400 cursor-not-allowed opacity-75 shadow-none"
-                                                title="Aktivasi dilarang: Sekolah belum menyelesaikan serah terima fisik (BAST) Trainer Kit"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed opacity-60 shadow-none"
+                                                title="Terkunci: Sekolah belum memiliki kepemilikan unit Trainer Kit resmi"
                                             >
                                                 <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
-                                                <span>Aktivasi</span>
+                                                <span>Terkunci</span>
                                             </button>
+                                        @elseif($handedOverCount === 0)
+                                            <a
+                                                href="{{ route('master.licenses.show', $lic) }}"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                                                title="Unit terdaftar, menunggu serah terima fisik (BAST)"
+                                            >
+                                                <span>Kelola</span>
+                                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                                            </a>
                                         @else
                                             <a
                                                 href="{{ route('master.licenses.show', $lic) }}"
-                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
                                                 title="BAST fisik terverifikasi: Klik untuk mengaktifkan lisensi tahun pertama"
                                             >
                                                 <span>Aktivasi</span>
@@ -347,18 +377,19 @@
                                 @else
                                     <button
                                         type="button"
-                                        @click="selectedSchoolId = '{{ $school->id }}'; showInitModal = true"
-                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#0c3c26]/20 bg-[#0c3c26]/5 text-xs font-semibold text-[#0c3c26] hover:bg-[#0c3c26]/10 transition-colors"
+                                        disabled
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-400 cursor-not-allowed opacity-60 shadow-none"
+                                        title="Terkunci: Sekolah belum memiliki registri lisensi"
                                     >
-                                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                                        <span>Inisialisasi</span>
+                                        <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
+                                        <span>Terkunci</span>
                                     </button>
                                 @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-12 px-4 text-center">
+                            <td colspan="8" class="py-12 px-4 text-center">
                                 <div class="max-w-sm mx-auto space-y-2">
                                     <i data-lucide="shield-alert" class="w-8 h-8 text-slate-300 mx-auto"></i>
                                     <p class="text-sm font-semibold text-slate-700">Tidak Ada Data Sekolah</p>
@@ -373,11 +404,7 @@
             </table>
         </div>
 
-        @if($schools->hasPages())
-            <div class="p-4 border-t border-slate-100">
-                {{ $schools->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$schools" />
     </div>
     </turbo-frame>
 

@@ -128,7 +128,7 @@ class TelemetryHistoryController extends Controller
             $periodLabel = 'Filter Tanggal Tidak Valid';
         }
 
-        $readings = $query->paginate(25)->withQueryString();
+        $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         return view('pages.telemetry.history', [
             'readings' => $readings,

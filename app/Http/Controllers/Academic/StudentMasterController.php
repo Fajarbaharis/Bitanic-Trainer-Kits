@@ -81,7 +81,7 @@ class StudentMasterController extends Controller
             }
         }
 
-        $students = $query->paginate(20)->withQueryString();
+        $students = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $stats = [
             'total' => User::where('role', 'siswa')

@@ -35,7 +35,7 @@ class SoilTypeMasterController extends Controller
             }
         }
 
-        $soilTypes = $query->paginate(15)->withQueryString();
+        $soilTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         return view('pages.master.soil-types.index', [
             'soilTypes' => $soilTypes,

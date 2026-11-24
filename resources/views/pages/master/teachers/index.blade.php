@@ -182,6 +182,7 @@
     </div>
 
     <!-- Data Table Container -->
+    <turbo-frame id="teachers_table" target="_top" class="block">
     <div class="rounded-xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -324,12 +325,9 @@
             </table>
         </div>
 
-        @if($teachers->hasPages())
-            <div class="p-4 border-t border-slate-100">
-                {{ $teachers->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$teachers" />
     </div>
+    </turbo-frame>
 
     <!-- ============================================================== -->
     <!-- POP-UP MODAL: TAMBAH GURU BARU                                 -->

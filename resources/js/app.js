@@ -18,6 +18,28 @@ function refreshIcons() {
     createIcons({ icons });
 }
 
+// In-place table pagination navigation helper (Turbo Frame + Turbo Drive + fallback)
+window.navigateTablePagination = function (element, url) {
+    const targetUrl = url || (element ? element.value : null);
+    if (!targetUrl) return;
+
+    const frame = element ? element.closest('turbo-frame') : null;
+    if (frame && frame.id) {
+        frame.src = targetUrl;
+        if (window.history && window.history.pushState) {
+            window.history.pushState({}, '', targetUrl);
+        }
+        return;
+    }
+
+    if (window.Turbo) {
+        window.Turbo.visit(targetUrl, { action: 'replace' });
+    } else {
+        window.location.href = targetUrl;
+    }
+};
+
+
 function normalizePath(path) {
     if (!path) return '/';
     let normalized = path.split('#')[0].split('?')[0];

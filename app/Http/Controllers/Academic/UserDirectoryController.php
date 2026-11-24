@@ -75,7 +75,7 @@ class UserDirectoryController extends Controller
             }
         }
 
-        $users = $query->paginate(20)->withQueryString();
+        $users = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $stats = [
             'students' => User::where('role', 'siswa')

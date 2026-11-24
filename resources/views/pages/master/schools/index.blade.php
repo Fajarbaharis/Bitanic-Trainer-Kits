@@ -406,11 +406,7 @@
             </table>
         </div>
 
-        @if($schools->hasPages())
-            <div class="p-3.5 border-t border-slate-100 bg-slate-50/50">
-                {{ $schools->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$schools" />
     </div>
     </turbo-frame>
 </div>

@@ -64,7 +64,7 @@ class ClassroomController extends Controller
             ->orderBy('academic_year', 'desc')
             ->orderBy('name');
 
-        $classrooms = $query->paginate(20)->withQueryString();
+        $classrooms = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $setting = SchoolSetting::where('school_id', $schoolId)->first();
 

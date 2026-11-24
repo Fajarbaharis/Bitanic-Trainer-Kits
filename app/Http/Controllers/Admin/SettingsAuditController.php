@@ -174,7 +174,7 @@ class SettingsAuditController extends Controller
     {
         return AuditLog::query()
             ->whereRaw('1 = 0')
-            ->paginate(15)
+            ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString()
             ->setPath($request->url());
     }
@@ -235,7 +235,7 @@ class SettingsAuditController extends Controller
         $auditLogs = AuditLog::with('user')
             ->where('school_id', $schoolId)
             ->latest('id')
-            ->paginate(15)
+            ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString();
 
         $license = SchoolLicense::with(['terms.authorizer', 'latestTerm'])

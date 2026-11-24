@@ -284,6 +284,7 @@
     </div>
 
     {{-- Diagnostic Context & Filter Toolbar --}}
+    <turbo-frame id="raw_logs_table" target="_top" class="block">
     <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -448,12 +449,9 @@
             </table>
         </div>
 
-        @if($logs->hasPages())
-            <div class="pt-2">
-                {{ $logs->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$logs" class="-mx-4 -mb-4 rounded-b-xl border-t border-slate-100" />
     </div>
+    </turbo-frame>
 
     {{-- Modal Injeksi Frame Simulasi (Superuser Only) --}}
     @if(!empty($isSuperuser))

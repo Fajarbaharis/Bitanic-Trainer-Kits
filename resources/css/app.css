@@ -130,3 +130,11 @@
     height: 2.5px;
     background-color: #0c3c26;
 }
+
+/* Turbo Frame Loading Feedback */
+turbo-frame[busy] {
+    opacity: 0.6;
+    pointer-events: none;
+    transition: opacity 0.15s ease-in-out;
+}
+

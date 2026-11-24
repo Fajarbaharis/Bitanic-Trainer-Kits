@@ -4,6 +4,29 @@
 @php
     $kitCount = $license->school?->trainerKitInventories?->count() ?? 0;
     $handedOverKitCount = $license->school?->trainerKitInventories?->whereNotNull('handover_date')->count() ?? 0;
+    $unhandedKits = $license->school?->trainerKitInventories?->whereNull('handover_date') ?? collect();
+    $unhandedKitCount = $unhandedKits->count();
+    $unhandedKit = $unhandedKits->first();
+
+    if ($license->terms->isEmpty()) {
+        if ($kitCount === 0) {
+            $effectiveStatusLabel = 'Belum Ada Unit';
+            $effectiveStatusClass = 'bg-slate-100 text-slate-600 border-slate-200';
+            $effectiveStatusIcon = 'package-x';
+        } elseif ($handedOverKitCount === 0) {
+            $effectiveStatusLabel = 'Menunggu BAST';
+            $effectiveStatusClass = 'bg-amber-50 text-amber-700 border-amber-200';
+            $effectiveStatusIcon = 'clock';
+        } else {
+            $effectiveStatusLabel = 'Siap Diaktivasi';
+            $effectiveStatusClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            $effectiveStatusIcon = 'check-circle';
+        }
+    } else {
+        $effectiveStatusLabel = $license->status_label;
+        $effectiveStatusClass = $license->status_badge_class;
+        $effectiveStatusIcon = $license->computed_status === 'active' ? 'check-circle-2' : 'alert-circle';
+    }
 @endphp
 <div
     class="space-y-6"
@@ -11,6 +34,7 @@
         showActivateModal: false,
         showRenewModal: false,
         showCorrectModal: false,
+        showBatchBastModal: false,
     }"
 >
     {{-- Breadcrumb & Navigation --}}
@@ -30,8 +54,11 @@
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-mono">
                     {{ $license->license_number }}
                 </h1>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border {{ $license->status_badge_class }}">
-                    {{ $license->status_label }}
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border {{ $effectiveStatusClass }}">
+                    @if(isset($effectiveStatusIcon))
+                        <i data-lucide="{{ $effectiveStatusIcon }}" class="w-3.5 h-3.5"></i>
+                    @endif
+                    <span>{{ $effectiveStatusLabel }}</span>
                 </span>
                 <span class="text-xs text-slate-400 font-sans">•</span>
                 <span class="text-xs text-slate-500 font-sans font-medium">
@@ -47,25 +74,36 @@
 
         {{-- Action Buttons --}}
         <div class="flex items-center gap-2 flex-wrap">
+            @if($unhandedKitCount >= 1)
+                <button
+                    type="button"
+                    @click="showBatchBastModal = true"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold shadow-xs hover:bg-amber-700 transition-colors cursor-pointer"
+                >
+                    <i data-lucide="{{ $unhandedKitCount > 1 ? 'layers' : 'file-check' }}" class="w-4 h-4"></i>
+                    <span>{{ $unhandedKitCount > 1 ? "Catat BAST Kolektif ({$unhandedKitCount} Unit)" : "Catat BAST ({$unhandedKit->serial_number})" }}</span>
+                </button>
+            @endif
+
             @if($license->terms->isEmpty())
                 @if($handedOverKitCount > 0)
                     <button
                         type="button"
                         @click="showActivateModal = true"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors cursor-pointer"
                     >
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                         <span>Aktivasi Tahun Pertama</span>
                     </button>
-                @else
+                @elseif($unhandedKitCount === 0)
                     <button
                         type="button"
                         disabled
                         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 text-xs font-semibold cursor-not-allowed shadow-none"
-                        title="Aktivasi terkunci: Sekolah belum menyelesaikan serah terima fisik (BAST) unit Trainer Kit"
+                        title="Aktivasi terkunci: Sekolah belum memiliki kepemilikan unit Trainer Kit"
                     >
                         <i data-lucide="lock" class="w-4 h-4 text-slate-400"></i>
-                        <span>Aktivasi Tahun Pertama (Terkunci)</span>
+                        <span>Aktivasi Terkunci (Belum Ada Unit)</span>
                     </button>
                 @endif
             @else
@@ -116,20 +154,67 @@
 
 
 
+    {{-- Menunggu BAST Guidance Banner --}}
+    @if($unhandedKitCount > 0)
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+            <div class="flex items-start gap-2.5">
+                <i data-lucide="clock" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                <div>
+                    <span class="font-bold block text-slate-900">
+                        @if($unhandedKitCount > 1)
+                            {{ $unhandedKitCount }} Unit Trainer Kit Menunggu Serah Terima Fisik (BAST) Kolektif
+                        @else
+                            Unit Trainer Kit Menunggu Serah Terima Fisik (BAST)
+                        @endif
+                    </span>
+                    <span class="text-amber-800">
+                        @if($unhandedKitCount > 1)
+                            Sekolah ini memiliki <strong>{{ $unhandedKitCount }} unit hardware</strong> yang belum menyelesaikan serah terima fisik ({{ $unhandedKits->pluck('serial_number')->implode(', ') }}). Anda dapat mencatat BAST secara sekaligus dalam 1 nomor berita acara.
+                        @else
+                            Sekolah ini telah memiliki kepemilikan unit hardware (<a href="{{ route('master.trainer-kits.show', $unhandedKit) }}" class="font-mono font-semibold underline hover:text-amber-950" title="Buka detail unit {{ $unhandedKit->serial_number }}">{{ $unhandedKit->serial_number }}</a>), namun belum menyelesaikan pencatatan serah terima fisik (BAST). Hak akses lisensi institusi akan siap diaktivasi setelah BAST tercatat resmi.
+                        @endif
+                    </span>
+                </div>
+            </div>
+            @if($unhandedKitCount > 1)
+                <button
+                    type="button"
+                    @click="showBatchBastModal = true"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shrink-0 self-start sm:self-auto transition-colors"
+                >
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                    <span>Catat BAST Kolektif</span>
+                </button>
+            @else
+                <button
+                    type="button"
+                    @click="showBatchBastModal = true"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shrink-0 self-start sm:self-auto transition-colors cursor-pointer"
+                >
+                    <i data-lucide="file-check" class="w-3.5 h-3.5"></i>
+                    <span>Catat BAST Sekarang</span>
+                </button>
+            @endif
+        </div>
+    @endif
+
     {{-- Primary Info Grid --}}
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {{-- Status & Entitlement Overview --}}
         <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
             <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="shield" class="w-4 h-4 text-[#0c3c26]"></i>
-                <span>Informasi Hak Akses & Validitas Lisensi</span>
+                <span>Informasi Hak Akses &amp; Validitas Lisensi</span>
             </h2>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-slate-100">
                 <div>
                     <span class="text-[11px] font-medium text-slate-400 block">Status Operasional</span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border mt-1 {{ $license->status_badge_class }}">
-                        {{ $license->status_label }}
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border mt-1 {{ $effectiveStatusClass }}">
+                        @if(isset($effectiveStatusIcon))
+                            <i data-lucide="{{ $effectiveStatusIcon }}" class="w-3 h-3"></i>
+                        @endif
+                        <span>{{ $effectiveStatusLabel }}</span>
                     </span>
                 </div>
 
@@ -649,6 +734,219 @@
             </form>
         </div>
     </div>
+
+    {{-- Modal: Catat BAST Kolektif --}}
+    @if($unhandedKitCount > 0)
+    <div
+        x-show="showBatchBastModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        @keydown.escape.window="showBatchBastModal = false"
+    >
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="showBatchBastModal = false"></div>
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div
+                @click.outside="showBatchBastModal = false"
+                class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4"
+            >
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="{{ $unhandedKitCount > 1 ? 'layers' : 'file-check' }}" class="w-5 h-5 text-amber-600"></i>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">{{ $unhandedKitCount > 1 ? 'Catat Serah Terima (BAST) Kolektif' : 'Catat Serah Terima (BAST)' }}</h3>
+                            <p class="text-[11px] text-slate-500">{{ $unhandedKitCount > 1 ? 'Proses serah terima fisik multi-unit sekaligus untuk ' . $license->school->name : 'Proses serah terima fisik unit untuk ' . $license->school->name }}</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showBatchBastModal = false"
+                        class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                    >
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form
+                    method="POST"
+                    action="{{ route('master.trainer-kits.batch-handover') }}"
+                    class="space-y-4"
+                >
+                    @csrf
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                        <!-- Left Column: Data Dokumen BAST & Penerima -->
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-1.5 pb-1 border-b border-slate-100">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-500"></i>
+                                <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Data Dokumen &amp; Penerima</span>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Nomor Berita Acara Serah Terima (BAST) <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    name="bast_number"
+                                    required
+                                    value="{{ old('bast_number', $suggestedBastNumber ?? '') }}"
+                                    placeholder="Contoh: BAST/2026/0001"
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                                >
+                                <span class="text-[10px] text-slate-400 mt-0.5 block">Satu nomor BAST resmi menaungi seluruh unit terpilih.</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Tanggal BAST <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        name="handover_date"
+                                        max="{{ date('Y-m-d') }}"
+                                        value="{{ date('Y-m-d') }}"
+                                        required
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
+                                    >
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Nama Penerima Fisik <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="recipient_name"
+                                        required
+                                        placeholder="Nama Kepala Sekolah/Guru"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan Penerima</label>
+                                    <input
+                                        type="text"
+                                        name="recipient_title"
+                                        placeholder="Misal: Kepala Lab / Kaprog"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">No. Kontak Penerima</label>
+                                    <input
+                                        type="text"
+                                        name="recipient_phone"
+                                        placeholder="0812xxxxxxx"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Serah Terima Kolektif</label>
+                                <textarea
+                                    name="notes"
+                                    rows="2"
+                                    placeholder="Catatan kondisi serah terima fisik, kelengkapan aksesoris, dll..."
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800"
+                                ></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Daftar Unit & Dampak Lisensi -->
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between pb-1 border-b border-slate-100">
+                                <div class="flex items-center gap-1.5">
+                                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-slate-500"></i>
+                                    <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Pilih Unit Yang Diserahterimakan</span>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-mono">{{ $unhandedKitCount }} Unit Menunggu</span>
+                            </div>
+
+                            <!-- List of Unit Checkboxes -->
+                            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                @foreach($unhandedKits as $uKit)
+                                    <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-100/80 cursor-pointer transition-colors">
+                                        <div class="flex items-center gap-2.5">
+                                            <input
+                                                type="checkbox"
+                                                name="inventory_ids[]"
+                                                value="{{ $uKit->id }}"
+                                                checked
+                                                class="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                                            >
+                                            <div>
+                                                <a href="{{ route('master.trainer-kits.show', $uKit) }}" target="_blank" class="font-mono font-bold text-xs text-slate-900 hover:text-[#0c3c26] hover:underline block" title="Buka detail unit di tab baru">{{ $uKit->serial_number }}</a>
+                                                <span class="text-[10px] text-slate-500">{{ $uKit->model_name }}</span>
+                                            </div>
+                                        </div>
+                                        <span class="text-[10px] px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-medium">
+                                            Siap BAST
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+
+                            <!-- License Impact Box -->
+                            <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+                                    <span class="text-xs font-bold text-emerald-950">Dampak Lisensi LMS Institusi</span>
+                                </div>
+
+                                @if($license->terms->isEmpty())
+                                    <p class="text-[11px] text-emerald-900 leading-relaxed">
+                                        Ini merupakan serah terima fisik unit pertama untuk sekolah. Anda dapat langsung mengaktifkan hak akses LMS tahun pertama bersamaan dengan BAST ini.
+                                    </p>
+                                    <label class="flex items-start gap-2 pt-1 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            name="auto_activate_license"
+                                            value="1"
+                                            checked
+                                            class="mt-0.5 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                                        >
+                                        <span class="text-xs font-semibold text-emerald-900">
+                                            Aktivasi Langsung Lisensi LMS Tahun Pertama (1 Tahun dari Tanggal BAST)
+                                        </span>
+                                    </label>
+                                @else
+                                    <p class="text-[11px] text-emerald-900 leading-relaxed">
+                                        Sekolah telah memiliki lisensi aktif. BAST unit tambahan ini akan memperbarui/memperpanjang hak akses lisensi institusi menjadi 1 tahun dari tanggal BAST secara otomatis (dengan perlindungan <em>floor protection</em>).
+                                    </p>
+                                    <div class="text-[11px] text-slate-600 bg-white/80 p-2 rounded-lg border border-emerald-200/60 font-mono">
+                                        Kedaluwarsa Saat Ini: {{ $license->expiration_date ? $license->expiration_date->format('d M Y') : '—' }}
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button
+                            type="button"
+                            @click="showBatchBastModal = false"
+                            class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            class="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                        >
+                            {{ $unhandedKitCount > 1 ? 'Catat BAST Kolektif & Mulai Garansi' : 'Simpan BAST & Mulai Garansi' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 </div>
 @endsection
 

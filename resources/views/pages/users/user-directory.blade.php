@@ -432,11 +432,7 @@
             </table>
         </div>
 
-        @if($users->hasPages())
-            <div class="p-4 border-t border-slate-100">
-                {{ $users->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$users" />
     </div>
     </turbo-frame>
 

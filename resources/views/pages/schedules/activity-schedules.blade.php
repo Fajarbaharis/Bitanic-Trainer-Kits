@@ -151,6 +151,7 @@
     </div>
 
     <!-- Practicum Schedules Table (Primary Content) -->
+    <turbo-frame id="schedules_table" target="_top" class="block">
     <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -316,7 +317,10 @@
                 </tbody>
             </table>
         </div>
+
+        <x-table-pagination :paginator="$schedules" class="-mx-4 sm:-mx-5 -mb-4 sm:-mb-5 rounded-b-2xl border-t border-slate-100" />
     </div>
+    </turbo-frame>
 
     <!-- Modal Form Tambah Jadwal Praktikum (Alpine.js) -->
     <div

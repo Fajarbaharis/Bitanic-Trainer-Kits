@@ -219,12 +219,15 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     // Master Trainer Kit Inventory & Activation (DEVICE-04-01 & DEVICE-04-02)
     Route::get('/trainer-kits', [MasterTrainerKitController::class, 'index'])->name('trainer-kits.index');
     Route::post('/trainer-kits', [MasterTrainerKitController::class, 'store'])->name('trainer-kits.store');
+    Route::post('/trainer-kits/batch-register', [MasterTrainerKitController::class, 'storeBatch'])->name('trainer-kits.batch-register');
     Route::get('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'show'])->name('trainer-kits.show');
     Route::put('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'update'])->name('trainer-kits.update');
     Route::post('/trainer-kits/{inventory}/sale', [MasterTrainerKitController::class, 'recordSale'])->name('trainer-kits.sale');
+    Route::post('/trainer-kits/batch-sale', [MasterTrainerKitController::class, 'recordBatchSale'])->name('trainer-kits.batch-sale');
     Route::post('/trainer-kits/{inventory}/assign', [MasterTrainerKitController::class, 'assignDevice'])->name('trainer-kits.assign');
     Route::post('/trainer-kits/{inventory}/activate', [MasterTrainerKitController::class, 'activate'])->name('trainer-kits.activate');
     Route::post('/trainer-kits/{inventory}/handover', [MasterTrainerKitController::class, 'recordHandover'])->name('trainer-kits.handover');
+    Route::post('/trainer-kits/batch-handover', [MasterTrainerKitController::class, 'recordBatchHandover'])->name('trainer-kits.batch-handover');
     Route::post('/trainer-kits/{inventory}/warranty/correct', [MasterTrainerKitController::class, 'correctWarranty'])->name('trainer-kits.warranty.correct');
     Route::delete('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'destroy'])->name('trainer-kits.destroy');
 

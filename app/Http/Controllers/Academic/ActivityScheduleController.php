@@ -34,7 +34,8 @@ class ActivityScheduleController extends Controller
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('activity_date', 'asc')
             ->orderBy('start_time', 'asc')
-            ->get();
+            ->paginate($this->resolvePerPage($request, 10))
+            ->withQueryString();
 
         $devices = Device::where('is_active', true)
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))

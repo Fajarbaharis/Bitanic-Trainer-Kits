@@ -34,16 +34,18 @@
 
                 <!-- License Status Badge -->
                 @php
+                    $totalKitsCount = $school->trainerKitInventories?->count() ?? 0;
+                    $handedOverKitsCount = $school->trainerKitInventories?->whereNotNull('handover_date')->count() ?? 0;
                     $licStatus = $licenseResolution['status'] ?? ($license ? $license->computed_status : 'uninitialized');
                     $licStatusLabel = match($licStatus) {
                         'active' => 'Aktif',
-                        'pending' => 'Belum Diaktivasi',
+                        'pending' => ($totalKitsCount === 0 ? 'Belum Ada Unit' : ($handedOverKitsCount > 0 ? 'Siap Diaktivasi' : 'Menunggu BAST Unit')),
                         'expired' => 'Kedaluwarsa',
                         default => 'Belum Ada Lisensi',
                     };
                     $licBadgeColor = match($licStatus) {
                         'active' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                        'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
+                        'pending' => ($totalKitsCount === 0 ? 'bg-slate-100 text-slate-700 border-slate-200' : ($handedOverKitsCount > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200')),
                         'expired' => 'bg-rose-50 text-rose-800 border-rose-200',
                         default => 'bg-slate-100 text-slate-600 border-slate-200',
                     };
@@ -186,8 +188,18 @@
                         </span>
                     </div>
                     <p class="text-[11px] text-slate-400 mt-0.5">
-                        @if($licenseResolution && $licenseResolution['days_remaining'] !== null)
-                            Sisa masa aktif: <strong class="text-slate-700">{{ $licenseResolution['days_remaining'] }} hari</strong>
+                        @if($licStatus === 'active')
+                            Sisa masa aktif: <strong class="text-slate-700">{{ $licenseResolution['days_remaining'] ?? 0 }} hari</strong>
+                        @elseif($licStatus === 'pending')
+                            @if($totalKitsCount === 0)
+                                Belum ada kepemilikan unit Trainer Kit
+                            @elseif($handedOverKitsCount === 0)
+                                Menunggu serah terima (BAST) unit fisik
+                            @else
+                                BAST fisik terverifikasi, siap aktivasi
+                            @endif
+                        @elseif($licStatus === 'expired')
+                            Masa aktif telah kedaluwarsa
                         @else
                             Masa aktif tidak terbatas / termin aktif
                         @endif
@@ -200,12 +212,12 @@
             <div class="pt-2 mt-2 border-t border-slate-100">
                 @if($license)
                     <a href="{{ route('master.licenses.show', $license) }}" class="text-[11px] font-semibold text-[#0c3c26] hover:underline inline-flex items-center gap-1">
-                        <span>Detail Lisensi: {{ $license->license_number }}</span>
+                        <span>Kelola Lisensi: {{ $license->license_number }}</span>
                         <i data-lucide="arrow-right" class="w-3 h-3"></i>
                     </a>
                 @else
                     <a href="{{ route('master.licenses.index') }}" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
-                        <span>+ Inisialisasi Lisensi Sekarang</span>
+                        <span>+ Buka Master Lisensi</span>
                         <i data-lucide="arrow-right" class="w-3 h-3"></i>
                     </a>
                 @endif
@@ -472,8 +484,8 @@
                         </a>
                     @else
                         <a href="{{ route('master.licenses.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            <span>Inisialisasi Lisensi Baru</span>
+                            <i data-lucide="key" class="w-3.5 h-3.5"></i>
+                            <span>Buka Master Lisensi</span>
                         </a>
                     @endif
                 </div>
@@ -494,7 +506,7 @@
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                         <span class="text-slate-500 block mb-1">Sisa Masa Aktif</span>
                         <span class="font-bold text-slate-900 text-sm font-tabular">
-                            {{ $licenseResolution['days_remaining'] !== null ? $licenseResolution['days_remaining'] . ' Hari' : '—' }}
+                            {{ $licStatus === 'active' ? ($licenseResolution['days_remaining'] . ' Hari') : '—' }}
                         </span>
                     </div>
                 </div>
@@ -549,12 +561,12 @@
             @else
                 <div class="p-6 text-center rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                     <i data-lucide="shield-alert" class="w-8 h-8 text-amber-500 mx-auto"></i>
-                    <p class="text-sm font-semibold text-slate-800">Sekolah Ini Belum Memiliki Lisensi LMS Terdaftar</p>
+                    <p class="text-sm font-semibold text-slate-800">Sekolah Ini Belum Memiliki Registri Lisensi LMS</p>
                     <p class="text-xs text-slate-500 max-w-md mx-auto">Trainer Kit di sekolah ini memerlukan lisensi aktif agar dapat mengakses modul pembelajaran dan pengisian LKS siswa.</p>
                     <div class="pt-2">
                         <a href="{{ route('master.licenses.index') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs">
                             <i data-lucide="key" class="w-3.5 h-3.5"></i>
-                            <span>Buka Master Lisensi untuk Inisialisasi</span>
+                            <span>Buka Master Lisensi</span>
                         </a>
                     </div>
                 </div>

@@ -142,6 +142,7 @@
     @endif
 
     {{-- Fleet Device Grid --}}
+    <turbo-frame id="kits_cards_grid" target="_top" class="block">
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         @forelse($kits as $kit)
             @php
@@ -652,11 +653,8 @@
         @endforelse
     </div>
 
-    @if($kits->hasPages())
-        <div class="pt-2">
-            {{ $kits->links() }}
-        </div>
-    @endif
+    <x-table-pagination :paginator="$kits" class="rounded-xl border border-slate-200 mt-3" />
+    </turbo-frame>
 
     {{-- SOP Kalibrasi Card --}}
     <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs space-y-2">

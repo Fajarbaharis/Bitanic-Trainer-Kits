@@ -94,6 +94,7 @@
     </div>
 
     <!-- Student Gradebook Table -->
+    <turbo-frame id="assessment_table" target="_top" class="block">
     <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -230,11 +231,8 @@
             </table>
         </div>
 
-        @if($students->hasPages())
-            <div class="pt-4 border-t border-slate-200">
-                {{ $students->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$students" class="-mx-5 -mb-5 rounded-b-2xl border-t border-slate-100" />
     </div>
+    </turbo-frame>
 </div>
 @endsection

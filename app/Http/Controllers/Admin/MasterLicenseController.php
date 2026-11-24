@@ -9,6 +9,7 @@ use App\Actions\License\RenewSchoolLicenseAction;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\SchoolLicense;
+use App\Services\Hardware\TrainerKitBastNumberGenerator;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -140,7 +141,7 @@ class MasterLicenseController extends Controller
             $query->whereDoesntHave('license', $activeLicenseCondition);
         }
 
-        $schools = $query->paginate(15)->withQueryString();
+        $schools = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         // Global Metrics across schools (Canonical SchoolLicenseResolver alignment)
         $totalSchools = School::count();
@@ -211,8 +212,11 @@ class MasterLicenseController extends Controller
             'notifications.term',
         ]);
 
+        $suggestedBastNumber = app(TrainerKitBastNumberGenerator::class)->generate();
+
         return view('pages.master.licenses.show', [
             'license' => $license,
+            'suggestedBastNumber' => $suggestedBastNumber,
         ]);
     }
 

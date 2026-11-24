@@ -520,6 +520,7 @@
 
     <!-- Tab 2: Riwayat Aktivitas (Audit Trail) -->
     <div x-show="activeTab === 'audit'" class="space-y-4">
+        <turbo-frame id="settings_audit_table" target="_top" class="block">
         <div class="p-5 sm:p-6 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
@@ -567,12 +568,9 @@
                 @endforelse
             </div>
 
-            @if($auditLogs->hasPages())
-                <div class="pt-3 border-t border-slate-100">
-                    {{ $auditLogs->links() }}
-                </div>
-            @endif
+            <x-table-pagination :paginator="$auditLogs" class="-mx-5 sm:-mx-6 -mb-5 sm:-mb-6 rounded-b-xl border-t border-slate-100" />
         </div>
+        </turbo-frame>
     </div>
     @endif
 </div>

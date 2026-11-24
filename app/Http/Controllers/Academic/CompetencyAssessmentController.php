@@ -44,7 +44,7 @@ class CompetencyAssessmentController extends Controller
             });
         }
 
-        $students = $query->paginate(15)->withQueryString();
+        $students = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $allStudents = User::where('role', 'siswa')
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))

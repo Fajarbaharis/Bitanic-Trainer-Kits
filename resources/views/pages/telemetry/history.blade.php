@@ -249,6 +249,7 @@
     </div>
 
     <!-- Data Table -->
+    <turbo-frame id="telemetry_history_table" target="_top" class="block">
     <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
@@ -408,12 +409,8 @@
             </table>
         </div>
 
-        <!-- Pagination -->
-        @if($readings->hasPages())
-            <div class="pt-4 border-t border-slate-100">
-                {{ $readings->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$readings" class="-mx-5 -mb-5 rounded-b-2xl border-t border-slate-100" />
     </div>
+    </turbo-frame>
 </div>
 @endsection

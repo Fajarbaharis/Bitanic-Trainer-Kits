@@ -290,11 +290,7 @@
             </table>
         </div>
 
-        @if($items->hasPages())
-            <div class="p-3.5 border-t border-slate-100 bg-slate-50/50">
-                {{ $items->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$items" />
     </div>
     </turbo-frame>
 </div>

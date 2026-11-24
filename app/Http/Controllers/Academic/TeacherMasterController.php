@@ -68,7 +68,7 @@ class TeacherMasterController extends Controller
             }
         }
 
-        $teachers = $query->paginate(15)->withQueryString();
+        $teachers = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $stats = [
             'total' => User::where('role', 'guru')

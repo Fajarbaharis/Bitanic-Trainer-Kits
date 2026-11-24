@@ -25,7 +25,8 @@ class PlantingMediaController extends Controller
         $medias = Media::with(['device', 'uploader'])
             ->where('school_id', $schoolId)
             ->latest()
-            ->paginate(20);
+            ->paginate($this->resolvePerPage($request, 10))
+            ->withQueryString();
         $devices = $this->devicesForSchool($schoolId);
 
         return view('pages.media.index', compact('medias', 'devices'));

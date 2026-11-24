@@ -188,11 +188,22 @@ class RecordTrainerKitHandoverAction
                 if ($school) {
                     $license = SchoolLicense::where('school_id', $school->id)->first();
                     if (! $license) {
-                        $this->initLicenseAction->execute($school, [
+                        $license = $this->initLicenseAction->execute($school, [
                             'notes' => "Inisialisasi otomatis hak akses lisensi institusi dari pencatatan BAST fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}). Menunggu aktivasi resmi di Master Lisensi LMS.",
                             'recorded_by' => $recordedBy,
                         ]);
-                    } elseif ($license->terms()->exists()) {
+                    }
+
+                    if (! $license->terms()->exists()) {
+                        // First kit BAST handover: optionally auto-activate 1-year license if requested
+                        if (filter_var($data['auto_activate_license'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                            $this->activateLicenseAction->execute($license, [
+                                'start_date' => $handoverDate->toDateString(),
+                                'notes' => "Aktivasi otomatis bundling perangkat keras dari pencatatan BAST unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                                'recorded_by' => $recordedBy,
+                            ]);
+                        }
+                    } else {
                         // Subsequent unit BAST handover: refresh/extend 365 days from handover_date with floor protection
                         $handoverExpiry = Carbon::parse($handoverDate)->addYear();
                         $currentExpiry = $license->expiration_date ? Carbon::parse($license->expiration_date) : null;

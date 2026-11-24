@@ -816,7 +816,7 @@
     <div x-show="handoverModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
         <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="handoverModalOpen = false"></div>
         <div class="flex min-h-full items-center justify-center p-4">
-            <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center gap-2">
                         <i data-lucide="file-check" class="w-5 h-5 text-amber-600"></i>
@@ -827,27 +827,17 @@
                     </button>
                 </div>
 
-                <!-- Recipient School Banner -->
                 @php
                     $hasExistingLicense = $schoolLicense && $schoolLicense->terms->isNotEmpty();
                     $currentExpirationString = $hasExistingLicense ? ($licenseResolution['continuous_expiration_date']?->toDateString() ?? $schoolLicense->expiration_date?->toDateString()) : null;
                     $currentLicenseStatus = $hasExistingLicense ? ($licenseResolution['status'] ?? $schoolLicense->computed_status) : ($schoolLicense ? 'pending' : 'none');
                     $currentDaysRemaining = $hasExistingLicense ? ($licenseResolution['days_remaining'] ?? 0) : 0;
                 @endphp
-                <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 text-xs text-amber-950">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="building-2" class="w-4 h-4 text-amber-700 shrink-0"></i>
-                        <span class="font-bold">{{ $inventory->school?->name ?? 'Sekolah Penerima' }}</span>
-                    </div>
-                    <p class="text-[11px] text-amber-800/90 mt-1 leading-relaxed">
-                        Pencatatan BAST fisik ini resmi memulai <strong>Garansi Hardware 1 Tahun</strong> untuk unit ini dan memperbarui hak akses <strong>Lisensi LMS Sekolah</strong>.
-                    </p>
-                </div>
 
                 <form
                     method="POST"
                     action="{{ route('master.trainer-kits.handover', $inventory) }}"
-                    class="space-y-3.5"
+                    class="space-y-4"
                     x-data="{
                         handoverDate: '{{ date('Y-m-d') }}',
                         hasExistingLicense: @js($hasExistingLicense),
@@ -875,152 +865,186 @@
                 >
                     @csrf
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            Nomor Berita Acara Serah Terima (BAST) <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            name="bast_number"
-                            required
-                            value="{{ old('bast_number', $suggestedBastNumber) }}"
-                            placeholder="Contoh: BAST/2026/0001"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
-                        >
-                        <span class="text-[10px] text-slate-400 mt-1 block">Nomor BAST resmi dibuat otomatis oleh sistem. Dapat disesuaikan dengan nomor surat fisik sekolah bila perlu.</span>
-                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                        <!-- Left Column: Data Dokumen BAST & Fisik Hardware -->
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-1.5 pb-1 border-b border-slate-100">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-500"></i>
+                                <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Data Dokumen &amp; Penerima</span>
+                            </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Tanggal Serah Terima Fisik <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="date"
-                                name="handover_date"
-                                max="{{ date('Y-m-d') }}"
-                                value="{{ date('Y-m-d') }}"
-                                x-model="handoverDate"
-                                required
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-                            >
-                        </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Nomor Berita Acara Serah Terima (BAST) <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    name="bast_number"
+                                    required
+                                    value="{{ old('bast_number', $suggestedBastNumber) }}"
+                                    placeholder="Contoh: BAST/2026/0001"
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                                >
+                                <span class="text-[10px] text-slate-400 mt-0.5 block">Nomor BAST resmi dibuat otomatis oleh sistem.</span>
+                            </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Tanggal Mulai Garansi (Opsional)
-                            </label>
-                            <input
-                                type="date"
-                                name="warranty_start_date"
-                                value="{{ date('Y-m-d') }}"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-                            >
-                            <span class="text-[10px] text-slate-400">Default: Sama dengan tanggal BAST</span>
-                        </div>
-                    </div>
-
-                    <!-- Impact Preview Card -->
-                    <div class="p-3.5 rounded-xl border bg-slate-50/80 border-slate-200 text-xs space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-semibold text-slate-700 flex items-center gap-1.5">
-                                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-                                <span>Estimasi Dampak Lisensi LMS Sekolah</span>
-                            </span>
-                            <template x-if="hasExistingLicense">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold"
-                                    :class="currentStatus === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
-                                    Status Saat Ini: <span x-text="currentStatus === 'active' ? 'Aktif' : 'Kedaluwarsa'"></span>
-                                </span>
-                            </template>
-                            <template x-if="!hasExistingLicense">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">
-                                    Unit Pertama (Menunggu Aktivasi)
-                                </span>
-                            </template>
-                        </div>
-
-                        <div class="text-[11px] text-slate-600 space-y-1">
-                            <template x-if="hasExistingLicense">
+                            <div class="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
-                                        <span class="text-slate-500">Masa Aktif Berjalan:</span>
-                                        <span class="font-mono font-medium text-slate-800" x-text="currentExpiration ? currentExpiration + ' (' + currentDaysRemaining + ' hari lagi)' : '—'"></span>
-                                    </div>
-                                    <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
-                                        <span class="text-slate-500">Tanggal Kedaluwarsa Baru:</span>
-                                        <span class="font-mono font-bold text-emerald-700" x-text="effectiveExpiration ?? '—'"></span>
-                                    </div>
-                                    <div class="pt-1 text-[11px]">
-                                        <template x-if="isFloorProtected">
-                                            <p class="text-amber-700 flex items-start gap-1">
-                                                <i data-lucide="info" class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"></i>
-                                                <span><strong>Floor Protection:</strong> Masa aktif saat ini lebih panjang dari BAST unit ini, sehingga tanggal kedaluwarsa tetap dipertahankan.</span>
-                                            </p>
-                                        </template>
-                                        <template x-if="!isFloorProtected">
-                                            <p class="text-emerald-700 flex items-start gap-1">
-                                                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
-                                                <span>Masa aktif lisensi sekolah diperbarui menjadi 365 hari ke depan terhitung sejak tanggal BAST ini.</span>
-                                            </p>
-                                        </template>
-                                    </div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Tanggal BAST <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="date"
+                                        name="handover_date"
+                                        max="{{ date('Y-m-d') }}"
+                                        value="{{ date('Y-m-d') }}"
+                                        x-model="handoverDate"
+                                        required
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
                                 </div>
-                            </template>
-                            <template x-if="!hasExistingLicense">
-                                <p class="text-slate-500 leading-relaxed">
-                                    Sekolah ini belum memiliki term lisensi aktif. Pencatatan BAST unit ini akan menginisialisasi lisensi sekolah dan membuka akses tombol <strong>Aktivasi</strong> di modul Master Lisensi.
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Mulai Garansi
+                                    </label>
+                                    <input
+                                        type="date"
+                                        name="warranty_start_date"
+                                        value="{{ date('Y-m-d') }}"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Nama Penerima <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="recipient_name"
+                                        required
+                                        placeholder="Nama guru / staf"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Jabatan
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="recipient_title"
+                                        placeholder="Contoh: Kepala Lab"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                    >
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    No. Telp / WhatsApp Penerima
+                                </label>
+                                <input
+                                    type="text"
+                                    name="recipient_phone"
+                                    placeholder="Contoh: 0812-3456-7890"
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-tabular"
+                                >
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>
+                                <input
+                                    type="text"
+                                    name="notes"
+                                    placeholder="Kondisi fisik kit saat diterima, kelengkapan kabel..."
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                                >
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Identitas Sekolah & Dampak Lisensi LMS -->
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-1.5 pb-1 border-b border-slate-100">
+                                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">Institusi &amp; Lisensi LMS</span>
+                            </div>
+
+                            <!-- Recipient School Banner -->
+                            <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 text-xs text-amber-950">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="building-2" class="w-4 h-4 text-amber-700 shrink-0"></i>
+                                    <span class="font-bold">{{ $inventory->school?->name ?? 'Sekolah Penerima' }}</span>
+                                </div>
+                                <p class="text-[11px] text-amber-800/90 mt-1 leading-relaxed">
+                                    Pencatatan BAST fisik ini resmi memulai <strong>Garansi Hardware 1 Tahun</strong> untuk unit ini dan memperbarui hak akses <strong>Lisensi LMS Sekolah</strong>.
                                 </p>
-                            </template>
-                        </div>
-                    </div>
+                            </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Nama Penerima di Sekolah <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                name="recipient_name"
-                                required
-                                placeholder="Nama guru / kepala lab / teknisi"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-                            >
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Jabatan / Posisi
-                            </label>
-                            <input
-                                type="text"
-                                name="recipient_title"
-                                placeholder="Contoh: Kepala Bengkel Pertanian"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-                            >
-                        </div>
-                    </div>
+                            <!-- Impact Preview Card -->
+                            <div class="p-3.5 rounded-xl border bg-slate-50/80 border-slate-200 text-xs space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-slate-700 flex items-center gap-1.5">
+                                        <i data-lucide="shield" class="w-4 h-4 text-emerald-600"></i>
+                                        <span>Estimasi Dampak Lisensi LMS</span>
+                                    </span>
+                                    <template x-if="hasExistingLicense">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                                            :class="currentStatus === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
+                                            Status: <span x-text="currentStatus === 'active' ? 'Aktif' : 'Kedaluwarsa'"></span>
+                                        </span>
+                                    </template>
+                                </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            Nomor Telepon / WhatsApp Penerima
-                        </label>
-                        <input
-                            type="text"
-                            name="recipient_phone"
-                            placeholder="Contoh: 0812-3456-7890"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-tabular"
-                        >
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>
-                        <textarea
-                            name="notes"
-                            rows="2"
-                            placeholder="Kondisi fisik kit saat diterima, kelengkapan kabel, probe sensor..."
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800"
-                        ></textarea>
+                                <div class="text-[11px] text-slate-600 space-y-1">
+                                    <template x-if="hasExistingLicense">
+                                        <div>
+                                            <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
+                                                <span class="text-slate-500">Masa Aktif Berjalan:</span>
+                                                <span class="font-mono font-medium text-slate-800" x-text="currentExpiration ? currentExpiration + ' (' + currentDaysRemaining + ' hari lagi)' : '—'"></span>
+                                            </div>
+                                            <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
+                                                <span class="text-slate-500">Tanggal Kedaluwarsa Baru:</span>
+                                                <span class="font-mono font-bold text-emerald-700" x-text="effectiveExpiration ?? '—'"></span>
+                                            </div>
+                                            <div class="pt-1 text-[11px]">
+                                                <template x-if="isFloorProtected">
+                                                     <p class="text-amber-700 flex items-start gap-1">
+                                                         <i data-lucide="info" class="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"></i>
+                                                         <span><strong>Floor Protection:</strong> Masa aktif saat ini lebih panjang dari BAST unit ini, sehingga tanggal kedaluwarsa tetap dipertahankan.</span>
+                                                     </p>
+                                                </template>
+                                                <template x-if="!isFloorProtected">
+                                                     <p class="text-emerald-700 flex items-start gap-1">
+                                                         <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i>
+                                                         <span>Masa aktif lisensi sekolah diperbarui menjadi 365 hari ke depan terhitung sejak tanggal BAST ini.</span>
+                                                     </p>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="!hasExistingLicense">
+                                        <div class="pt-1">
+                                            <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 cursor-pointer hover:bg-emerald-50 transition">
+                                                <input
+                                                    type="checkbox"
+                                                    name="auto_activate_license"
+                                                    value="1"
+                                                    checked
+                                                    class="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 mt-0.5"
+                                                >
+                                                <div class="text-[11px] leading-relaxed">
+                                                    <span class="font-semibold text-emerald-900 block">Langsung aktifkan lisensi tahun pertama sekolah</span>
+                                                    <span class="text-emerald-700">Masa aktif 1 tahun penuh akan otomatis berjalan terhitung sejak tanggal serah terima fisik (BAST) ini tanpa perlu aktivasi manual lagi di Master Lisensi.</span>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

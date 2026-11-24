@@ -204,7 +204,7 @@ class SchoolWorkspaceHubTest extends TestCase
             'slug' => 'smk-baru-belum-terisi',
             'city' => 'Tasikmalaya',
             'province' => 'Jawa Barat',
-            'status' => 'active',
+            'status' => 'inactive',
         ]);
 
         $response = $this->actingAs($this->superuser)
@@ -212,7 +212,7 @@ class SchoolWorkspaceHubTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('SMK Baru Belum Terisi');
-        $response->assertSee('Belum Memiliki Lisensi LMS Terdaftar');
+        $response->assertSee('Sekolah Ini Belum Memiliki Registri Lisensi LMS');
         $response->assertSee('Belum ada kelas yang terdaftar');
         $response->assertSee('Belum ada data siswa terdaftar');
         $response->assertSee('Belum ada Trainer Kit yang dialokasikan');

@@ -157,6 +157,7 @@
     </div>
 
     <!-- Reports Table -->
+    <turbo-frame id="reports_table" target="_top" class="block">
     <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -267,11 +268,8 @@
             </table>
         </div>
 
-        @if($reports->hasPages())
-            <div class="pt-4 border-t border-slate-200">
-                {{ $reports->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$reports" class="-mx-4 sm:-mx-5 -mb-4 sm:-mb-5 rounded-b-2xl border-t border-slate-100" />
     </div>
+    </turbo-frame>
 </div>
 @endsection

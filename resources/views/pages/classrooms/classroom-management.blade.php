@@ -271,6 +271,7 @@
     @endif
 
     <!-- Classroom & Groups Grid -->
+    <turbo-frame id="classrooms_table" target="_top" class="block">
     <div class="space-y-4">
         @forelse ($classrooms as $classroom)
             @php
@@ -515,10 +516,9 @@
             </div>
         @endforelse
 
-        <div class="mt-4">
-            {{ $classrooms->links() }}
-        </div>
+        <x-table-pagination :paginator="$classrooms" class="rounded-xl border border-slate-200 mt-4" />
     </div>
+    </turbo-frame>
 
     <!-- Modal: Tambah Kelas -->
     <div

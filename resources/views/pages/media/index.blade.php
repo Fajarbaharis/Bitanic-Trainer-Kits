@@ -33,6 +33,7 @@
     @endif
 
     <!-- Media Table Card -->
+    <turbo-frame id="media_table" target="_top" class="block">
     <div class="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/40 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2">
@@ -157,12 +158,9 @@
                 </table>
             </div>
 
-            @if($medias->hasPages())
-                <div class="p-4 border-t border-slate-100">
-                    {{ $medias->links() }}
-                </div>
-            @endif
+            <x-table-pagination :paginator="$medias" />
         @endif
     </div>
+    </turbo-frame>
 </div>
 @endsection

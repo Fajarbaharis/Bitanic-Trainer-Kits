@@ -56,7 +56,7 @@ class RawLogsDebuggerController extends Controller
             }
         }
 
-        $logs = $query->paginate(30)->withQueryString();
+        $logs = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $statsBaseQuery = RawDataLog::query()
             ->when($targetSchoolId, function ($q) use ($targetSchoolId) {
