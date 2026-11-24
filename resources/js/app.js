@@ -82,6 +82,23 @@ function syncSidebarActiveState() {
             icon.classList.add(...(isActive ? activeIconClasses : inactiveIconClasses));
         }
     });
+
+    // Keep Master Data dropdown open if on master-data, classes, or trainer-kits routes
+    const isMasterRoute = currentPath.startsWith('/master-data') || currentPath.startsWith('/classes') || currentPath.startsWith('/trainer-kits');
+    if (isMasterRoute) {
+        sessionStorage.setItem('bitanic_master_data_open', 'true');
+        const container = document.getElementById('master-data-dropdown-container');
+        if (container && window.Alpine) {
+            try {
+                const data = window.Alpine.$data(container);
+                if (data && !data.open) {
+                    data.open = true;
+                }
+            } catch (e) {
+                // Ignore if Alpine component not yet initialized
+            }
+        }
+    }
 }
 
 const SIDEBAR_SCROLL_KEY = 'bitanic_sidebar_scroll_top';

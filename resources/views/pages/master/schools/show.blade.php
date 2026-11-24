@@ -263,6 +263,18 @@
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $devices->count() }}</span>
             </button>
 
+            <!-- Tab: Modul Praktikum -->
+            <button
+                type="button"
+                @click="activeTab = 'modules'"
+                :class="activeTab === 'modules' ? 'border-[#0c3c26] text-[#0c3c26] font-bold' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
+                class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
+            >
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span>Modul Praktikum</span>
+                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $modulesCount }}</span>
+            </button>
+
             <!-- Tab 5: Jadwal Praktikum -->
             <button
                 type="button"
@@ -941,6 +953,91 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="py-6 text-center text-slate-400 italic">Belum ada laporan praktikum terkumpul dari siswa di sekolah ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: MODUL PRAKTIKUM -->
+    <div x-show="activeTab === 'modules'" class="space-y-6">
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="book-open" class="w-4 h-4 text-[#0c3c26]"></i>
+                        <span>Kurikulum &amp; Modul Praktikum SMK Pertanian</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Daftar modul standar Kurikulum Merdeka dan modul kustom yang aktif untuk sekolah ini.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-500 font-medium font-tabular">{{ $modulesCount }} Modul Tersedia</span>
+                    <a href="{{ url('/modules') }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+                        <span>Katalog Modul</span>
+                        <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-500"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left text-slate-600">
+                    <thead class="bg-slate-50/75 text-slate-700 font-semibold border-y border-slate-200">
+                        <tr>
+                            <th class="py-3 px-3 w-16 text-center">Pertemuan</th>
+                            <th class="py-3 px-3">Judul Modul Praktikum</th>
+                            <th class="py-3 px-3 w-36">Tipe Kurikulum</th>
+                            <th class="py-3 px-3 w-28 text-center">Durasi</th>
+                            <th class="py-3 px-3 w-32 text-center">Laporan Masuk</th>
+                            <th class="py-3 px-3 w-24 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($modules as $mod)
+                            <tr class="hover:bg-slate-50/80 transition-colors">
+                                <td class="py-3 px-3 text-center font-bold font-tabular text-[#0c3c26]">
+                                    P-{{ $mod->meeting_number }}
+                                </td>
+                                <td class="py-3 px-3">
+                                    <div class="font-semibold text-slate-900 text-xs">{{ $mod->title }}</div>
+                                    @if($mod->subtitle)
+                                        <div class="text-[11px] text-slate-400 mt-0.5">{{ $mod->subtitle }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-3">
+                                    @if($mod->is_global)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            Standar Nasional
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                                            Kustom Sekolah
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-3 text-center font-tabular text-slate-700">
+                                    {{ $mod->duration_minutes ? $mod->duration_minutes . ' menit' : '—' }}
+                                </td>
+                                <td class="py-3 px-3 text-center font-tabular font-semibold text-slate-800">
+                                    {{ $mod->student_reports_count ?? 0 }} LKS
+                                </td>
+                                <td class="py-3 px-3 text-right">
+                                    <a
+                                        href="{{ url('/modules/' . $mod->id) }}"
+                                        target="_blank"
+                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                                    >
+                                        <span>Buka</span>
+                                        <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="py-6 text-center text-slate-400 italic">Belum ada modul praktikum yang terhubung dengan sekolah ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

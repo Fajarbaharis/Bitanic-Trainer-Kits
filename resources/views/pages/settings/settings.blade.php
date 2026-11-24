@@ -230,10 +230,10 @@
                         <span class="text-[10px] text-slate-400 block">Preset acuan: 6.0 – 7.2</span>
                     </div>
 
-                    <!-- Lengas / Moisture -->
+                    <!-- Kelembapan / Moisture -->
                     <div class="p-3.5 rounded-xl bg-slate-50/50 border border-slate-200/80 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="font-semibold text-xs text-slate-800">Lengas Tanah</span>
+                            <span class="font-semibold text-xs text-slate-800">Kelembapan Tanah</span>
                             <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200/60">%</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2">

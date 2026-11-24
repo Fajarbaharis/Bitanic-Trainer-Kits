@@ -1,0 +1,170 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Device;
+use App\Models\ModulePracticum;
+use App\Models\School;
+use App\Models\SchoolSetting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class UserExperienceImprovementsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private School $school;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->school = School::create([
+            'name' => 'SMK Negeri 1 Cibadak',
+            'slug' => 'smkn-1-cibadak',
+            'npsn' => '20202020',
+            'status' => 'active',
+        ]);
+
+        SchoolSetting::create([
+            'school_id' => $this->school->id,
+            'school_name' => $this->school->name,
+            'academic_year' => '2026/2027',
+            'semester' => 'Ganjil',
+            'course_name' => 'Agribisnis Tanaman Pangan dan Hortikultura',
+            'lead_teacher' => 'Dra. Hj. Siti Aminah',
+            'sensor_thresholds' => [
+                'minPH' => 6.0,
+                'maxPH' => 7.2,
+                'minMoisture' => 45.0,
+                'maxMoisture' => 65.0,
+                'minEC' => 1000.0,
+                'maxEC' => 2200.0,
+                'minTemperature' => 22.0,
+                'maxTemperature' => 29.0,
+                'minNitrogen' => 40.0,
+                'maxNitrogen' => 120.0,
+                'minPhosphorus' => 25.0,
+                'maxPhosphorus' => 60.0,
+                'minPotassium' => 100.0,
+                'maxPotassium' => 200.0,
+            ],
+        ]);
+    }
+
+    public function test_login_page_renders_lupa_password_button_and_instructions_modal(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertOk();
+        $response->assertSee('Lupa kata sandi?');
+        $response->assertSee('Bantuan Lupa Kata Sandi');
+        $response->assertSee('Siswa &amp; Guru Pembimbing', false);
+        $response->assertSee('Administrator Sekolah');
+        $response->assertSee('support@bitanic.id');
+        $response->assertSee('Saya Mengerti');
+    }
+
+    public function test_superuser_school_detail_renders_modul_praktikum_tab(): void
+    {
+        $superuser = User::factory()->create([
+            'role' => 'superuser',
+        ]);
+
+        // Create standard global module and custom module for this school
+        ModulePracticum::create([
+            'school_id' => null,
+            'is_global' => true,
+            'meeting_number' => 1,
+            'title' => 'Pengenalan Sensor IoT Pertanian',
+            'duration_minutes' => 90,
+        ]);
+
+        ModulePracticum::create([
+            'school_id' => $this->school->id,
+            'is_global' => false,
+            'meeting_number' => 2,
+            'title' => 'Kustom Irigasi Tetes Cibadak',
+            'duration_minutes' => 120,
+        ]);
+
+        $response = $this->actingAs($superuser)->get(route('master.schools.show', $this->school));
+
+        $response->assertOk();
+        $response->assertSee('Modul Praktikum');
+        $response->assertSee('Pengenalan Sensor IoT Pertanian');
+        $response->assertSee('Kustom Irigasi Tetes Cibadak');
+        $response->assertSee('Standar Nasional');
+        $response->assertSee('Kustom Sekolah');
+    }
+
+    public function test_settings_page_uses_kelembapan_tanah_label(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->school->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get('/settings');
+
+        $response->assertOk();
+        $response->assertSee('Kelembapan Tanah');
+        $response->assertDontSee('Lengas Tanah');
+    }
+
+    public function test_monitoring_iot_uses_kelembapan_tanah_labels(): void
+    {
+        $siswa = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->school->id,
+        ]);
+
+        Device::create([
+            'school_id' => $this->school->id,
+            'code' => 'BITANIC-TK-01',
+            'name' => 'Meja Praktik 1',
+            'is_online' => true,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($siswa)->get('/iot-monitoring');
+
+        $response->assertOk();
+        $response->assertSee('Kelembapan Tanah');
+        $response->assertSee('Kelembapan Tanah (%)');
+        $response->assertDontSee('Lengas (%)');
+    }
+
+    public function test_guru_sidebar_uses_master_data_and_debugger_serial(): void
+    {
+        $guru = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $this->school->id,
+        ]);
+
+        $response = $this->actingAs($guru)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Master Data');
+        $response->assertSee('Debugger Serial');
+        $response->assertDontSee('Debugger RS485');
+    }
+
+    public function test_admin_sekolah_master_data_dropdown_renders_all_submenus(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->school->id,
+        ]);
+
+        $response = $this->actingAs($admin)->get('/master-data/guru');
+
+        $response->assertOk();
+        $response->assertSee('master-data-dropdown-container');
+        $response->assertSee('Data Guru');
+        $response->assertSee('Data Siswa');
+        $response->assertSee('Kelas &amp; Rombel', false);
+        $response->assertSee('Armada Trainer Kit');
+    }
+}

@@ -35,7 +35,7 @@ class AgronomicThresholdResolver
             'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Pembacaan sensor lapangan perlu diverifikasi terhadap kondisi riil media tanam.',
         ],
         'moisture' => [
-            'parameter' => 'Kadar Lengas Tanah',
+            'parameter' => 'Kelembapan Tanah',
             'key' => 'moisture',
             'ideal_min' => 45.0,
             'ideal_max' => 65.0,
@@ -56,7 +56,7 @@ class AgronomicThresholdResolver
             'growing_medium' => 'Substrat Campuran Organik / Tanah',
             'measurement_method' => 'Nilai parameter yang dilaporkan perangkat sensor.',
             'verification_status' => 'Acuan Awal Praktikum (Perlu Kalibrasi & Validasi)',
-            'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Nilai kadar lengas dipengaruhi porositas dan kelembaban media tanam.',
+            'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Nilai kelembapan tanah dipengaruhi porositas dan kelembaban media tanam.',
         ],
         'ec' => [
             'parameter' => 'Konduktivitas Listrik (EC)',
@@ -375,7 +375,7 @@ class AgronomicThresholdResolver
                 'status_code' => 'low',
                 'label' => match ($paramKey) {
                     'ph' => $isCritical ? 'Masam Ekstrem' : 'Agak Masam',
-                    'moisture' => $isCritical ? 'Kering Kritis' : 'Lengas Rendah',
+                    'moisture' => $isCritical ? 'Kering Kritis' : 'Kelembapan Rendah',
                     'ec' => $isCritical ? 'Defisit Ekstrem' : 'Rendah/Defisit',
                     'temperature' => $isCritical ? 'Dingin Kritis' : 'Suhu Rendah',
                     'nitrogen', 'phosphorus', 'potassium' => $isCritical ? 'Defisiensi Berat' : 'Defisiensi',
@@ -395,7 +395,7 @@ class AgronomicThresholdResolver
             'status_code' => 'high',
             'label' => match ($paramKey) {
                 'ph' => $isCritical ? 'Alkali Ekstrem' : 'Alkali/Basa',
-                'moisture' => $isCritical ? 'Jenuh Air Kritis' : 'Lengas Tinggi',
+                'moisture' => $isCritical ? 'Jenuh Air Kritis' : 'Kelembapan Tinggi',
                 'ec' => $isCritical ? 'Salin Ekstrem' : 'Salin Pekat',
                 'temperature' => $isCritical ? 'Panas Cekaman' : 'Suhu Tinggi',
                 'nitrogen' => $isCritical ? 'Toksisitas N' : 'Nitrogen Berlebih',

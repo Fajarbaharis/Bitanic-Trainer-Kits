@@ -39,7 +39,7 @@
                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium shadow-2xs transition-colors"
             >
                 <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>Debugger RS485</span>
+                <span>Debugger Serial</span>
             </a>
         </div>
     </div>

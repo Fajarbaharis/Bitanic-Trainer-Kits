@@ -117,7 +117,7 @@ class IotMonitoringController extends Controller
                 $alerts[] = [
                     'id' => 'alert-moisture',
                     'severity' => 'critical',
-                    'title' => 'Kadar Lengas Tanah Rendah (Titik Layu)',
+                    'title' => 'Kelembapan Tanah Rendah (Titik Layu)',
                     'value' => number_format($t['humidity'], 1).'%',
                     'threshold' => 'Ideal: '.$thresholds['moisture']['ideal_min'].' – '.$thresholds['moisture']['ideal_max'].'%',
                     'message' => 'Tanah mendekati titik layu permanen. Tanaman berisiko dehidrasi seluler dalam beberapa jam.',

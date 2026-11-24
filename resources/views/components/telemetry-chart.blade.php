@@ -29,7 +29,7 @@
                 color: '#16a34a'
             },
             moisture: {
-                label: 'Lengas',
+                label: 'Kelembapan Tanah',
                 unit: '%',
                 min: 0,
                 max: 100,
@@ -317,7 +317,7 @@
             :class="activeTab === 'moisture' ? 'bg-[#0c3c26] text-white font-bold shadow-2xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium'"
             class="px-3 py-1 rounded-lg text-xs transition-colors"
         >
-            Lengas
+            Kelembapan Tanah
         </button>
         <button
             type="button"

@@ -81,8 +81,8 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Laporan Praktikum');
         $response->assertDontSee('Rapor Kompetensi');
         $response->assertSee('Trainer Kit');
-        $response->assertSee('Debugger RS485');
-        $response->assertSee('Direktori');
+        $response->assertSee('Debugger Serial');
+        $response->assertSee('Master Data');
 
         // Superuser-only macro items absent
         $response->assertDontSee('Dashboard Pusat');
@@ -130,7 +130,7 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Peta &amp; Sebaran', false);
         $response->assertSee('Armada IoT &amp; Diagnostik', false);
         $response->assertSee('Inventaris Trainer Kit');
-        $response->assertSee('Debugger Raw RS485');
+        $response->assertSee('Debugger Serial');
         $response->assertSee('Standar Agronomi');
         $response->assertSee('Jenis Tanaman');
         $response->assertSee('Jenis Tanah');

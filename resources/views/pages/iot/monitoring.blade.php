@@ -308,7 +308,7 @@
                 </div>
                 <div>
                     <h3 class="text-xs font-bold text-slate-900 leading-tight">Indeks Kesuburan &amp; Status Sensor Lahan</h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Kompilasi 8 parameter: 7-in-1 Soil Sensor (N, P, K, pH, EC, Lengas, Suhu) + 1 Flow Sensor (Debit Aliran Air/Pupuk)</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Kompilasi 8 parameter: 7-in-1 Soil Sensor (N, P, K, pH, EC, Kelembapan Tanah, Suhu) + 1 Flow Sensor (Debit Aliran Air/Pupuk)</p>
                 </div>
             </div>
             <div class="flex items-center gap-5">
@@ -402,7 +402,7 @@
                         <tr class="border-b border-slate-200 text-slate-600 text-xs font-medium bg-slate-50/70">
                             <th class="py-2.5 px-3">Waktu rekam</th>
                             <th class="py-2.5 px-3">pH</th>
-                            <th class="py-2.5 px-3">Lengas (%)</th>
+                            <th class="py-2.5 px-3">Kelembapan Tanah (%)</th>
                             <th class="py-2.5 px-3">EC (µS/cm)</th>
                             <th class="py-2.5 px-3">N (mg/kg)</th>
                             <th class="py-2.5 px-3">P (mg/kg)</th>

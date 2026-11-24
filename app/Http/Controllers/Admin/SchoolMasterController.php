@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\District;
+use App\Models\ModulePracticum;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\School;
@@ -326,6 +327,16 @@ class SchoolMasterController extends Controller
             ->get();
         $reportsCount = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id))->count();
 
+        // Modules (Kurikulum & Modul Praktikum)
+        $modules = ModulePracticum::forSchool($school->id)
+            ->with(['creator', 'school'])
+            ->withCount(['studentReports' => function ($q) use ($school) {
+                $q->whereHas('user', fn ($u) => $u->where('school_id', $school->id));
+            }])
+            ->orderBy('meeting_number')
+            ->get();
+        $modulesCount = $modules->count();
+
         return view('pages.master.schools.show', compact(
             'school',
             'license',
@@ -341,7 +352,9 @@ class SchoolMasterController extends Controller
             'devices',
             'schedules',
             'reports',
-            'reportsCount'
+            'reportsCount',
+            'modules',
+            'modulesCount'
         ));
     }
 

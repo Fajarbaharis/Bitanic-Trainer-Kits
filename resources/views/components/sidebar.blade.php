@@ -317,17 +317,17 @@
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Inventaris Trainer Kit</span>
                 </a>
 
-                <!-- Debugger Raw RS485 -->
+                <!-- Debugger Serial -->
                 <a
                     href="{{ url('/raw-logs') }}"
-                    title="Debugger Raw RS485 &amp; Log Sensor"
+                    title="Debugger Serial &amp; Log Sensor"
                     :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
                 >
                     <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Raw RS485</span>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
                 </a>
             </div>
 
@@ -577,26 +577,37 @@
                     @endif
 
                     @if($canViewRawLogs)
-                        <!-- Debugger RS485 & Log Sensor -->
+                        <!-- Debugger Serial & Log Sensor -->
                         <a
                             href="{{ url('/raw-logs') }}"
-                            title="Debugger RS485 &amp; Log Sensor"
+                            title="Debugger Serial &amp; Log Sensor"
                             :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
                         >
                             <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger RS485</span>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
                         </a>
                     @endif
 
                     @if($isSchoolAdmin)
                         <!-- Master Data Sekolah (Collapsible Accordion: Guru, Siswa, Kelas & Rombel, Armada Trainer Kit) -->
-                        <div x-data="{ open: {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }} }" class="space-y-1">
+                        <div
+                            id="master-data-dropdown-container"
+                            x-data="{
+                                open: {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }} || (sessionStorage.getItem('bitanic_master_data_open') === 'true'),
+                                toggle() {
+                                    this.open = !this.open;
+                                    sessionStorage.setItem('bitanic_master_data_open', this.open ? 'true' : 'false');
+                                }
+                            }"
+                            x-init="if ({{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }}) { open = true; sessionStorage.setItem('bitanic_master_data_open', 'true'); }"
+                            class="space-y-1"
+                        >
                             <button
                                 type="button"
-                                @click="open = !open"
+                                @click="toggle()"
                                 :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'"
                                 class="w-full flex items-center rounded-xl transition-colors group cursor-pointer
                                     {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'bg-slate-100/90 text-slate-900 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
@@ -621,6 +632,7 @@
                                 <a
                                     href="{{ route('master.teachers.index') }}"
                                     title="Data Guru"
+                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('master-data/guru*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('master-data/guru*') ? 'page' : 'false' }}"
@@ -633,6 +645,7 @@
                                 <a
                                     href="{{ route('master.students.index') }}"
                                     title="Data Siswa"
+                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('master-data/siswa*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('master-data/siswa*') ? 'page' : 'false' }}"
@@ -645,6 +658,7 @@
                                 <a
                                     href="{{ url('/classes') }}"
                                     title="Kelas &amp; Rombel"
+                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
@@ -657,6 +671,7 @@
                                 <a
                                     href="{{ url('/trainer-kits') }}"
                                     title="Armada Trainer Kit"
+                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
@@ -703,17 +718,17 @@
                             </div>
                         </div>
                     @elseif($canViewUsers)
-                        <!-- Direktori (Buku Direktori Pembimbing) -->
+                        <!-- Master Data (Data Guru & Siswa Pembimbing) -->
                         <a
                             href="{{ url('/users-data') }}"
-                            title="Direktori"
+                            title="Master Data"
                             :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('users-data*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('users-data*') ? 'page' : 'false' }}"
                         >
                             <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Direktori</span>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Master Data</span>
                         </a>
                     @endif
 

@@ -49,10 +49,10 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                Debugger RS485 &amp; Log Sensor
+                Debugger Serial &amp; Log Sensor
             </h1>
             <p class="text-sm text-slate-500 mt-1">
-                Inspeksi frame komunikasi telemetri dan diagnostik sensor Telemetri Sensor RS485
+                Inspeksi frame komunikasi telemetri dan diagnostik sensor Telemetri Sensor Serial
             </p>
         </div>
 
@@ -167,7 +167,7 @@
             <div>
                 <h2 class="text-sm font-bold text-slate-900 font-sans flex items-center gap-2">
                     <i data-lucide="binary" class="w-4 h-4 text-slate-600"></i>
-                    <span>Inspeksi Frame Modbus RS485</span>
+                    <span>Inspeksi Frame Modbus Serial</span>
                 </h2>
                 <p class="text-xs text-slate-500 mt-0.5">
                     <template x-if="selectedPacket">

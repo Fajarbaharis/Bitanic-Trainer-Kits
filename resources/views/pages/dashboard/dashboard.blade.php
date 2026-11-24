@@ -262,7 +262,7 @@
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
                     >
                         <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                        <span>Debugger RS485</span>
+                        <span>Debugger Serial</span>
                     </a>
                 </div>
             </div>
@@ -671,7 +671,7 @@
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <i data-lucide="server" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Operasional Hardware &amp; Gateway RS485</span>
+                        <span>Operasional Hardware &amp; Gateway Serial</span>
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Infrastruktur komunikasi sensor dan pengawasan stasiun.</p>
                 </div>
@@ -680,7 +680,7 @@
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
                         <div class="space-y-0.5">
                             <span class="font-semibold text-slate-800">Protokol Sensor Modbus</span>
-                            <p class="text-[11px] text-slate-500">7-in-1 Soil Multi-Parameter RS485</p>
+                            <p class="text-[11px] text-slate-500">7-in-1 Soil Multi-Parameter Serial</p>
                         </div>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
                             Standar RTU
@@ -798,10 +798,10 @@
                         <a
                             href="{{ url('/raw-logs') }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
-                            title="Debugger RS485 &amp; Log Sensor"
+                            title="Debugger Serial &amp; Log Sensor"
                         >
                             <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Debugger RS485</span>
+                            <span>Debugger Serial</span>
                         </a>
                         <a
                             href="{{ url('/telemetry/history') }}"
@@ -1388,7 +1388,7 @@
                                 <i data-lucide="droplet" class="w-3.5 h-3.5"></i>
                             </div>
                             <div class="min-w-0">
-                                <p class="font-semibold text-slate-800">Kelembapan media (lengas)</p>
+                                <p class="font-semibold text-slate-800">Kelembapan media tanam</p>
                                 <p class="text-[11px] text-slate-400 truncate">Batas ambang kadar air</p>
                             </div>
                         </div>

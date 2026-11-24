@@ -281,7 +281,7 @@ class SettingsAuditController extends Controller
             'thresholds.minPotassium' => 'nullable|numeric|min:0|max:1000',
             'thresholds.maxPotassium' => 'nullable|numeric|min:0|max:1000'.($request->filled('thresholds.minPotassium') ? '|gte:thresholds.minPotassium' : ''),
         ], [
-            'thresholds.maxMoisture.gte' => 'Lengas tanah maksimum harus lebih besar atau sama dengan minimum.',
+            'thresholds.maxMoisture.gte' => 'Kelembapan tanah maksimum harus lebih besar atau sama dengan minimum.',
             'thresholds.maxPH.gte' => 'Derajat keasaman (pH) maksimum harus lebih besar atau sama dengan minimum.',
             'thresholds.maxEC.gte' => 'Konduktivitas listrik (EC) maksimum harus lebih besar atau sama dengan minimum.',
             'thresholds.maxNitrogen.gte' => 'Kadar Nitrogen maksimum harus lebih besar atau sama dengan minimum.',

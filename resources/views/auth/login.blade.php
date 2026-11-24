@@ -240,6 +240,8 @@
         .forgot {
             font-size: calc(var(--u) * 17); font-weight: 700;
             color: var(--green-700); text-decoration: none;
+            background: none; border: none; padding: 0; cursor: pointer;
+            font-family: inherit;
         }
         .forgot:hover { text-decoration: underline; }
 
@@ -321,7 +323,7 @@
         </clipPath>
     </svg>
 
-    <main class="stage">
+    <main class="stage" x-data="{ showForgotModal: false }" @keydown.escape.window="showForgotModal = false">
 
         {{-- ============ PANEL KIRI (HERO) ============ --}}
         <section class="hero" aria-label="Tentang Bitanic">
@@ -476,7 +478,7 @@
                     </button>
                 </label>
 
-                {{-- Remember me row --}}
+                {{-- Remember me & Forgot password row --}}
                 <div class="row">
                     <label class="check" for="remember">
                         <input id="remember" name="remember" type="checkbox" value="1">
@@ -485,7 +487,9 @@
                         </span>
                         Ingat saya
                     </label>
-                    {{-- Binding decision #8: no "Lupa password?" link — no recovery route exists --}}
+                    <button type="button" @click="showForgotModal = true" class="forgot">
+                        Lupa kata sandi?
+                    </button>
                 </div>
 
                 {{-- Pesan + tombol submit ditumpuk agar pesan tidak menimpa tombol --}}
@@ -509,6 +513,90 @@
                 </div>
             </form>
         </section>
+
+        {{-- Modal Bantuan Lupa Kata Sandi --}}
+        <div
+            x-cloak
+            x-show="showForgotModal"
+            class="forgot-modal-backdrop"
+            style="position: fixed; inset: 0; background: rgba(10, 26, 17, 0.65); backdrop-filter: blur(4px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px;"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgot-modal-title"
+        >
+            <div
+                class="forgot-modal-card"
+                style="background: #ffffff; border-radius: 28px; max-width: 480px; width: 100%; padding: 32px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid #e2e8f0; position: relative; color: #1e293b;"
+                @click.outside="showForgotModal = false"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+            >
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; gap: 14px;">
+                        <div style="width: 48px; height: 48px; border-radius: 16px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 id="forgot-modal-title" style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.25;">Bantuan Lupa Kata Sandi</h3>
+                            <p style="margin: 4px 0 0; font-size: 13px; color: #64748b;">Pemulihan akun pembelajaran Bitanic</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showForgotModal = false"
+                        style="background: #f1f5f9; border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748b; transition: background .15s;"
+                        aria-label="Tutup jendela bantuan"
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 24px;">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 14px;">
+                        <div style="font-weight: 700; color: #0c3c26; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                            <span>Siswa &amp; Guru Pembimbing</span>
+                        </div>
+                        <p style="margin: 0; font-size: 13px; color: #475569;">
+                            Akun pembelajaran Anda dikelola secara terpusat oleh institusi sekolah. Silakan hubungi <strong>Guru Pembimbing</strong> atau <strong>Administrator Lab IoT</strong> di sekolah Anda untuk mengatur ulang kata sandi melalui menu <em>Master Data</em>.
+                        </p>
+                    </div>
+
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px;">
+                        <div style="font-weight: 700; color: #0c3c26; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                            <span>Administrator Sekolah</span>
+                        </div>
+                        <p style="margin: 0; font-size: 13px; color: #475569;">
+                            Jika Anda admin sekolah dan mengalami kendala akses, silakan hubungi <strong>Superuser Platform</strong> atau Helpdesk Bitanic via email: <a href="mailto:support@bitanic.id" style="color: #059669; font-weight: 600; text-decoration: underline;">support@bitanic.id</a>.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    @click="showForgotModal = false"
+                    style="width: 100%; height: 48px; border: none; border-radius: 999px; background: linear-gradient(90deg, #0b7a14 0%, #0a6212 100%); color: #ffffff; font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer; box-shadow: 0 4px 12px rgba(10, 98, 18, 0.25); transition: opacity .2s;"
+                >
+                    Saya Mengerti
+                </button>
+            </div>
+        </div>
 
     </main>
 </body>
