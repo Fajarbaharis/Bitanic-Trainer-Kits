@@ -314,6 +314,45 @@
             .btn { width: 100%; height: 54px; font-size: 18px; gap: 12px; }
             .btn svg { width: 24px; height: 24px; }
         }
+
+        /* ===== MODAL BANTUAN LUPA KATA SANDI ===== */
+        .forgot-modal-backdrop {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 99999 !important;
+            background: rgba(10, 26, 17, 0.72) !important;
+            backdrop-filter: blur(6px) !important;
+            -webkit-backdrop-filter: blur(6px) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 24px 16px !important;
+            overflow-y: auto !important;
+        }
+
+        .forgot-modal-backdrop[style*="display: none"] {
+            display: none !important;
+        }
+
+        .forgot-modal-card {
+            background: #ffffff !important;
+            border-radius: 28px !important;
+            max-width: 480px !important;
+            width: 100% !important;
+            margin: auto !important;
+            padding: 32px !important;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35) !important;
+            border: 1px solid rgba(226, 232, 240, 0.9) !important;
+            position: relative !important;
+            color: #1e293b !important;
+        }
+
+        @media (max-width: 640px) {
+            .forgot-modal-card {
+                padding: 24px 18px !important;
+                border-radius: 22px !important;
+            }
+        }
     </style>
 </head>
 <body class="login-page">
@@ -519,7 +558,7 @@
             x-cloak
             x-show="showForgotModal"
             class="forgot-modal-backdrop"
-            style="position: fixed; inset: 0; background: rgba(10, 26, 17, 0.65); backdrop-filter: blur(4px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px;"
+            @click.self="showForgotModal = false"
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0"
             x-transition:enter-end="opacity-100"
@@ -532,7 +571,6 @@
         >
             <div
                 class="forgot-modal-card"
-                style="background: #ffffff; border-radius: 28px; max-width: 480px; width: 100%; padding: 32px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid #e2e8f0; position: relative; color: #1e293b;"
                 @click.outside="showForgotModal = false"
                 x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 scale-95"
