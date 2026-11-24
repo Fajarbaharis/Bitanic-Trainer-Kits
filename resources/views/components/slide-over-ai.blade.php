@@ -131,7 +131,7 @@
                                 </span>
                             </div>
                             <p class="text-[11px] text-slate-500 leading-relaxed">
-                                AI mengevaluasi kesesuaian hara (N-P-K), pH, EC salinitas, lengas, dan suhu tanah stasiun aktif terhadap kebutuhan agronomis tanaman.
+                                AI mengevaluasi kesesuaian hara (N-P-K), pH, EC salinitas, kelembapan tanah, dan suhu tanah stasiun aktif terhadap kebutuhan agronomis tanaman.
                             </p>
                         </div>
 

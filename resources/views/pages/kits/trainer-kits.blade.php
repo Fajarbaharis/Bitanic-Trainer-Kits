@@ -445,7 +445,7 @@
                                         Kalibrasi Sensor — {{ $kit->code }}
                                     </h3>
                                     <p class="text-xs text-slate-500 mt-0.5">
-                                        Penyetelan offset probe 7-in-1 Modbus RS485
+                                        Penyetelan offset probe 7-in-1 Modbus Serial
                                     </p>
                                 </div>
                                 <button
@@ -662,7 +662,7 @@
     <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs space-y-2">
         <div class="flex items-center gap-2 text-slate-800 font-semibold text-sm">
             <i data-lucide="wrench" class="w-4 h-4 text-slate-500"></i>
-            <span>SOP Kalibrasi Sensor 7-in-1 Modbus RS485</span>
+            <span>SOP Kalibrasi Sensor 7-in-1 Modbus Serial</span>
         </div>
         <p class="text-xs text-slate-600 leading-relaxed max-w-4xl">
             Kalibrasi probe sensor tanah dilakukan secara berkala menggunakan larutan standar buffer pH 4.01, 7.00, dan 9.21 serta larutan kalibrasi konduktivitas listrik (EC) 1413 µS/cm sebelum modul praktikum semester baru dimulai untuk menjaga akurasi pembacaan agronomi.

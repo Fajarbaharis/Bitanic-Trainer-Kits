@@ -86,7 +86,11 @@ function syncSidebarActiveState() {
     // Keep Master Data dropdown open if on master-data, classes, or trainer-kits routes
     const isMasterRoute = currentPath.startsWith('/master-data') || currentPath.startsWith('/classes') || currentPath.startsWith('/trainer-kits');
     if (isMasterRoute) {
-        sessionStorage.setItem('bitanic_master_data_open', 'true');
+        try {
+            sessionStorage.setItem('bitanic_master_data_open', 'true');
+        } catch (e) {
+            // Storage access restricted
+        }
         const container = document.getElementById('master-data-dropdown-container');
         if (container && window.Alpine) {
             try {

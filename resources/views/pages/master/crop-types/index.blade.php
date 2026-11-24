@@ -80,7 +80,7 @@
                         <th class="py-3 px-4">pH Ideal</th>
                         <th class="py-3 px-4">EC (µS/cm)</th>
                         <th class="py-3 px-4">Suhu (°C)</th>
-                        <th class="py-3 px-4">Lengas (%)</th>
+                        <th class="py-3 px-4">Kelembapan (%)</th>
                         <th class="py-3 px-4">NPK Target (mg/kg)</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
@@ -235,7 +235,7 @@
                             </div>
                         </div>
                         <div class="space-y-1">
-                            <label class="text-[11px] text-slate-600">Lengas (%)</label>
+                            <label class="text-[11px] text-slate-600">Kelembapan (%)</label>
                             <div class="flex items-center gap-1">
                                 <input type="number" step="1" name="optimal_moisture_min" value="60" required class="w-full px-1.5 py-1 rounded bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                                 <span>-</span>
@@ -353,7 +353,7 @@
                             </div>
                         </div>
                         <div class="space-y-1">
-                            <label class="text-[11px] text-slate-600">Lengas (%)</label>
+                            <label class="text-[11px] text-slate-600">Kelembapan (%)</label>
                             <div class="flex items-center gap-1">
                                 <input type="number" step="1" name="optimal_moisture_min" x-model="activeItem.optimal_moisture_min" required class="w-full px-1.5 py-1 rounded bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                                 <span>-</span>

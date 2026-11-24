@@ -167,4 +167,64 @@ class UserExperienceImprovementsTest extends TestCase
         $response->assertSee('Kelas &amp; Rombel', false);
         $response->assertSee('Armada Trainer Kit');
     }
+
+    public function test_superuser_settings_with_selected_school_uses_kelembapan_tanah_label(): void
+    {
+        $superuser = User::factory()->create([
+            'role' => 'superuser',
+        ]);
+
+        $response = $this->actingAs($superuser)->get('/settings?school_id='.$this->school->id);
+
+        $response->assertOk();
+        $response->assertSee('Kelembapan Tanah');
+        $response->assertDontSee('Lengas Tanah');
+    }
+
+    public function test_dashboard_overview_table_and_cards_use_kelembapan_and_serial_modbus(): void
+    {
+        $guru = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $this->school->id,
+        ]);
+
+        Device::create([
+            'school_id' => $this->school->id,
+            'code' => 'BITANIC-TK-01',
+            'name' => 'Meja Praktik 1',
+            'is_online' => true,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($guru)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Kelembapan Tanah (%)');
+        $response->assertDontSee('Lengas (%)');
+        $response->assertSee('Debugger Serial');
+        $response->assertDontSee('Debugger RS485');
+    }
+
+    public function test_guest_dashboard_renders_serial_modbus(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('terhubung via serial Modbus');
+        $response->assertDontSee('terhubung via RS485 Modbus');
+    }
+
+    public function test_telemetry_history_table_uses_kelembapan_tanah_label(): void
+    {
+        $guru = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $this->school->id,
+        ]);
+
+        $response = $this->actingAs($guru)->get('/telemetry/history');
+
+        $response->assertOk();
+        $response->assertSee('Kelembapan Tanah (%)');
+        $response->assertDontSee('Lengas (%)');
+    }
 }

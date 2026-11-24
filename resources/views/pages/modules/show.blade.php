@@ -327,7 +327,7 @@
                                 <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['temperature'], 1) }}°C</span>
                             </div>
                             <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">Lengas</span>
+                                <span class="text-[10px] text-slate-500 uppercase block">Kelembapan</span>
                                 <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['humidity'], 1) }}%</span>
                             </div>
                             <div class="p-2 rounded bg-white border border-slate-200 text-center">

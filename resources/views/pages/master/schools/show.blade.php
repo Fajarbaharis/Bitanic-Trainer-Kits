@@ -160,7 +160,7 @@
                     <span class="text-xs text-slate-500">Unit Meja</span>
                     <span class="text-xs font-medium text-emerald-700">({{ $devices->where('is_online', true)->count() }} Online)</span>
                 </div>
-                <p class="text-[11px] text-slate-400 mt-0.5">Sensor 7-in-1 RS485 & 4 relai aktuator</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Sensor 7-in-1 Serial & 4 relai aktuator</p>
             </div>
             <div class="pt-2 mt-2 border-t border-slate-100">
                 <button @click="activeTab = 'devices'" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
@@ -779,7 +779,7 @@
                         <i data-lucide="cpu" class="w-4 h-4 text-emerald-600"></i>
                         <span>Armada Workstation Trainer Kit di Laboratorium</span>
                     </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Perangkat keras 7-in-1 Modbus RS485 yang terpasang pada meja praktikum sekolah ini.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Perangkat keras 7-in-1 Modbus Serial yang terpasang pada meja praktikum sekolah ini.</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <a href="{{ url('/trainer-kits') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">

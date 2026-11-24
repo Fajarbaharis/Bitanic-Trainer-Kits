@@ -118,7 +118,7 @@
                     </div>
                     <div class="space-y-1">
                         <h3 class="text-sm font-semibold text-slate-900">IoT Trainer Kit Meja Praktik</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Perangkat keras 7-in-1 sensor tanah (pH, EC, N, P, K, suhu, kelembaban) + aktuator pompa irigasi, terhubung via RS485 Modbus.</p>
+                        <p class="text-xs text-slate-600 leading-relaxed">Perangkat keras 7-in-1 sensor tanah (pH, EC, N, P, K, suhu, kelembaban) + aktuator pompa irigasi, terhubung via serial Modbus.</p>
                     </div>
                     <a href="{{ url('/trainer-kits') }}" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 inline-flex items-center gap-1">
                         <span>Armada Trainer Kit</span>
@@ -1169,7 +1169,7 @@
                             <th class="py-3 px-3 w-44 min-w-[150px]">Meja</th>
                             <th class="py-3 px-3 w-28 min-w-[90px] text-center">Status</th>
                             <th class="py-3 px-3 w-28 min-w-[90px] text-center">pH</th>
-                            <th class="py-3 px-3 w-28 min-w-[90px] text-center">Lengas (%)</th>
+                            <th class="py-3 px-3 w-28 min-w-[90px] text-center">Kelembapan Tanah (%)</th>
                             <th class="py-3 px-3 w-24 min-w-[80px] text-right">EC (µS/cm)</th>
                             <th class="py-3 px-3 w-32 min-w-[110px]">Terakhir</th>
                             <th class="py-3 px-3 w-24 min-w-[80px] text-center">Sumber</th>
@@ -1225,7 +1225,7 @@
                                     </div>
                                 </td>
 
-                                {{-- Lengas with Range Bar --}}
+                                {{-- Kelembapan Tanah with Range Bar --}}
                                 <td class="py-3 px-3 text-center">
                                     <div class="space-y-1">
                                         <span class="font-tabular text-xs font-semibold {{ $humVal !== null && $humVal < 25 ? 'text-rose-600' : 'text-slate-800' }}">
@@ -1314,7 +1314,7 @@
                         </span>
                         <span class="inline-flex items-center gap-1">
                             <span class="w-3 h-0.5 bg-teal-500 rounded-full"></span>
-                            Lengas (%)
+                            Kelembapan Tanah (%)
                         </span>
                         <span class="inline-flex items-center gap-1">
                             <span class="w-3 h-0.5 bg-amber-500 rounded-full"></span>

@@ -301,7 +301,7 @@
         </div>
     </div>
 
-    <!-- Parameter Tabs: [pH] [Lengas] [EC] [Suhu] [N-P-K] -->
+    <!-- Parameter Tabs: [pH] [Kelembapan Tanah] [EC] [Suhu] [N-P-K] -->
     <div class="flex items-center gap-1.5 flex-wrap">
         <button
             type="button"

@@ -63,7 +63,7 @@
                         <th class="py-3 px-4">Karakteristik & Tekstur</th>
                         <th class="py-3 px-4">Rentang pH Ideal</th>
                         <th class="py-3 px-4">Rentang EC (µS/cm)</th>
-                        <th class="py-3 px-4">Lengas Ideal (%)</th>
+                        <th class="py-3 px-4">Kelembapan Ideal (%)</th>
                         <th class="py-3 px-4">Rekomendasi Tanaman</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
@@ -192,7 +192,7 @@
                         </div>
                     </div>
                     <div class="space-y-1">
-                        <label class="font-semibold text-slate-700">Lengas Min - Max (%)</label>
+                        <label class="font-semibold text-slate-700">Kelembapan Min - Max (%)</label>
                         <div class="flex items-center gap-1">
                             <input type="number" step="1" name="ideal_moisture_min" value="50" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                             <span>-</span>
@@ -257,7 +257,7 @@
                         </div>
                     </div>
                     <div class="space-y-1">
-                        <label class="font-semibold text-slate-700">Lengas Min - Max (%)</label>
+                        <label class="font-semibold text-slate-700">Kelembapan Min - Max (%)</label>
                         <div class="flex items-center gap-1">
                             <input type="number" step="1" name="ideal_moisture_min" x-model="activeItem.ideal_moisture_min" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                             <span>-</span>

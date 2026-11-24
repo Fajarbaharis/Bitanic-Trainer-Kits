@@ -269,7 +269,7 @@
                         <th class="py-2.5 px-3 whitespace-nowrap">Trainer Kit</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">pH</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">EC (<span class="normal-case">µS/cm</span>)</th>
-                        <th class="py-2.5 px-3 text-right whitespace-nowrap">Lengas (%)</th>
+                        <th class="py-2.5 px-3 text-right whitespace-nowrap">Kelembapan Tanah (%)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Suhu (°C)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">N-P-K (<span class="normal-case">mg/kg</span>)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Debit (<span class="normal-case">L/min</span>)</th>
@@ -326,7 +326,7 @@
                                 @endif
                             </td>
 
-                            <!-- Kelembaban / Lengas -->
+                            <!-- Kelembapan Tanah -->
                             <td class="py-3 px-3 text-right whitespace-nowrap">
                                 @if($hum !== null)
                                     <span class="font-tabular font-bold {{ $hum < 45 || $hum > 65 ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">

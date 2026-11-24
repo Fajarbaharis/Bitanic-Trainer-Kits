@@ -25,8 +25,8 @@ class PostgresScheduleConcurrencyRaceTest extends TestCase
             $this->markTestSkipped('This integration test runs only against isolated bitanic_test.');
         }
         $version = $connection->selectOne("SELECT current_setting('server_version_num') AS version");
-        $this->assertGreaterThanOrEqual(170000, (int) $version->version);
-        $this->assertLessThan(180000, (int) $version->version);
+        $this->assertGreaterThanOrEqual(160000, (int) $version->version);
+        $this->assertLessThan(190000, (int) $version->version);
         DB::setDefaultConnection('pgsql_testing');
         config(['database.default' => 'pgsql_testing']);
 

@@ -196,7 +196,7 @@
                 </div>
             </div>
 
-            <!-- Section 2: Ambang Batas Agronomi Standar (7-in-1 Modbus RS485) -->
+            <!-- Section 2: Ambang Batas Agronomi Standar (7-in-1 Modbus Serial) -->
             <div class="p-5 sm:p-6 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-4">
                 <div class="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
@@ -349,7 +349,7 @@
                 <div class="p-3 rounded-lg bg-slate-50 border border-slate-200/60 text-slate-500 text-[11px] flex items-start gap-2">
                     <i data-lucide="info" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5"></i>
                     <span>
-                        Ambang batas ini berfungsi sebagai acuan validasi telemetri 7-in-1 sensor Modbus RS485 dan penentu status deviasi/peringatan agronomi pada stasiun praktik.
+                        Ambang batas ini berfungsi sebagai acuan validasi telemetri 7-in-1 sensor Modbus Serial dan penentu status deviasi/peringatan agronomi pada stasiun praktik.
                     </span>
                 </div>
             </div>

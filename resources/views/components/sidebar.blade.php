@@ -596,13 +596,13 @@
                         <div
                             id="master-data-dropdown-container"
                             x-data="{
-                                open: {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }} || (sessionStorage.getItem('bitanic_master_data_open') === 'true'),
+                                open: {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }} || (() => { try { return sessionStorage.getItem('bitanic_master_data_open') === 'true'; } catch(e) { return false; } })(),
                                 toggle() {
                                     this.open = !this.open;
-                                    sessionStorage.setItem('bitanic_master_data_open', this.open ? 'true' : 'false');
+                                    try { sessionStorage.setItem('bitanic_master_data_open', this.open ? 'true' : 'false'); } catch(e) {}
                                 }
                             }"
-                            x-init="if ({{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }}) { open = true; sessionStorage.setItem('bitanic_master_data_open', 'true'); }"
+                            x-init="if ({{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }}) { open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {} }"
                             class="space-y-1"
                         >
                             <button
@@ -632,7 +632,7 @@
                                 <a
                                     href="{{ route('master.teachers.index') }}"
                                     title="Data Guru"
-                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
+                                    @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('master-data/guru*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('master-data/guru*') ? 'page' : 'false' }}"
@@ -645,7 +645,7 @@
                                 <a
                                     href="{{ route('master.students.index') }}"
                                     title="Data Siswa"
-                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
+                                    @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('master-data/siswa*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('master-data/siswa*') ? 'page' : 'false' }}"
@@ -658,7 +658,7 @@
                                 <a
                                     href="{{ url('/classes') }}"
                                     title="Kelas &amp; Rombel"
-                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
+                                    @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
@@ -671,7 +671,7 @@
                                 <a
                                     href="{{ url('/trainer-kits') }}"
                                     title="Armada Trainer Kit"
-                                    @click="open = true; sessionStorage.setItem('bitanic_master_data_open', 'true')"
+                                    @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
                                     class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
                                         {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                     aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
