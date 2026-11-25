@@ -45,7 +45,7 @@ class SchoolMasterController extends Controller
         $regencyCode = $request->query('regency_code');
 
         $query = School::with(['provinceRelation', 'regencyRelation', 'districtRelation'])
-            ->withCount(['users', 'devices', 'schedules', 'auditLogs']);
+            ->withCount(['users', 'devices', 'trainerKitInventories', 'schedules', 'auditLogs']);
 
         if (! empty($search)) {
             $tokens = array_filter(preg_split('/\s+/', trim($search)));

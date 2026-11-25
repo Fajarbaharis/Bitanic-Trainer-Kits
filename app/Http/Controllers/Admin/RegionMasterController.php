@@ -14,6 +14,8 @@ use App\Services\Geo\SmartQueryNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -128,7 +130,21 @@ class RegionMasterController extends Controller
             includeArchived: $showArchived
         );
 
-        return view('pages.master.regions.index', compact('distribution', 'metadata'));
+        // Paginate school directory list according to Bitanic standard (10/25/50/100)
+        $perPage = $this->resolvePerPage($request, 10);
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $schoolsCollection = collect($distribution['schools_list']);
+        $currentPageItems = $schoolsCollection->slice(($currentPage - 1) * $perPage, $perPage)->values();
+
+        $schools = new LengthAwarePaginator(
+            $currentPageItems,
+            $schoolsCollection->count(),
+            $perPage,
+            $currentPage,
+            ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()]
+        );
+
+        return view('pages.master.regions.index', compact('distribution', 'metadata', 'schools'));
     }
 
     /**

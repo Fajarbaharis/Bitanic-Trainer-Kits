@@ -169,13 +169,13 @@
                 <thead class="bg-slate-50/80 text-[11px] font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200">
                     <tr>
                         <th class="py-3 px-4">Sekolah / NPSN</th>
-                        <th class="py-3 px-4 text-center">Unit Kit</th>
+                        <th class="py-3 px-4 text-center">Trainer Kit</th>
                         <th class="py-3 px-4">Nomor Lisensi</th>
                         <th class="py-3 px-4 text-center">Status Hak Akses</th>
                         <th class="py-3 px-4">Periode Efektif</th>
                         <th class="py-3 px-4">Sisa Hari</th>
                         <th class="py-3 px-4">Riwayat Term</th>
-                        <th class="py-3 px-4 text-right">Aksi</th>
+                        <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -294,7 +294,7 @@
                             </td>
 
                             {{-- Aksi --}}
-                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">
                                 @if($lic)
                                     @if($lic->terms->isEmpty())
                                         @if($kitCount === 0)
