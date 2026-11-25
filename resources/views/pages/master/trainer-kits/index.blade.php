@@ -363,10 +363,10 @@
                         <th class="py-3 px-3 w-10 text-center"></th>
                         <th class="py-3 px-4">Serial / Model</th>
                         <th class="py-3 px-4">Sekolah Pemilik</th>
-                        <th class="py-3 px-4">Status Operasional</th>
+                        <th class="py-3 px-4 text-center">Status Operasional</th>
                         <th class="py-3 px-4">Serah Terima / BAST</th>
-                        <th class="py-3 px-4">Status Garansi</th>
-                        <th class="py-3 px-4 text-right">Aksi</th>
+                        <th class="py-3 px-4 text-center">Status Garansi</th>
+                        <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700">
@@ -423,24 +423,22 @@
                             </td>
 
                             <!-- Sekolah Pemilik -->
-                            <td class="py-3 px-4">
+                            <td class="py-3 px-4 {{ ! $item->school ? 'text-center' : '' }}">
                                 @if($item->school)
-                                    <div class="font-semibold text-slate-900">{{ $item->school->name }}</div>
-                                    <div class="text-[11px] text-slate-400">
+                                    <div class="font-semibold text-slate-900 text-left">{{ $item->school->name }}</div>
+                                    <div class="text-[11px] text-slate-400 text-left">
                                         NPSN: {{ $item->school->npsn ?? '—' }}
                                         @if($item->latestSaleRecord)
                                             &bull; PO: {{ $item->latestSaleRecord->sale_reference }}
                                         @endif
                                     </div>
                                 @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200">
-                                        Stok Pabrik (Belum Terjual)
-                                    </span>
+                                    <span class="text-slate-400 font-mono text-xs inline-block text-center">—</span>
                                 @endif
                             </td>
 
                             <!-- Status Operasional (Lifecycle) -->
-                            <td class="py-3 px-4 whitespace-nowrap">
+                            <td class="py-3 px-4 whitespace-nowrap text-center">
                                 @php
                                     $statusClasses = [
                                         'registered' => 'bg-slate-100 text-slate-700 border-slate-200',
@@ -490,7 +488,7 @@
                             </td>
 
                             <!-- Status Garansi Hardware -->
-                            <td class="py-3 px-4 whitespace-nowrap">
+                            <td class="py-3 px-4 whitespace-nowrap text-center">
                                 @if($item->status === 'registered')
                                     <span class="text-slate-300 text-[11px]" title="Menunggu penjualan & serah terima fisik (BAST)">—</span>
                                 @else
@@ -506,7 +504,7 @@
                             </td>
 
                             <!-- Aksi -->
-                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <td class="py-3 px-4 text-center whitespace-nowrap">
                                 <a
                                     href="{{ route('master.trainer-kits.show', $item) }}"
                                     class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors"

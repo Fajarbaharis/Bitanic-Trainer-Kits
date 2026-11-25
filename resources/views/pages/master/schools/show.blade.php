@@ -55,12 +55,6 @@
                     <span>Lisensi: {{ $licStatusLabel }}</span>
                 </span>
             </div>
-
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                NPSN: <span class="font-mono font-semibold text-slate-800">{{ $school->npsn ?: '—' }}</span>
-                &bull; Wilayah: <span class="font-medium text-slate-700">{{ $school->city ?: '—' }}, {{ $school->province ?: '—' }}</span>
-                &bull; Terdaftar sejak: <span class="font-tabular">{{ $school->created_at->format('d M Y') }}</span>
-            </p>
         </div>
 
         <!-- Quick Hub Actions -->
@@ -239,19 +233,7 @@
                 <span>Profil &amp; Lisensi</span>
             </button>
 
-            <!-- Tab 2: Kelas & Siswa -->
-            <button
-                type="button"
-                @click="activeTab = 'classes'"
-                :class="activeTab === 'classes' ? 'border-[#0c3c26] text-[#0c3c26] font-bold' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
-                class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
-            >
-                <i data-lucide="graduation-cap" class="w-4 h-4"></i>
-                <span>Kelas &amp; Siswa</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $studentsCount }}</span>
-            </button>
-
-            <!-- Tab 3: Guru & Admin Sekolah -->
+            <!-- Tab 2: Guru & Admin Sekolah -->
             <button
                 type="button"
                 @click="activeTab = 'teachers'"
@@ -261,6 +243,18 @@
                 <i data-lucide="users" class="w-4 h-4"></i>
                 <span>Guru &amp; Admin</span>
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $teachersCount + $adminsCount }}</span>
+            </button>
+
+            <!-- Tab 3: Kelas & Siswa -->
+            <button
+                type="button"
+                @click="activeTab = 'classes'"
+                :class="activeTab === 'classes' ? 'border-[#0c3c26] text-[#0c3c26] font-bold' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
+                class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
+            >
+                <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                <span>Kelas &amp; Siswa</span>
+                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $studentsCount }}</span>
             </button>
 
             <!-- Tab 4: Trainer Kit Meja -->
@@ -375,54 +369,12 @@
                     <div class="sm:col-span-2 border-b border-slate-100 pb-3">
                         <dt class="text-slate-500 mb-0.5">Koordinat Geografis (Peta GIS)</dt>
                         <dd class="font-medium text-slate-900">
-                            @if($school->hasVerifiedCoordinates())
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div class="flex items-center gap-3">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs">
-                                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i>
-                                            <span class="font-mono font-bold">{{ number_format($school->latitude, 6) }}, {{ number_format($school->longitude, 6) }}</span>
-                                        </span>
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                                            Terverifikasi
-                                        </span>
-                                        <span class="text-xs text-slate-400">
-                                            Diverifikasi {{ $school->coordinate_verified_at->translatedFormat('d M Y H:i') }}
-                                        </span>
-                                    </div>
-                                    <form action="{{ route('master.schools.unverify-coordinates', $school) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button
-                                            type="submit"
-                                            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors"
-                                            onclick="return confirm('Cabut verifikasi koordinat sekolah ini? Pin peta akan dinonaktifkan.');"
-                                        >
-                                            Cabut Verifikasi
-                                        </button>
-                                    </form>
-                                </div>
-                            @elseif($school->latitude !== null && $school->longitude !== null)
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div class="flex items-center gap-3">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs">
-                                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-600"></i>
-                                            <span class="font-mono font-bold">{{ number_format($school->latitude, 6) }}, {{ number_format($school->longitude, 6) }}</span>
-                                        </span>
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800">
-                                            Menunggu Verifikasi
-                                        </span>
-                                        <span class="text-xs text-amber-700">
-                                            Dikecualikan dari pin peta sampai diverifikasi.
-                                        </span>
-                                    </div>
-                                    <form action="{{ route('master.schools.verify-coordinates', $school) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button
-                                            type="submit"
-                                            class="px-3 py-1 text-xs font-semibold rounded-lg bg-[#0c3c26] text-white hover:bg-[#082819] shadow-xs transition-colors"
-                                        >
-                                            Verifikasi Koordinat
-                                        </button>
-                                    </form>
+                            @if($school->latitude !== null && $school->longitude !== null)
+                                <div class="flex items-center gap-3">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs">
+                                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                        <span class="font-mono font-bold">{{ number_format($school->latitude, 6) }}, {{ number_format($school->longitude, 6) }}</span>
+                                    </span>
                                 </div>
                             @else
                                 <div class="flex items-center justify-between gap-3">

@@ -8,10 +8,10 @@
             <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
                 <span>Data Master</span>
                 <span>/</span>
-                <span class="text-slate-800 font-semibold">Sekolah</span>
+                <span class="text-slate-800 font-semibold">Sekolah Mitra</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Master Sekolah (Tenant Registry)
+                Direktori Sekolah Mitra
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
                 Pengelolaan direktori institusi pendidikan vokasi dan tenant sekolah mitra Bitanic.
@@ -263,7 +263,7 @@
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                         <th class="py-3 px-4">Nama Sekolah</th>
-                        <th class="py-3 px-4">NPSN</th>
+                        <th class="py-3 px-4 text-center">NPSN</th>
                         <th class="py-3 px-4">Wilayah Administratif</th>
                         <th class="py-3 px-4 text-center">Pengguna</th>
                         <th class="py-3 px-4 text-center">Trainer Kit</th>
@@ -288,13 +288,13 @@
                                 </a>
                             </td>
 
-                            <td class="py-3.5 px-4 font-mono font-medium font-tabular">
+                            <td class="py-3.5 px-4 font-mono font-medium font-tabular text-center">
                                 @if($school->npsn)
                                     <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800">
                                         {{ $school->npsn }}
                                     </span>
                                 @else
-                                    <span class="text-slate-400 italic">Belum diisi</span>
+                                    <span class="text-slate-400 italic">—</span>
                                 @endif
                             </td>
 
@@ -308,15 +308,10 @@
                                         <span class="text-slate-400">&bull; Kec. {{ $school->districtRelation->name }}</span>
                                     @endif
                                 </div>
-                                @if($school->hasVerifiedCoordinates())
-                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200/80 text-[10px] text-emerald-700 font-medium font-tabular" title="Koordinat aktif di peta persebaran">
-                                        <i data-lucide="map-pin" class="w-2.5 h-2.5 text-emerald-600 shrink-0"></i>
+                                @if($school->latitude !== null && $school->longitude !== null)
+                                    <div class="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 font-tabular">
+                                        <i data-lucide="map-pin" class="w-3 h-3 text-slate-400 shrink-0"></i>
                                         <span>{{ number_format($school->latitude, 4) }}, {{ number_format($school->longitude, 4) }}</span>
-                                    </div>
-                                @elseif($school->latitude !== null && $school->longitude !== null)
-                                    <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/80 text-[10px] text-amber-700 font-medium font-tabular" title="Menunggu verifikasi">
-                                        <i data-lucide="map-pin" class="w-2.5 h-2.5 text-amber-600 shrink-0"></i>
-                                        <span>Menunggu Verifikasi</span>
                                     </div>
                                 @endif
                             </td>
