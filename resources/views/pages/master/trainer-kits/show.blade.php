@@ -165,7 +165,7 @@
                     <div>
                         <h4 class="text-xs font-bold text-blue-900">Dimiliki oleh {{ $inventory->school?->name }} (Menunggu Serah Terima Fisik)</h4>
                         <p class="text-xs text-blue-800/90 mt-0.5 leading-relaxed">
-                            Unit telah sah dimiliki sekolah. Pengaitan boks fisik ke meja praktikum dikelola oleh Admin Sekolah di menu Laboratorium. Langkah Superuser berikutnya adalah mencatat BAST serah terima fisik saat barang tiba di sekolah.
+                            Unit telah sah dimiliki sekolah. Langkah Superuser berikutnya adalah mencatat BAST serah terima fisik saat barang tiba di sekolah agar unit otomatis aktif dan siap pakai (plug-and-play) di akun sekolah.
                         </p>
                     </div>
                 </div>
@@ -190,9 +190,9 @@
                         <i data-lucide="radio" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h4 class="text-xs font-bold text-indigo-900">Terpasang di Meja: {{ $inventory->device?->name }} ({{ $inventory->device?->code }})</h4>
+                        <h4 class="text-xs font-bold text-indigo-900">Terhubung ke Unit Sekolah: {{ $inventory->device?->name }} ({{ $inventory->device?->code }})</h4>
                         <p class="text-xs text-indigo-800/90 mt-0.5 leading-relaxed">
-                            Hardware telah dialokasikan ke meja praktikum oleh pihak sekolah. Pastikan BAST fisik telah tercatat untuk memicu garansi 1 tahun, lalu lakukan aktivasi unit untuk memulai operasional praktikum.
+                            Unit telah tersinkron ke perangkat operasional sekolah. Pastikan BAST fisik telah tercatat untuk memicu garansi 1 tahun, lalu lakukan aktivasi unit untuk memulai operasional praktikum.
                         </p>
                     </div>
                 </div>
@@ -232,7 +232,7 @@
                             </span>
                         </div>
                         <p class="text-xs text-emerald-800/90 mt-0.5 leading-relaxed">
-                            Hardware terhubung ke <strong class="font-mono">{{ $inventory->device?->name ?? 'Meja Lab' }} ({{ $inventory->device?->code ?? '—' }})</strong> dan siap digunakan untuk kegiatan pembelajaran praktikum ATPH 4.0.
+                            Unit aktif sebagai <strong class="font-mono">{{ $inventory->device?->name ?? 'Unit Trainer Kit' }} ({{ $inventory->device?->code ?? '—' }})</strong> dan siap digunakan untuk kegiatan pembelajaran praktikum ATPH 4.0.
                         </p>
                     </div>
                 </div>

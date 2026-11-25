@@ -67,17 +67,42 @@
                     id="device_id"
                     class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('device_id') border-rose-300 bg-rose-50/50 @enderror"
                 >
-                    <option value="">-- Tanpa Workstation (Gunakan Estimasi Standar) --</option>
+                    <option value="">-- Tanpa Unit Trainer Kit (Gunakan Estimasi Standar) --</option>
                     @foreach($devices as $device)
                         <option value="{{ $device->id }}" {{ (string) old('device_id', $media->device_id) === (string) $device->id ? 'selected' : '' }}>
-                            {{ $device->code }} — {{ $device->name }} ({{ $device->bench_location ?? 'Lab Meja Praktik' }})
+                            {{ $device->code }} — {{ $device->name }}{{ $device->bench_location ? ' (' . $device->bench_location . ')' : '' }}
                         </option>
                     @endforeach
                 </select>
                 <p class="text-[11px] text-slate-500">
-                    Jika stasiun dipilih, telemetri sensor Modbus terakhir dari workstation ini akan digunakan untuk evaluasi kondisi tanah.
+                    Jika unit dipilih, telemetri sensor Modbus terakhir dari Unit Trainer Kit ini akan digunakan untuk evaluasi kondisi tanah.
                 </p>
                 @error('device_id')
+                    <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <!-- Soil Type Selection (Standar Agronomi) -->
+            <div class="space-y-1.5">
+                <label for="soil_type_id" class="block text-xs font-semibold text-slate-700">
+                    Jenis Tanah / Substrat Media (Acuan Agronomi)
+                </label>
+                <select
+                    name="soil_type_id"
+                    id="soil_type_id"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('soil_type_id') border-rose-300 bg-rose-50/50 @enderror"
+                >
+                    <option value="">-- Pilih Jenis Tanah / Substrat (Opsional) --</option>
+                    @foreach($soilTypes ?? [] as $soil)
+                        <option value="{{ $soil->id }}" {{ (string) old('soil_type_id', $media->soil_type_id) === (string) $soil->id ? 'selected' : '' }}>
+                            {{ $soil->name }} ({{ $soil->is_global ? 'Standar Nasional' : 'Kustom Sekolah' }} • pH {{ number_format($soil->ideal_ph_min, 1) }}–{{ number_format($soil->ideal_ph_max, 1) }}, EC {{ number_format($soil->ideal_ec_min, 0) }}–{{ number_format($soil->ideal_ec_max, 0) }})
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-[11px] text-slate-500">
+                    Menghubungkan plot dengan Master Jenis Tanah membantu evaluasi kecocokan pH, EC, dan kelembapan media secara otomatis.
+                </p>
+                @error('soil_type_id')
                     <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                 @enderror
             </div>
@@ -92,7 +117,12 @@
                 <div class="space-y-1.5">
                     <span class="text-[11px] text-slate-500">Pilihan Cepat Tanaman Vokasi:</span>
                     <div class="flex flex-wrap gap-1.5">
-                        @foreach(['Cabai Rawit', 'Tomat Cherry', 'Bawang Merah', 'Selada Keriting', 'Pakcoy Hidroponik', 'Melon Golden', 'Terong Ungu', 'Kangkung Darat'] as $preset)
+                        @php
+                            $availableCrops = !empty($cropTypes) && $cropTypes->isNotEmpty()
+                                ? $cropTypes->pluck('name')->all()
+                                : ['Cabai Rawit', 'Tomat Cherry', 'Bawang Merah', 'Selada Keriting', 'Pakcoy Hidroponik', 'Melon Golden', 'Terong Ungu', 'Kangkung Darat'];
+                        @endphp
+                        @foreach($availableCrops as $preset)
                             <button
                                 type="button"
                                 @click="if(!selectedPlants.includes('{{ $preset }}')) selectedPlants.push('{{ $preset }}')"

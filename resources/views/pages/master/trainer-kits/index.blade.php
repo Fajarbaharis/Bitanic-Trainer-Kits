@@ -91,7 +91,7 @@
                 Inventaris Trainer Kit
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Kelola serial fisik, kepemilikan sekolah, workstation, serah terima, dan garansi hardware.
+                Kelola serial fisik, kepemilikan sekolah, unit operasional, serah terima (BAST), dan garansi hardware.
             </p>
         </div>
 
@@ -147,7 +147,7 @@
                 <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-500"></i>
             </div>
             <div class="text-xl sm:text-2xl font-bold text-indigo-700 font-tabular">{{ number_format($workstationLinkedCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Terikat stasiun IoT alat</div>
+            <div class="text-[11px] text-slate-400 mt-1">Tersinkron ke armada IoT sekolah</div>
         </div>
 
         <!-- 5. Aktif Operasional -->
@@ -206,7 +206,7 @@
         </a>
     </div>
 
-    <!-- Filter and Search Toolbar -->
+    <!-- Filter and Search Toolbar (Clean 3-Column Layout) -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs">
         <form
             method="GET"
@@ -219,11 +219,12 @@
             }"
             @turbo:submit-start.window="isSearching = true"
             @turbo:submit-end.window="isSearching = false"
-            class="grid grid-cols-1 sm:grid-cols-5 gap-3"
+            class="grid grid-cols-1 sm:grid-cols-12 gap-3"
         >
             <input type="hidden" name="tab" value="{{ $tab }}">
 
-            <div class="relative sm:col-span-1">
+            {{-- Kolom Pencarian Utama (Lebar & Leluasa) --}}
+            <div class="relative sm:col-span-6">
                 <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
                 <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -235,7 +236,7 @@
                     x-model="search"
                     @input.debounce.250ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
-                    placeholder="Cari serial, model, sekolah, BAST..."
+                    placeholder="Cari nomor serial, model, nama sekolah, nomor BAST..."
                     class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
                 <button
@@ -243,46 +244,18 @@
                     x-show="search && search.length > 0"
                     x-cloak
                     @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                     title="Bersihkan pencarian"
                 >
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
 
-            <div>
-                <select
-                    name="status"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.requestSubmit()"
-                >
-                    <option value="">Semua Status Lifecycle</option>
-                    <option value="registered" {{ $status === 'registered' ? 'selected' : '' }}>Stok Pabrik (Registered)</option>
-                    <option value="sold" {{ $status === 'sold' ? 'selected' : '' }}>Terjual (Sold)</option>
-                    <option value="assigned" {{ $status === 'assigned' ? 'selected' : '' }}>Terikat Workstation (Assigned)</option>
-                    <option value="activated" {{ $status === 'activated' ? 'selected' : '' }}>Aktif Operasional (Activated)</option>
-                    <option value="maintenance" {{ $status === 'maintenance' ? 'selected' : '' }}>Perawatan (Maintenance)</option>
-                    <option value="decommissioned" {{ $status === 'decommissioned' ? 'selected' : '' }}>Dipensiunkan (Decommissioned)</option>
-                </select>
-            </div>
-
-            <div>
-                <select
-                    name="warranty_status"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    onchange="this.form.requestSubmit()"
-                >
-                    <option value="">Semua Status Garansi</option>
-                    <option value="active" {{ $warrantyStatus === 'active' ? 'selected' : '' }}>Garansi Aktif</option>
-                    <option value="expired" {{ $warrantyStatus === 'expired' ? 'selected' : '' }}>Garansi Kedaluwarsa</option>
-                    <option value="not_recorded" {{ $warrantyStatus === 'not_recorded' ? 'selected' : '' }}>Garansi Belum Dicatat</option>
-                </select>
-            </div>
-
-            <div>
+            {{-- Filter Sekolah Pemilik --}}
+            <div class="sm:col-span-3">
                 <select
                     name="school_id"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                     onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Sekolah Pemilik</option>
@@ -294,18 +267,17 @@
                 </select>
             </div>
 
-            <div>
+            {{-- Filter Status Garansi --}}
+            <div class="sm:col-span-3">
                 <select
-                    name="batch"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    name="warranty_status"
+                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                     onchange="this.form.requestSubmit()"
                 >
-                    <option value="">Semua Batch</option>
-                    @foreach($batches as $b)
-                        <option value="{{ $b }}" {{ $batch === $b ? 'selected' : '' }}>
-                            Batch {{ $b }}
-                        </option>
-                    @endforeach
+                    <option value="">Semua Status Garansi</option>
+                    <option value="active" {{ $warrantyStatus === 'active' ? 'selected' : '' }}>Garansi Aktif</option>
+                    <option value="expired" {{ $warrantyStatus === 'expired' ? 'selected' : '' }}>Garansi Kedaluwarsa</option>
+                    <option value="not_recorded" {{ $warrantyStatus === 'not_recorded' ? 'selected' : '' }}>Garansi Belum Dicatat</option>
                 </select>
             </div>
         </form>

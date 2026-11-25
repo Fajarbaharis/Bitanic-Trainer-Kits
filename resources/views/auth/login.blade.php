@@ -317,20 +317,20 @@
 
         /* ===== MODAL BANTUAN LUPA KATA SANDI ===== */
         .forgot-modal-backdrop {
-            position: fixed !important;
-            inset: 0 !important;
-            z-index: 99999 !important;
-            background: rgba(10, 26, 17, 0.72) !important;
-            backdrop-filter: blur(6px) !important;
-            -webkit-backdrop-filter: blur(6px) !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            padding: 24px 16px !important;
-            overflow-y: auto !important;
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(10, 26, 17, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+            overflow-y: auto;
         }
 
-        .forgot-modal-backdrop[style*="display: none"] {
+        .forgot-modal-backdrop[x-cloak] {
             display: none !important;
         }
 

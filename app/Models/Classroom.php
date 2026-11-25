@@ -13,6 +13,7 @@ class Classroom extends Model
 
     protected $fillable = [
         'school_id',
+        'department_id',
         'name',
         'department',
         'academic_year',
@@ -29,12 +30,33 @@ class Classroom extends Model
                     $classroom->school_id = $userSchoolId;
                 }
             }
+
+            if (! empty($classroom->department_id) && empty($classroom->department)) {
+                $dept = Department::find($classroom->department_id);
+                if ($dept) {
+                    $classroom->department = $dept->name;
+                }
+            }
+        });
+
+        static::updating(function (Classroom $classroom) {
+            if (! empty($classroom->department_id)) {
+                $dept = Department::find($classroom->department_id);
+                if ($dept) {
+                    $classroom->department = $dept->name;
+                }
+            }
         });
     }
 
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function departmentProgram(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department_id');
     }
 
     public function homeroomTeacher(): BelongsTo

@@ -37,6 +37,11 @@
     {{-- PAGE HEADER --}}
     <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
+            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
+                <span>Beranda</span>
+                <span>/</span>
+                <span class="text-slate-800 font-semibold">Dashboard</span>
+            </div>
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
             <p class="text-sm text-slate-500 mt-1">
                 {{ $isSuperuser && ! $selectedSchoolId ? 'Pusat kendali eksekutif, sebaran geografis sekolah mitra, lisensi institusional, dan armada IoT nasional.' : 'Ringkasan aktivitas akademik dan kondisi laboratorium.' }}
@@ -205,8 +210,8 @@
     @elseif($isSuperuser && ! $selectedSchoolId)
         {{-- SUPERUSER MACRO PLATFORM OVERVIEW (HQ / NATIONAL LEVEL) --}}
         
-        {{-- 1. WELCOME BANNER CARD WITH CONTOUR ARTWORK --}}
-        <section class="relative overflow-hidden rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-2xs" aria-labelledby="welcome-heading">
+        {{-- 1. WELCOME BANNER CARD WITH CONTOUR ARTWORK (hidden per design feedback) --}}
+        <section class="hidden relative overflow-hidden rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-2xs" aria-labelledby="welcome-heading" aria-hidden="true">
             <div class="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none opacity-40 hidden sm:block" aria-hidden="true">
                 <svg class="w-full h-full text-slate-300" viewBox="0 0 500 200" fill="none" preserveAspectRatio="none">
                     <path d="M50,20 C150,70 300,10 500,50" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/>

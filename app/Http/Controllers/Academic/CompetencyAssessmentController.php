@@ -168,7 +168,7 @@ class CompetencyAssessmentController extends Controller
                 'NISN',
                 'Kelas',
                 'Kelompok',
-                'Meja Trainer Kit',
+                'Unit Trainer Kit',
                 'Presensi (%)',
                 'Rata-Rata Nilai',
                 'Predikat',

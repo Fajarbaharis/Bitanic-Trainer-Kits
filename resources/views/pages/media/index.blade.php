@@ -75,6 +75,14 @@
                             <tr class="hover:bg-slate-50/60 transition-colors">
                                 <td class="px-5 py-3.5">
                                     <div class="font-semibold text-slate-900">{{ $media->name }}</div>
+                                    @if($media->soilType)
+                                        <div class="mt-1">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200/70">
+                                                <i data-lucide="layers" class="w-3 h-3 text-amber-600"></i>
+                                                {{ $media->soilType->name }}
+                                            </span>
+                                        </div>
+                                    @endif
                                     <div class="text-[11px] text-slate-400 font-tabular mt-0.5">Dibuat: {{ $media->created_at?->translatedFormat('d M Y, H:i') ?? '—' }}</div>
                                 </td>
                                 <td class="px-5 py-3.5">
@@ -101,11 +109,20 @@
                                 </td>
                                 <td class="px-5 py-3.5">
                                     @if(!empty($media->plants_condition))
-                                        <div class="space-y-1 max-w-md">
+                                        <div class="space-y-1.5 max-w-md">
                                             @foreach(array_slice($media->plants_condition, 0, 2) as $condition)
-                                                <div class="text-[11px] bg-slate-50/70 p-2 rounded-lg border border-slate-200/60">
-                                                    <span class="font-medium text-slate-800">{{ $condition['tanaman'] ?? 'Tanaman' }}:</span>
-                                                    <span class="text-slate-600">{{ Str::limit($condition['kondisi'] ?? '—', 90) }}</span>
+                                                @php
+                                                    $evalStatus = $condition['status'] ?? 'pending';
+                                                    $evalBadge = match ($evalStatus) {
+                                                        'optimal' => 'bg-emerald-50/80 border-emerald-200/80 text-emerald-900',
+                                                        'warning' => 'bg-amber-50/80 border-amber-200/80 text-amber-900',
+                                                        'critical' => 'bg-rose-50/80 border-rose-200/80 text-rose-900',
+                                                        default => 'bg-slate-50/70 border-slate-200/60 text-slate-700',
+                                                    };
+                                                @endphp
+                                                <div class="text-[11px] p-2 rounded-lg border {{ $evalBadge }}">
+                                                    <span class="font-semibold">{{ $condition['tanaman'] ?? 'Tanaman' }}:</span>
+                                                    <span class="opacity-90">{{ Str::limit($condition['kondisi'] ?? '—', 140) }}</span>
                                                 </div>
                                             @endforeach
                                             @if(count($media->plants_condition) > 2)

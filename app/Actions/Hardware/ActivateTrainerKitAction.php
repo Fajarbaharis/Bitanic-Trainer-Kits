@@ -3,6 +3,7 @@
 namespace App\Actions\Hardware;
 
 use App\Models\Device;
+use App\Models\School;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,12 @@ use Illuminate\Validation\ValidationException;
 
 class ActivateTrainerKitAction
 {
+    public function __construct(
+        protected ?ProvisionWorkstationDeviceAction $provisionWorkstationAction = null,
+    ) {
+        $this->provisionWorkstationAction ??= app(ProvisionWorkstationDeviceAction::class);
+    }
+
     /**
      * Activate a trainer kit for school deployment and pedagogical IoT operations.
      * Idempotent: activating an already activated kit succeeds cleanly without duplicating state.
@@ -45,6 +52,20 @@ class ActivateTrainerKitAction
             $fromStatus = $lockedInventory->status;
             $userId = $data['user_id'] ?? auth()->id();
 
+            // Ensure operational Trainer Kit unit exists for the school if activating a standalone sold unit
+            if ($lockedInventory->device_id === null && $lockedInventory->school_id) {
+                $school = School::find($lockedInventory->school_id);
+                if ($school && $school->status === 'active') {
+                    $result = $this->provisionWorkstationAction->execute($school, [
+                        'name' => $lockedInventory->serial_number,
+                        'user_id' => $userId,
+                        'note' => "Unit Trainer Kit otomatis diaktifkan saat aktivasi operasional unit {$lockedInventory->serial_number}.",
+                    ]);
+                    $lockedInventory->device_id = $result['device']->id;
+                    $lockedInventory->save();
+                }
+            }
+
             $lockedInventory->status = TrainerKitInventory::STATUS_ACTIVATED;
             if (! empty($data['notes'])) {
                 $lockedInventory->notes = ($lockedInventory->notes ? $lockedInventory->notes."\n" : '').$data['notes'];
@@ -68,7 +89,7 @@ class ActivateTrainerKitAction
                 'to_school_id' => $lockedInventory->school_id,
                 'from_device_id' => $lockedInventory->device_id,
                 'to_device_id' => $lockedInventory->device_id,
-                'details' => 'Aktivasi unit di registri platform Bitanic berhasil (stok/workstation siap operasional pembelajaran).',
+                'details' => 'Aktivasi unit di registri platform Bitanic berhasil (Unit Trainer Kit siap operasional pembelajaran).',
                 'created_at' => now(),
             ]);
 

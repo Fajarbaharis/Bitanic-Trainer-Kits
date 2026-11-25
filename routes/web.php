@@ -152,18 +152,31 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
 Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
     Route::get('/classes', [ClassroomController::class, 'index'])->name('classes.index');
     Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
+    Route::get('/classes/{classroom}', [ClassroomController::class, 'show'])->name('classes.show');
     Route::put('/classes/{classroom}', [ClassroomController::class, 'update'])->name('classes.update');
     Route::delete('/classes/{classroom}', [ClassroomController::class, 'destroy'])->name('classes.destroy');
+    Route::post('/classes/{classroom}/homeroom', [ClassroomController::class, 'updateHomeroom'])->name('classes.homeroom.update');
+    Route::post('/classes/{classroom}/students', [ClassroomController::class, 'storeStudentDirect'])->name('classes.students.storeDirect');
+    Route::delete('/classes/{classroom}/students/{student}', [ClassroomController::class, 'removeStudentFromClass'])->name('classes.students.remove');
     Route::post('/classes/{classroom}/groups', [ClassroomController::class, 'storeGroup'])->name('classes.groups.store');
     Route::put('/groups/{group}', [ClassroomController::class, 'updateGroup'])->name('groups.update');
     Route::delete('/groups/{group}', [ClassroomController::class, 'destroyGroup'])->name('groups.destroy');
     Route::post('/students/{student}/allocation', [ClassroomController::class, 'allocateStudent'])->name('students.allocate');
     Route::post('/students/{student}/unassign-group', [ClassroomController::class, 'unassignStudentGroup'])->name('students.unassign-group');
     Route::post('/classes/academic-year', [ClassroomController::class, 'updateAcademicSettings'])->name('classes.academic-year.update');
+    Route::post('/classes/departments', [ClassroomController::class, 'storeDepartment'])->name('classes.departments.store');
+    Route::put('/classes/departments/{department}', [ClassroomController::class, 'updateDepartment'])->name('classes.departments.update');
+    Route::delete('/classes/departments/{department}', [ClassroomController::class, 'destroyDepartment'])->name('classes.departments.destroy');
 });
 
 // 10. Manajemen Armada Trainer Kit Hardware & Kalibrasi Sensor
 Route::get('/trainer-kits', [TrainerKitManagerController::class, 'index'])->name('kits.index');
+Route::post('/trainer-kits/workstations', [TrainerKitManagerController::class, 'storeWorkstation'])
+    ->middleware(['auth', 'role:admin,superuser'])
+    ->name('kits.workstations.store');
+Route::put('/trainer-kits/{device}', [TrainerKitManagerController::class, 'updateWorkstation'])
+    ->middleware(['auth', 'role:admin,superuser'])
+    ->name('kits.workstations.update');
 Route::post('/trainer-kits/{device}/reboot', [TrainerKitManagerController::class, 'reboot'])
     ->middleware(['auth', 'role:guru'])
     ->name('kits.reboot');
@@ -193,7 +206,7 @@ Route::post('/settings/school', [SettingsAuditController::class, 'updateSchool']
     ->name('settings.update');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
-Route::middleware(['auth', 'role:guru,superuser'])->group(function () {
+Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
     Route::resource('media', PlantingMediaController::class)->except(['show']);
 });
 
@@ -238,14 +251,19 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     Route::post('/licenses/{license}/activate', [MasterLicenseController::class, 'activate'])->name('licenses.activate');
     Route::post('/licenses/{license}/renew', [MasterLicenseController::class, 'renew'])->name('licenses.renew');
     Route::post('/licenses/{license}/correct', [MasterLicenseController::class, 'correct'])->name('licenses.correct');
+});
 
-    // Master Jenis Tanah (Soil Types) & Jenis Tanaman (Crop Types)
+// Master Data Standar Agronomi (Read-Only untuk Siswa; Multi-Tenant CRUD untuk Superuser, Admin Sekolah, Guru)
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru,siswa'])->prefix('master')->name('master.')->group(function () {
     Route::get('/soil-types', [SoilTypeMasterController::class, 'index'])->name('soil-types.index');
+    Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
+});
+
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('master')->name('master.')->group(function () {
     Route::post('/soil-types', [SoilTypeMasterController::class, 'store'])->name('soil-types.store');
     Route::put('/soil-types/{soilType}', [SoilTypeMasterController::class, 'update'])->name('soil-types.update');
     Route::delete('/soil-types/{soilType}', [SoilTypeMasterController::class, 'destroy'])->name('soil-types.destroy');
 
-    Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
     Route::post('/crop-types', [CropTypeMasterController::class, 'store'])->name('crop-types.store');
     Route::put('/crop-types/{cropType}', [CropTypeMasterController::class, 'update'])->name('crop-types.update');
     Route::delete('/crop-types/{cropType}', [CropTypeMasterController::class, 'destroy'])->name('crop-types.destroy');

@@ -19,27 +19,6 @@
         </div>
     </div>
 
-    <!-- Navigation Tabs Between Primary & Reference -->
-    <div class="flex items-center gap-2 border-b border-slate-200">
-        <a
-            href="{{ route('master.regions.index') }}"
-            class="px-4 py-2.5 text-xs font-semibold border-b-2 border-[#0c3c26] text-[#0c3c26] transition-colors flex items-center gap-2"
-        >
-            <i data-lucide="map-pinned" class="w-4 h-4"></i>
-            <span>Persebaran Sekolah Mitra</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 font-tabular">
-                {{ $distribution['summary']['total_partner_schools'] }}
-            </span>
-        </a>
-        <a
-            href="{{ route('master.regions.index', ['view' => 'reference']) }}"
-            class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors flex items-center gap-2"
-        >
-            <i data-lucide="database" class="w-4 h-4"></i>
-            <span>Referensi Administratif Nasional</span>
-        </a>
-    </div>
-
     <!-- Summary KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Total Sekolah Mitra -->
@@ -339,156 +318,15 @@
         </div>
 
         <!-- Map Footer Attribution & Info -->
-        <div class="p-3 bg-slate-50/80 border-t border-slate-100 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-                Data Koordinat: Terverifikasi institusi &bull; Peta: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" class="underline text-slate-600">OpenStreetMap</a> contributors
-            </div>
+        <div class="p-3 bg-slate-50/80 border-t border-slate-100 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-end gap-2">
             <div class="text-slate-400">
                 Klik pin sekolah untuk melihat rincian lisensi dan navigasi stasiun.
             </div>
         </div>
     </div>
 
-    <!-- GEOGRAPHIC EXPLORER & SCHOOL DIRECTORY -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Hierarchical Region Explorer (Left 4 cols) -->
-        <div class="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
-            <div class="p-4 border-b border-slate-100 bg-slate-50/60">
-                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-600"></i>
-                    <span>Eksplorasi Hirarki Wilayah</span>
-                </h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    Hanya menampilkan provinsi dan kota yang memiliki sekolah mitra terdaftar.
-                </p>
-            </div>
-
-            <!-- Hierarchy Accordion -->
-            <div class="divide-y divide-slate-100 text-xs max-h-[560px] overflow-y-auto">
-                @forelse($distribution['hierarchy'] as $provIndex => $prov)
-                    <div x-data="{ openProv: {{ ($distribution['filters']['province_code'] ?? '') === $prov['code'] || (empty($distribution['filters']['province_code']) && $provIndex === 0) ? 'true' : 'false' }} }" class="bg-white {{ ($distribution['filters']['province_code'] ?? '') === $prov['code'] ? 'bg-emerald-50/20' : '' }}">
-                        <!-- Province Header -->
-                        <div class="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50/90 transition-colors">
-                            <button
-                                type="button"
-                                @click="openProv = !openProv"
-                                class="flex items-center gap-2.5 text-left grow focus:outline-hidden"
-                            >
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0" :class="{ 'rotate-90 text-[#0c3c26]': openProv }"></i>
-                                <span class="font-bold text-slate-900 {{ ($distribution['filters']['province_code'] ?? '') === $prov['code'] ? 'text-[#0c3c26]' : '' }}">{{ $prov['name'] }}</span>
-                            </button>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 font-tabular border border-emerald-200/70">
-                                    {{ $prov['schools_count'] }} Sekolah
-                                </span>
-                                <a
-                                    href="{{ route('master.regions.index', array_filter(['status' => $distribution['filters']['status'], 'search' => $distribution['filters']['search'], 'province_code' => $prov['code']])) }}"
-                                    class="px-2 py-0.5 rounded text-[10px] font-semibold transition-colors {{ ($distribution['filters']['province_code'] ?? '') === $prov['code'] && empty($distribution['filters']['regency_code']) ? 'bg-[#0c3c26] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-emerald-100 hover:text-emerald-900' }}"
-                                    title="Filter peta & direktori untuk provinsi ini"
-                                >
-                                    {{ ($distribution['filters']['province_code'] ?? '') === $prov['code'] && empty($distribution['filters']['regency_code']) ? 'Terpilih' : 'Filter' }}
-                                </a>
-                            </div>
-                        </div>
-
-                        <!-- Regencies List within Province -->
-                        <div x-show="openProv" x-collapse class="bg-slate-50/50 border-t border-slate-100 pl-6 pr-3 py-2 space-y-2">
-                            @foreach($prov['regencies'] as $regIndex => $reg)
-                                <div x-data="{ openReg: {{ ($distribution['filters']['regency_code'] ?? '') === $reg['code'] || (empty($distribution['filters']['regency_code']) && $regIndex === 0) ? 'true' : 'false' }} }" class="bg-white rounded-xl border border-slate-200/70 overflow-hidden {{ ($distribution['filters']['regency_code'] ?? '') === $reg['code'] ? 'ring-1 ring-emerald-500' : '' }}">
-                                    <!-- Regency Header -->
-                                    <div class="w-full px-3 py-2 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                                        <button
-                                            type="button"
-                                            @click="openReg = !openReg"
-                                            class="flex items-center gap-2 text-left grow focus:outline-hidden"
-                                        >
-                                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0" :class="{ 'rotate-90 text-emerald-700': openReg }"></i>
-                                            <span class="font-semibold text-slate-800 text-[11px] {{ ($distribution['filters']['regency_code'] ?? '') === $reg['code'] ? 'text-emerald-800' : '' }}">{{ $reg['name'] }}</span>
-                                        </button>
-                                        <div class="flex items-center gap-2 shrink-0">
-                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 font-tabular">
-                                                {{ $reg['schools_count'] }} Sekolah
-                                            </span>
-                                            <a
-                                                href="{{ route('master.regions.index', array_filter(['status' => $distribution['filters']['status'], 'search' => $distribution['filters']['search'], 'province_code' => $prov['code'], 'regency_code' => $reg['code']])) }}"
-                                                class="px-2 py-0.5 rounded text-[10px] font-semibold transition-colors {{ ($distribution['filters']['regency_code'] ?? '') === $reg['code'] && empty($distribution['filters']['district_code']) ? 'bg-[#0c3c26] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-900' }}"
-                                                title="Filter peta & direktori untuk kabupaten/kota ini"
-                                            >
-                                                {{ ($distribution['filters']['regency_code'] ?? '') === $reg['code'] && empty($distribution['filters']['district_code']) ? 'Terpilih' : 'Filter' }}
-                                            </a>
-                                        </div>
-                                    </div>
-
-                                    <!-- Districts and Schools List -->
-                                    <div x-show="openReg" x-collapse class="border-t border-slate-100 p-2.5 space-y-2 bg-slate-50/40">
-                                        @foreach($reg['districts'] as $dist)
-                                            <div class="border-l-2 border-emerald-600 pl-2.5 py-0.5 {{ ($distribution['filters']['district_code'] ?? '') === $dist['code'] ? 'bg-emerald-50/60 rounded-r-lg' : '' }}">
-                                                <div class="flex items-center justify-between mb-1">
-                                                    <span class="font-bold text-slate-700 text-[11px] uppercase tracking-wider {{ ($distribution['filters']['district_code'] ?? '') === $dist['code'] ? 'text-[#0c3c26]' : '' }}">
-                                                        KEC. {{ $dist['name'] }}
-                                                    </span>
-                                                    <div class="flex items-center gap-1.5">
-                                                        <span class="text-[10px] font-medium text-slate-400 font-tabular">
-                                                            {{ $dist['schools_count'] }} sekolah
-                                                        </span>
-                                                        <a
-                                                            href="{{ route('master.regions.index', array_filter(['status' => $distribution['filters']['status'], 'search' => $distribution['filters']['search'], 'province_code' => $prov['code'], 'regency_code' => $reg['code'], 'district_code' => $dist['code']])) }}"
-                                                            class="px-1.5 py-0.2 rounded text-[9px] font-semibold transition-colors {{ ($distribution['filters']['district_code'] ?? '') === $dist['code'] ? 'bg-[#0c3c26] text-white' : 'bg-slate-200/80 text-slate-700 hover:bg-emerald-100 hover:text-emerald-900' }}"
-                                                            title="Filter peta & direktori untuk kecamatan ini"
-                                                        >
-                                                            {{ ($distribution['filters']['district_code'] ?? '') === $dist['code'] ? 'Terpilih' : 'Filter' }}
-                                                        </a>
-                                                    </div>
-                                                </div>
-                                                <ul class="space-y-1">
-                                                    @foreach($dist['schools'] as $schoolItem)
-                                                        <li class="flex items-center justify-between text-xs py-1 px-1.5 rounded hover:bg-white transition-colors group">
-                                                            <div class="flex items-center gap-1.5 truncate">
-                                                                <span class="w-1.5 h-1.5 rounded-full {{ $schoolItem['license_status'] === 'active' ? 'bg-emerald-500' : ($schoolItem['license_status'] === 'pending' ? 'bg-amber-500' : 'bg-rose-500') }}"></span>
-                                                                <span class="font-medium text-slate-800 truncate" title="{{ $schoolItem['name'] }}">
-                                                                    {{ $schoolItem['name'] }}
-                                                                </span>
-                                                            </div>
-                                                            <div class="flex items-center gap-1 shrink-0">
-                                                                @if($schoolItem['has_coordinates'])
-                                                                    <button
-                                                                        type="button"
-                                                                        @click="focusSchoolOnMap({{ $schoolItem['id'] }})"
-                                                                        class="p-1 rounded text-slate-400 hover:text-emerald-700 hover:bg-emerald-50"
-                                                                        title="Fokuskan pada Peta"
-                                                                    >
-                                                                        <i data-lucide="crosshair" class="w-3 h-3"></i>
-                                                                    </button>
-                                                                @endif
-                                                                <a
-                                                                    href="{{ route('master.schools.show', $schoolItem['id']) }}"
-                                                                    class="p-1 rounded text-slate-400 hover:text-[#0c3c26] hover:bg-slate-100"
-                                                                    title="Buka Detail Sekolah"
-                                                                >
-                                                                    <i data-lucide="external-link" class="w-3 h-3"></i>
-                                                                </a>
-                                                            </div>
-                                                        </li>
-                                                    @endforeach
-                                                </ul>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @empty
-                    <div class="p-6 text-center text-slate-400">
-                        <i data-lucide="inbox" class="w-8 h-8 text-slate-300 mx-auto mb-2"></i>
-                        <p class="text-xs font-medium text-slate-600">Tidak ada wilayah mitra yang cocok.</p>
-                    </div>
-                @endforelse
-            </div>
-        </div>
-
-        <!-- School Directory Table (Right 7 cols) -->
-        <turbo-frame id="regions_distribution_table" target="_top" class="lg:col-span-7 block">
+    <!-- SCHOOL DIRECTORY (Full-Width) -->
+    <turbo-frame id="regions_distribution_table" target="_top" class="block">
         <div class="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
             <div class="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
                 <div>
@@ -497,7 +335,7 @@
                         <span>Direktori Sekolah Mitra Terdaftar</span>
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Menampilkan {{ count($distribution['schools_list']) }} sekolah mitra terfilter.
+                        Menampilkan {{ $schools->total() }} sekolah mitra terfilter.
                     </p>
                 </div>
             </div>
@@ -510,11 +348,11 @@
                             <th class="py-3 px-4">Wilayah Administratif</th>
                             <th class="py-3 px-4">Status Lisensi</th>
                             <th class="py-3 px-4">Trainer Kit</th>
-                            <th class="py-3 px-4 text-right">Aksi</th>
+                            <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs">
-                        @forelse($distribution['schools_list'] as $s)
+                        @forelse($schools as $s)
                             <tr class="hover:bg-slate-50/80 transition-colors" id="school-row-{{ $s['id'] }}">
                                 <td class="py-3 px-4">
                                     <div class="font-bold text-slate-900">{{ $s['name'] }}</div>
@@ -573,8 +411,8 @@
                                     </span>
                                 </td>
 
-                                <td class="py-3 px-4 text-right">
-                                    <div class="flex items-center justify-end gap-1.5">
+                                <td class="py-3 px-4 text-center">
+                                    <div class="flex items-center justify-center gap-1.5">
                                         @if($s['has_coordinates'])
                                             <button
                                                 type="button"
@@ -610,9 +448,10 @@
                     </tbody>
                 </table>
             </div>
+
+            <x-table-pagination :paginator="$schools" />
         </div>
         </turbo-frame>
-    </div>
 </div>
 
 <script>

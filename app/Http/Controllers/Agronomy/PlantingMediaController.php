@@ -11,6 +11,7 @@ use App\Models\SoilType;
 use App\Models\TelemetryReading;
 use App\Services\PlantConditionEvaluator;
 use App\Services\Tenancy\SchoolContextResolver;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -22,7 +23,7 @@ class PlantingMediaController extends Controller
     public function index(Request $request): View
     {
         $schoolId = $this->resolveSchoolId($request);
-        $medias = Media::with(['device', 'uploader'])
+        $medias = Media::with(['device', 'uploader', 'soilType'])
             ->where('school_id', $schoolId)
             ->latest()
             ->paginate($this->resolvePerPage($request, 10))
@@ -36,8 +37,8 @@ class PlantingMediaController extends Controller
     {
         $schoolId = $this->resolveSchoolId($request);
         $devices = $this->devicesForSchool($schoolId);
-        $cropTypes = CropType::orderBy('name')->get();
-        $soilTypes = SoilType::orderBy('name')->get();
+        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
+        $soilTypes = SoilType::forSchool($schoolId)->orderBy('name')->get();
 
         return view('pages.media.create', compact('devices', 'cropTypes', 'soilTypes'));
     }
@@ -55,6 +56,18 @@ class PlantingMediaController extends Controller
                 'integer',
                 Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true),
             ],
+            'soil_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! SoilType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Jenis tanah tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
         ], [
             'name.required' => 'Nama media tanam wajib diisi.',
             'plants.required' => 'Daftar tanaman wajib dipilih.',
@@ -63,13 +76,16 @@ class PlantingMediaController extends Controller
         ]);
 
         $deviceId = $validated['device_id'] ?? null;
+        $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
+        $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
-        $conditions = $evaluator->evaluate($validated['plants'], $latestReading);
+        $conditions = $evaluator->evaluate($validated['plants'], $latestReading, $soilType, $schoolId);
 
         Media::create([
             'school_id' => $schoolId,
             'name' => $validated['name'],
             'device_id' => $deviceId,
+            'soil_type_id' => $soilTypeId,
             'plants' => $validated['plants'],
             'plants_condition' => $conditions,
             'uploaded_by' => $request->user()->id,
@@ -84,8 +100,10 @@ class PlantingMediaController extends Controller
         $media = Media::where('school_id', $schoolId)->findOrFail($id);
         $this->authorize('manage', $media);
         $devices = $this->devicesForSchool($schoolId);
+        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
+        $soilTypes = SoilType::forSchool($schoolId)->orderBy('name')->get();
 
-        return view('pages.media.edit', compact('media', 'devices'));
+        return view('pages.media.edit', compact('media', 'devices', 'cropTypes', 'soilTypes'));
     }
 
     public function update(Request $request, int $id, PlantConditionEvaluator $evaluator): RedirectResponse
@@ -102,17 +120,32 @@ class PlantingMediaController extends Controller
                 'integer',
                 Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true),
             ],
+            'soil_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! SoilType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Jenis tanah tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
         ], [
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
         ]);
 
         $deviceId = $validated['device_id'] ?? null;
+        $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
+        $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
-        $conditions = $evaluator->evaluate($validated['plants'], $latestReading);
+        $conditions = $evaluator->evaluate($validated['plants'], $latestReading, $soilType, $schoolId);
 
         $media->update([
             'name' => $validated['name'],
             'device_id' => $deviceId,
+            'soil_type_id' => $soilTypeId,
             'plants' => $validated['plants'],
             'plants_condition' => $conditions,
         ]);

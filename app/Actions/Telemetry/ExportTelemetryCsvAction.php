@@ -55,7 +55,7 @@ class ExportTelemetryCsvAction
             fputcsv($handle, [
                 'Waktu Pengukuran (WIB)',
                 'Kode Perangkat',
-                'Nama Meja / Stasiun',
+                'Nama Unit Trainer Kit',
                 'Asal Data',
                 'pH Tanah',
                 'EC Nutrisi (µS/cm)',
@@ -94,7 +94,7 @@ class ExportTelemetryCsvAction
                 fputcsv($handle, [
                     $timestampWib,
                     $this->sanitizeCsvCell($row->device?->code ?? 'DEV-'.$row->device_id),
-                    $this->sanitizeCsvCell($row->device?->name ?? 'Meja Lab'),
+                    $this->sanitizeCsvCell($row->device?->name ?? 'Unit Trainer Kit'),
                     $row->provenance ?? 'fixture',
                     $row->ph !== null ? number_format((float) $row->ph, 2, '.', '') : '—',
                     $row->ec !== null ? number_format((float) $row->ec, 0, '.', '') : '—',

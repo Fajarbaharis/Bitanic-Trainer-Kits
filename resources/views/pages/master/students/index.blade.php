@@ -474,34 +474,19 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Rombel</label>
-                        <select name="classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                            <option value="">-- Tanpa Rombel --</option>
-                            @foreach($classrooms as $cls)
-                                <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kelompok Belajar</label>
-                        <select name="student_group_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                            <option value="">-- Tanpa Kelompok --</option>
-                            @foreach($groups as $grp)
-                                <option value="{{ $grp->id }}">{{ $grp->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Meja Kit Alokasi</label>
-                        <select name="assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                            <option value="">-- Belum Ada --</option>
-                            @foreach($devices as $dev)
-                                <option value="{{ $dev->name }}">{{ $dev->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Rombel Awal (Opsional)</label>
+                    <select name="classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <option value="">-- Tanpa Rombel (Atur Nanti di Kelas &amp; Rombel) --</option>
+                        @foreach($classrooms as $cls)
+                            <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                    <span>Pembagian kelompok praktikum laboratorium dan alokasi meja Trainer Kit dikelola terpusat di menu <strong>Kelas &amp; Rombel</strong>.</span>
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -561,34 +546,19 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Rombel</label>
-                        <select name="classroom_id" x-model="editStudentData.classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                            <option value="">-- Tanpa Rombel --</option>
-                            @foreach($classrooms as $cls)
-                                <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kelompok Belajar</label>
-                        <select name="student_group_id" x-model="editStudentData.student_group_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                            <option value="">-- Tanpa Kelompok --</option>
-                            @foreach($groups as $grp)
-                                <option value="{{ $grp->id }}">{{ $grp->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Meja Kit Alokasi</label>
-                        <select name="assigned_kit_id" x-model="editStudentData.assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                            <option value="">-- Belum Ada --</option>
-                            @foreach($devices as $dev)
-                                <option value="{{ $dev->name }}">{{ $dev->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Rombel</label>
+                    <select name="classroom_id" x-model="editStudentData.classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <option value="">-- Tanpa Rombel --</option>
+                        @foreach($classrooms as $cls)
+                            <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                    <span>Pembagian kelompok praktikum laboratorium dan alokasi meja Trainer Kit dikelola terpusat di menu <strong>Kelas &amp; Rombel</strong>.</span>
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">

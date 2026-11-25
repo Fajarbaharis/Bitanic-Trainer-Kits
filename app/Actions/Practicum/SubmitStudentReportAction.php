@@ -136,31 +136,31 @@ class SubmitStudentReportAction
                 ]);
             }
 
-            // Siswa tanpa alokasi meja tidak boleh memilih meja sembarangan
+            // Siswa tanpa alokasi unit tidak boleh memilih perangkat sembarangan
             if ($user->isSiswa() && ! $profileDevice && ! $activeScheduleToday && ! $schedule) {
                 throw ValidationException::withMessages([
-                    'device_id' => 'Anda belum dialokasikan ke meja Trainer Kit atau jadwal praktikum oleh guru pembimbing.',
+                    'device_id' => 'Anda belum dialokasikan ke Unit Trainer Kit atau jadwal praktikum oleh guru pembimbing.',
                 ]);
             }
 
             // Jika jadwal spesifik ditentukan, perangkat harus sesuai dengan jadwal
             if ($schedule && (int) $schedule->device_id !== (int) $requestedDevice->id) {
                 throw ValidationException::withMessages([
-                    'device_id' => 'Trainer Kit yang dipilih tidak sesuai dengan jadwal praktikum.',
+                    'device_id' => 'Unit Trainer Kit yang dipilih tidak sesuai dengan jadwal praktikum.',
                 ]);
             }
 
             // Jika siswa memiliki jadwal aktif hari ini, tidak boleh memilih kit di luar jadwalnya
             if ($user->isSiswa() && ! $schedule && $activeScheduleToday && (int) $activeScheduleToday->device_id !== (int) $requestedDevice->id) {
                 throw ValidationException::withMessages([
-                    'device_id' => 'Trainer Kit yang dipilih tidak sesuai dengan alokasi meja pada jadwal praktikum aktif Anda.',
+                    'device_id' => 'Unit Trainer Kit yang dipilih tidak sesuai dengan alokasi pada jadwal praktikum aktif Anda.',
                 ]);
             }
 
             // Jika tidak ada jadwal dan siswa memiliki alokasi kit spesifik di profil, tidak boleh memilih kit lain
             if ($user->isSiswa() && ! $schedule && ! $activeScheduleToday && $profileDevice && $profileDevice->id !== $requestedDevice->id) {
                 throw ValidationException::withMessages([
-                    'device_id' => "Trainer Kit {$requestedDevice->code} bukan alokasi meja praktik Anda ({$profileDevice->code}).",
+                    'device_id' => "Unit Trainer Kit {$requestedDevice->code} bukan alokasi unit praktik Anda ({$profileDevice->code}).",
                 ]);
             }
 
@@ -205,7 +205,7 @@ class SubmitStudentReportAction
             $evidenceReading = TelemetryReading::with('device')->find($requestedReadingId);
             if (! $evidenceReading || ! $deviceId || (int) $evidenceReading->device_id !== (int) $deviceId) {
                 throw ValidationException::withMessages([
-                    'evidence_reading_id' => 'Bukti telemetri tidak valid atau tidak berasal dari meja Trainer Kit yang dialokasikan.',
+                    'evidence_reading_id' => 'Bukti telemetri tidak valid atau tidak berasal dari Unit Trainer Kit yang dialokasikan.',
                 ]);
             }
 

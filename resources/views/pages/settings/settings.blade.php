@@ -411,7 +411,7 @@
                         <span>Tata Kelola Lisensi Terpusat</span>
                     </div>
                     <p class="text-[11px] text-slate-500 leading-relaxed">
-                        Lisensi LMS sekolah dikelola dan diotorisasi terpusat oleh Superuser Platform Bitanic. Hak akses ini berlaku untuk seluruh workstation laboratorium dan siswa/guru pembimbing pada sekolah ini. Untuk adendum atau perpanjangan tahunan, silakan hubungi pengelola platform.
+                        Lisensi LMS sekolah dikelola dan diotorisasi terpusat oleh Superuser Platform Bitanic. Hak akses ini berlaku untuk seluruh Unit Trainer Kit dan siswa/guru pembimbing pada sekolah ini. Untuk adendum atau perpanjangan tahunan, silakan hubungi pengelola platform.
                     </p>
                 </div>
             </div>
@@ -505,7 +505,7 @@
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">Rekam Jejak Aktivitas (Audit Trail)</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Log perubahan konfigurasi dan kontrol relai meja praktikum.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Log perubahan konfigurasi dan kontrol relai Unit Trainer Kit.</p>
                 </div>
                 <span class="px-2.5 py-1 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
                     Append-Only

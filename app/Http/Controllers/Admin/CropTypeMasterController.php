@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\CropType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CropTypeMasterController extends Controller
@@ -17,10 +19,36 @@ class CropTypeMasterController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', CropType::class);
+
+        $user = $request->user() ?? Auth::user();
+        if (! $user) {
+            abort(401);
+        }
+
         $search = trim((string) $request->query('q', ''));
         $category = $request->query('category');
+        $origin = $request->query('origin', 'all'); // 'all', 'global', 'school'
 
-        $query = CropType::query()->orderBy('name');
+        $query = CropType::query()->with('school')->orderBy('name');
+
+        // Tenancy scoping: non-superusers can only see global + their own school's crops
+        if (! $user->isSuperuser()) {
+            $query->forSchool($user->school_id);
+        }
+
+        // Origin filter
+        if ($origin === 'global') {
+            $query->where(function (Builder $q) {
+                $q->where('is_global', true)->orWhereNull('school_id');
+            });
+        } elseif ($origin === 'school') {
+            if ($user->isSuperuser()) {
+                $query->where('is_global', false)->whereNotNull('school_id');
+            } else {
+                $query->where('is_global', false)->where('school_id', $user->school_id);
+            }
+        }
 
         if ($search !== '') {
             $tokens = array_filter(preg_split('/\s+/', $search));
@@ -41,14 +69,28 @@ class CropTypeMasterController extends Controller
         }
 
         $cropTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
-        $categories = CropType::distinct()->pluck('category')->filter()->values();
+
+        // Categories list scoped to visible items
+        $categoriesQuery = CropType::query();
+        if (! $user->isSuperuser()) {
+            $categoriesQuery->forSchool($user->school_id);
+        }
+        $categories = $categoriesQuery->distinct()->pluck('category')->filter()->values();
+
+        // Total count scoped
+        $totalCountQuery = CropType::query();
+        if (! $user->isSuperuser()) {
+            $totalCountQuery->forSchool($user->school_id);
+        }
 
         return view('pages.master.crop-types.index', [
             'cropTypes' => $cropTypes,
             'search' => $search,
             'selectedCategory' => $category,
             'categories' => $categories,
-            'totalCount' => CropType::count(),
+            'selectedOrigin' => $origin,
+            'totalCount' => $totalCountQuery->count(),
+            'user' => $user,
         ]);
     }
 
@@ -57,8 +99,26 @@ class CropTypeMasterController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', CropType::class);
+
+        $user = $request->user() ?? Auth::user();
+        if (! $user) {
+            abort(401);
+        }
+
+        $isGlobal = $user->isSuperuser();
+        $schoolId = $isGlobal ? null : (int) $user->school_id;
+
+        // Name uniqueness rule scoped to tenancy
+        $nameRule = Rule::unique('crop_types', 'name');
+        if ($isGlobal) {
+            $nameRule->where(fn ($q) => $q->where('is_global', true)->orWhereNull('school_id'));
+        } else {
+            $nameRule->where(fn ($q) => $q->where('school_id', $schoolId));
+        }
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:crop_types,name'],
+            'name' => ['required', 'string', 'max:255', $nameRule],
             'scientific_name' => ['nullable', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -80,8 +140,8 @@ class CropTypeMasterController extends Controller
         ]);
 
         $cropType = CropType::create([
-            'school_id' => null,
-            'is_global' => true,
+            'school_id' => $schoolId,
+            'is_global' => $isGlobal,
             'name' => trim($validated['name']),
             'scientific_name' => ! empty($validated['scientific_name']) ? trim($validated['scientific_name']) : null,
             'category' => trim($validated['category']),
@@ -104,16 +164,20 @@ class CropTypeMasterController extends Controller
         ]);
 
         AuditLog::create([
-            'user_id' => Auth::id(),
-            'actor_name' => Auth::user()?->name ?? 'Superuser',
-            'actor_role' => Auth::user()?->role ?? 'superuser',
+            'user_id' => $user->id,
+            'actor_name' => $user->name,
+            'actor_role' => $user->role,
             'action' => 'CROP_TYPE_CREATED',
-            'details' => "Menambahkan master data jenis tanaman: {$cropType->name} ({$cropType->scientific_name})",
+            'details' => ($isGlobal ? 'Menambahkan master data tanaman standar nasional: ' : 'Menambahkan varietas tanaman kustom sekolah: ')
+                ."{$cropType->name} ({$cropType->scientific_name})",
             'ip_address' => request()->ip() ?? '127.0.0.1',
         ]);
 
-        return redirect()->route('master.crop-types.index')
-            ->with('success', "Master data jenis tanaman '{$cropType->name}' berhasil ditambahkan.");
+        $msg = $isGlobal
+            ? "Master data jenis tanaman '{$cropType->name}' berhasil ditambahkan ke Standar Nasional."
+            : "Varietas tanaman '{$cropType->name}' berhasil ditambahkan ke koleksi sekolah Anda.";
+
+        return redirect()->route('master.crop-types.index')->with('success', $msg);
     }
 
     /**
@@ -121,8 +185,17 @@ class CropTypeMasterController extends Controller
      */
     public function update(Request $request, CropType $cropType): RedirectResponse
     {
+        $this->authorize('update', $cropType);
+
+        $nameRule = Rule::unique('crop_types', 'name')->ignore($cropType->id);
+        if ($cropType->is_global || empty($cropType->school_id)) {
+            $nameRule->where(fn ($q) => $q->where('is_global', true)->orWhereNull('school_id'));
+        } else {
+            $nameRule->where(fn ($q) => $q->where('school_id', $cropType->school_id));
+        }
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:crop_types,name,'.$cropType->id],
+            'name' => ['required', 'string', 'max:255', $nameRule],
             'scientific_name' => ['nullable', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -166,7 +239,7 @@ class CropTypeMasterController extends Controller
         ]);
 
         return redirect()->route('master.crop-types.index')
-            ->with('success', "Master data jenis tanaman '{$cropType->name}' berhasil diperbarui.");
+            ->with('success', "Data jenis tanaman '{$cropType->name}' berhasil diperbarui.");
     }
 
     /**
@@ -174,6 +247,8 @@ class CropTypeMasterController extends Controller
      */
     public function destroy(CropType $cropType): RedirectResponse
     {
+        $this->authorize('delete', $cropType);
+
         $name = $cropType->name;
         $cropType->delete();
 

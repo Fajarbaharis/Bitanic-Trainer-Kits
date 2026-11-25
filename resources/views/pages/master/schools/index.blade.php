@@ -262,11 +262,11 @@
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                        <th class="py-3 px-4">Nama Sekolah &amp; Tenant</th>
+                        <th class="py-3 px-4">Nama Sekolah</th>
                         <th class="py-3 px-4">NPSN</th>
                         <th class="py-3 px-4">Wilayah Administratif</th>
                         <th class="py-3 px-4 text-center">Pengguna</th>
-                        <th class="py-3 px-4 text-center">Perangkat</th>
+                        <th class="py-3 px-4 text-center">Trainer Kit</th>
                         <th class="py-3 px-4 text-center">Status</th>
                         <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
@@ -283,10 +283,6 @@
                                     <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                                         <span class="font-mono bg-slate-100 px-1.5 py-0.2 rounded text-slate-600">
                                             {{ $school->slug }}
-                                        </span>
-                                        <span>&bull;</span>
-                                        <span class="truncate max-w-[200px]" title="{{ $school->address }}">
-                                            {{ $school->address ?? 'Alamat belum diisi' }}
                                         </span>
                                     </div>
                                 </a>
@@ -332,9 +328,20 @@
                             </td>
 
                             <td class="py-3.5 px-4 text-center font-tabular font-medium text-slate-800">
-                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                    {{ $school->devices_count }}
-                                </span>
+                                @if($school->trainer_kit_inventories_count > 0)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold" title="{{ $school->trainer_kit_inventories_count }} unit boks Trainer Kit milik sekolah">
+                                        <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
+                                        <span>{{ $school->trainer_kit_inventories_count }} Kit</span>
+                                    </span>
+                                @elseif($school->devices_count > 0)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200" title="{{ $school->devices_count }} meja praktikum terdaftar">
+                                        <span>{{ $school->devices_count }} Meja</span>
+                                    </span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">
+                                        0 Kit
+                                    </span>
+                                @endif
                             </td>
 
                             <td class="py-3.5 px-4 text-center">

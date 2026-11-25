@@ -16,6 +16,7 @@ class Media extends Model
         'school_id',
         'name',
         'device_id',
+        'soil_type_id',
         'activity_schedule_id',
         'plants',
         'plants_condition',
@@ -30,6 +31,7 @@ class Media extends Model
     protected function casts(): array
     {
         return [
+            'soil_type_id' => 'integer',
             'plants' => 'array',
             'plants_condition' => 'array',
             'file_size' => 'integer',
@@ -44,6 +46,11 @@ class Media extends Model
     public function device(): BelongsTo
     {
         return $this->belongsTo(Device::class);
+    }
+
+    public function soilType(): BelongsTo
+    {
+        return $this->belongsTo(SoilType::class);
     }
 
     public function activitySchedule(): BelongsTo
