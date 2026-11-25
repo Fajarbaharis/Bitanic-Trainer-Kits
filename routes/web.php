@@ -152,18 +152,31 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
 Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
     Route::get('/classes', [ClassroomController::class, 'index'])->name('classes.index');
     Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
+    Route::get('/classes/{classroom}', [ClassroomController::class, 'show'])->name('classes.show');
     Route::put('/classes/{classroom}', [ClassroomController::class, 'update'])->name('classes.update');
     Route::delete('/classes/{classroom}', [ClassroomController::class, 'destroy'])->name('classes.destroy');
+    Route::post('/classes/{classroom}/homeroom', [ClassroomController::class, 'updateHomeroom'])->name('classes.homeroom.update');
+    Route::post('/classes/{classroom}/students', [ClassroomController::class, 'storeStudentDirect'])->name('classes.students.storeDirect');
+    Route::delete('/classes/{classroom}/students/{student}', [ClassroomController::class, 'removeStudentFromClass'])->name('classes.students.remove');
     Route::post('/classes/{classroom}/groups', [ClassroomController::class, 'storeGroup'])->name('classes.groups.store');
     Route::put('/groups/{group}', [ClassroomController::class, 'updateGroup'])->name('groups.update');
     Route::delete('/groups/{group}', [ClassroomController::class, 'destroyGroup'])->name('groups.destroy');
     Route::post('/students/{student}/allocation', [ClassroomController::class, 'allocateStudent'])->name('students.allocate');
     Route::post('/students/{student}/unassign-group', [ClassroomController::class, 'unassignStudentGroup'])->name('students.unassign-group');
     Route::post('/classes/academic-year', [ClassroomController::class, 'updateAcademicSettings'])->name('classes.academic-year.update');
+    Route::post('/classes/departments', [ClassroomController::class, 'storeDepartment'])->name('classes.departments.store');
+    Route::put('/classes/departments/{department}', [ClassroomController::class, 'updateDepartment'])->name('classes.departments.update');
+    Route::delete('/classes/departments/{department}', [ClassroomController::class, 'destroyDepartment'])->name('classes.departments.destroy');
 });
 
 // 10. Manajemen Armada Trainer Kit Hardware & Kalibrasi Sensor
 Route::get('/trainer-kits', [TrainerKitManagerController::class, 'index'])->name('kits.index');
+Route::post('/trainer-kits/workstations', [TrainerKitManagerController::class, 'storeWorkstation'])
+    ->middleware(['auth', 'role:admin,superuser'])
+    ->name('kits.workstations.store');
+Route::put('/trainer-kits/{device}', [TrainerKitManagerController::class, 'updateWorkstation'])
+    ->middleware(['auth', 'role:admin,superuser'])
+    ->name('kits.workstations.update');
 Route::post('/trainer-kits/{device}/reboot', [TrainerKitManagerController::class, 'reboot'])
     ->middleware(['auth', 'role:guru'])
     ->name('kits.reboot');

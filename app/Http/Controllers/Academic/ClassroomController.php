@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Academic;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\StudentGroup;
 use App\Models\User;
+use App\Models\UserProfile;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,65 +50,97 @@ class ClassroomController extends Controller
             abort(404, 'Tidak ada sekolah aktif yang tersedia.');
         }
 
-        $academicYearFilter = $request->query('academic_year');
+        // Auto-seed default ATPH if no department exists for this school
+        $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
+        if ($departments->isEmpty() && $schoolId) {
+            Department::create([
+                'school_id' => $schoolId,
+                'code' => 'ATPH',
+                'name' => 'Agribisnis Tanaman Pangan & Hortikultura',
+                'description' => 'Program Keahlian Agribisnis Tanaman Pangan dan Hortikultura (ATPH 4.0)',
+                'is_active' => true,
+            ]);
+            $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
+        }
 
-        $query = Classroom::with([
-            'groups.device',
-            'groups.leader',
-            'groups.profiles.user',
-            'homeroomTeacher',
-            'profiles.user',
-            'profiles.studentGroup',
-        ])
-            ->withCount('profiles')
+        $departmentId = $request->query('department_id');
+
+        // LEVEL 2: DAFTAR KELAS DI DALAM JURUSAN TERPILIH
+        if ($departmentId) {
+            $selectedDepartment = Department::where('school_id', $schoolId)->findOrFail($departmentId);
+            $academicYearFilter = $request->query('academic_year');
+
+            $query = Classroom::with([
+                'groups.device',
+                'groups.leader',
+                'groups.profiles.user',
+                'homeroomTeacher',
+                'profiles.user',
+            ])
+                ->withCount('profiles')
+                ->where('school_id', $schoolId)
+                ->where('department_id', $selectedDepartment->id)
+                ->when($academicYearFilter, fn ($q) => $q->where('academic_year', $academicYearFilter))
+                ->orderBy('academic_year', 'desc')
+                ->orderBy('name');
+
+            $classrooms = $query->paginate($this->resolvePerPage($request, 12))->withQueryString();
+
+            $setting = SchoolSetting::where('school_id', $schoolId)->first();
+            $availableYears = Classroom::where('school_id', $schoolId)
+                ->where('department_id', $selectedDepartment->id)
+                ->distinct()
+                ->pluck('academic_year')
+                ->filter()
+                ->values();
+
+            $teachers = User::where('school_id', $schoolId)
+                ->where('role', 'guru')
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get();
+
+            return view('pages.classrooms.department-classes', [
+                'department' => $selectedDepartment,
+                'classrooms' => $classrooms,
+                'departments' => $departments,
+                'teachers' => $teachers,
+                'setting' => $setting,
+                'availableYears' => $availableYears,
+                'academicYearFilter' => $academicYearFilter,
+                'isSuperuser' => $isSuperuser,
+                'schools' => $schools,
+                'selectedSchoolId' => $selectedSchoolId,
+                'schoolName' => $schoolName,
+            ]);
+        }
+
+        // LEVEL 1: KATALOG JURUSAN / PROGRAM KEAHLIAN
+        $departmentCards = Department::withCount('classrooms')
             ->where('school_id', $schoolId)
-            ->when($academicYearFilter, fn ($q) => $q->where('academic_year', $academicYearFilter))
-            ->orderBy('academic_year', 'desc')
-            ->orderBy('name');
-
-        $classrooms = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
-
-        $setting = SchoolSetting::where('school_id', $schoolId)->first();
-
-        $availableYears = Classroom::where('school_id', $schoolId)
-            ->distinct()
-            ->pluck('academic_year')
-            ->filter()
-            ->values();
-
-        $teachers = User::where('school_id', $schoolId)
-            ->where('role', 'guru')
-            ->where('is_active', true)
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->map(function ($dept) use ($schoolId) {
+                $classIds = Classroom::where('school_id', $schoolId)
+                    ->where('department_id', $dept->id)
+                    ->pluck('id');
+                $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)->count();
+                return $dept;
+            });
 
-        $devices = Device::where('school_id', $schoolId)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
+        $totalClasses = Classroom::where('school_id', $schoolId)->count();
+        $totalStudentsInClasses = UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('role', 'siswa'))
+            ->whereNotNull('classroom_id')
+            ->count();
 
-        $students = User::where('school_id', $schoolId)
-            ->where('role', 'siswa')
-            ->where('is_active', true)
-            ->with('profile')
-            ->orderBy('name')
-            ->get();
-
-        $unassignedStudentsCount = $students->filter(fn ($s) => empty($s->profile?->classroom_id))->count();
-
-        return view('pages.classrooms.classroom-management', [
-            'classrooms' => $classrooms,
-            'teachers' => $teachers,
-            'devices' => $devices,
-            'students' => $students,
-            'unassignedStudentsCount' => $unassignedStudentsCount,
+        return view('pages.classrooms.departments-catalog', [
+            'departments' => $departmentCards,
+            'totalClasses' => $totalClasses,
+            'totalStudentsInClasses' => $totalStudentsInClasses,
             'isSuperuser' => $isSuperuser,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
             'schoolName' => $schoolName,
-            'setting' => $setting,
-            'availableYears' => $availableYears,
-            'academicYearFilter' => $academicYearFilter,
         ]);
     }
 
@@ -131,11 +165,19 @@ class ClassroomController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('classrooms')->where('school_id', $schoolId)],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $schoolId)],
             'department' => ['nullable', 'string', 'max:255'],
             'academic_year' => ['required', 'string', 'max:20'],
             'homeroom_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'guru')],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
+
+        if (! empty($data['department_id'])) {
+            $dept = Department::find($data['department_id']);
+            if ($dept) {
+                $data['department'] = $dept->name;
+            }
+        }
 
         $classroom = Classroom::create($data + ['school_id' => $schoolId]);
 
@@ -149,7 +191,13 @@ class ClassroomController extends Controller
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
-        $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+        $redirectParams = [];
+        if ($user && $user->isSuperuser()) {
+            $redirectParams['school_id'] = $schoolId;
+        }
+        if (! empty($classroom->department_id)) {
+            $redirectParams['department_id'] = $classroom->department_id;
+        }
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelas {$classroom->name} berhasil dibuat.");
     }
@@ -163,11 +211,19 @@ class ClassroomController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('classrooms')->where('school_id', $schoolId)->ignore($classroom->id)],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $schoolId)],
             'department' => ['nullable', 'string', 'max:255'],
             'academic_year' => ['required', 'string', 'max:20'],
             'homeroom_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'guru')],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
+
+        if (! empty($data['department_id'])) {
+            $dept = Department::find($data['department_id']);
+            if ($dept) {
+                $data['department'] = $dept->name;
+            }
+        }
 
         $classroom->update($data);
 
@@ -219,6 +275,165 @@ class ClassroomController extends Controller
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelas {$className} berhasil dihapus.");
+    }
+
+    /**
+     * LEVEL 3: Ruang Kerja Kelas (Class Workspace).
+     * Fokus murni pada kelas ini: penetapan wali kelas, daftar siswa, dan pembagian kelompok praktikum.
+     */
+    public function show(Request $request, Classroom $classroom): View
+    {
+        $this->authorizeClassroom($request, $classroom);
+        $schoolId = $classroom->school_id;
+
+        $classroom->load([
+            'departmentProgram',
+            'homeroomTeacher',
+            'groups.device',
+            'groups.leader',
+            'groups.profiles.user',
+            'profiles.user',
+            'profiles.studentGroup',
+        ]);
+
+        $teachers = User::where('school_id', $schoolId)
+            ->where('role', 'guru')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $devices = Device::where('school_id', $schoolId)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $students = $classroom->profiles()
+            ->with(['user', 'studentGroup'])
+            ->get()
+            ->map(fn ($p) => $p->user)
+            ->filter();
+
+        return view('pages.classrooms.classroom-workspace', [
+            'classroom' => $classroom,
+            'department' => $classroom->departmentProgram,
+            'teachers' => $teachers,
+            'devices' => $devices,
+            'students' => $students,
+            'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
+        ]);
+    }
+
+    /**
+     * Tetapkan atau ganti Wali Kelas langsung di dalam Ruang Kerja Kelas.
+     */
+    public function updateHomeroom(Request $request, Classroom $classroom): RedirectResponse
+    {
+        $this->authorizeClassroom($request, $classroom);
+        $schoolId = $classroom->school_id;
+        $currentUser = $request->user();
+
+        $validated = $request->validate([
+            'homeroom_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'guru')],
+        ]);
+
+        $teacherId = $validated['homeroom_teacher_id'] ?? null;
+        $classroom->update(['homeroom_teacher_id' => $teacherId]);
+
+        $teacherName = $teacherId ? User::find($teacherId)?->name : 'Dikosongkan';
+
+        AuditLog::create([
+            'school_id' => $schoolId,
+            'user_id' => $currentUser->id,
+            'actor_name' => $currentUser->name,
+            'actor_role' => $currentUser->role,
+            'action' => 'Penetapan Wali Kelas',
+            'details' => "Menetapkan wali kelas {$classroom->name} ke {$teacherName}.",
+            'ip_address' => request()->ip() ?? '127.0.0.1',
+        ]);
+
+        return redirect()->route('classes.show', $classroom->id)
+            ->with('success', "Wali kelas untuk {$classroom->name} berhasil diperbarui.");
+    }
+
+    /**
+     * Daftarkan siswa baru langsung ke dalam kelas ini (Zero Redundancy, otomatis terkait classroom_id).
+     */
+    public function storeStudentDirect(Request $request, Classroom $classroom): RedirectResponse
+    {
+        $this->authorizeClassroom($request, $classroom);
+        $schoolId = $classroom->school_id;
+        $currentUser = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $initialPassword = ! empty($validated['identifier_number'])
+            ? trim($validated['identifier_number'])
+            : \Illuminate\Support\Str::random(16);
+
+        DB::transaction(function () use ($validated, $classroom, $schoolId, $currentUser, $initialPassword) {
+            $user = User::create([
+                'school_id' => $schoolId,
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+                'role' => 'siswa',
+                'password' => \Illuminate\Support\Facades\Hash::make($initialPassword),
+                'must_change_password' => true,
+                'is_active' => true,
+            ]);
+
+            UserProfile::create([
+                'user_id' => $user->id,
+                'type' => 'siswa',
+                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+                'department' => $classroom->department,
+                'class_grade' => $classroom->name,
+                'classroom_id' => $classroom->id,
+                'attendance_percent' => 100,
+            ]);
+
+            AuditLog::create([
+                'school_id' => $schoolId,
+                'user_id' => $currentUser->id,
+                'actor_name' => $currentUser->name,
+                'actor_role' => $currentUser->role,
+                'action' => 'Pendaftaran Siswa ke Kelas',
+                'details' => "Mendaftarkan siswa baru {$user->name} ({$user->email}) langsung ke kelas {$classroom->name}.",
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        return redirect()->route('classes.show', $classroom->id)
+            ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.");
+    }
+
+    /**
+     * Keluarkan siswa dari kelas (siswa tetap ada di pool sekolah).
+     */
+    public function removeStudentFromClass(Request $request, Classroom $classroom, User $student): RedirectResponse
+    {
+        $this->authorizeClassroom($request, $classroom);
+        $schoolId = $classroom->school_id;
+
+        if ((int) $student->school_id !== (int) $schoolId) {
+            abort(403, 'Siswa bukan berasal dari sekolah ini.');
+        }
+
+        $student->profile()->update([
+            'classroom_id' => null,
+            'class_grade' => null,
+            'student_group_id' => null,
+            'group_name' => null,
+            'assigned_kit_id' => null,
+        ]);
+
+        return redirect()->route('classes.show', $classroom->id)
+            ->with('success', "Siswa {$student->name} berhasil dikeluarkan dari kelas {$classroom->name}.");
     }
 
     public function storeGroup(Request $request, Classroom $classroom): RedirectResponse
@@ -477,6 +692,125 @@ class ClassroomController extends Controller
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Konfigurasi tahun ajaran {$data['academic_year']} semester {$data['semester']} berhasil disimpan.");
+    }
+
+    public function storeDepartment(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user && $user->isSuperuser()) {
+            $schoolId = $request->input('school_id') ?? $request->query('school_id');
+            if (! $schoolId || ! School::where('id', $schoolId)->where('status', 'active')->exists()) {
+                return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih oleh superuser.'])->withInput();
+            }
+            $schoolId = (int) $schoolId;
+        } else {
+            $schoolId = $user?->school_id;
+        }
+
+        if (! $schoolId) {
+            abort(403, 'Pembuatan program keahlian memerlukan asosiasi sekolah yang valid.');
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:50', Rule::unique('departments')->where('school_id', $schoolId)],
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $department = Department::create($data + ['school_id' => $schoolId, 'is_active' => true]);
+
+        AuditLog::create([
+            'school_id' => $schoolId,
+            'user_id' => $user?->id,
+            'actor_name' => $user?->name ?? 'Sistem',
+            'actor_role' => $user?->role ?? 'guru',
+            'action' => 'Pembuatan Program Keahlian',
+            'details' => "Membuat program keahlian baru: [{$department->code}] {$department->name}.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('classes.index', array_merge($redirectParams, ['tab' => 'departments']))
+            ->with('success', "Program keahlian [{$department->code}] {$department->name} berhasil ditambahkan.");
+    }
+
+    public function updateDepartment(Request $request, Department $department): RedirectResponse
+    {
+        $this->authorizeDepartment($request, $department);
+
+        $schoolId = $department->school_id;
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:50', Rule::unique('departments')->where('school_id', $schoolId)->ignore($department->id)],
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $department->update([
+            'code' => trim($data['code']),
+            'name' => trim($data['name']),
+            'description' => $data['description'] ?? null,
+            'is_active' => $request->has('is_active') ? (bool) $request->input('is_active') : true,
+        ]);
+
+        $user = $request->user();
+        AuditLog::create([
+            'school_id' => $schoolId,
+            'user_id' => $user?->id,
+            'actor_name' => $user?->name ?? 'Sistem',
+            'actor_role' => $user?->role ?? 'guru',
+            'action' => 'Pembaruan Program Keahlian',
+            'details' => "Memperbarui program keahlian: [{$department->code}] {$department->name}.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('classes.index', array_merge($redirectParams, ['tab' => 'departments']))
+            ->with('success', "Program keahlian [{$department->code}] berhasil diperbarui.");
+    }
+
+    public function destroyDepartment(Request $request, Department $department): RedirectResponse
+    {
+        $this->authorizeDepartment($request, $department);
+
+        if ($department->classrooms()->exists()) {
+            return back()->withErrors(['department' => 'Program keahlian masih memiliki kelas terdaftar. Pindahkan atau hapus kelas terlebih dahulu sebelum menghapus jurusan ini.']);
+        }
+
+        $code = $department->code;
+        $name = $department->name;
+        $schoolId = $department->school_id;
+        $user = $request->user();
+
+        $department->delete();
+
+        AuditLog::create([
+            'school_id' => $schoolId,
+            'user_id' => $user?->id,
+            'actor_name' => $user?->name ?? 'Sistem',
+            'actor_role' => $user?->role ?? 'guru',
+            'action' => 'Penghapusan Program Keahlian',
+            'details' => "Menghapus program keahlian: [{$code}] {$name}.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('classes.index', array_merge($redirectParams, ['tab' => 'departments']))
+            ->with('success', "Program keahlian [{$code}] {$name} berhasil dihapus.");
+    }
+
+    private function authorizeDepartment(Request $request, Department $department): void
+    {
+        $user = $request->user();
+        if ($user && $user->isSuperuser()) {
+            return;
+        }
+
+        $schoolId = $user?->school_id;
+        abort_unless($schoolId && (int) $department->school_id === (int) $schoolId, 404);
     }
 
     private function authorizeClassroom(Request $request, Classroom $classroom): void

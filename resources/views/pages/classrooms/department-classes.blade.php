@@ -1,0 +1,308 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="space-y-6" x-data="{
+    showClassModal: false,
+    showEditClassModal: false,
+    editClassData: { id: null, name: '', department_id: '{{ $department->id }}', academic_year: '', homeroom_teacher_id: '', description: '' },
+
+    openEditClass(cls) {
+        this.editClassData = {
+            id: cls.id,
+            name: cls.name,
+            department_id: cls.department_id || '{{ $department->id }}',
+            academic_year: cls.academic_year || '',
+            homeroom_teacher_id: cls.homeroom_teacher_id || '',
+            description: cls.description || ''
+        };
+        this.showEditClassModal = true;
+    }
+}">
+
+    <!-- Page Header (Level 2 Hierarki) -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <a href="{{ route('classes.index', array_filter(['school_id' => $selectedSchoolId])) }}" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors inline-flex items-center gap-1">
+                    <i data-lucide="arrow-left" class="w-3 h-3"></i>
+                    <span>Katalog Jurusan</span>
+                </a>
+                <span class="text-xs text-slate-400">/</span>
+                <span class="text-xs font-medium text-slate-500 font-mono">{{ $department->code }}</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                    {{ $department->code }}
+                </span>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
+                    Rombel: {{ $department->name }}
+                </h1>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Pilih rombel untuk masuk ke ruang kelas kerja (kelola wali kelas, tambah siswa langsung, dan kelompok praktikum)
+            </p>
+        </div>
+
+        <!-- Action Toolbar -->
+        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <a
+                href="{{ route('classes.index', array_filter(['school_id' => $selectedSchoolId])) }}"
+                class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs"
+            >
+                <i data-lucide="chevron-left" class="w-4 h-4 text-slate-500"></i>
+                <span>Ganti Jurusan</span>
+            </a>
+
+            <button
+                type="button"
+                @click="showClassModal = true"
+                class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs flex items-center gap-2 transition-colors shadow-2xs cursor-pointer"
+            >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Tambah Kelas di {{ $department->code }}</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Active Academic Year Banner & Filter -->
+    <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold text-xs">
+                <i data-lucide="calendar" class="w-4 h-4 text-emerald-700"></i>
+            </div>
+            <div>
+                <div class="text-[11px] text-slate-500">Tahun Ajaran Aktif Sekolah</div>
+                <div class="text-xs font-bold text-slate-800 font-tabular">
+                    {{ $setting->academic_year ?? '2026/2027' }} • Semester {{ $setting->semester ?? 'Ganjil' }}
+                </div>
+            </div>
+        </div>
+
+        @if($availableYears->isNotEmpty())
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] text-slate-400 font-medium mr-1">Filter Angkatan:</span>
+                <a
+                    href="{{ route('classes.index', array_filter(['department_id' => $department->id, 'school_id' => $selectedSchoolId])) }}"
+                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors {{ empty($academicYearFilter) ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                >
+                    Semua
+                </a>
+                @foreach($availableYears as $yr)
+                    <a
+                        href="{{ route('classes.index', array_filter(['department_id' => $department->id, 'school_id' => $selectedSchoolId, 'academic_year' => $yr])) }}"
+                        class="px-2.5 py-1 rounded-lg text-xs font-semibold font-tabular transition-colors {{ $academicYearFilter === $yr ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                    >
+                        {{ $yr }}
+                    </a>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
+    <x-validation-errors />
+
+    <!-- Classroom Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        @forelse($classrooms as $cls)
+            <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
+                <div class="p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 font-tabular mb-1">
+                                {{ $cls->academic_year ?: 'Aktif' }}
+                            </span>
+                            <h2 class="text-lg font-bold text-slate-900 group-hover:text-[#0c3c26] transition-colors">
+                                {{ $cls->name }}
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button
+                                type="button"
+                                @click="openEditClass({{ json_encode($cls) }})"
+                                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                title="Edit Kelas"
+                            >
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Detail Perwalian & Anggota -->
+                    <div class="space-y-2 pt-1 border-t border-slate-100 text-xs">
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span class="text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-indigo-500"></i>
+                                Wali Kelas:
+                            </span>
+                            <span class="font-medium text-slate-800 truncate max-w-[170px]" title="{{ $cls->homeroomTeacher->name ?? 'Belum Ditentukan' }}">
+                                {{ $cls->homeroomTeacher->name ?? 'Belum Ditentukan' }}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span class="text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                Siswa Terdaftar:
+                            </span>
+                            <span class="font-tabular font-bold text-slate-800">
+                                {{ $cls->profiles_count }} Siswa
+                            </span>
+                        </div>
+
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span class="text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="boxes" class="w-3.5 h-3.5 text-blue-500"></i>
+                                Kelompok Praktikum:
+                            </span>
+                            <span class="font-tabular font-bold text-slate-800">
+                                {{ $cls->groups->count() }} Kelompok
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Card Action: Masuk ke Ruang Kerja Kelas (Level 3) -->
+                <div class="p-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-[11px] text-slate-400 font-medium">Workspace Kelas</span>
+                    <a
+                        href="{{ route('classes.show', $cls->id) }}"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors shadow-2xs"
+                    >
+                        <span>Masuk Ruang Kelas</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                </div>
+            </div>
+        @empty
+            <div class="col-span-full py-12 px-6 rounded-2xl bg-white border border-slate-200/80 text-center space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-500">
+                    <i data-lucide="school" class="w-6 h-6"></i>
+                </div>
+                <div class="space-y-1">
+                    <h3 class="font-bold text-slate-800 text-sm">Belum ada kelas di jurusan {{ $department->code }}</h3>
+                    <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                        Buat kelas baru (contoh: X {{ $department->code }} 1) untuk mulai mengelola siswa dan kelompok kerja praktikum.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    @click="showClassModal = true"
+                    class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Tambah Kelas di {{ $department->code }}</span>
+                </button>
+            </div>
+        @endforelse
+    </div>
+
+    <x-table-pagination :paginator="$classrooms" class="rounded-xl border border-slate-200 mt-4" />
+
+    <!-- Modal: Tambah Kelas Baru (Terkunci ke Jurusan ini) -->
+    <div
+        x-show="showClassModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showClassModal = false">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-slate-900 text-base">Tambah Kelas Baru</h3>
+                    <p class="text-xs text-slate-500">Program Keahlian: [{{ $department->code }}] {{ $department->name }}</p>
+                </div>
+                <button type="button" @click="showClassModal = false" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('classes.store') }}" class="space-y-3.5">
+                @csrf
+                <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+                <input type="hidden" name="department_id" value="{{ $department->id }}">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelas / Rombel *</label>
+                    <input type="text" name="name" required placeholder="Contoh: X {{ $department->code }} 1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Ajaran *</label>
+                    <input type="text" name="academic_year" value="{{ $setting->academic_year ?? '2026/2027' }}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-tabular">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping (Opsional)</label>
+                    <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <option value="">-- Tetapkan Nanti di Ruang Kelas --</option>
+                        @foreach ($teachers as $teacher)
+                            <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Deskripsi Rombel</label>
+                    <textarea name="description" rows="2" placeholder="Keterangan singkat kelas..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" @click="showClassModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Kelas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Kelas -->
+    <div
+        x-show="showEditClassModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditClassModal = false">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base">Edit Kelas</h3>
+                <button type="button" @click="showEditClassModal = false" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form :action="'{{ url('/classes') }}/' + editClassData.id" method="POST" class="space-y-3.5">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="department_id" :value="editClassData.department_id">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelas *</label>
+                    <input type="text" name="name" x-model="editClassData.name" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Ajaran *</label>
+                    <input type="text" name="academic_year" x-model="editClassData.academic_year" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-tabular">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping</label>
+                    <select name="homeroom_teacher_id" x-model="editClassData.homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <option value="">-- Belum Ditentukan --</option>
+                        @foreach ($teachers as $teacher)
+                            <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Deskripsi Rombel</label>
+                    <textarea name="description" x-model="editClassData.description" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" @click="showEditClassModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Perbarui Kelas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
