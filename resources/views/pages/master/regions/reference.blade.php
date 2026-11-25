@@ -60,25 +60,6 @@
         </a>
     </div>
 
-    <!-- Feedback Alerts -->
-    @if(session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('success') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span class="font-medium">{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
-
     <!-- Dataset Provenance Metadata Card -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">

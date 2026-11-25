@@ -26,19 +26,7 @@
         </a>
     </div>
 
-    @if($errors->any())
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-            <div class="flex items-center gap-2 font-semibold mb-1">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span>Terdapat kesalahan pada isian form:</span>
-            </div>
-            <ul class="list-disc list-inside space-y-0.5 text-rose-700">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    <x-validation-errors />
 
     <form
         method="POST"

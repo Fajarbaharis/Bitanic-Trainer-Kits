@@ -44,7 +44,7 @@
         </div>
     </div>
 
-    {{-- Flash Notifications --}}
+    {{-- One-time API Key Reveal (kept inline so user can copy it) --}}
     @if(session('new_api_key'))
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-300 text-slate-800 space-y-2">
             <div class="flex items-center gap-2 text-xs font-semibold text-slate-900">
@@ -57,27 +57,6 @@
             <div class="p-2.5 rounded-lg bg-white border border-slate-300 font-mono text-xs font-semibold text-slate-900 select-all break-all">
                 {{ session('new_api_key') }}
             </div>
-        </div>
-    @endif
-
-    @if(session('warning'))
-        <div class="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 flex items-start gap-3">
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
-            <p class="text-xs text-amber-800 leading-relaxed">{{ session('warning') }}</p>
-        </div>
-    @endif
-
-    @if(session('success'))
-        <div class="p-4 rounded-xl bg-leaf-50 border border-leaf-200 text-leaf-900 flex items-start gap-3">
-            <i data-lucide="check-circle-2" class="w-4 h-4 text-leaf-700 shrink-0 mt-0.5"></i>
-            <p class="text-xs text-leaf-800 leading-relaxed">{{ session('success') }}</p>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-4 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-900 flex items-start gap-3">
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-700 shrink-0 mt-0.5"></i>
-            <p class="text-xs text-rose-800 leading-relaxed">{{ session('error') }}</p>
         </div>
     @endif
 

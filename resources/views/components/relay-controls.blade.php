@@ -42,7 +42,9 @@
                 this.relays[key] = data.state === true;
             })
             .catch((error) => {
-                this.errorMessage = error.message || 'Perintah relay gagal. Status tidak berubah.';
+                const msg = error.message || 'Perintah relay gagal. Status tidak berubah.';
+                this.errorMessage = msg;
+                window.notify?.('warning', msg);
             })
             .finally(() => {
                 this.loadingKey = null;

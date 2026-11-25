@@ -46,30 +46,7 @@
         </div>
     </div>
 
-    <!-- Alert Success -->
-    @if(session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('success') }}</span>
-            </div>
-        </div>
-    @endif
-
-    <!-- Alert Error / Validation -->
-    @if($errors->any())
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-            <div class="flex items-center gap-2 font-bold">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span>Gagal Menyimpan Jadwal:</span>
-            </div>
-            <ul class="list-disc list-inside pl-6 space-y-0.5 text-[11px]">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    <x-validation-errors title="Gagal Menyimpan Jadwal:" />
 
     <!-- Contextual Summary Strip -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">

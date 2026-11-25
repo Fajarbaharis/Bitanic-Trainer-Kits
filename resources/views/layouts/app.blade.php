@@ -93,45 +93,8 @@
                 <span class="w-9" aria-hidden="true"></span>
             </header>
 
-            <!-- Global Floating Flash Toast Notification (Top Center, Auto-Dismiss, No Layout Shift) -->
-            <div
-                class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-full max-w-md px-4 flex flex-col items-center gap-2"
-                aria-live="polite"
-            >
-                @foreach (['success' => ['check-circle-2', 'emerald'], 'warning' => ['alert-triangle', 'amber'], 'error' => ['alert-octagon', 'rose']] as $key => [$icon, $tone])
-                    @if(session($key))
-                        <div
-                            x-data="{ show: true }"
-                            x-init="setTimeout(() => show = false, 4500)"
-                            x-show="show"
-                            x-cloak
-                            x-transition:enter="transition ease-out duration-300"
-                            x-transition:enter-start="opacity-0 -translate-y-4 scale-95"
-                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave="transition ease-in duration-200"
-                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave-end="opacity-0 -translate-y-2 scale-95"
-                            class="pointer-events-auto w-full bg-white border border-{{ $tone }}-200 rounded-2xl shadow-xl p-3.5 flex items-center justify-between gap-3 text-xs text-slate-800 ring-1 ring-black/5"
-                            role="alert"
-                        >
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-7 h-7 rounded-xl bg-{{ $tone }}-50 text-{{ $tone }}-600 flex items-center justify-center shrink-0">
-                                    <i data-lucide="{{ $icon }}" class="w-4 h-4"></i>
-                                </div>
-                                <span class="font-semibold text-slate-800 leading-snug">{{ session($key) }}</span>
-                            </div>
-                            <button
-                                type="button"
-                                @click="show = false"
-                                class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
-                                aria-label="Tutup notifikasi"
-                            >
-                                <i data-lucide="x" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    @endif
-                @endforeach
-            </div>
+            <!-- Global Floating Flash & Event Toast Notification -->
+            @include('components.toast-notifications')
 
             <!-- Main Page Content -->
             <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6" role="main">

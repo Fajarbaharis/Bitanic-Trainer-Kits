@@ -30,7 +30,7 @@
         } else {
             if (unit.status === 'registered') {
                 if (this.selectionMode !== null && this.selectionMode !== 'sale') {
-                    alert('Anda sedang dalam mode pemilihan BAST Kolektif. Batalkan pilihan terlebih dahulu untuk memilih unit stok pabrik.');
+                    window.notify('warning', 'Anda sedang dalam mode pemilihan BAST Kolektif. Batalkan pilihan terlebih dahulu untuk memilih unit stok pabrik.');
                     return;
                 }
                 this.selectionMode = 'sale';
@@ -38,11 +38,11 @@
                 this.selectedUnitsData.push(unit);
             } else if (unit.status === 'sold') {
                 if (this.selectionMode !== null && this.selectionMode !== 'bast') {
-                    alert('Anda sedang dalam mode pemilihan Penjualan Kolektif. Batalkan pilihan terlebih dahulu untuk memilih unit BAST.');
+                    window.notify('warning', 'Anda sedang dalam mode pemilihan Penjualan Kolektif. Batalkan pilihan terlebih dahulu untuk memilih unit BAST.');
                     return;
                 }
                 if (this.activeSchoolId !== null && this.activeSchoolId !== unit.school_id) {
-                    alert('BAST Kolektif hanya dapat dilakukan untuk unit dari sekolah yang sama (' + this.activeSchoolName + ').');
+                    window.notify('warning', 'BAST Kolektif hanya dapat dilakukan untuk unit dari sekolah yang sama (' + this.activeSchoolName + ').');
                     return;
                 }
                 this.selectionMode = 'bast';
@@ -107,25 +107,6 @@
             </button>
         </div>
     </div>
-
-    <!-- Feedback Alerts -->
-    @if(session('status'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('status') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span class="font-medium">{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
 
     <!-- Semantically Accurate KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">

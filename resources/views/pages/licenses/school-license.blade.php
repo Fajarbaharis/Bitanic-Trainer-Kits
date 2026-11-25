@@ -31,15 +31,7 @@
         </div>
     </div>
 
-    @if(session('error'))
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
-            <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
-            <div>
-                <p class="font-bold">Pemberitahuan Akses Lisensi LMS</p>
-                <p class="mt-0.5">{{ session('error') }}</p>
-            </div>
-        </div>
-    @elseif($license && $license->computed_status === 'expired')
+    @if($license && $license->computed_status === 'expired')
         <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
             <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
             <div>

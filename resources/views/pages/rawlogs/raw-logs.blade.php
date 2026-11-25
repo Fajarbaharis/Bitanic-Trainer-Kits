@@ -97,21 +97,6 @@
         </div>
     </div>
 
-    {{-- Flash Notifications --}}
-    @if(session('success'))
-        <div class="p-4 rounded-xl bg-leaf-50 border border-leaf-200 text-leaf-900 flex items-start gap-3">
-            <i data-lucide="check-circle-2" class="w-4 h-4 text-leaf-700 shrink-0 mt-0.5"></i>
-            <p class="text-xs text-leaf-800 leading-relaxed">{{ session('success') }}</p>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-4 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-900 flex items-start gap-3">
-            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-700 shrink-0 mt-0.5"></i>
-            <p class="text-xs text-rose-800 leading-relaxed">{{ session('error') }}</p>
-        </div>
-    @endif
-
     {{-- 4 Stats Counters (Strict Neutral Figures) --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">

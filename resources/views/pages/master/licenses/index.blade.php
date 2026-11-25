@@ -39,38 +39,7 @@
         </div>
     </div>
 
-    {{-- Flash Notifications --}}
-    @if(session('status'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('status') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span class="font-medium">{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
-            <div class="flex items-center gap-2 font-semibold">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span>Gagal memproses permintaan lisensi:</span>
-            </div>
-            <ul class="list-disc list-inside text-rose-700 pl-2 space-y-0.5">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    <x-validation-errors title="Gagal memproses permintaan lisensi:" />
 
     {{-- Metrics Cards (5 Semantically Explicit Cards Rooted in School Registry) --}}
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">

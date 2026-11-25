@@ -24,14 +24,6 @@
         </div>
     </div>
 
-    <!-- Flash Messages -->
-    @if (session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
     <!-- Media Table Card -->
     <turbo-frame id="media_table" target="_top" class="block">
     <div class="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
