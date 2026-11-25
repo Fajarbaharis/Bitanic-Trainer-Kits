@@ -36,8 +36,8 @@ class PlantingMediaController extends Controller
     {
         $schoolId = $this->resolveSchoolId($request);
         $devices = $this->devicesForSchool($schoolId);
-        $cropTypes = CropType::orderBy('name')->get();
-        $soilTypes = SoilType::orderBy('name')->get();
+        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
+        $soilTypes = SoilType::forSchool($schoolId)->orderBy('name')->get();
 
         return view('pages.media.create', compact('devices', 'cropTypes', 'soilTypes'));
     }

@@ -17,7 +17,11 @@ class SoilAndCropMasterTest extends TestCase
 
     private User $teacher;
 
+    private User $otherTeacher;
+
     private School $school;
+
+    private School $otherSchool;
 
     protected function setUp(): void
     {
@@ -27,6 +31,13 @@ class SoilAndCropMasterTest extends TestCase
             'npsn' => '10203050',
             'name' => 'SMK Pertanian Sejahtera',
             'slug' => 'smk-pertanian-sejahtera',
+            'status' => 'active',
+        ]);
+
+        $this->otherSchool = School::create([
+            'npsn' => '10203099',
+            'name' => 'SMKN 2 Agribisnis',
+            'slug' => 'smkn-2-agribisnis',
             'status' => 'active',
         ]);
 
@@ -40,11 +51,17 @@ class SoilAndCropMasterTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Guru Agronomi',
         ]);
+
+        $this->otherTeacher = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $this->otherSchool->id,
+            'name' => 'Guru Sekolah Lain',
+        ]);
     }
 
     public function test_superuser_can_crud_soil_types(): void
     {
-        // 1. Create
+        // 1. Create global soil type
         $createResponse = $this->actingAs($this->superuser)->post(route('master.soil-types.store'), [
             'name' => 'Tanah Vertisol Lempung Hitam',
             'code' => 'SOIL-VRT-01',
@@ -62,6 +79,8 @@ class SoilAndCropMasterTest extends TestCase
         $this->assertDatabaseHas('soil_types', [
             'name' => 'Tanah Vertisol Lempung Hitam',
             'code' => 'SOIL-VRT-01',
+            'is_global' => true,
+            'school_id' => null,
         ]);
 
         $soil = SoilType::where('code', 'SOIL-VRT-01')->first();
@@ -99,7 +118,7 @@ class SoilAndCropMasterTest extends TestCase
 
     public function test_superuser_can_crud_crop_types(): void
     {
-        // 1. Create
+        // 1. Create global crop type
         $createResponse = $this->actingAs($this->superuser)->post(route('master.crop-types.store'), [
             'name' => 'Selada Romaine Hidroponik',
             'scientific_name' => 'Lactuca sativa L. var. longifolia',
@@ -126,6 +145,8 @@ class SoilAndCropMasterTest extends TestCase
         $this->assertDatabaseHas('crop_types', [
             'name' => 'Selada Romaine Hidroponik',
             'scientific_name' => 'Lactuca sativa L. var. longifolia',
+            'is_global' => true,
+            'school_id' => null,
         ]);
 
         $crop = CropType::where('name', 'Selada Romaine Hidroponik')->first();
@@ -162,17 +183,274 @@ class SoilAndCropMasterTest extends TestCase
         $this->assertDatabaseMissing('crop_types', ['id' => $crop->id]);
     }
 
-    public function test_non_superuser_cannot_access_or_mutate_soil_and_crop_masters(): void
+    public function test_teacher_can_view_global_master_data_and_create_own_school_crop(): void
     {
-        $this->actingAs($this->teacher)->get(route('master.soil-types.index'))->assertForbidden();
-        $this->actingAs($this->teacher)->get(route('master.crop-types.index'))->assertForbidden();
+        // Setup global crop
+        $globalCrop = CropType::create([
+            'is_global' => true,
+            'school_id' => null,
+            'name' => 'Tomat Cherry Nasional',
+            'category' => 'Sayuran Buah',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 6.8,
+            'optimal_ec_min' => 1500,
+            'optimal_ec_max' => 2500,
+            'optimal_temp_min' => 22,
+            'optimal_temp_max' => 30,
+            'optimal_moisture_min' => 60,
+            'optimal_moisture_max' => 80,
+        ]);
 
-        $this->actingAs($this->teacher)->post(route('master.soil-types.store'), [
-            'name' => 'Tanah Ilegal',
-        ])->assertForbidden();
+        // Teacher can view the list and see the global crop
+        $indexResponse = $this->actingAs($this->teacher)->get(route('master.crop-types.index'));
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('Tomat Cherry Nasional');
+        $indexResponse->assertSee('Standar Nasional');
 
-        $this->actingAs($this->teacher)->post(route('master.crop-types.store'), [
-            'name' => 'Tanaman Ilegal',
-        ])->assertForbidden();
+        // Teacher creates a school custom crop
+        $createResponse = $this->actingAs($this->teacher)->post(route('master.crop-types.store'), [
+            'name' => 'Tomat Cherry Servo Lahan A',
+            'category' => 'Sayuran Buah',
+            'optimal_ph_min' => 6.2,
+            'optimal_ph_max' => 6.9,
+            'optimal_ec_min' => 1600,
+            'optimal_ec_max' => 2400,
+            'optimal_temp_min' => 21,
+            'optimal_temp_max' => 29,
+            'optimal_moisture_min' => 65,
+            'optimal_moisture_max' => 75,
+        ]);
+
+        $createResponse->assertRedirect();
+        $this->assertDatabaseHas('crop_types', [
+            'name' => 'Tomat Cherry Servo Lahan A',
+            'school_id' => $this->school->id,
+            'is_global' => false,
+        ]);
+    }
+
+    public function test_teacher_can_update_and_delete_own_school_crop(): void
+    {
+        $schoolCrop = CropType::create([
+            'is_global' => false,
+            'school_id' => $this->school->id,
+            'name' => 'Cabai Rawit SMKN 1',
+            'category' => 'Sayuran Buah',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 6.8,
+            'optimal_ec_min' => 1500,
+            'optimal_ec_max' => 2500,
+            'optimal_temp_min' => 22,
+            'optimal_temp_max' => 30,
+            'optimal_moisture_min' => 60,
+            'optimal_moisture_max' => 80,
+        ]);
+
+        // Teacher updates own crop
+        $updateResponse = $this->actingAs($this->teacher)->put(route('master.crop-types.update', $schoolCrop->id), [
+            'name' => 'Cabai Rawit SMKN 1 Revisi',
+            'category' => 'Sayuran Buah',
+            'optimal_ph_min' => 6.1,
+            'optimal_ph_max' => 6.7,
+            'optimal_ec_min' => 1550,
+            'optimal_ec_max' => 2450,
+            'optimal_temp_min' => 22,
+            'optimal_temp_max' => 30,
+            'optimal_moisture_min' => 60,
+            'optimal_moisture_max' => 80,
+        ]);
+
+        $updateResponse->assertRedirect();
+        $this->assertDatabaseHas('crop_types', [
+            'id' => $schoolCrop->id,
+            'name' => 'Cabai Rawit SMKN 1 Revisi',
+        ]);
+
+        // Teacher deletes own crop
+        $deleteResponse = $this->actingAs($this->teacher)->delete(route('master.crop-types.destroy', $schoolCrop->id));
+        $deleteResponse->assertRedirect();
+        $this->assertDatabaseMissing('crop_types', ['id' => $schoolCrop->id]);
+    }
+
+    public function test_teacher_cannot_update_or_delete_global_crop(): void
+    {
+        $globalCrop = CropType::create([
+            'is_global' => true,
+            'school_id' => null,
+            'name' => 'Melon Madu Nasional',
+            'category' => 'Buah Semusim',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 7.0,
+            'optimal_ec_min' => 1800,
+            'optimal_ec_max' => 2500,
+            'optimal_temp_min' => 24,
+            'optimal_temp_max' => 32,
+            'optimal_moisture_min' => 50,
+            'optimal_moisture_max' => 70,
+        ]);
+
+        // Teacher attempts to update global crop -> forbidden
+        $this->actingAs($this->teacher)
+            ->put(route('master.crop-types.update', $globalCrop->id), [
+                'name' => 'Melon Madu Diubah Guru',
+                'category' => 'Buah Semusim',
+                'optimal_ph_min' => 6.0,
+                'optimal_ph_max' => 7.0,
+                'optimal_ec_min' => 1800,
+                'optimal_ec_max' => 2500,
+                'optimal_temp_min' => 24,
+                'optimal_temp_max' => 32,
+                'optimal_moisture_min' => 50,
+                'optimal_moisture_max' => 70,
+            ])
+            ->assertForbidden();
+
+        // Teacher attempts to delete global crop -> forbidden
+        $this->actingAs($this->teacher)
+            ->delete(route('master.crop-types.destroy', $globalCrop->id))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('crop_types', ['id' => $globalCrop->id]);
+    }
+
+    public function test_cross_school_idor_protection_for_crops(): void
+    {
+        // Crop belonging to otherSchool
+        $otherCrop = CropType::create([
+            'is_global' => false,
+            'school_id' => $this->otherSchool->id,
+            'name' => 'Varietas Rahasia Sekolah Lain',
+            'category' => 'Tanaman Khusus',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 7.0,
+            'optimal_ec_min' => 1000,
+            'optimal_ec_max' => 2000,
+            'optimal_temp_min' => 20,
+            'optimal_temp_max' => 30,
+            'optimal_moisture_min' => 50,
+            'optimal_moisture_max' => 70,
+        ]);
+
+        // Teacher of school cannot see otherSchool's crop in index
+        $indexResponse = $this->actingAs($this->teacher)->get(route('master.crop-types.index'));
+        $indexResponse->assertOk();
+        $indexResponse->assertDontSee('Varietas Rahasia Sekolah Lain');
+
+        // Teacher of school cannot update otherSchool's crop
+        $this->actingAs($this->teacher)
+            ->put(route('master.crop-types.update', $otherCrop->id), [
+                'name' => 'Dibajak',
+                'category' => 'Tanaman Khusus',
+                'optimal_ph_min' => 6.0,
+                'optimal_ph_max' => 7.0,
+                'optimal_ec_min' => 1000,
+                'optimal_ec_max' => 2000,
+                'optimal_temp_min' => 20,
+                'optimal_temp_max' => 30,
+                'optimal_moisture_min' => 50,
+                'optimal_moisture_max' => 70,
+            ])
+            ->assertForbidden();
+
+        // Teacher of school cannot delete otherSchool's crop
+        $this->actingAs($this->teacher)
+            ->delete(route('master.crop-types.destroy', $otherCrop->id))
+            ->assertForbidden();
+    }
+
+    public function test_teacher_can_create_and_manage_own_school_soil_type(): void
+    {
+        // Teacher creates a school-specific soil type
+        $createResponse = $this->actingAs($this->teacher)->post(route('master.soil-types.store'), [
+            'name' => 'Formula Media Kompos + Cocopeat Lab A',
+            'code' => 'SOIL-SCH-01',
+            'characteristics' => 'Porositas tinggi untuk pembibitan cabai dan tomat.',
+            'ideal_ph_min' => 6.0,
+            'ideal_ph_max' => 6.8,
+            'ideal_ec_min' => 1200,
+            'ideal_ec_max' => 2000,
+            'ideal_moisture_min' => 55,
+            'ideal_moisture_max' => 75,
+            'recommended_crops' => 'Tomat, Cabai',
+        ]);
+
+        $createResponse->assertRedirect();
+        $this->assertDatabaseHas('soil_types', [
+            'name' => 'Formula Media Kompos + Cocopeat Lab A',
+            'school_id' => $this->school->id,
+            'is_global' => false,
+        ]);
+
+        $soil = SoilType::where('name', 'Formula Media Kompos + Cocopeat Lab A')->first();
+        $this->assertNotNull($soil);
+
+        // Teacher can update own soil type
+        $updateResponse = $this->actingAs($this->teacher)->put(route('master.soil-types.update', $soil->id), [
+            'name' => 'Formula Media Kompos + Cocopeat Lab A Revisi',
+            'ideal_ph_min' => 6.1,
+            'ideal_ph_max' => 6.9,
+            'ideal_ec_min' => 1250,
+            'ideal_ec_max' => 2050,
+            'ideal_moisture_min' => 55,
+            'ideal_moisture_max' => 75,
+        ]);
+        $updateResponse->assertRedirect();
+        $this->assertDatabaseHas('soil_types', [
+            'id' => $soil->id,
+            'name' => 'Formula Media Kompos + Cocopeat Lab A Revisi',
+        ]);
+
+        // Teacher can delete own soil type
+        $deleteResponse = $this->actingAs($this->teacher)->delete(route('master.soil-types.destroy', $soil->id));
+        $deleteResponse->assertRedirect();
+        $this->assertDatabaseMissing('soil_types', ['id' => $soil->id]);
+    }
+
+    public function test_teacher_cannot_update_or_delete_global_soil_type(): void
+    {
+        $globalSoil = SoilType::create([
+            'is_global' => true,
+            'school_id' => null,
+            'name' => 'Andosol Nasional',
+            'code' => 'SOIL-AND-NAS',
+            'ideal_ph_min' => 5.5,
+            'ideal_ph_max' => 6.5,
+            'ideal_ec_min' => 1000,
+            'ideal_ec_max' => 2000,
+            'ideal_moisture_min' => 50,
+            'ideal_moisture_max' => 70,
+        ]);
+
+        // Forbidden to update global
+        $this->actingAs($this->teacher)
+            ->put(route('master.soil-types.update', $globalSoil->id), [
+                'name' => 'Andosol Diubah Guru',
+                'ideal_ph_min' => 5.5,
+                'ideal_ph_max' => 6.5,
+                'ideal_ec_min' => 1000,
+                'ideal_ec_max' => 2000,
+                'ideal_moisture_min' => 50,
+                'ideal_moisture_max' => 70,
+            ])
+            ->assertForbidden();
+
+        // Forbidden to delete global
+        $this->actingAs($this->teacher)
+            ->delete(route('master.soil-types.destroy', $globalSoil->id))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('soil_types', ['id' => $globalSoil->id]);
+    }
+
+    public function test_guest_cannot_access_soil_and_crop_masters(): void
+    {
+        $this->get(route('master.soil-types.index'))->assertRedirect(route('login'));
+        $this->get(route('master.crop-types.index'))->assertRedirect(route('login'));
+
+        $this->post(route('master.soil-types.store'), ['name' => 'Tanah Ilegal'])
+            ->assertRedirect(route('login'));
+
+        $this->post(route('master.crop-types.store'), ['name' => 'Tanaman Ilegal'])
+            ->assertRedirect(route('login'));
     }
 }

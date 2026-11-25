@@ -25,6 +25,7 @@
     $canViewUsers = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
     $canViewSettings = $user && in_array($role, ['admin', 'admin_sekolah'], true);
     $canViewDataMaster = $user && $isSuperuser;
+    $canViewAgronomicStandards = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
 
     $currentRoute = Route::currentRouteName() ?? '';
     $userInitials = $isGuest ? 'U' : strtoupper(substr($user->name ?? 'User', 0, 2));
@@ -436,6 +437,34 @@
                     >
                         <i data-lucide="sprout" class="w-4.5 h-4.5 shrink-0 {{ Request::is('media*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Media Tanam</span>
+                    </a>
+                @endif
+
+                @if($canViewAgronomicStandards)
+                    <!-- Standar Agronomi: Jenis Tanaman -->
+                    <a
+                        href="{{ route('master.crop-types.index') }}"
+                        title="Standar Jenis Tanaman"
+                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                        class="flex items-center rounded-xl transition-colors group
+                            {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                        aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
+                    >
+                        <i data-lucide="leaf" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/crop-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanaman</span>
+                    </a>
+
+                    <!-- Standar Agronomi: Jenis Tanah -->
+                    <a
+                        href="{{ route('master.soil-types.index') }}"
+                        title="Standar Jenis Tanah"
+                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                        class="flex items-center rounded-xl transition-colors group
+                            {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                        aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
+                    >
+                        <i data-lucide="layers" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/soil-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanah</span>
                     </a>
                 @endif
 

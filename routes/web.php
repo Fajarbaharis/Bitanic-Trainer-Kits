@@ -238,8 +238,10 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     Route::post('/licenses/{license}/activate', [MasterLicenseController::class, 'activate'])->name('licenses.activate');
     Route::post('/licenses/{license}/renew', [MasterLicenseController::class, 'renew'])->name('licenses.renew');
     Route::post('/licenses/{license}/correct', [MasterLicenseController::class, 'correct'])->name('licenses.correct');
+});
 
-    // Master Jenis Tanah (Soil Types) & Jenis Tanaman (Crop Types)
+// Master Data Standar Agronomi (Multi-Tenant: Superuser, Admin Sekolah, Guru)
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('master')->name('master.')->group(function () {
     Route::get('/soil-types', [SoilTypeMasterController::class, 'index'])->name('soil-types.index');
     Route::post('/soil-types', [SoilTypeMasterController::class, 'store'])->name('soil-types.store');
     Route::put('/soil-types/{soilType}', [SoilTypeMasterController::class, 'update'])->name('soil-types.update');
