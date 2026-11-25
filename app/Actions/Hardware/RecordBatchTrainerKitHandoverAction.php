@@ -192,12 +192,13 @@ class RecordBatchTrainerKitHandoverAction
                     ]);
                 }
 
-                // Auto-provision a laboratory workstation if the unit is not yet mounted
+                // Auto-provision operational Trainer Kit unit if not yet mounted
                 if ($lockedInventory->device_id === null && $school->status === 'active') {
                     $this->provisionWorkstationAction->execute($school, [
+                        'name' => $lockedInventory->serial_number,
                         'inventory' => $lockedInventory,
                         'user_id' => $recordedBy,
-                        'note' => "Workstation otomatis dibuat saat serah terima kolektif unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                        'note' => "Unit Trainer Kit otomatis diaktifkan saat serah terima kolektif unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
                     ]);
                     $lockedInventory->refresh();
                 }

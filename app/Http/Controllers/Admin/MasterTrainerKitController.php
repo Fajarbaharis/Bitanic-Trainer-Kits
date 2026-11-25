@@ -462,12 +462,12 @@ class MasterTrainerKitController extends Controller
             'target_id' => (string) $updated->id,
             'diff' => $validated,
             'correlation_id' => (string) Str::uuid(),
-            'details' => "Pengaitan workstation unit {$updated->serial_number}: {$deviceName}",
+            'details' => "Pengaitan unit operasional untuk {$updated->serial_number}: {$deviceName}",
             'ip_address' => $request->ip(),
         ]);
 
         return redirect()->route('master.trainer-kits.show', $updated)
-            ->with('status', 'Pengaitan unit ke workstation sekolah berhasil diperbarui.');
+            ->with('status', 'Pengaitan Unit Trainer Kit sekolah berhasil diperbarui.');
     }
 
     /**

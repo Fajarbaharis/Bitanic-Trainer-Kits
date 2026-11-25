@@ -276,7 +276,7 @@
                         <th class="py-3 px-4">Nomor Identitas</th>
                         <th class="py-3 px-4">Kelas / Kelompok</th>
                         <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-center">Meja Kit</th>
+                        <th class="py-3 px-4 text-center">Unit Kit</th>
                         @if($isAdmin)
                             <th class="py-3 px-4 text-right">Aksi</th>
                         @endif
@@ -514,7 +514,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Meja Trainer Kit</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit</label>
                             <select name="assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
                                 <option value="">-- Bebas --</option>
                                 @foreach($devices as $dev)
@@ -624,7 +624,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Meja Trainer Kit</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit</label>
                             <select name="assigned_kit_id" x-model="editUserData.assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
                                 <option value="">-- Bebas --</option>
                                 @foreach($devices as $dev)

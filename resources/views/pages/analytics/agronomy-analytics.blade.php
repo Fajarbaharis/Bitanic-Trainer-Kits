@@ -144,7 +144,7 @@
             <div class="flex flex-col items-center justify-center h-48 bg-slate-50/60 rounded-xl border border-dashed border-slate-200 text-center p-6 space-y-1.5">
                 <div class="p-3 bg-white rounded-lg border border-slate-200/90 shadow-2xs space-y-0.5">
                     <p class="text-xs font-bold text-slate-800">Belum ada rekaman telemetri</p>
-                    <p class="text-[11px] text-slate-400">Garis tren muncul setelah stasiun meja praktik mengirim data.</p>
+                    <p class="text-[11px] text-slate-400">Garis tren muncul setelah Unit Trainer Kit mengirim data.</p>
                 </div>
             </div>
         @else

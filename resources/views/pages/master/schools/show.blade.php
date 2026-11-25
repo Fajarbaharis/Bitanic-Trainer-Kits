@@ -340,9 +340,6 @@
                         <dt class="text-slate-500 mb-0.5">Provinsi (Kemendagri)</dt>
                         <dd class="font-medium text-slate-900 flex items-center gap-2">
                             @if($school->provinceRelation)
-                                <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 text-[11px]">
-                                    {{ $school->provinceRelation->code }}
-                                </span>
                                 <span>{{ $school->provinceRelation->name }}</span>
                             @else
                                 <span>{{ $school->province ?: '—' }}</span>
@@ -354,26 +351,9 @@
                         <dt class="text-slate-500 mb-0.5">Kabupaten / Kota (Kemendagri)</dt>
                         <dd class="font-medium text-slate-900 flex items-center gap-2">
                             @if($school->regencyRelation)
-                                <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 text-[11px]">
-                                    {{ $school->regencyRelation->code }}
-                                </span>
                                 <span>{{ $school->regencyRelation->name }}</span>
                             @else
                                 <span>{{ $school->city ?: '—' }}</span>
-                            @endif
-                        </dd>
-                    </div>
-
-                    <div class="border-b border-slate-100 pb-3">
-                        <dt class="text-slate-500 mb-0.5">Kecamatan (Kemendagri)</dt>
-                        <dd class="font-medium text-slate-900 flex items-center gap-2">
-                            @if($school->districtRelation)
-                                <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 text-[11px]">
-                                    {{ $school->districtRelation->code }}
-                                </span>
-                                <span>{{ $school->districtRelation->name }}</span>
-                            @else
-                                <span class="text-slate-400 italic">Belum dikaitkan</span>
                             @endif
                         </dd>
                     </div>

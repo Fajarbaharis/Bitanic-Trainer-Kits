@@ -136,7 +136,7 @@
                     <tr class="border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider font-semibold bg-slate-50/75">
                         <th class="py-3 px-3">Siswa Praktikan</th>
                         <th class="py-3 px-3">Kelas & Kelompok</th>
-                        <th class="py-3 px-3">Meja Trainer Kit</th>
+                        <th class="py-3 px-3">Unit Trainer Kit</th>
                         <th class="py-3 px-3 text-center">Presensi (%)</th>
                         <th class="py-3 px-3 text-center">Rata-Rata Nilai</th>
                         <th class="py-3 px-3 text-center">Predikat</th>

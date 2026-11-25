@@ -59,11 +59,11 @@
         </div>
 
         <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Meja Terjadwal Hari Ini</div>
+            <div class="text-xs font-medium text-slate-500">Unit Kit Terjadwal Hari Ini</div>
             <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ count($bookedDevicesToday) }} <span class="text-xs font-normal text-slate-500">/ {{ $devices->count() }} Meja</span>
+                {{ count($bookedDevicesToday) }} <span class="text-xs font-normal text-slate-500">/ {{ $devices->count() }} Unit</span>
             </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">{{ $devices->count() - count($bookedDevicesToday) }} meja tanpa jadwal hari ini</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">{{ $devices->count() - count($bookedDevicesToday) }} unit tanpa jadwal hari ini</div>
         </div>
 
         <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
@@ -148,7 +148,7 @@
                         <th class="py-2.5 px-3">Waktu (WIB)</th>
                         <th class="py-2.5 px-3">Modul Praktikum</th>
                         <th class="py-2.5 px-3">Kelas &amp; Kelompok</th>
-                        <th class="py-2.5 px-3">Alokasi Meja</th>
+                        <th class="py-2.5 px-3">Alokasi Unit Kit</th>
                         <th class="py-2.5 px-3">Status Sesi</th>
                         @if($canManageSchedules)
                             <th class="py-2.5 px-3 text-center">Aksi</th>
@@ -339,7 +339,7 @@
                             <i data-lucide="calendar" class="w-4 h-4"></i>
                         </div>
                         <h3 class="text-sm font-bold text-slate-900" id="modal-title">
-                            Tambah Sesi Praktikum &amp; Alokasi Meja
+                            Tambah Sesi Praktikum &amp; Alokasi Unit Kit
                         </h3>
                     </div>
                     <button
@@ -417,7 +417,7 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Alokasi Meja Trainer Kit
+                                Alokasi Unit Trainer Kit
                             </label>
                             <select
                                 name="device_id"

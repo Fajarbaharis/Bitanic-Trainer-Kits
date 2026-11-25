@@ -67,15 +67,15 @@
                     id="device_id"
                     class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('device_id') border-rose-300 bg-rose-50/50 @enderror"
                 >
-                    <option value="">-- Tanpa Workstation (Gunakan Estimasi Standar) --</option>
+                    <option value="">-- Tanpa Unit Trainer Kit (Gunakan Estimasi Standar) --</option>
                     @foreach($devices as $device)
                         <option value="{{ $device->id }}" {{ (string) old('device_id', $media->device_id) === (string) $device->id ? 'selected' : '' }}>
-                            {{ $device->code }} — {{ $device->name }} ({{ $device->bench_location ?? 'Lab Meja Praktik' }})
+                            {{ $device->code }} — {{ $device->name }}{{ $device->bench_location ? ' (' . $device->bench_location . ')' : '' }}
                         </option>
                     @endforeach
                 </select>
                 <p class="text-[11px] text-slate-500">
-                    Jika stasiun dipilih, telemetri sensor Modbus terakhir dari workstation ini akan digunakan untuk evaluasi kondisi tanah.
+                    Jika unit dipilih, telemetri sensor Modbus terakhir dari Unit Trainer Kit ini akan digunakan untuk evaluasi kondisi tanah.
                 </p>
                 @error('device_id')
                     <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>

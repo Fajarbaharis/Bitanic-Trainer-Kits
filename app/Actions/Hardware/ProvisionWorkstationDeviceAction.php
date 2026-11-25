@@ -46,7 +46,7 @@ class ProvisionWorkstationDeviceAction
 
             if ($lockedSchool->status !== 'active') {
                 throw ValidationException::withMessages([
-                    'school_id' => 'Workstation tidak dapat dibuat karena status sekolah tidak aktif.',
+                    'school_id' => 'Unit Trainer Kit tidak dapat dibuat karena status sekolah tidak aktif.',
                 ]);
             }
 
@@ -57,7 +57,7 @@ class ProvisionWorkstationDeviceAction
             if ($code) {
                 if (Device::where('code', $code)->exists()) {
                     throw ValidationException::withMessages([
-                        'code' => "Kode workstation '{$code}' sudah terdaftar di sistem.",
+                        'code' => "Kode unit Trainer Kit '{$code}' sudah terdaftar di sistem.",
                     ]);
                 }
             } else {
@@ -70,9 +70,16 @@ class ProvisionWorkstationDeviceAction
                 $code = $candidate;
             }
 
+            $inventory = $data['inventory'] ?? null;
+            if (! $inventory && ! empty($data['inventory_id'])) {
+                $inventory = TrainerKitInventory::where('id', (int) $data['inventory_id'])->lockForUpdate()->first();
+            }
+
             $name = ! empty($data['name'])
                 ? trim((string) $data['name'])
-                : 'Meja Praktikum '.str_pad((string) $nextNumber, 2, '0', STR_PAD_LEFT);
+                : ($inventory && ! empty($inventory->serial_number)
+                    ? trim((string) $inventory->serial_number)
+                    : 'Trainer Kit '.str_pad((string) $nextNumber, 2, '0', STR_PAD_LEFT));
 
             $connectionType = $data['connection_type'] ?? 'wifi';
             if (! in_array($connectionType, ['wifi', 'gsm', 'lora'], true)) {
@@ -112,11 +119,10 @@ class ProvisionWorkstationDeviceAction
                     'connection_type' => $device->connection_type,
                 ],
                 'correlation_id' => (string) Str::uuid(),
-                'details' => "Workstation laboratorium '{$device->name}' ({$device->code}) dibuat untuk {$lockedSchool->name}.",
+                'details' => "Unit Trainer Kit '{$device->name}' ({$device->code}) diinisialisasi untuk {$lockedSchool->name}.",
                 'ip_address' => request()?->ip() ?? '127.0.0.1',
             ]);
 
-            $inventory = $data['inventory'] ?? null;
             if (! $inventory && ! empty($data['inventory_id'])) {
                 $inventory = TrainerKitInventory::where('id', (int) $data['inventory_id'])->firstOrFail();
             }

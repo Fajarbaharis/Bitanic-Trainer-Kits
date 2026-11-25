@@ -50,20 +50,13 @@ class ClassroomController extends Controller
             abort(404, 'Tidak ada sekolah aktif yang tersedia.');
         }
 
-        // Auto-seed default ATPH if no department exists for this school
         $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
-        if ($departments->isEmpty() && $schoolId) {
-            Department::create([
-                'school_id' => $schoolId,
-                'code' => 'ATPH',
-                'name' => 'Agribisnis Tanaman Pangan & Hortikultura',
-                'description' => 'Program Keahlian Agribisnis Tanaman Pangan dan Hortikultura (ATPH 4.0)',
-                'is_active' => true,
-            ]);
-            $departments = Department::where('school_id', $schoolId)->orderBy('name')->get();
-        }
 
         $departmentId = $request->query('department_id');
+        $viewMode = $request->query('view', 'card');
+        if (! in_array($viewMode, ['card', 'table'], true)) {
+            $viewMode = 'card';
+        }
 
         // LEVEL 2: DAFTAR KELAS DI DALAM JURUSAN TERPILIH
         if ($departmentId) {
@@ -84,7 +77,8 @@ class ClassroomController extends Controller
                 ->orderBy('academic_year', 'desc')
                 ->orderBy('name');
 
-            $classrooms = $query->paginate($this->resolvePerPage($request, 12))->withQueryString();
+            $perPage = $this->resolvePerPage($request, $viewMode === 'table' ? 10 : 12);
+            $classrooms = $query->paginate($perPage)->withQueryString();
 
             $setting = SchoolSetting::where('school_id', $schoolId)->first();
             $availableYears = Classroom::where('school_id', $schoolId)
@@ -112,21 +106,25 @@ class ClassroomController extends Controller
                 'schools' => $schools,
                 'selectedSchoolId' => $selectedSchoolId,
                 'schoolName' => $schoolName,
+                'viewMode' => $viewMode,
             ]);
         }
 
         // LEVEL 1: KATALOG JURUSAN / PROGRAM KEAHLIAN
-        $departmentCards = Department::withCount('classrooms')
+        $departmentPerPage = $this->resolvePerPage($request, $viewMode === 'table' ? 10 : 12);
+        $paginatedDepartments = Department::withCount('classrooms')
             ->where('school_id', $schoolId)
             ->orderBy('name')
-            ->get()
-            ->map(function ($dept) use ($schoolId) {
-                $classIds = Classroom::where('school_id', $schoolId)
-                    ->where('department_id', $dept->id)
-                    ->pluck('id');
-                $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)->count();
-                return $dept;
-            });
+            ->paginate($departmentPerPage)
+            ->withQueryString();
+
+        $paginatedDepartments->getCollection()->transform(function ($dept) use ($schoolId) {
+            $classIds = Classroom::where('school_id', $schoolId)
+                ->where('department_id', $dept->id)
+                ->pluck('id');
+            $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)->count();
+            return $dept;
+        });
 
         $totalClasses = Classroom::where('school_id', $schoolId)->count();
         $totalStudentsInClasses = UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('role', 'siswa'))
@@ -134,13 +132,14 @@ class ClassroomController extends Controller
             ->count();
 
         return view('pages.classrooms.departments-catalog', [
-            'departments' => $departmentCards,
+            'departments' => $paginatedDepartments,
             'totalClasses' => $totalClasses,
             'totalStudentsInClasses' => $totalStudentsInClasses,
             'isSuperuser' => $isSuperuser,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
             'schoolName' => $schoolName,
+            'viewMode' => $viewMode,
         ]);
     }
 
@@ -307,18 +306,26 @@ class ClassroomController extends Controller
             ->orderBy('name')
             ->get();
 
-        $students = $classroom->profiles()
+        $allStudentsInClass = $classroom->profiles()
             ->with(['user', 'studentGroup'])
             ->get()
             ->map(fn ($p) => $p->user)
-            ->filter();
+            ->filter()
+            ->values();
+
+        $studentPerPage = $this->resolvePerPage($request, 10);
+        $paginatedProfiles = $classroom->profiles()
+            ->with(['user.profile.studentGroup'])
+            ->paginate($studentPerPage)
+            ->withQueryString();
 
         return view('pages.classrooms.classroom-workspace', [
             'classroom' => $classroom,
             'department' => $classroom->departmentProgram,
             'teachers' => $teachers,
             'devices' => $devices,
-            'students' => $students,
+            'students' => $paginatedProfiles,
+            'allClassStudents' => $allStudentsInClass,
             'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
         ]);
     }
@@ -620,7 +627,7 @@ class ClassroomController extends Controller
         }
 
         if ($group && $kit && $group->device_id && (int) $group->device_id !== (int) $kit->id) {
-            return back()->withErrors(['assigned_kit_id' => 'Trainer Kit tidak sesuai dengan meja default kelompok.'])->withInput();
+            return back()->withErrors(['assigned_kit_id' => 'Trainer Kit tidak sesuai dengan unit default kelompok.'])->withInput();
         }
 
         if (! $kit && $group?->device_id) {
@@ -643,7 +650,7 @@ class ClassroomController extends Controller
                 'actor_name' => $user?->name ?? 'Sistem',
                 'actor_role' => $user?->role ?? 'guru',
                 'action' => 'Alokasi Siswa',
-                'details' => "Mengalokasikan siswa {$student->name} ke kelas {$classroom->name}".($group ? ", kelompok {$group->name}" : '').($kit ? ", meja {$kit->code}" : '').'.',
+                'details' => "Mengalokasikan siswa {$student->name} ke kelas {$classroom->name}".($group ? ", kelompok {$group->name}" : '').($kit ? ", unit {$kit->code}" : '').'.',
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });

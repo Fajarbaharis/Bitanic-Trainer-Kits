@@ -54,7 +54,7 @@ class CreateScheduleAction
                 if ($creator && $creator->role !== 'superuser'
                     && (! $creator->school_id || (int) $device->school_id !== (int) $creator->school_id)) {
                     throw ValidationException::withMessages([
-                        'device_id' => 'Meja Trainer Kit tersebut bukan milik sekolah Anda.',
+                        'device_id' => 'Unit Trainer Kit tersebut bukan milik sekolah Anda.',
                     ]);
                 }
             }
@@ -120,7 +120,7 @@ class CreateScheduleAction
 
                 if ($hasKitConflict) {
                     throw ValidationException::withMessages([
-                        'device_id' => 'Meja Trainer Kit tersebut telah dialokasikan untuk sesi praktikum lain pada rentang jam tersebut. Silakan pilih meja atau jam lain.',
+                        'device_id' => 'Unit Trainer Kit tersebut telah dialokasikan untuk sesi praktikum lain pada rentang jam tersebut. Silakan pilih unit atau jam lain.',
                     ]);
                 }
             }

@@ -48,21 +48,22 @@ class ActivateTrainerKitAction
                 return $lockedInventory;
             }
 
-            // Ensure a workstation exists for the school if activating a standalone sold unit
+            $fromStatus = $lockedInventory->status;
+            $userId = $data['user_id'] ?? auth()->id();
+
+            // Ensure operational Trainer Kit unit exists for the school if activating a standalone sold unit
             if ($lockedInventory->device_id === null && $lockedInventory->school_id) {
                 $school = School::find($lockedInventory->school_id);
                 if ($school && $school->status === 'active') {
                     $result = $this->provisionWorkstationAction->execute($school, [
+                        'name' => $lockedInventory->serial_number,
                         'user_id' => $userId,
-                        'note' => "Workstation otomatis dibuat saat aktivasi operasional unit {$lockedInventory->serial_number}.",
+                        'note' => "Unit Trainer Kit otomatis diaktifkan saat aktivasi operasional unit {$lockedInventory->serial_number}.",
                     ]);
                     $lockedInventory->device_id = $result['device']->id;
                     $lockedInventory->save();
                 }
             }
-
-            $fromStatus = $lockedInventory->status;
-            $userId = $data['user_id'] ?? auth()->id();
 
             $lockedInventory->status = TrainerKitInventory::STATUS_ACTIVATED;
             if (! empty($data['notes'])) {
@@ -87,7 +88,7 @@ class ActivateTrainerKitAction
                 'to_school_id' => $lockedInventory->school_id,
                 'from_device_id' => $lockedInventory->device_id,
                 'to_device_id' => $lockedInventory->device_id,
-                'details' => 'Aktivasi unit di registri platform Bitanic berhasil (stok/workstation siap operasional pembelajaran).',
+                'details' => 'Aktivasi unit di registri platform Bitanic berhasil (Unit Trainer Kit siap operasional pembelajaran).',
                 'created_at' => now(),
             ]);
 

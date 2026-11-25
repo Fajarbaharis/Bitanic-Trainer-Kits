@@ -164,12 +164,12 @@ class TrainerKitManagerController extends Controller
             $validatedSchool = $request->validate([
                 'school_id' => ['required', 'integer', Rule::exists('schools', 'id')->where('status', 'active')],
             ], [
-                'school_id.required' => 'Pilih sekolah pemilik workstation terlebih dahulu.',
+                'school_id.required' => 'Pilih sekolah pemilik Unit Trainer Kit terlebih dahulu.',
                 'school_id.exists' => 'Sekolah target tidak ditemukan atau tidak aktif.',
             ]);
             $school = School::findOrFail((int) $validatedSchool['school_id']);
         } else {
-            // Fail-closed tenancy: School Admin can only create workstations in their own active school
+            // Fail-closed tenancy: School Admin can only create devices in their own active school
             $school = $user->school;
             if (! $school || $school->status !== 'active') {
                 abort(403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
@@ -184,9 +184,9 @@ class TrainerKitManagerController extends Controller
             'inventory_id' => ['nullable', 'integer'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
-            'name.required' => 'Nama meja/workstation wajib diisi.',
-            'code.unique' => 'Kode workstation sudah digunakan perangkat lain.',
-            'code.alpha_dash' => 'Kode workstation hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'name.required' => 'Nama Unit Trainer Kit wajib diisi.',
+            'code.unique' => 'Kode unit sudah digunakan perangkat lain.',
+            'code.alpha_dash' => 'Kode unit hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
         ]);
 
         $inventory = null;
@@ -211,7 +211,7 @@ class TrainerKitManagerController extends Controller
         $redirectParams = $user->isSuperuser() ? ['school_id' => $school->id] : [];
 
         $redirect = redirect()->route('kits.index', $redirectParams)
-            ->with('success', "Meja praktikum {$device->name} ({$device->code}) berhasil ditambahkan.");
+            ->with('success', "Unit Trainer Kit {$device->name} ({$device->code}) berhasil ditambahkan.");
 
         if ($user->isSuperuser()) {
             $redirect->with('new_api_key', $result['plain_api_key']);
@@ -242,7 +242,7 @@ class TrainerKitManagerController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
-            'name.required' => 'Nama meja/workstation wajib diisi.',
+            'name.required' => 'Nama Unit Trainer Kit wajib diisi.',
         ]);
 
         $oldValues = [
@@ -278,12 +278,12 @@ class TrainerKitManagerController extends Controller
                 ],
             ],
             'correlation_id' => (string) Str::uuid(),
-            'details' => "Detail meja praktikum {$device->code} diperbarui.",
+            'details' => "Detail Unit Trainer Kit {$device->code} diperbarui.",
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
         return redirect()->route('kits.index')
-            ->with('success', "Detail meja praktikum {$device->name} ({$device->code}) berhasil diperbarui.");
+            ->with('success', "Detail Unit Trainer Kit {$device->name} ({$device->code}) berhasil diperbarui.");
     }
 
     /**
@@ -336,7 +336,7 @@ class TrainerKitManagerController extends Controller
     ): RedirectResponse {
         $user = $request->user();
         if (! $user || (! $user->isAdmin() && ! $user->isSuperuser())) {
-            abort(403, 'Aksi ditolak: Hanya Admin Sekolah atau Superuser yang dapat mengaitkan hardware ke meja praktikum.');
+            abort(403, 'Aksi ditolak: Hanya Admin Sekolah atau Superuser yang dapat mengaitkan boks hardware ke Unit Trainer Kit.');
         }
 
         // Fail-closed tenant validation: Admin Sekolah can only manage devices in their own school
@@ -361,7 +361,7 @@ class TrainerKitManagerController extends Controller
             }
 
             return redirect()->route('kits.index')
-                ->with('success', "Meja praktikum {$device->name} ({$device->code}) berhasil dilepas dari boks hardware.");
+                ->with('success', "Unit Trainer Kit {$device->name} ({$device->code}) berhasil dilepas dari boks hardware.");
         }
 
         // Find the selected inventory kit
@@ -369,7 +369,7 @@ class TrainerKitManagerController extends Controller
 
         // Strict tenancy check: inventory must belong to the exact same school
         if ((int) $inventory->school_id !== (int) $device->school_id) {
-            abort(403, 'Unit Trainer Kit bukan milik sekolah yang sama dengan meja praktikum.');
+            abort(403, 'Boks hardware bukan milik sekolah yang sama dengan Unit Trainer Kit.');
         }
 
         $assignAction->execute($inventory, [
@@ -378,7 +378,7 @@ class TrainerKitManagerController extends Controller
         ]);
 
         return redirect()->route('kits.index')
-            ->with('success', "Boks hardware {$inventory->serial_number} berhasil dipasangkan ke meja praktikum {$device->name} ({$device->code}).");
+            ->with('success', "Boks hardware {$inventory->serial_number} berhasil dipasangkan ke Unit Trainer Kit {$device->name} ({$device->code}).");
     }
 
     /**
@@ -409,7 +409,7 @@ class TrainerKitManagerController extends Controller
 
         $reason = ! empty($validated['reason'])
             ? $validated['reason']
-            : 'Penyetelan offset kalibrasi sensor meja praktikum oleh guru pengampu.';
+            : 'Penyetelan offset kalibrasi sensor Unit Trainer Kit oleh guru pengampu.';
 
         // Enforce all-or-nothing multi-parameter calibration in a single atomic transaction (QA-03)
         try {
@@ -424,7 +424,7 @@ class TrainerKitManagerController extends Controller
                     method: 'offset',
                     parameters: ['offset' => (float) $validated['phOffset']],
                     reason: $reason,
-                    profileName: 'Profil Kalibrasi pH Meja '.$device->code,
+                    profileName: 'Profil Kalibrasi pH '.$device->code,
                     user: $user
                 );
 
@@ -435,7 +435,7 @@ class TrainerKitManagerController extends Controller
                     method: 'offset',
                     parameters: ['offset' => (float) $validated['moistureOffset']],
                     reason: $reason,
-                    profileName: 'Profil Kalibrasi Kelembapan Meja '.$device->code,
+                    profileName: 'Profil Kalibrasi Kelembapan '.$device->code,
                     user: $user
                 );
 
@@ -446,7 +446,7 @@ class TrainerKitManagerController extends Controller
                     method: 'offset',
                     parameters: ['offset' => (float) $validated['ecOffset']],
                     reason: $reason,
-                    profileName: 'Profil Kalibrasi EC Meja '.$device->code,
+                    profileName: 'Profil Kalibrasi EC '.$device->code,
                     user: $user
                 );
             });

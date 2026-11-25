@@ -91,7 +91,7 @@
                 Inventaris Trainer Kit
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Kelola serial fisik, kepemilikan sekolah, workstation, serah terima, dan garansi hardware.
+                Kelola serial fisik, kepemilikan sekolah, unit operasional, serah terima (BAST), dan garansi hardware.
             </p>
         </div>
 
@@ -140,14 +140,14 @@
             <div class="text-[11px] text-slate-400 mt-1">Kepemilikan komersial sekolah</div>
         </div>
 
-        <!-- 4. Terhubung Workstation -->
+        <!-- 4. Terhubung Unit Sekolah -->
         <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
             <div class="flex items-center justify-between text-indigo-600 mb-2">
-                <span class="text-xs font-medium">Terhubung Workstation</span>
+                <span class="text-xs font-medium">Terhubung Unit Sekolah</span>
                 <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-500"></i>
             </div>
             <div class="text-xl sm:text-2xl font-bold text-indigo-700 font-tabular">{{ number_format($workstationLinkedCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Terikat stasiun IoT alat</div>
+            <div class="text-[11px] text-slate-400 mt-1">Tersinkron ke armada IoT sekolah</div>
         </div>
 
         <!-- 5. Aktif Operasional -->
@@ -453,7 +453,7 @@
                                     $statusLabels = [
                                         'registered' => 'Stok Pabrik',
                                         'sold' => 'Terjual',
-                                        'assigned' => 'Terikat Workstation',
+                                        'assigned' => 'Terikat Unit Sekolah',
                                         'activated' => 'Aktif Operasional',
                                         'maintenance' => 'Perawatan',
                                         'decommissioned' => 'Dipensiunkan',

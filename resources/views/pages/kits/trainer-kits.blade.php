@@ -9,7 +9,7 @@
                 Trainer Kit
             </h1>
             <p class="text-sm text-slate-500 mt-1">
-                Pengelolaan meja praktikum (workstation), penempatan boks hardware, dan diagnostik perangkat IoT
+                Pengelolaan Unit Trainer Kit portabel, lokasi penempatan saat ini, dan diagnostik perangkat IoT
             </p>
             <span class="sr-only">Manajemen Armada Trainer Kit IoT</span>
         </div>
@@ -42,14 +42,14 @@
                 <span>Debugger Serial</span>
             </a>
 
-            @if(!empty($canManageKits))
+            @if(!empty($isSuperuser))
                 <button
                     type="button"
                     @click="createWorkstationOpen = true"
                     class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                 >
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                    <span>Tambah Meja Lab</span>
+                    <span>Daftarkan Unit Manual</span>
                 </button>
             @endif
         </div>
@@ -115,11 +115,11 @@
                         <i data-lucide="boxes" class="w-4 h-4"></i>
                     </div>
                     <div>
-                        <h4 class="text-xs font-bold text-slate-900">Alokasi Boks Hardware Sekolah</h4>
+                        <h4 class="text-xs font-bold text-slate-900">Aset Fisik Trainer Kit Sekolah</h4>
                         <p class="text-[11px] text-slate-500 mt-0.5">
-                            Total Aset Fisik: <span class="font-semibold text-slate-800 font-tabular">{{ $inventoryStats['total'] }} unit boks</span>
-                            &bull; Terpasang di Meja: <span class="font-semibold text-emerald-700 font-tabular">{{ $inventoryStats['mounted'] }} unit</span>
-                            &bull; Cadangan/Di Gudang: <span class="font-semibold text-amber-700 font-tabular">{{ $inventoryStats['unmounted'] }} unit</span>
+                            Total Aset Fisik: <span class="font-semibold text-slate-800 font-tabular">{{ $inventoryStats['total'] }} unit</span>
+                            &bull; Aktif Terhubung: <span class="font-semibold text-emerald-700 font-tabular">{{ $inventoryStats['mounted'] }} unit</span>
+                            &bull; Belum Terhubung: <span class="font-semibold text-amber-700 font-tabular">{{ $inventoryStats['unmounted'] }} unit</span>
                         </p>
                     </div>
                 </div>
@@ -149,7 +149,7 @@
                             <th class="py-2.5 px-4">Status Unit</th>
                             <th class="py-2.5 px-4">No. BAST &amp; Serah Terima</th>
                             <th class="py-2.5 px-4">Garansi Hardware</th>
-                            <th class="py-2.5 px-4">Penempatan Meja Lab</th>
+                            <th class="py-2.5 px-4">Unit Operasional Sekolah</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200/60 bg-white">
@@ -162,8 +162,8 @@
                                 <td class="py-2.5 px-4 whitespace-nowrap">
                                     @php
                                         $invLabel = match($inv->status) {
-                                            'sold' => 'Milik Sekolah (Belum Terpasang)',
-                                            'assigned' => 'Terpasang di Meja',
+                                            'sold' => 'Milik Sekolah (Belum Terhubung)',
+                                            'assigned' => 'Terhubung ke Unit Sekolah',
                                             'activated' => 'Aktif Operasional',
                                             'maintenance' => 'Dalam Perawatan',
                                             default => ucfirst($inv->status),
@@ -228,7 +228,7 @@
                     type="text"
                     name="search"
                     value="{{ $search ?? '' }}"
-                    placeholder="{{ !empty($canViewSensitiveMetadata) ? 'Cari kode meja, nama workstation, lokasi, atau Serial Number...' : 'Cari kode meja atau nama workstation...' }}"
+                    placeholder="{{ !empty($canViewSensitiveMetadata) ? 'Cari kode unit, nama Trainer Kit, lokasi, atau Serial Number...' : 'Cari kode atau nama Unit Trainer Kit...' }}"
                     class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0c3c26] focus:ring-1 focus:ring-[#0c3c26]/20 focus:outline-none"
                 >
             </div>
@@ -239,7 +239,7 @@
                     onchange="this.form.requestSubmit()"
                     class="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:border-[#0c3c26] focus:outline-none cursor-pointer"
                 >
-                    <option value="all" {{ ($statusFilter ?? 'all') === 'all' ? 'selected' : '' }}>Semua Status Meja</option>
+                    <option value="all" {{ ($statusFilter ?? 'all') === 'all' ? 'selected' : '' }}>Semua Status Unit</option>
                     <option value="online" {{ ($statusFilter ?? '') === 'online' ? 'selected' : '' }}>Online (Heartbeat Aktif)</option>
                     <option value="offline" {{ ($statusFilter ?? '') === 'offline' ? 'selected' : '' }}>Offline</option>
                     @if(!empty($canViewSensitiveMetadata))
@@ -349,7 +349,7 @@
                                             type="button"
                                             @click="showBindKit = true"
                                             class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0c3c26] hover:text-[#082819] hover:underline cursor-pointer"
-                                            title="Pilih boks fisik untuk meja ini"
+                                            title="Pilih boks fisik untuk unit ini"
                                         >
                                             <i data-lucide="plus-circle" class="w-3 h-3"></i>
                                             <span>Pasang Boks</span>
@@ -510,19 +510,19 @@
                             type="button"
                             @click="showBindKit = true"
                             class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
-                            title="{{ $kit->trainerKitInventory ? 'Ganti / Lepas Boks Hardware' : 'Pasang Boks Hardware ke Meja Ini' }}"
+                            title="{{ $kit->trainerKitInventory ? 'Ganti / Lepas Boks Hardware' : 'Kaitkan Boks Hardware ke Unit Ini' }}"
                         >
                             <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only">Pasang Boks Hardware</span>
+                            <span class="sr-only">Kaitkan Boks Hardware</span>
                         </button>
                         <button
                             type="button"
                             @click="showEditWorkstation = true"
                             class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
-                            title="Ubah Detail Meja Lab / Workstation"
+                            title="Ubah Nama / Lokasi Penempatan Unit"
                         >
                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only">Ubah Workstation</span>
+                            <span class="sr-only">Ubah Detail Unit</span>
                         </button>
                     @endif
 
@@ -712,8 +712,8 @@
                         >
                             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                 <div>
-                                    <h3 class="font-bold text-slate-900 text-sm">Pasang / Lepas Boks Hardware</h3>
-                                    <p class="text-xs text-slate-500">Stasiun Meja: <span class="font-semibold text-slate-700">{{ $kit->name }} ({{ $kit->code }})</span></p>
+                                    <h3 class="font-bold text-slate-900 text-sm">Kaitkan / Lepas Boks Hardware</h3>
+                                    <p class="text-xs text-slate-500">Unit Operasional: <span class="font-semibold text-slate-700">{{ $kit->name }} ({{ $kit->code }})</span></p>
                                 </div>
                                 <button
                                     type="button"
@@ -728,7 +728,7 @@
                                 @csrf
 
                                 <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-3 text-xs text-slate-600 leading-relaxed">
-                                    Pilih boks fisik Trainer Kit (dari inventaris aset sekolah Anda) yang saat ini ditaruh di meja lab ini.
+                                    Pilih boks fisik Trainer Kit (dari inventaris aset sekolah Anda) yang terhubung ke unit operasional ini.
                                 </div>
 
                                 <div class="space-y-1.5">
@@ -740,7 +740,7 @@
                                         id="inventory_id_{{ $kit->id }}"
                                         class="w-full text-xs rounded-lg border-slate-300 focus:border-[#0c3c26] focus:ring-[#0c3c26]"
                                     >
-                                        <option value="">-- Kosongkan (Lepas Boks dari Meja Ini) --</option>
+                                        <option value="">-- Kosongkan (Lepas Boks dari Unit Ini) --</option>
                                         @foreach($availableInventories as $inv)
                                             <option
                                                 value="{{ $inv->id }}"
@@ -748,17 +748,17 @@
                                             >
                                                 {{ $inv->serial_number }} ({{ $inv->model_name }})
                                                 @if($inv->device_id && $inv->device_id !== $kit->id)
-                                                    [Sedang di {{ $inv->device?->name ?? 'Meja Lain' }}]
+                                                    [Terhubung ke {{ $inv->device?->name ?? 'Unit Lain' }}]
                                                 @elseif($inv->device_id === $kit->id)
-                                                    [Saat Ini Terpasang di Sini]
+                                                    [Terhubung ke Unit Ini]
                                                 @else
-                                                    [Tersedia / Di Gudang]
+                                                    [Tersedia / Belum Terhubung]
                                                 @endif
                                             </option>
                                         @endforeach
                                     </select>
                                     <p class="text-[11px] text-slate-500">
-                                        Memilih unit yang sedang berada di meja lain akan secara otomatis memindahkannya ke meja ini.
+                                        Memilih boks yang sedang terhubung ke unit lain akan otomatis memindahkannya ke unit ini.
                                     </p>
                                 </div>
 
@@ -781,7 +781,7 @@
                         </div>
                     </div>
 
-                    {{-- Modal Edit Detail Meja Lab / Workstation --}}
+                    {{-- Modal Edit Detail Unit Trainer Kit --}}
                     <div
                         x-show="showEditWorkstation"
                         x-cloak
@@ -793,7 +793,7 @@
                         >
                             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                 <div>
-                                    <h3 class="font-bold text-slate-900 text-sm">Ubah Detail Meja Lab (Workstation)</h3>
+                                    <h3 class="font-bold text-slate-900 text-sm">Ubah Detail Unit Trainer Kit</h3>
                                     <p class="text-xs text-slate-500 font-mono">{{ $kit->code }}</p>
                                 </div>
                                 <button
@@ -810,7 +810,7 @@
                                 @method('PUT')
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Meja / Workstation <span class="text-rose-500">*</span></label>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama / Alias Unit Trainer Kit <span class="text-rose-500">*</span></label>
                                     <input
                                         type="text"
                                         name="name"
@@ -822,12 +822,12 @@
 
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Lokasi Lab / Greenhouse</label>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Lokasi Penempatan (Opsional)</label>
                                         <input
                                             type="text"
                                             name="bench_location"
                                             value="{{ $kit->bench_location }}"
-                                            placeholder="Misal: Greenhouse A - Meja 1"
+                                            placeholder="Misal: Greenhouse A, Lab Agronomi"
                                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:bg-white focus:border-[#0c3c26]"
                                         >
                                     </div>
@@ -889,12 +889,12 @@
             <div class="col-span-full py-12 text-center text-slate-400 bg-white rounded-xl border border-dashed border-slate-200 p-8 space-y-3">
                 <i data-lucide="cpu" class="w-8 h-8 mx-auto text-slate-300"></i>
                 <div>
-                    <p class="text-sm font-semibold text-slate-700">Belum Ada Meja Trainer Kit Terdaftar</p>
+                    <p class="text-sm font-semibold text-slate-700">Belum Ada Unit Trainer Kit Terdaftar</p>
                     <p class="text-xs text-slate-500 max-w-md mx-auto mt-1">
-                        Stasiun meja praktikum laboratorium IoT yang terhubung ke sistem sekolah akan ditampilkan di sini.
+                        Unit Trainer Kit yang telah diserahkan resmi melalui BAST Makerindo akan otomatis muncul di sini dan siap digunakan.
                     </p>
                 </div>
-                @if(!empty($canManageKits))
+                @if(!empty($isSuperuser))
                     <div>
                         <button
                             type="button"
@@ -902,7 +902,7 @@
                             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                         >
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            <span>Tambah Meja Lab Pertama</span>
+                            <span>Daftarkan Unit Manual</span>
                         </button>
                     </div>
                 @endif
@@ -924,8 +924,8 @@
         </p>
     </div>
 
-    @if(!empty($canManageKits))
-        {{-- Modal Tambah Meja Lab / Workstation --}}
+    @if(!empty($isSuperuser))
+        {{-- Modal Tambah Unit Trainer Kit Manual --}}
         <div
             x-show="createWorkstationOpen"
             x-cloak
@@ -939,8 +939,8 @@
             >
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
-                        <h3 class="font-bold text-slate-900 text-sm">Tambah Meja Lab (Workstation)</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Buat slot stasiun praktikum baru untuk dipasang unit Trainer Kit sekolah.</p>
+                        <h3 class="font-bold text-slate-900 text-sm">Daftarkan Unit Trainer Kit Manual</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Tambahkan unit operasional Trainer Kit ke sekolah target (untuk unit legacy atau non-BAST).</p>
                     </div>
                     <button
                         type="button"
@@ -977,19 +977,19 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Nama Meja / Workstation <span class="text-rose-500">*</span>
+                                Nama / Alias Unit <span class="text-rose-500">*</span>
                             </label>
                             <input
                                 type="text"
                                 name="name"
                                 required
-                                placeholder="Misal: Meja Praktikum 01"
+                                placeholder="Misal: Bitanic Trainer Kit V2 - 001"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:bg-white focus:border-[#0c3c26]"
                             >
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Kode Stasiun (Opsional)
+                                Kode Unit (Opsional)
                             </label>
                             <input
                                 type="text"
@@ -1002,11 +1002,11 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Lokasi Lab / Greenhouse</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Lokasi Penempatan (Opsional)</label>
                             <input
                                 type="text"
                                 name="bench_location"
-                                placeholder="Misal: Greenhouse A - Blok Timur"
+                                placeholder="Misal: Lab Agronomi, Greenhouse A"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:bg-white focus:border-[#0c3c26]"
                             >
                         </div>
@@ -1026,16 +1026,16 @@
                     @if($availableInventories->whereNull('device_id')->isNotEmpty())
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Pasang Langsung Boks Fisik (Opsional)
+                                Kaitkan Boks Fisik (Opsional)
                             </label>
                             <select
                                 name="inventory_id"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800"
                             >
-                                <option value="">-- Biarkan Meja Kosong Dulu --</option>
+                                <option value="">-- Belum Dikaitkan Boks Fisik --</option>
                                 @foreach($availableInventories->whereNull('device_id') as $inv)
                                     <option value="{{ $inv->id }}">
-                                        {{ $inv->serial_number }} ({{ $inv->model_name }}) [Tersedia di Gudang]
+                                        {{ $inv->serial_number }} ({{ $inv->model_name }}) [Tersedia]
                                     </option>
                                 @endforeach
                             </select>
@@ -1047,7 +1047,7 @@
                         <textarea
                             name="note"
                             rows="2"
-                            placeholder="Catatan teknis penempatan meja atau sensor..."
+                            placeholder="Catatan teknis penggunaan atau sensor..."
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800"
                         ></textarea>
                     </div>
@@ -1064,7 +1064,7 @@
                             type="submit"
                             class="px-4 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
                         >
-                            Simpan Workstation
+                            Simpan Unit Trainer Kit
                         </button>
                     </div>
                 </form>

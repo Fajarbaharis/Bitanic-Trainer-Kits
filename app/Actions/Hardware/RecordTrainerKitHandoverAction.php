@@ -161,14 +161,15 @@ class RecordTrainerKitHandoverAction
                 ]);
             }
 
-            // 5b. Auto-provision a laboratory workstation for the school if kit is not yet mounted
+            // 5b. Auto-provision operational Trainer Kit unit for the school if kit is not yet mounted
             if ($lockedInventory->device_id === null && $lockedInventory->school_id) {
                 $targetSchool = School::find($lockedInventory->school_id);
                 if ($targetSchool && $targetSchool->status === 'active') {
                     $this->provisionWorkstationAction->execute($targetSchool, [
+                        'name' => $lockedInventory->serial_number,
                         'inventory' => $lockedInventory,
                         'user_id' => $recordedBy,
-                        'note' => "Workstation otomatis dibuat saat serah terima fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                        'note' => "Unit Trainer Kit otomatis diaktifkan saat serah terima fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
                     ]);
                     $lockedInventory->refresh();
                 }

@@ -9,7 +9,7 @@
                 Riwayat Telemetri
             </h1>
             <p class="text-xs text-slate-500">
-                Arsip pengukuran sensor dan penelusuran deviasi stasiun meja praktik
+                Arsip pengukuran sensor dan penelusuran deviasi Unit Trainer Kit
             </p>
         </div>
 
@@ -301,7 +301,7 @@
 
                             <!-- Perangkat -->
                             <td class="py-3 px-3 whitespace-nowrap">
-                                <div class="font-bold text-slate-900">{{ $row->device->name ?? 'Meja Lab' }}</div>
+                                <div class="font-bold text-slate-900">{{ $row->device->name ?? 'Unit Trainer Kit' }}</div>
                                 <div class="text-[11px] text-slate-500 font-normal">{{ $row->device->code ?? 'DEV-'.$row->device_id }}</div>
                             </td>
 

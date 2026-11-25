@@ -111,13 +111,13 @@ class ActivityScheduleController extends Controller
                 function ($attribute, $value, $fail) use ($schoolId, $isSuperuser) {
                     if ($value && ! $isSuperuser) {
                         if (! $schoolId) {
-                            $fail('Meja Trainer Kit tersebut bukan milik sekolah Anda.');
+                            $fail('Unit Trainer Kit tersebut bukan milik sekolah Anda.');
 
                             return;
                         }
                         $device = Device::find($value);
                         if ($device && (int) $device->school_id !== (int) $schoolId) {
-                            $fail('Meja Trainer Kit tersebut bukan milik sekolah Anda.');
+                            $fail('Unit Trainer Kit tersebut bukan milik sekolah Anda.');
                         }
                     }
                 },
@@ -171,7 +171,7 @@ class ActivityScheduleController extends Controller
         $action->execute($validated, $creator);
 
         return redirect()->route('schedules.index')
-            ->with('success', 'Jadwal praktikum & alokasi meja trainer kit berhasil disimpan.');
+            ->with('success', 'Jadwal praktikum & alokasi Unit Trainer Kit berhasil disimpan.');
     }
 
     /**
