@@ -22,9 +22,11 @@ class RecordBatchTrainerKitHandoverAction
     public function __construct(
         protected ?InitializeSchoolLicenseAction $initLicenseAction = null,
         protected ?ActivateFirstYearLicenseAction $activateLicenseAction = null,
+        protected ?ProvisionWorkstationDeviceAction $provisionWorkstationAction = null,
     ) {
         $this->initLicenseAction ??= app(InitializeSchoolLicenseAction::class);
         $this->activateLicenseAction ??= app(ActivateFirstYearLicenseAction::class);
+        $this->provisionWorkstationAction ??= app(ProvisionWorkstationDeviceAction::class);
     }
 
     /**
@@ -188,6 +190,16 @@ class RecordBatchTrainerKitHandoverAction
                         'details' => "Garansi hardware 1 tahun resmi aktif mulai {$warrantyStartDate->toDateString()} s.d. {$warrantyExpirationDate->toDateString()} (Ref BAST Kolektif: {$bastNumber}).",
                         'created_at' => now(),
                     ]);
+                }
+
+                // Auto-provision a laboratory workstation if the unit is not yet mounted
+                if ($lockedInventory->device_id === null && $school->status === 'active') {
+                    $this->provisionWorkstationAction->execute($school, [
+                        'inventory' => $lockedInventory,
+                        'user_id' => $recordedBy,
+                        'note' => "Workstation otomatis dibuat saat serah terima kolektif unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                    ]);
+                    $lockedInventory->refresh();
                 }
 
                 $createdHandovers->push($handover);

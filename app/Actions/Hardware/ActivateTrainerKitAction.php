@@ -3,6 +3,7 @@
 namespace App\Actions\Hardware;
 
 use App\Models\Device;
+use App\Models\School;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,11 @@ use Illuminate\Validation\ValidationException;
 
 class ActivateTrainerKitAction
 {
+    public function __construct(
+        protected ?ProvisionWorkstationDeviceAction $provisionWorkstationAction = null,
+    ) {
+        $this->provisionWorkstationAction ??= app(ProvisionWorkstationDeviceAction::class);
+    }
     /**
      * Activate a trainer kit for school deployment and pedagogical IoT operations.
      * Idempotent: activating an already activated kit succeeds cleanly without duplicating state.
@@ -40,6 +46,19 @@ class ActivateTrainerKitAction
             // IDEMPOTENCY: If already activated, return immediately without duplicate lifecycle logs
             if ($lockedInventory->status === TrainerKitInventory::STATUS_ACTIVATED) {
                 return $lockedInventory;
+            }
+
+            // Ensure a workstation exists for the school if activating a standalone sold unit
+            if ($lockedInventory->device_id === null && $lockedInventory->school_id) {
+                $school = School::find($lockedInventory->school_id);
+                if ($school && $school->status === 'active') {
+                    $result = $this->provisionWorkstationAction->execute($school, [
+                        'user_id' => $userId,
+                        'note' => "Workstation otomatis dibuat saat aktivasi operasional unit {$lockedInventory->serial_number}.",
+                    ]);
+                    $lockedInventory->device_id = $result['device']->id;
+                    $lockedInventory->save();
+                }
             }
 
             $fromStatus = $lockedInventory->status;

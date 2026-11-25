@@ -99,6 +99,31 @@ class AssignTrainerKitDeviceAction
                 ]);
             }
 
+            // Cleanly detach any stale maintenance unit still referencing this workstation
+            $staleMaintenanceKits = TrainerKitInventory::where('device_id', $device->id)
+                ->where('id', '!=', $lockedInventory->id)
+                ->where('status', TrainerKitInventory::STATUS_MAINTENANCE)
+                ->get();
+
+            foreach ($staleMaintenanceKits as $staleKit) {
+                $staleKit->device_id = null;
+                $staleKit->save();
+
+                TrainerKitLifecycleLog::create([
+                    'inventory_id' => $staleKit->id,
+                    'user_id' => $userId,
+                    'action' => 'DEVICE_UNASSIGNED',
+                    'from_status' => $staleKit->status,
+                    'to_status' => $staleKit->status,
+                    'from_school_id' => $staleKit->school_id,
+                    'to_school_id' => $staleKit->school_id,
+                    'from_device_id' => $device->id,
+                    'to_device_id' => null,
+                    'details' => "Unit perawatan dilepas otomatis karena workstation {$device->code} dipasangi unit pengganti.",
+                    'created_at' => now(),
+                ]);
+            }
+
             // Determine status progression
             $newStatus = $lockedInventory->status;
             if ($newStatus === TrainerKitInventory::STATUS_SOLD) {

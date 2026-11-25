@@ -21,9 +21,11 @@ class RecordTrainerKitHandoverAction
     public function __construct(
         protected ?InitializeSchoolLicenseAction $initLicenseAction = null,
         protected ?ActivateFirstYearLicenseAction $activateLicenseAction = null,
+        protected ?ProvisionWorkstationDeviceAction $provisionWorkstationAction = null,
     ) {
         $this->initLicenseAction ??= app(InitializeSchoolLicenseAction::class);
         $this->activateLicenseAction ??= app(ActivateFirstYearLicenseAction::class);
+        $this->provisionWorkstationAction ??= app(ProvisionWorkstationDeviceAction::class);
     }
 
     /**
@@ -128,7 +130,7 @@ class RecordTrainerKitHandoverAction
             $lockedInventory->warranty_expiration_date = $warrantyExpirationDate?->toDateString();
             $lockedInventory->save();
 
-            // 5. Append-only lifecycle logs
+            // 5. Append-only lifecycle logs (recorded before optional auto-provisioning so initial handover status is clear)
             TrainerKitLifecycleLog::create([
                 'inventory_id' => $lockedInventory->id,
                 'user_id' => $recordedBy,
@@ -157,6 +159,19 @@ class RecordTrainerKitHandoverAction
                     'details' => "Garansi hardware 1 tahun resmi aktif mulai {$warrantyStartDate->toDateString()} s.d. {$warrantyExpirationDate->toDateString()} (Ref BAST: {$bastNumber}).",
                     'created_at' => now(),
                 ]);
+            }
+
+            // 5b. Auto-provision a laboratory workstation for the school if kit is not yet mounted
+            if ($lockedInventory->device_id === null && $lockedInventory->school_id) {
+                $targetSchool = School::find($lockedInventory->school_id);
+                if ($targetSchool && $targetSchool->status === 'active') {
+                    $this->provisionWorkstationAction->execute($targetSchool, [
+                        'inventory' => $lockedInventory,
+                        'user_id' => $recordedBy,
+                        'note' => "Workstation otomatis dibuat saat serah terima fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                    ]);
+                    $lockedInventory->refresh();
+                }
             }
 
             // 6. Audit Trail

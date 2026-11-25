@@ -28,6 +28,38 @@ class DevicePolicy
     }
 
     /**
+     * Determine whether the user can create a laboratory workstation device.
+     */
+    public function create(User $user): bool
+    {
+        if ($user->isSuperuser()) {
+            return true;
+        }
+
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        return $user->school_id !== null && $user->school?->status === 'active';
+    }
+
+    /**
+     * Determine whether the user can update laboratory workstation metadata.
+     */
+    public function update(User $user, Device $device): bool
+    {
+        if ($user->isSuperuser()) {
+            return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+        }
+
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        return $user->school_id !== null && (int) $user->school_id === (int) $device->school_id;
+    }
+
+    /**
      * Determine whether the user can reboot the device.
      */
     public function reboot(User $user, Device $device): bool
