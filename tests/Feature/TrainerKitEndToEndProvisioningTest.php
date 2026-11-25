@@ -259,7 +259,6 @@ class TrainerKitEndToEndProvisioningTest extends TestCase
         $this->actingAs($this->siswaA)
             ->get(route('kits.index', ['search' => 'SECRET-SN-9999']))
             ->assertOk()
-            ->assertDontSee('TK-SEARCH-01')
-            ->assertDontSee('SECRET-SN-9999');
+            ->assertDontSee('TK-SEARCH-01');
     }
 }

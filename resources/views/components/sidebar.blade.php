@@ -414,47 +414,126 @@
                 </p>
                 <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
-                @if($canViewClasses)
-                    <!-- Kelas & Rombel (Hierarki: Jurusan -> Kelas -> Anggota Siswa & Kelompok) -->
-                    <a
-                        href="{{ url('/classes') }}"
-                        title="Kelas &amp; Rombel"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Kelas &amp; Rombel</span>
-                    </a>
-                @endif
-
                 @if($isSchoolAdmin)
-                    <!-- Data Guru -->
-                    <a
-                        href="{{ route('master.teachers.index') }}"
-                        title="Data Guru"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('master-data/guru*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('master-data/guru*') ? 'page' : 'false' }}"
+                    <!-- Master Data Sekolah (Collapsible Accordion: Guru, Siswa, Kelas & Rombel, Armada Trainer Kit) -->
+                    <div
+                        id="master-data-dropdown-container"
+                        x-data="{
+                            open: {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }} || (() => { try { return sessionStorage.getItem('bitanic_master_data_open') === 'true'; } catch(e) { return false; } })(),
+                            toggle() {
+                                this.open = !this.open;
+                                try { sessionStorage.setItem('bitanic_master_data_open', this.open ? 'true' : 'false'); } catch(e) {}
+                            }
+                        }"
+                        x-init="if ({{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }}) { open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {} }"
+                        class="space-y-1"
                     >
-                        <i data-lucide="graduation-cap" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master-data/guru*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Guru</span>
-                    </a>
-                @elseif($canViewUsers)
-                    <!-- Direktori Pengguna -->
-                    <a
-                        href="{{ url('/users-data') }}"
-                        title="Direktori Pengguna"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('users-data*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('users-data*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Direktori Pengguna</span>
-                    </a>
+                        <button
+                            type="button"
+                            @click="toggle()"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'"
+                            class="w-full flex items-center rounded-xl transition-colors group cursor-pointer
+                                {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'bg-slate-100/90 text-slate-900 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            title="Master Data"
+                            aria-label="Menu Master Data"
+                        >
+                            <div class="flex items-center gap-3 min-w-0">
+                                <i data-lucide="database" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'text-[#0c3c26]' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Master Data</span>
+                            </div>
+                            <i
+                                x-show="!sidebarCollapsed"
+                                data-lucide="chevron-down"
+                                class="w-4 h-4 text-slate-400 transition-transform duration-200"
+                                :class="open ? 'rotate-180 text-slate-600' : ''"
+                            ></i>
+                        </button>
+
+                        <!-- Sub-menu Items (Expanded View) -->
+                        <div x-show="open && !sidebarCollapsed" class="pl-7 pr-1 space-y-1 pt-0.5">
+                            <!-- Sub-menu Guru -->
+                            <a
+                                href="{{ route('master.teachers.index') }}"
+                                title="Data Guru"
+                                @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
+                                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
+                                    {{ Request::is('master-data/guru*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('master-data/guru*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="graduation-cap" class="w-3.5 h-3.5 shrink-0 {{ Request::is('master-data/guru*') ? 'text-white' : 'text-slate-400' }}"></i>
+                                <span class="truncate">Data Guru</span>
+                            </a>
+
+                            <!-- Sub-menu Siswa -->
+                            <a
+                                href="{{ route('master.students.index') }}"
+                                title="Data Siswa"
+                                @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
+                                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
+                                    {{ Request::is('master-data/siswa*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('master-data/siswa*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="users" class="w-3.5 h-3.5 shrink-0 {{ Request::is('master-data/siswa*') ? 'text-white' : 'text-slate-400' }}"></i>
+                                <span class="truncate">Data Siswa</span>
+                            </a>
+
+                            <!-- Sub-menu Kelas & Rombel -->
+                            <a
+                                href="{{ url('/classes') }}"
+                                title="Kelas &amp; Rombel"
+                                @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
+                                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
+                                    {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="school" class="w-3.5 h-3.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400' }}"></i>
+                                <span class="truncate">Kelas &amp; Rombel</span>
+                            </a>
+
+                            <!-- Sub-menu Armada Trainer Kit -->
+                            <a
+                                href="{{ url('/trainer-kits') }}"
+                                title="Armada Trainer Kit"
+                                @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
+                                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
+                                    {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="cpu" class="w-3.5 h-3.5 shrink-0 {{ Request::is('trainer-kits*') ? 'text-white' : 'text-slate-400' }}"></i>
+                                <span class="truncate">Armada Trainer Kit</span>
+                            </a>
+                        </div>
+                    </div>
+                @else
+                    @if($canViewClasses)
+                        <!-- Kelas & Rombel (Hierarki: Jurusan -> Kelas -> Anggota Siswa & Kelompok) -->
+                        <a
+                            href="{{ url('/classes') }}"
+                            title="Kelas &amp; Rombel"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            class="flex items-center rounded-xl transition-colors group
+                                {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
+                        >
+                            <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Kelas &amp; Rombel</span>
+                        </a>
+                    @endif
+
+                    @if($canViewUsers)
+                        <!-- Master Data (Data Guru & Siswa Pembimbing) -->
+                        <a
+                            href="{{ url('/users-data') }}"
+                            title="Master Data"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            class="flex items-center rounded-xl transition-colors group
+                                {{ Request::is('users-data*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            aria-current="{{ Request::is('users-data*') ? 'page' : 'false' }}"
+                        >
+                            <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Master Data</span>
+                        </a>
+                    @endif
                 @endif
 
                 @if($canViewSchedules)
