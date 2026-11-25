@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Actions\License\InitializeSchoolLicenseAction;
 use App\Http\Controllers\Controller;
 use App\Models\ActivitySchedule;
 use App\Models\AuditLog;
@@ -131,7 +130,7 @@ class SchoolMasterController extends Controller
     /**
      * Store a newly created school in the global tenant registry.
      */
-    public function store(Request $request, InitializeSchoolLicenseAction $initLicenseAction): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', School::class);
 
@@ -214,7 +213,7 @@ class SchoolMasterController extends Controller
             $validated['coordinate_verified_by'] = null;
         }
 
-        $school = DB::transaction(function () use ($validated, $initLicenseAction) {
+        $school = DB::transaction(function () use ($validated) {
             $school = School::create($validated);
 
             // Provision initial empty school settings
@@ -225,14 +224,6 @@ class SchoolMasterController extends Controller
                 'auto_refresh_interval' => 10,
                 'chart_history_points' => 30,
             ]);
-
-            // Auto-provision canonical LMS license record if school is active
-            if ($school->status === 'active') {
-                $initLicenseAction->execute($school, [
-                    'notes' => 'Registri lisensi resmi diinisialisasi otomatis saat pendaftaran sekolah.',
-                    'recorded_by' => Auth::id(),
-                ]);
-            }
 
             // Append-only audit record
             $user = Auth::user();
@@ -441,8 +432,7 @@ class SchoolMasterController extends Controller
      */
     public function update(
         Request $request,
-        School $school,
-        InitializeSchoolLicenseAction $initLicenseAction
+        School $school
     ): RedirectResponse {
         Gate::authorize('update', $school);
 
@@ -522,16 +512,8 @@ class SchoolMasterController extends Controller
 
         $oldAttributes = $school->only(['name', 'npsn', 'slug', 'province_code', 'regency_code', 'district_code', 'status', 'address', 'phone', 'latitude', 'longitude']);
 
-        DB::transaction(function () use ($school, $validated, $oldAttributes, $initLicenseAction) {
+        DB::transaction(function () use ($school, $validated, $oldAttributes) {
             $school->update($validated);
-
-            // Auto-provision canonical LMS license record if school is now active and has no license
-            if ($school->status === 'active' && ! $school->license()->exists()) {
-                $initLicenseAction->execute($school, [
-                    'notes' => 'Registri lisensi resmi diinisialisasi otomatis saat aktivasi status sekolah.',
-                    'recorded_by' => Auth::id(),
-                ]);
-            }
 
             $user = Auth::user();
             AuditLog::create([
@@ -559,24 +541,16 @@ class SchoolMasterController extends Controller
     /**
      * Toggle active/inactive status of a tenant school.
      */
-    public function toggleStatus(School $school, InitializeSchoolLicenseAction $initLicenseAction): RedirectResponse
+    public function toggleStatus(School $school): RedirectResponse
     {
         Gate::authorize('toggleStatus', $school);
 
         $newStatus = $school->status === 'active' ? 'inactive' : 'active';
         $oldStatus = $school->status;
 
-        DB::transaction(function () use ($school, $newStatus, $oldStatus, $initLicenseAction) {
+        DB::transaction(function () use ($school, $newStatus, $oldStatus) {
             $school->status = $newStatus;
             $school->save();
-
-            // Auto-provision canonical LMS license record if school is toggled to active and has no license
-            if ($newStatus === 'active' && ! $school->license()->exists()) {
-                $initLicenseAction->execute($school, [
-                    'notes' => 'Registri lisensi resmi diinisialisasi otomatis saat aktivasi status sekolah.',
-                    'recorded_by' => Auth::id(),
-                ]);
-            }
 
             $user = Auth::user();
             AuditLog::create([

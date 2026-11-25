@@ -47,7 +47,7 @@ class SchoolLicenseAutoProvisioningTest extends TestCase
         ]);
     }
 
-    public function test_active_school_creation_auto_provisions_license_in_pending_status(): void
+    public function test_school_creation_does_not_prematurely_provision_license(): void
     {
         $payload = [
             'name' => 'SMK Negeri 1 Cibadak Pertanian',
@@ -69,17 +69,56 @@ class SchoolLicenseAutoProvisioningTest extends TestCase
         $school = School::where('slug', 'smkn-1-cibadak-pertanian')->first();
         $this->assertNotNull($school);
 
-        // Verify SchoolLicense was automatically provisioned
+        // Verify SchoolLicense is NOT created prematurely upon school creation
         $license = SchoolLicense::where('school_id', $school->id)->first();
-        $this->assertNotNull($license, 'SchoolLicense should be automatically provisioned upon active school creation.');
-        $this->assertEquals(SchoolLicense::STATUS_PENDING, $license->status);
-        $this->assertStringStartsWith('LIC-', $license->license_number);
-        $this->assertEquals(0, $license->terms()->count());
-        $this->assertNull($license->start_date);
-        $this->assertNull($license->expiration_date);
+        $this->assertNull($license, 'SchoolLicense should NOT be created upon school creation before BAST handover.');
     }
 
-    public function test_inactive_school_does_not_have_license_until_activated(): void
+    public function test_school_gets_license_upon_first_trainer_kit_bast_handover(): void
+    {
+        $school = School::create([
+            'name' => 'SMK Negeri Agro Mandiri BAST',
+            'npsn' => '20205099',
+            'slug' => 'smk-negeri-agro-mandiri-bast',
+            'province_code' => $this->province->code,
+            'regency_code' => $this->regency->code,
+            'status' => 'active',
+        ]);
+
+        // Prior to kit handover, no license exists
+        $this->assertNull(SchoolLicense::where('school_id', $school->id)->first());
+
+        $kit = TrainerKitInventory::create([
+            'serial_number' => 'BTK-TEST-BAST-01',
+            'model_name' => 'Bitanic Trainer Kit v1.0',
+            'status' => TrainerKitInventory::STATUS_SOLD,
+            'school_id' => $school->id,
+            'handover_date' => null,
+        ]);
+
+        // Record physical BAST handover
+        $handoverPayload = [
+            'bast_number' => 'BAST/2026/XI/001',
+            'handover_date' => Carbon::today()->toDateString(),
+            'recipient_name' => 'Drs. H. Mulyadi',
+            'recipient_title' => 'Kepala Sekolah',
+            'recipient_phone' => '081234567890',
+            'start_warranty_now' => true,
+        ];
+
+        $response = $this->actingAs($this->superuser)
+            ->post(route('master.trainer-kits.handover', $kit), $handoverPayload);
+
+        $response->assertRedirect();
+
+        // Verify license is now officially generated upon BAST handover
+        $license = SchoolLicense::where('school_id', $school->id)->first();
+        $this->assertNotNull($license, 'SchoolLicense should be initialized when first physical kit BAST is recorded.');
+        $this->assertEquals(SchoolLicense::STATUS_PENDING, $license->status);
+        $this->assertStringStartsWith('LIC-', $license->license_number);
+    }
+
+    public function test_toggling_school_status_does_not_provision_license(): void
     {
         $payload = [
             'name' => 'SMK Rintisan Mandiri Inaktif',
@@ -99,8 +138,6 @@ class SchoolLicenseAutoProvisioningTest extends TestCase
 
         $school = School::where('slug', 'smk-rintisan-inaktif')->first();
         $this->assertNotNull($school);
-
-        // No license when created as inactive
         $this->assertNull(SchoolLicense::where('school_id', $school->id)->first());
 
         // Now activate the school via toggleStatus
@@ -111,10 +148,8 @@ class SchoolLicenseAutoProvisioningTest extends TestCase
         $school->refresh();
         $this->assertEquals('active', $school->status);
 
-        // Verify license is auto-provisioned upon activation
-        $license = SchoolLicense::where('school_id', $school->id)->first();
-        $this->assertNotNull($license, 'SchoolLicense should be auto-provisioned when school is activated.');
-        $this->assertEquals(SchoolLicense::STATUS_PENDING, $license->status);
+        // Verify license is still NOT auto-provisioned (waiting for BAST handover)
+        $this->assertNull(SchoolLicense::where('school_id', $school->id)->first());
     }
 
     public function test_master_license_table_shows_locked_when_no_kit_then_menunggu_bast_then_siap_diaktivasi(): void
