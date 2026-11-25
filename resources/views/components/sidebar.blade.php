@@ -720,11 +720,11 @@
                 </div>
             @endif
 
-            <!-- Section 5: Sistem & Lisensi -->
+            <!-- Section 5: Administrasi & Lisensi -->
             @if($canViewSchoolLicense || $canViewSettings)
                 <div class="space-y-1" role="listitem">
                     <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                        Sistem &amp; Lisensi
+                        {{ $isSchoolAdmin ? 'Administrasi & Lisensi' : 'Sistem & Lisensi' }}
                     </p>
                     <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
@@ -747,14 +747,14 @@
                         <!-- Pengaturan Sekolah -->
                         <a
                             href="{{ url('/settings') }}"
-                            title="Pengaturan Sekolah"
+                            title="Pengaturan"
                             :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('settings*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('settings*') ? 'page' : 'false' }}"
                         >
                             <i data-lucide="settings" class="w-4.5 h-4.5 shrink-0 {{ Request::is('settings*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Pengaturan Sekolah</span>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Pengaturan</span>
                         </a>
                     @endif
                 </div>
