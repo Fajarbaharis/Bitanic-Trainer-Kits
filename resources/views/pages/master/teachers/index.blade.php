@@ -315,25 +315,32 @@
     <div
         x-show="showCreateModal"
         x-cloak
-        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
     >
-        <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showCreateModal = false">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                    <h3 class="font-bold text-slate-900 text-base">Tambah Guru Pembimbing</h3>
-                    <p class="text-xs text-slate-500">Pendaftaran akun pendidik vokasi baru di sekolah aktif</p>
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all" @click.outside="showCreateModal = false">
+            <!-- Modal Header -->
+            <div class="px-6 py-5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center shrink-0 border border-emerald-100/60">
+                        <i data-lucide="graduation-cap" class="w-5 h-5 text-emerald-700"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base tracking-tight">Tambah Guru Baru</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Daftarkan akun pendidik vokasi untuk sekolah aktif</p>
+                    </div>
                 </div>
-                <button type="button" @click="showCreateModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
-                    <i data-lucide="x" class="w-5 h-5"></i>
+                <button type="button" @click="showCreateModal = false" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('master.teachers.store') }}" class="space-y-3.5">
+            <!-- Modal Form -->
+            <form method="POST" action="{{ route('master.teachers.store') }}" class="p-6 space-y-4">
                 @csrf
                 @if($isSuperuser)
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sekolah Target *</label>
-                        <select name="school_id" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sekolah Target <span class="text-rose-500">*</span></label>
+                        <select name="school_id" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-shadow">
                             <option value="">-- Pilih Sekolah --</option>
                             @foreach($schools as $school)
                                 <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
@@ -344,54 +351,44 @@
                     <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
                 @endif
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap &amp; Gelar *</label>
-                        <input type="text" name="name" required placeholder="Contoh: Ir. Budi Santoso, S.P." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">Nama Lengkap &amp; Gelar <span class="text-rose-500">*</span></label>
+                        <input type="text" name="name" required class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email Resmi / Akun *</label>
-                        <input type="email" name="email" required placeholder="budi@smk.belajar.id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">Email Akun Login <span class="text-rose-500">*</span></label>
+                        <input type="email" name="email" required class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / Identitas Pendidik</label>
-                        <input type="text" name="identifier_number" placeholder="198501012010011001" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">NIP / NUPTK</label>
+                        <input type="text" name="identifier_number" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kontak / WhatsApp</label>
-                        <input type="text" name="phone" placeholder="081234567890" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">Nomor WhatsApp / HP</label>
+                        <input type="text" name="phone" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Spesialisasi Agronomi &amp; IoT</label>
-                    <input type="text" name="specialization" placeholder="Contoh: Hidroponik NFT, Fertigasi Presisi, Sensor RS485" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                    <label class="block text-xs font-medium text-slate-700 mb-1.5">Bidang Spesialisasi &amp; Keahlian</label>
+                    <input type="text" name="specialization" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Konsentrasi</label>
-                        <input type="text" name="department" value="Agribisnis Tanaman Pangan &amp; Hortikultura" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Penugasan Wali Kelas</label>
-                        <select name="classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                            <option value="">-- Bukan Wali Kelas --</option>
-                            @foreach($classrooms as $cls)
-                                <option value="{{ $cls->id }}">{{ $cls->name }} ({{ $cls->academic_year ?: 'Aktif' }})</option>
-                            @endforeach
-                        </select>
-                    </div>
+                <div class="p-3 rounded-lg bg-slate-50 text-[11px] text-slate-500 flex items-center gap-2">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                    <span>Akun otomatis aktif dan dapat langsung ditugaskan sebagai wali kelas di <strong>Kelas &amp; Rombel</strong>.</span>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                    <button type="button" @click="showCreateModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
+                <!-- Footer Actions -->
+                <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" @click="showCreateModal = false" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-semibold text-xs transition-colors cursor-pointer">
                         Batal
                     </button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors shadow-2xs cursor-pointer">
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-all shadow-xs hover:shadow cursor-pointer">
                         Simpan Guru
                     </button>
                 </div>
@@ -405,71 +402,67 @@
     <div
         x-show="showEditModal"
         x-cloak
-        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
     >
-        <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditModal = false">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                    <h3 class="font-bold text-slate-900 text-base">Edit Data Guru</h3>
-                    <p class="text-xs text-slate-500">Perbarui identitas pendidik, kontak, dan penugasan wali kelas</p>
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all" @click.outside="showEditModal = false">
+            <!-- Modal Header -->
+            <div class="px-6 py-5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center shrink-0 border border-emerald-100/60">
+                        <i data-lucide="user-cog" class="w-5 h-5 text-emerald-700"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base tracking-tight">Edit Data Guru</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Perbarui profil dan kontak pendidik</p>
+                    </div>
                 </div>
-                <button type="button" @click="showEditModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
-                    <i data-lucide="x" class="w-5 h-5"></i>
+                <button type="button" @click="showEditModal = false" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <form method="POST" :action="'{{ url('/master-data/guru') }}/' + editTeacherData.id" class="space-y-3.5">
+            <form method="POST" :action="'{{ url('/master-data/guru') }}/' + editTeacherData.id" class="p-6 space-y-4">
                 @csrf
                 @method('PUT')
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap &amp; Gelar *</label>
-                        <input type="text" name="name" x-model="editTeacherData.name" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">Nama Lengkap &amp; Gelar <span class="text-rose-500">*</span></label>
+                        <input type="text" name="name" x-model="editTeacherData.name" required class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email Resmi *</label>
-                        <input type="email" name="email" x-model="editTeacherData.email" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">Email Akun Login <span class="text-rose-500">*</span></label>
+                        <input type="email" name="email" x-model="editTeacherData.email" required class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / Identitas Pendidik</label>
-                        <input type="text" name="identifier_number" x-model="editTeacherData.identifier_number" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">NIP / NUPTK</label>
+                        <input type="text" name="identifier_number" x-model="editTeacherData.identifier_number" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kontak / WhatsApp</label>
-                        <input type="text" name="phone" x-model="editTeacherData.phone" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">Nomor WhatsApp / HP</label>
+                        <input type="text" name="phone" x-model="editTeacherData.phone" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Spesialisasi Agronomi &amp; IoT</label>
-                    <input type="text" name="specialization" x-model="editTeacherData.specialization" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                    <label class="block text-xs font-medium text-slate-700 mb-1.5">Bidang Spesialisasi &amp; Keahlian</label>
+                    <input type="text" name="specialization" x-model="editTeacherData.specialization" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#0c3c26] focus:border-[#0c3c26] focus:outline-none transition-colors">
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Konsentrasi</label>
-                        <input type="text" name="department" x-model="editTeacherData.department" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Penugasan Wali Kelas</label>
-                        <select name="classroom_id" x-model="editTeacherData.classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                            <option value="">-- Bukan Wali Kelas --</option>
-                            @foreach($classrooms as $cls)
-                                <option value="{{ $cls->id }}">{{ $cls->name }} ({{ $cls->academic_year ?: 'Aktif' }})</option>
-                            @endforeach
-                        </select>
-                    </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex items-center gap-2.5">
+                    <i data-lucide="info" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                    <span>Penugasan wali kelas dikelola secara terpusat pada menu <strong>Kelas &amp; Rombel</strong>.</span>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                    <button type="button" @click="showEditModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
+                <!-- Footer Actions -->
+                <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" @click="showEditModal = false" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-semibold text-xs transition-colors cursor-pointer">
                         Batal
                     </button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors shadow-2xs cursor-pointer">
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-all shadow-xs hover:shadow cursor-pointer">
                         Perbarui Data
                     </button>
                 </div>

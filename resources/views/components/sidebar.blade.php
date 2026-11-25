@@ -414,6 +414,21 @@
                 </p>
                 <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
+                @if($canViewClasses)
+                    <!-- Kelas & Rombel (Hierarki: Jurusan -> Kelas -> Anggota Siswa & Kelompok) -->
+                    <a
+                        href="{{ url('/classes') }}"
+                        title="Kelas &amp; Rombel"
+                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                        class="flex items-center rounded-xl transition-colors group
+                            {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                        aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
+                    >
+                        <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Kelas &amp; Rombel</span>
+                    </a>
+                @endif
+
                 @if($isSchoolAdmin)
                     <!-- Data Guru -->
                     <a
@@ -427,19 +442,6 @@
                         <i data-lucide="graduation-cap" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master-data/guru*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Guru</span>
                     </a>
-
-                    <!-- Data Siswa -->
-                    <a
-                        href="{{ route('master.students.index') }}"
-                        title="Data Siswa"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('master-data/siswa*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('master-data/siswa*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master-data/siswa*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Siswa</span>
-                    </a>
                 @elseif($canViewUsers)
                     <!-- Direktori Pengguna -->
                     <a
@@ -452,21 +454,6 @@
                     >
                         <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Direktori Pengguna</span>
-                    </a>
-                @endif
-
-                @if($canViewClasses)
-                    <!-- Kelas & Rombel -->
-                    <a
-                        href="{{ url('/classes') }}"
-                        title="Kelas &amp; Rombel"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Kelas &amp; Rombel</span>
                     </a>
                 @endif
 
