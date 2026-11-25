@@ -72,16 +72,18 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-            <button
-                type="button"
-                @click="resetForm(); createModalOpen = true"
-                class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>{{ Auth::user()->isSuperuser() ? 'Tambah Standar Nasional' : 'Tambah Racikan Tanah Sekolah' }}</span>
-            </button>
-        </div>
+        @can('create', \App\Models\SoilType::class)
+            <div class="flex items-center gap-2.5">
+                <button
+                    type="button"
+                    @click="resetForm(); createModalOpen = true"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>{{ Auth::user()->isSuperuser() ? 'Tambah Standar Nasional' : 'Tambah Racikan Tanah Sekolah' }}</span>
+                </button>
+            </div>
+        @endcan
     </div>
 
     <!-- Filter & Search Toolbar -->
@@ -195,18 +197,20 @@
                                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                         </button>
                                     @else
-                                        <!-- Tombol Salin ke Sekolah untuk Guru/Admin Sekolah -->
-                                        @if(!Auth::user()->isSuperuser() && ($soil->is_global || empty($soil->school_id)))
-                                            <button
-                                                type="button"
-                                                @click="cloneSoil({{ json_encode($soil) }})"
-                                                class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition-colors flex items-center gap-1"
-                                                title="Salin karakteristik tanah ini menjadi kustom sekolah Anda"
-                                            >
-                                                <i data-lucide="copy" class="w-3 h-3"></i>
-                                                <span>Salin ke Sekolah</span>
-                                            </button>
-                                        @endif
+                                        @can('create', \App\Models\SoilType::class)
+                                            {{-- Tombol Salin ke Sekolah untuk Guru/Admin Sekolah --}}
+                                            @if(!Auth::user()->isSuperuser() && ($soil->is_global || empty($soil->school_id)))
+                                                <button
+                                                    type="button"
+                                                    @click="cloneSoil({{ json_encode($soil) }})"
+                                                    class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition-colors flex items-center gap-1"
+                                                    title="Salin karakteristik tanah ini menjadi kustom sekolah Anda"
+                                                >
+                                                    <i data-lucide="copy" class="w-3 h-3"></i>
+                                                    <span>Salin ke Sekolah</span>
+                                                </button>
+                                            @endif
+                                        @endcan
                                     @endcan
 
                                     @can('delete', $soil)

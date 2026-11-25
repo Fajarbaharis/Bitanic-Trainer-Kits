@@ -453,4 +453,44 @@ class SoilAndCropMasterTest extends TestCase
         $this->post(route('master.crop-types.store'), ['name' => 'Tanaman Ilegal'])
             ->assertRedirect(route('login'));
     }
+
+    public function test_student_can_view_agronomic_standards_read_only_but_cannot_mutate(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->school->id,
+            'name' => 'Siswa Praktikan',
+        ]);
+
+        $globalCrop = CropType::create([
+            'is_global' => true,
+            'school_id' => null,
+            'name' => 'Cabai Praktikum Siswa',
+            'category' => 'Sayuran Buah',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 6.8,
+            'optimal_ec_min' => 1500,
+            'optimal_ec_max' => 2400,
+            'optimal_temp_min' => 22,
+            'optimal_temp_max' => 30,
+            'optimal_moisture_min' => 60,
+            'optimal_moisture_max' => 75,
+        ]);
+
+        // Student can view both index pages (read-only) without seeing mutation buttons
+        $cropIndex = $this->actingAs($student)->get(route('master.crop-types.index'));
+        $cropIndex->assertOk();
+        $cropIndex->assertSee('Cabai Praktikum Siswa');
+        $cropIndex->assertDontSee('Tambah Varietas Sekolah');
+        $cropIndex->assertDontSee('Salin ke Sekolah');
+
+        $soilIndex = $this->actingAs($student)->get(route('master.soil-types.index'));
+        $soilIndex->assertOk();
+        $soilIndex->assertDontSee('Tambah Racikan Tanah Sekolah');
+
+        // Student is strictly forbidden from mutating
+        $this->actingAs($student)->post(route('master.crop-types.store'), ['name' => 'Ilegal'])->assertForbidden();
+        $this->actingAs($student)->delete(route('master.crop-types.destroy', $globalCrop->id))->assertForbidden();
+        $this->actingAs($student)->post(route('master.soil-types.store'), ['name' => 'Ilegal'])->assertForbidden();
+    }
 }

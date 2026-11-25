@@ -193,7 +193,7 @@ Route::post('/settings/school', [SettingsAuditController::class, 'updateSchool']
     ->name('settings.update');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
-Route::middleware(['auth', 'role:guru,superuser'])->group(function () {
+Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
     Route::resource('media', PlantingMediaController::class)->except(['show']);
 });
 
@@ -240,14 +240,17 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     Route::post('/licenses/{license}/correct', [MasterLicenseController::class, 'correct'])->name('licenses.correct');
 });
 
-// Master Data Standar Agronomi (Multi-Tenant: Superuser, Admin Sekolah, Guru)
-Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('master')->name('master.')->group(function () {
+// Master Data Standar Agronomi (Read-Only untuk Siswa; Multi-Tenant CRUD untuk Superuser, Admin Sekolah, Guru)
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru,siswa'])->prefix('master')->name('master.')->group(function () {
     Route::get('/soil-types', [SoilTypeMasterController::class, 'index'])->name('soil-types.index');
+    Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
+});
+
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('master')->name('master.')->group(function () {
     Route::post('/soil-types', [SoilTypeMasterController::class, 'store'])->name('soil-types.store');
     Route::put('/soil-types/{soilType}', [SoilTypeMasterController::class, 'update'])->name('soil-types.update');
     Route::delete('/soil-types/{soilType}', [SoilTypeMasterController::class, 'destroy'])->name('soil-types.destroy');
 
-    Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
     Route::post('/crop-types', [CropTypeMasterController::class, 'store'])->name('crop-types.store');
     Route::put('/crop-types/{cropType}', [CropTypeMasterController::class, 'update'])->name('crop-types.update');
     Route::delete('/crop-types/{cropType}', [CropTypeMasterController::class, 'destroy'])->name('crop-types.destroy');
