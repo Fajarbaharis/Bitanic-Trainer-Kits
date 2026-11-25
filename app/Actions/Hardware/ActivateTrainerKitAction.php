@@ -16,6 +16,7 @@ class ActivateTrainerKitAction
     ) {
         $this->provisionWorkstationAction ??= app(ProvisionWorkstationDeviceAction::class);
     }
+
     /**
      * Activate a trainer kit for school deployment and pedagogical IoT operations.
      * Idempotent: activating an already activated kit succeeds cleanly without duplicating state.

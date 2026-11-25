@@ -26,7 +26,7 @@
                     Struktur Akademik
                 </span>
                 <span class="text-xs text-slate-400">/</span>
-                <span class="text-xs font-medium text-slate-500">Program Keahlian</span>
+                <span class="text-xs font-medium text-slate-500">Program Keahlian &amp; Manajemen Kelas</span>
             </div>
             <div class="flex items-center gap-2">
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
@@ -290,6 +290,36 @@
             </div>
 
             <x-table-pagination :paginator="$departments" />
+        </div>
+    @endif
+
+    @if(isset($unassignedClassrooms) && $unassignedClassrooms->isNotEmpty())
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-800">Rombel / Kelas Terdaftar</h2>
+                    <p class="text-xs text-slate-500">Daftar rombongan belajar aktif pada sekolah ini.</p>
+                </div>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold font-tabular">
+                    {{ $unassignedClassrooms->count() }} Kelas
+                </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                @foreach($unassignedClassrooms as $cls)
+                    <a href="{{ route('classes.show', $cls->id) }}" class="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors group">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs">
+                                {{ substr($cls->name, 0, 2) }}
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-slate-800 group-hover:text-emerald-700 transition-colors">{{ $cls->name }}</span>
+                                <p class="text-[11px] text-slate-400">T.A. {{ $cls->academic_year ?? '2026/2027' }}</p>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-colors"></i>
+                    </a>
+                @endforeach
+            </div>
         </div>
     @endif
 

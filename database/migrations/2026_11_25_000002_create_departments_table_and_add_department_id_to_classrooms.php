@@ -51,7 +51,7 @@ return new class extends Migration
                     ->whereNull('department_id')
                     ->update(['department_id' => $deptId]);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Ignore during empty baseline
         }
     }

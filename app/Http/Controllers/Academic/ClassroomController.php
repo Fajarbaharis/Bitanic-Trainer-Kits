@@ -16,6 +16,8 @@ use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -123,6 +125,7 @@ class ClassroomController extends Controller
                 ->where('department_id', $dept->id)
                 ->pluck('id');
             $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)->count();
+
             return $dept;
         });
 
@@ -130,11 +133,16 @@ class ClassroomController extends Controller
         $totalStudentsInClasses = UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('role', 'siswa'))
             ->whereNotNull('classroom_id')
             ->count();
+        $unassignedClassrooms = Classroom::where('school_id', $schoolId)
+            ->whereNull('department_id')
+            ->orderBy('name')
+            ->get();
 
         return view('pages.classrooms.departments-catalog', [
             'departments' => $paginatedDepartments,
             'totalClasses' => $totalClasses,
             'totalStudentsInClasses' => $totalStudentsInClasses,
+            'unassignedClassrooms' => $unassignedClassrooms,
             'isSuperuser' => $isSuperuser,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
@@ -380,7 +388,7 @@ class ClassroomController extends Controller
 
         $initialPassword = ! empty($validated['identifier_number'])
             ? trim($validated['identifier_number'])
-            : \Illuminate\Support\Str::random(16);
+            : Str::random(16);
 
         DB::transaction(function () use ($validated, $classroom, $schoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -388,7 +396,7 @@ class ClassroomController extends Controller
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
                 'role' => 'siswa',
-                'password' => \Illuminate\Support\Facades\Hash::make($initialPassword),
+                'password' => Hash::make($initialPassword),
                 'must_change_password' => true,
                 'is_active' => true,
             ]);

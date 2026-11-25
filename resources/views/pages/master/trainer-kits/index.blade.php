@@ -140,10 +140,10 @@
             <div class="text-[11px] text-slate-400 mt-1">Kepemilikan komersial sekolah</div>
         </div>
 
-        <!-- 4. Terhubung Unit Sekolah -->
+        <!-- 4. Terhubung Workstation -->
         <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
             <div class="flex items-center justify-between text-indigo-600 mb-2">
-                <span class="text-xs font-medium">Terhubung Unit Sekolah</span>
+                <span class="text-xs font-medium">Terhubung Workstation</span>
                 <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-500"></i>
             </div>
             <div class="text-xl sm:text-2xl font-bold text-indigo-700 font-tabular">{{ number_format($workstationLinkedCount) }}</div>
@@ -453,7 +453,7 @@
                                     $statusLabels = [
                                         'registered' => 'Stok Pabrik',
                                         'sold' => 'Terjual',
-                                        'assigned' => 'Terikat Unit Sekolah',
+                                        'assigned' => 'Terikat Workstation',
                                         'activated' => 'Aktif Operasional',
                                         'maintenance' => 'Perawatan',
                                         'decommissioned' => 'Dipensiunkan',

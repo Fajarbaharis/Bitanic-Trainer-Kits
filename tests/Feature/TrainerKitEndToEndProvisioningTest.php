@@ -120,9 +120,9 @@ class TrainerKitEndToEndProvisioningTest extends TestCase
         $adminKitsResponse->assertSee('BTK-2026-E2E-01');
         $adminKitsResponse->assertSee('BAST-2026-E2E-01');
 
-        $classesResponse = $this->actingAs($this->guruA)->get(route('classes.index'));
-        $classesResponse->assertOk();
-        $classesResponse->assertSee($device->name);
+        $guruKitsResponse = $this->actingAs($this->guruA)->get(route('kits.index'));
+        $guruKitsResponse->assertOk();
+        $guruKitsResponse->assertSee($device->name);
     }
 
     public function test_batch_bast_handover_auto_provisions_distinct_workstations(): void
