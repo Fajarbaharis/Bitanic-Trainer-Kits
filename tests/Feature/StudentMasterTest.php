@@ -242,6 +242,7 @@ class StudentMasterTest extends TestCase
 
         $module = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
+            'meeting_number' => 101,
             'title' => 'Modul Uji Siswa',
             'topic' => 'Irigasi Presisi',
             'duration_minutes' => 90,
@@ -271,6 +272,7 @@ class StudentMasterTest extends TestCase
     {
         $module = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
+            'meeting_number' => 102,
             'title' => 'Modul Uji Laporan Siswa',
             'topic' => 'Fertigasi',
             'duration_minutes' => 90,
