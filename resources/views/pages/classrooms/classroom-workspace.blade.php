@@ -33,13 +33,15 @@
         <div>
             <!-- Breadcrumbs Navigasi Berjenjang -->
             <div class="flex items-center gap-2 mb-1 flex-wrap text-xs">
-                <a href="{{ route('classes.index') }}" class="font-medium text-slate-500 hover:text-[#0c3c26] transition-colors">
-                    Katalog Jurusan
-                </a>
-                <span class="text-slate-400">/</span>
+                @if($classroom->school_id)
+                    <a href="{{ route('master.schools.show', ['school' => $classroom->school_id, 'tab' => 'classes']) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
+                        Hub Sekolah
+                    </a>
+                    <span class="text-slate-400">/</span>
+                @endif
                 @if($department)
-                    <a href="{{ route('classes.index', ['department_id' => $department->id]) }}" class="font-medium text-slate-500 hover:text-[#0c3c26] transition-colors">
-                        {{ $department->code }}
+                    <a href="{{ route('classes.index', array_filter(['school_id' => $classroom->school_id, 'department_id' => $department->id])) }}" class="font-medium text-slate-500 hover:text-[#0c3c26] transition-colors">
+                        Rombel {{ $department->code }}
                     </a>
                     <span class="text-slate-400">/</span>
                 @endif
@@ -61,15 +63,13 @@
 
         <!-- Action Toolbar -->
         <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            @if($department)
-                <a
-                    href="{{ route('classes.index', ['department_id' => $department->id]) }}"
-                    class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-slate-200/80 shadow-2xs"
-                >
-                    <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
-                    <span>Kembali ke Kelas {{ $department->code }}</span>
-                </a>
-            @endif
+            <a
+                href="{{ $department ? route('classes.index', array_filter(['school_id' => $classroom->school_id, 'department_id' => $department->id])) : route('master.schools.show', ['school' => $classroom->school_id, 'tab' => 'classes']) }}"
+                class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-slate-200/80 shadow-2xs"
+            >
+                <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
+                <span>{{ $department ? 'Kembali ke Daftar Kelas' : 'Kembali ke Hub Sekolah' }}</span>
+            </a>
 
             <button
                 type="button"

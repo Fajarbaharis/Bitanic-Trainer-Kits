@@ -2,7 +2,7 @@
     'title' => 'Terdapat kesalahan pada isian form:',
 ])
 
-@if($errors->any())
+@if(isset($errors) && $errors->any())
     <div {{ $attributes->merge(['class' => 'p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1']) }} role="alert">
         <div class="flex items-center gap-2 font-semibold">
             <svg class="w-4 h-4 text-rose-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

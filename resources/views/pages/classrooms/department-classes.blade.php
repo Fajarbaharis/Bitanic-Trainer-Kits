@@ -22,13 +22,21 @@
     <!-- Page Header (Level 2 Hierarki) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 mb-1">
-                <a href="{{ route('classes.index', array_filter(['school_id' => $selectedSchoolId])) }}" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors inline-flex items-center gap-1">
-                    <i data-lucide="arrow-left" class="w-3 h-3"></i>
-                    <span>Katalog Jurusan</span>
-                </a>
-                <span class="text-xs text-slate-400">/</span>
-                <span class="text-xs font-medium text-slate-500 font-mono">{{ $department->code }}</span>
+            <div class="flex items-center gap-1.5 mb-1.5 flex-wrap text-xs">
+                @if(!empty($selectedSchoolId))
+                    <a href="{{ route('master.schools.show', ['school' => $selectedSchoolId, 'tab' => 'classes']) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
+                        Hub Sekolah
+                    </a>
+                    <span class="text-slate-400">/</span>
+                    <span class="font-medium text-slate-600">Rombel Jurusan</span>
+                    <span class="text-slate-400">/</span>
+                @else
+                    <a href="{{ route('classes.index') }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
+                        Katalog Jurusan
+                    </a>
+                    <span class="text-slate-400">/</span>
+                @endif
+                <span class="font-semibold text-emerald-700 font-mono">{{ $department->code }}</span>
             </div>
             <div class="flex items-center gap-2.5">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
@@ -45,13 +53,23 @@
 
         <!-- Action Toolbar -->
         <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <a
-                href="{{ route('classes.index', array_filter(['school_id' => $selectedSchoolId])) }}"
-                class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs"
-            >
-                <i data-lucide="chevron-left" class="w-4 h-4 text-slate-500"></i>
-                <span>Ganti Jurusan</span>
-            </a>
+            @if(!empty($selectedSchoolId))
+                <a
+                    href="{{ route('master.schools.show', ['school' => $selectedSchoolId, 'tab' => 'classes']) }}"
+                    class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs"
+                >
+                    <i data-lucide="chevron-left" class="w-4 h-4 text-slate-500"></i>
+                    <span>Kembali ke Hub Sekolah</span>
+                </a>
+            @else
+                <a
+                    href="{{ route('classes.index') }}"
+                    class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs"
+                >
+                    <i data-lucide="chevron-left" class="w-4 h-4 text-slate-500"></i>
+                    <span>Ganti Jurusan</span>
+                </a>
+            @endif
 
             <button
                 type="button"

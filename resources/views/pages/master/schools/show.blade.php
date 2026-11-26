@@ -1,7 +1,25 @@
 @extends('layouts.app')
 
 @section('content')
-<div x-data="{ activeTab: '{{ request('tab', 'profile') }}', showCreateAdminModal: false }" class="max-w-7xl mx-auto space-y-6">
+<div x-data="{
+    activeTab: '{{ request('tab', 'profile') }}',
+    showCreateAdminModal: false,
+    showDepartmentModal: false,
+    showEditDepartmentModal: false,
+    deptViewMode: 'card',
+    editDepartmentData: { id: null, code: '', name: '', description: '', is_active: true },
+
+    openEditDepartment(dept) {
+        this.editDepartmentData = {
+            id: dept.id,
+            code: dept.code,
+            name: dept.name,
+            description: dept.description || '',
+            is_active: Boolean(dept.is_active)
+        };
+        this.showEditDepartmentModal = true;
+    }
+}" class="max-w-7xl mx-auto space-y-6">
 
     <!-- Breadcrumb & Hub Header -->
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -93,6 +111,8 @@
             </form>
         </div>
     </div>
+
+    <x-validation-errors />
 
     <!-- Key Associated Resource Metric Cards (4 Cards) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -245,16 +265,16 @@
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $teachersCount + $adminsCount }}</span>
             </button>
 
-            <!-- Tab 3: Kelas & Siswa -->
+            <!-- Tab 3: Program Keahlian, Kelas & Siswa -->
             <button
                 type="button"
                 @click="activeTab = 'classes'"
                 :class="activeTab === 'classes' ? 'border-[#0c3c26] text-[#0c3c26] font-bold' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
                 class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
             >
-                <i data-lucide="graduation-cap" class="w-4 h-4"></i>
-                <span>Kelas &amp; Siswa</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $studentsCount }}</span>
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span>Program Keahlian &amp; Kelas</span>
+                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $departments->count() }}</span>
             </button>
 
             <!-- Tab 4: Trainer Kit Meja -->
@@ -507,98 +527,221 @@
 
     </div>
 
-    <!-- TAB 2: KELAS & SISWA -->
+    <!-- TAB 2: PROGRAM KEAHLIAN, KELAS & SISWA -->
     <div x-show="activeTab === 'classes'" class="space-y-6">
-        <!-- Sub-panel A: Ringkasan Rombongan Belajar / Kelas -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <i data-lucide="layers" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Daftar Kelas &amp; Rombongan Belajar</span>
-                    </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Struktur kelas aktif yang terdaftar pada sekolah ini.</p>
+        <!-- Quick Stats Summary -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center shrink-0">
+                    <i data-lucide="book-open" class="w-5 h-5 text-emerald-700"></i>
                 </div>
-                <a href="{{ url('/classes') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
-                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                    <span>Kelola Kelas Lengkap</span>
-                </a>
+                <div>
+                    <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Program Keahlian</p>
+                    <p class="text-lg font-bold text-slate-900 font-tabular">{{ $departments->count() }} <span class="text-xs font-normal text-slate-400">Jurusan</span></p>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                @forelse($classrooms as $cls)
-                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-slate-900 text-sm">{{ $cls->name }}</span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                {{ $cls->department ?: 'ATPH' }}
-                            </span>
-                        </div>
-                        <p class="text-xs text-slate-500">
-                            Wali Kelas: <strong class="text-slate-700">{{ $cls->homeroomTeacher?->name ?? 'Belum ditentukan' }}</strong>
-                        </p>
-                        <div class="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-600">
-                            <span>Siswa: <strong class="font-tabular text-slate-900">{{ $cls->profiles_count }}</strong></span>
-                            <span>Kelompok: <strong class="font-tabular text-slate-900">{{ $cls->groups->count() }}</strong></span>
-                        </div>
-                    </div>
-                @empty
-                    <div class="col-span-3 py-6 text-center text-xs text-slate-400 italic">
-                        Belum ada kelas yang terdaftar pada sekolah ini.
-                    </div>
-                @endforelse
+            <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="school" class="w-5 h-5 text-blue-600"></i>
+                </div>
+                <div>
+                    <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Rombel Terdaftar</p>
+                    <p class="text-lg font-bold text-slate-900 font-tabular">{{ $totalClasses }} <span class="text-xs font-normal text-slate-400">Kelas</span></p>
+                </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
+                </div>
+                <div>
+                    <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Siswa di Rombel</p>
+                    <p class="text-lg font-bold text-slate-900 font-tabular">{{ $totalStudentsInClasses }} <span class="text-xs font-normal text-slate-400">Siswa</span></p>
+                </div>
             </div>
         </div>
 
-        <!-- Sub-panel B: Daftar Siswa Terdaftar -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <i data-lucide="graduation-cap" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Daftar Siswa Praktikan Terdaftar</span>
-                    </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Siswa yang memiliki hak akses praktikum pada workstation sekolah ini.</p>
-                </div>
-                <div class="flex items-center gap-3 shrink-0">
-                    <span class="text-xs text-slate-500">
-                        Total: <strong class="font-tabular text-slate-900">{{ $studentsCount }}</strong> siswa
-                    </span>
-                    @if(Auth::check() && (Auth::user()->isSuperuser() || Auth::user()->isSchoolAdmin()))
-                        <a
-                            href="{{ route('users.index', ['school_id' => $school->id, 'role' => 'siswa', 'action' => 'import']) }}"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
-                        >
-                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                            <span>Impor Siswa (CSV/XLSX)</span>
-                        </a>
-                    @endif
-                </div>
+        <!-- Toolbar & Mode Switcher -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-700">Daftar Jurusan / Program Keahlian</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 font-tabular">
+                    {{ $departments->count() }} Data
+                </span>
             </div>
 
-            <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="flex items-center gap-3">
+                <!-- View Mode Switcher -->
+                <div class="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200/80">
+                    <button
+                        type="button"
+                        @click="deptViewMode = 'card'"
+                        :class="deptViewMode === 'card' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
+                        class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
+                        title="Tampilan Card"
+                    >
+                        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                        <span>Card</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="deptViewMode = 'table'"
+                        :class="deptViewMode === 'table' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
+                        class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
+                        title="Tampilan Tabel"
+                    >
+                        <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                        <span>Tabel</span>
+                    </button>
+                </div>
+
+                <!-- Tombol Tambah Program Keahlian -->
+                <button
+                    type="button"
+                    @click="showDepartmentModal = true"
+                    class="px-3.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Tambah Program Keahlian</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mode Card View -->
+        <div x-show="deptViewMode === 'card'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            @forelse($departments as $dept)
+                <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group">
+                    <div class="p-5 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="space-y-1">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                                    {{ $dept->code }}
+                                </span>
+                                <h2 class="text-base font-bold text-slate-900 group-hover:text-[#0c3c26] transition-colors leading-snug">
+                                    {{ $dept->name }}
+                                </h2>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="openEditDepartment({{ json_encode($dept) }})"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                    title="Edit Jurusan"
+                                >
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                            {{ $dept->description ?: 'Program keahlian terpadu vokasi pertanian presisi dan laboratorium agronomi IoT.' }}
+                        </p>
+
+                        <!-- Stat Pill -->
+                        <div class="pt-2 flex items-center gap-4 text-xs text-slate-600">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="school" class="w-4 h-4 text-slate-400"></i>
+                                <span><strong class="font-tabular font-bold text-slate-800">{{ $dept->classrooms_count }}</strong> Rombel</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
+                                <span><strong class="font-tabular font-bold text-slate-800">{{ $dept->students_count ?? 0 }}</strong> Siswa</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Card Action: Masuk ke Daftar Kelas Jurusan Ini -->
+                    <div class="p-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
+                        <span class="text-[11px] text-slate-400 font-medium">Klik untuk kelola rombel</span>
+                        <a
+                            href="{{ route('classes.index', ['department_id' => $dept->id, 'school_id' => $school->id]) }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors shadow-2xs"
+                        >
+                            <span>Kelola Kelas</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-12 px-6 rounded-2xl bg-white border border-slate-200/80 text-center space-y-3">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-500">
+                        <i data-lucide="book-open" class="w-6 h-6"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="font-bold text-slate-800 text-sm">Belum ada Program Keahlian / Jurusan</h3>
+                        <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                            Mulai dengan menambahkan program keahlian pertama sekolah untuk membuka rombongan belajar.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showDepartmentModal = true"
+                        class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                    >
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Tambah Program Keahlian</span>
+                    </button>
+                </div>
+            @endforelse
+        </div>
+
+        <!-- Mode Table View -->
+        <div x-show="deptViewMode === 'table'" class="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
-                    <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase border-b border-slate-200">
+                    <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                         <tr>
-                            <th class="py-2.5 px-3">Nama Siswa</th>
-                            <th class="py-2.5 px-3">NISN / Identitas</th>
-                            <th class="py-2.5 px-3">Kelas</th>
-                            <th class="py-2.5 px-3">Kelompok Praktik</th>
-                            <th class="py-2.5 px-3">Email Pengguna</th>
+                            <th class="py-3 px-4">Kode &amp; Jurusan</th>
+                            <th class="py-3 px-4">Deskripsi / Ruang Lingkup</th>
+                            <th class="py-3 px-4 text-center">Rombel (Kelas)</th>
+                            <th class="py-3 px-4 text-center">Total Siswa</th>
+                            <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse($students as $stu)
-                            <tr class="hover:bg-slate-50/60">
-                                <td class="py-2.5 px-3 font-semibold text-slate-900">{{ $stu->name }}</td>
-                                <td class="py-2.5 px-3 font-mono text-slate-600">{{ $stu->profile?->identifier_number ?: '—' }}</td>
-                                <td class="py-2.5 px-3 text-slate-700">{{ $stu->profile?->classroom?->name ?? ($stu->profile?->class_grade ?: '—') }}</td>
-                                <td class="py-2.5 px-3 text-slate-700">{{ $stu->profile?->studentGroup?->name ?? ($stu->profile?->group_name ?: '—') }}</td>
-                                <td class="py-2.5 px-3 font-mono text-slate-500">{{ $stu->email }}</td>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        @forelse($departments as $dept)
+                            <tr class="hover:bg-slate-50/80 transition-colors">
+                                <td class="py-3.5 px-4">
+                                    <div class="flex items-center gap-2">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                                            {{ $dept->code }}
+                                        </span>
+                                        <span class="font-semibold text-slate-900">{{ $dept->name }}</span>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 text-slate-500 max-w-xs truncate">
+                                    {{ $dept->description ?: '—' }}
+                                </td>
+                                <td class="py-3.5 px-4 text-center font-tabular font-bold text-slate-800">
+                                    {{ $dept->classrooms_count }}
+                                </td>
+                                <td class="py-3.5 px-4 text-center font-tabular font-bold text-slate-800">
+                                    {{ $dept->students_count ?? 0 }}
+                                </td>
+                                <td class="py-3.5 px-4 text-center">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <button
+                                            type="button"
+                                            @click="openEditDepartment({{ json_encode($dept) }})"
+                                            class="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                            title="Edit Jurusan"
+                                        >
+                                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                        </button>
+                                        <a
+                                            href="{{ route('classes.index', ['department_id' => $dept->id, 'school_id' => $school->id]) }}"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors"
+                                        >
+                                            <span>Kelola Kelas</span>
+                                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                                        </a>
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-6 text-center text-slate-400 italic">Belum ada data siswa terdaftar di sekolah ini.</td>
+                                <td colspan="5" class="py-8 text-center text-slate-400 italic">Belum ada jurusan yang terdaftar.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -624,7 +767,7 @@
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                         <span>Tambah Admin Sekolah</span>
                     </button>
-                    <a href="{{ url('/users-data') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors">
+                    <a href="{{ route('users.index', ['school_id' => $school->id]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors">
                         <i data-lucide="users" class="w-3.5 h-3.5"></i>
                         <span>Direktori Pengguna</span>
                     </a>
@@ -671,15 +814,15 @@
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Tenaga pendidik ATPH yang mengampu jadwal lab dan menilai LKS.</p>
                 </div>
-                <div class="flex items-center gap-3 shrink-0">
+                <div class="flex items-center gap-2.5 shrink-0">
                     <span class="text-xs text-slate-500">Total: <strong class="font-tabular text-slate-900">{{ $teachersCount }}</strong> guru</span>
                     @if(Auth::check() && (Auth::user()->isSuperuser() || Auth::user()->isSchoolAdmin()))
                         <a
-                            href="{{ route('users.index', ['school_id' => $school->id, 'role' => 'guru', 'action' => 'import']) }}"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors shadow-2xs"
+                            href="{{ route('master.teachers.index', ['school_id' => $school->id]) }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold shadow-2xs transition-colors"
                         >
-                            <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Impor Guru (CSV/XLSX)</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                            <span>Kelola Data Guru</span>
                         </a>
                     @endif
                 </div>
@@ -726,9 +869,9 @@
                     <p class="text-xs text-slate-500 mt-0.5">Perangkat keras 7-in-1 Modbus Serial yang terpasang pada meja praktikum sekolah ini.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a href="{{ url('/trainer-kits') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
+                    <a href="{{ route('master.trainer-kits.index', ['school_id' => $school->id]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
                         <i data-lucide="boxes" class="w-3.5 h-3.5"></i>
-                        <span>Manajemen Fleet Global</span>
+                        <span>Manajemen Fleet Unit</span>
                     </a>
                 </div>
             </div>
@@ -1068,6 +1211,89 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal: Tambah Program Keahlian / Jurusan -->
+    <div
+        x-show="showDepartmentModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showDepartmentModal = false">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base">Tambah Program Keahlian</h3>
+                <button type="button" @click="showDepartmentModal = false" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('classes.departments.store') }}" class="space-y-3.5">
+                @csrf
+                <input type="hidden" name="school_id" value="{{ $school->id }}">
+                <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes']) }}">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Jurusan *</label>
+                    <input type="text" name="code" required placeholder="Contoh: ATPH, ATP, APHP" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none uppercase font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Program Keahlian *</label>
+                    <input type="text" name="name" required placeholder="Contoh: Agribisnis Tanaman Pangan & Hortikultura" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi / Ruang Lingkup</label>
+                    <textarea name="description" rows="3" placeholder="Keterangan singkat fokus kurikulum atau laboratorium..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" @click="showDepartmentModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Jurusan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Program Keahlian / Jurusan -->
+    <div
+        x-show="showEditDepartmentModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditDepartmentModal = false">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base">Edit Program Keahlian</h3>
+                <button type="button" @click="showEditDepartmentModal = false" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form :action="'{{ url('/classes/departments') }}/' + editDepartmentData.id" method="POST" class="space-y-3.5">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="school_id" value="{{ $school->id }}">
+                <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes']) }}">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Jurusan *</label>
+                    <input type="text" name="code" x-model="editDepartmentData.code" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none uppercase font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Program Keahlian *</label>
+                    <input type="text" name="name" x-model="editDepartmentData.name" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi / Ruang Lingkup</label>
+                    <textarea name="description" x-model="editDepartmentData.description" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" @click="showEditDepartmentModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Perbarui Jurusan</button>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -246,6 +246,9 @@ class ClassroomController extends Controller
         ]);
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+        if (! empty($classroom->department_id)) {
+            $redirectParams['department_id'] = $classroom->department_id;
+        }
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelas {$classroom->name} berhasil diperbarui.");
     }
@@ -265,6 +268,7 @@ class ClassroomController extends Controller
 
         $className = $classroom->name;
         $schoolId = $classroom->school_id;
+        $departmentId = $classroom->department_id;
         $user = $request->user();
 
         $classroom->delete();
@@ -280,6 +284,9 @@ class ClassroomController extends Controller
         ]);
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+        if (! empty($departmentId)) {
+            $redirectParams['department_id'] = $departmentId;
+        }
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelas {$className} berhasil dihapus.");
     }
@@ -744,6 +751,11 @@ class ClassroomController extends Controller
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))
+                ->with('success', "Program keahlian [{$department->code}] {$department->name} berhasil ditambahkan.");
+        }
+
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
         return redirect()->route('classes.index', array_merge($redirectParams, ['tab' => 'departments']))
@@ -779,6 +791,11 @@ class ClassroomController extends Controller
             'details' => "Memperbarui program keahlian: [{$department->code}] {$department->name}.",
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))
+                ->with('success', "Program keahlian [{$department->code}] berhasil diperbarui.");
+        }
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 

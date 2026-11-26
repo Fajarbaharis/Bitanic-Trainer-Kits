@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivitySchedule;
 use App\Models\AuditLog;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\District;
 use App\Models\ModulePracticum;
@@ -337,6 +338,30 @@ class SchoolMasterController extends Controller
             ->get();
         $modulesCount = $modules->count();
 
+        // Departments (Program Keahlian / Jurusan)
+        $departments = Department::withCount('classrooms')
+            ->where('school_id', $school->id)
+            ->orderBy('name')
+            ->get();
+
+        $departments->transform(function ($dept) use ($school) {
+            $classIds = Classroom::where('school_id', $school->id)
+                ->where('department_id', $dept->id)
+                ->pluck('id');
+            $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)->count();
+
+            return $dept;
+        });
+
+        $totalClasses = Classroom::where('school_id', $school->id)->count();
+        $totalStudentsInClasses = UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $school->id)->where('role', 'siswa'))
+            ->whereNotNull('classroom_id')
+            ->count();
+        $unassignedClassrooms = Classroom::where('school_id', $school->id)
+            ->whereNull('department_id')
+            ->orderBy('name')
+            ->get();
+
         return view('pages.master.schools.show', compact(
             'school',
             'license',
@@ -354,7 +379,11 @@ class SchoolMasterController extends Controller
             'reports',
             'reportsCount',
             'modules',
-            'modulesCount'
+            'modulesCount',
+            'departments',
+            'totalClasses',
+            'totalStudentsInClasses',
+            'unassignedClassrooms'
         ));
     }
 

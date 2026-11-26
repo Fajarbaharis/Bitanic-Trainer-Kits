@@ -159,13 +159,26 @@
     <!-- Page Header (Unboxed, Bitanic Standard) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 mb-1">
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    Master Data
-                </span>
-                <span class="text-xs text-slate-400">/</span>
-                <span class="text-xs font-medium text-slate-500">Struktur Rombel</span>
-            </div>
+            @if(!empty($selectedSchoolId))
+                <nav class="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1.5 flex-wrap">
+                    <a href="{{ route('master.schools.index') }}" class="hover:text-slate-800 transition-colors">Direktori Sekolah</a>
+                    <span>/</span>
+                    <a href="{{ route('master.schools.show', $selectedSchoolId) }}" class="hover:text-emerald-700 font-semibold text-slate-800 transition-colors">
+                        {{ $schoolName ?: 'Sekolah Mitra' }}
+                    </a>
+                    <span>/</span>
+                    <span class="text-emerald-700 font-semibold">Kelas &amp; Rombel</span>
+                </nav>
+            @else
+                <div class="flex items-center gap-2 mb-1.5">
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                        Master Data
+                    </span>
+                    <span class="text-xs text-slate-400">/</span>
+                    <span class="text-xs font-medium text-slate-500">Struktur Rombel</span>
+                </div>
+            @endif
+
             <div class="flex items-center gap-2">
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                     Kelas &amp; Rombongan Belajar
@@ -179,7 +192,22 @@
 
         <!-- Action Toolbar -->
         <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            @if(!empty($isSuperuser) && $schools->isNotEmpty())
+            @if(!empty($selectedSchoolId))
+                <!-- Tombol Kembali ke Workspace Hub Sekolah -->
+                <a
+                    href="{{ route('master.schools.show', $selectedSchoolId) }}"
+                    class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-slate-200/80 shadow-2xs"
+                    title="Kembali ke Workspace Hub {{ $schoolName }}"
+                >
+                    <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
+                    <span>Kembali ke Hub</span>
+                </a>
+
+                <span class="text-xs text-emerald-800 font-semibold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80 shadow-2xs flex items-center gap-1.5">
+                    <i data-lucide="building-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>{{ $schoolName }}</span>
+                </span>
+            @elseif(!empty($isSuperuser) && $schools->isNotEmpty())
                 <form method="GET" action="{{ route('classes.index') }}" class="flex items-center gap-2">
                     @if(!empty($academicYearFilter))
                         <input type="hidden" name="academic_year" value="{{ $academicYearFilter }}">
