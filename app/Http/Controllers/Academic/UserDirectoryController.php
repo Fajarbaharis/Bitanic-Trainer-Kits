@@ -302,7 +302,10 @@ class UserDirectoryController extends Controller
             $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
             $currentHost = $request->getHost();
 
-            if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost) {
+            $isLoopback = in_array($parsedHost, ['localhost', '127.0.0.1', '::1'], true)
+                && (in_array($currentHost, ['localhost', '127.0.0.1', '::1'], true) || in_array($appHost, ['localhost', '127.0.0.1', '::1'], true));
+
+            if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost || $isLoopback) {
                 return redirect($redirectTo)
                     ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
             }

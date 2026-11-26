@@ -227,7 +227,7 @@ class TeacherMasterTest extends TestCase
 
         $response = $this->actingAs($this->adminA)
             ->withServerVariables(['HTTP_HOST' => 'localhost:8000'])
-            ->post(route('master.teachers.store'), [
+            ->post(route('master.teachers.store', [], false), [
                 'name' => 'Guru Localhost Hub',
                 'email' => 'guru.localhost@smk.id',
                 'redirect_to' => $targetUrl,
