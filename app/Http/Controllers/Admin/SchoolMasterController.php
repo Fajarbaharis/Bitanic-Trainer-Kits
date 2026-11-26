@@ -22,6 +22,7 @@ use App\Services\License\SchoolLicenseResolver;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -278,7 +279,7 @@ class SchoolMasterController extends Controller
             ? $license->terms()->orderByDesc('start_date')
                 ->paginate($this->resolvePerPage($request, 10, 'terms_per_page'), ['*'], 'terms_page')
                 ->withQueryString()
-            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, 10, 1, [
+            : new LengthAwarePaginator([], 0, 10, 1, [
                 'path' => $request->url(),
                 'pageName' => 'terms_page',
                 'query' => $request->query(),
@@ -328,7 +329,7 @@ class SchoolMasterController extends Controller
         $devicesOnlineCount = $allDevices->where('is_online', true)->count();
         $devicesPerPage = $this->resolvePerPage($request, 10, 'devices_per_page');
         $devicesPage = max(1, (int) $request->query('devices_page', 1));
-        $devices = new \Illuminate\Pagination\LengthAwarePaginator(
+        $devices = new LengthAwarePaginator(
             $allDevices->forPage($devicesPage, $devicesPerPage)->values(),
             $devicesTotal,
             $devicesPerPage,
@@ -544,9 +545,12 @@ class SchoolMasterController extends Controller
             return $admin;
         });
 
-        $subtab = $request->input('subtab', 'admins');
+        $redirectParams = ['school' => $school, 'tab' => 'teachers'];
+        if ($request->filled('subtab')) {
+            $redirectParams['subtab'] = $request->input('subtab');
+        }
 
-        return redirect()->route('master.schools.show', ['school' => $school, 'tab' => 'teachers', 'subtab' => $subtab])
+        return redirect()->route('master.schools.show', $redirectParams)
             ->with('success', "Akun Admin Sekolah '{$admin->name}' ({$admin->email}) berhasil dibuat.");
     }
 

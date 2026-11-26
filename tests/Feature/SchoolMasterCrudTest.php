@@ -88,7 +88,7 @@ class SchoolMasterCrudTest extends TestCase
         $response = $this->actingAs($this->superuser)
             ->get(route('master.schools.index'))
             ->assertOk()
-            ->assertSee('Master Sekolah (Tenant Registry)')
+            ->assertSee('Direktori Sekolah Mitra')
             ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja')
             ->assertSee('20200001');
 
@@ -207,10 +207,9 @@ class SchoolMasterCrudTest extends TestCase
         $createdSchool = School::where('slug', 'smk-pertanian-tanpa-lisensi-prematur')->first();
         $this->assertNotNull($createdSchool);
 
-        // License is auto-provisioned in pending state, but never prematurely activated without BAST
-        $this->assertNotNull($createdSchool->license);
-        $this->assertEquals(SchoolLicense::STATUS_PENDING, $createdSchool->license->status);
-        $this->assertFalse($createdSchool->license->isActive());
+        // Decoupled license: newly registered school does not auto-provision license until BAST handover
+        $this->assertNull($createdSchool->license);
+        $this->assertFalse($createdSchool->hasActiveLicense());
     }
 
     public function test_unique_npsn_validation(): void
@@ -459,10 +458,9 @@ class SchoolMasterCrudTest extends TestCase
             ->assertSessionHas('success');
 
         $newSchool->refresh();
-        // Update auto-provisions pending license if active, without premature activation before BAST
-        $this->assertNotNull($newSchool->license);
-        $this->assertEquals(SchoolLicense::STATUS_PENDING, $newSchool->license->status);
-        $this->assertFalse($newSchool->license->isActive());
+        // Decoupled license: update does not auto-provision license until BAST handover
+        $this->assertNull($newSchool->license);
+        $this->assertFalse($newSchool->hasActiveLicense());
     }
 
     public function test_school_with_associated_records_cannot_be_hard_deleted(): void

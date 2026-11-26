@@ -202,10 +202,10 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         $response = $this->actingAs($this->superuser)->get(route('master.regions.index'));
         $response->assertOk();
 
-        // Verified School A appears in Leaflet map markers
+        // Verified School A appears in Leaflet map markers with verified map-pin-check indicator
         $response->assertSee($this->schoolA->name);
         $response->assertSee('-6.917464');
-        $response->assertSee('Terverifikasi');
+        $response->assertSee('map-pin-check');
 
         // Unverified School C appears in Directory with 'Menunggu Verifikasi', but NOT in map markers
         $response->assertSee($schoolC->name);

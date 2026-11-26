@@ -319,19 +319,19 @@
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $teachersCount + $adminsCount }}</span>
             </button>
 
-            <!-- Tab 3: Program Keahlian, Kelas & Siswa -->
+            <!-- Tab 3: Kelas & Siswa (Program Keahlian) -->
             <button
                 type="button"
                 @click="activeTab = 'classes'"
                 :class="activeTab === 'classes' ? 'border-[#0c3c26] text-[#0c3c26] font-bold' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
                 class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
             >
-                <i data-lucide="book-open" class="w-4 h-4"></i>
-                <span>Program Keahlian &amp; Kelas</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $departments->count() }}</span>
+                <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                <span>Kelas &amp; Siswa</span>
+                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $studentsCount }}</span>
             </button>
 
-            <!-- Tab 4: Trainer Kit -->
+            <!-- Tab 4: Trainer Kit Meja -->
             <button
                 type="button"
                 @click="activeTab = 'devices'"
@@ -339,7 +339,7 @@
                 class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
             >
                 <i data-lucide="cpu" class="w-4 h-4"></i>
-                <span>Trainer Kit</span>
+                <span>Trainer Kit Meja</span>
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $devicesTotal }}</span>
             </button>
 
