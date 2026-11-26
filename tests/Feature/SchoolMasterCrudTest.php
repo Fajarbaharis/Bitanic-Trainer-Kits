@@ -2,11 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
-use App\Models\Province;
 use App\Models\School;
 use App\Models\SchoolLicense;
-use App\Models\SchoolSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -208,8 +205,7 @@ class SchoolMasterCrudTest extends TestCase
         $this->assertNotNull($createdSchool);
 
         // Decoupled license: newly registered school does not auto-provision license until BAST handover
-        $this->assertNull($createdSchool->license);
-        $this->assertFalse($createdSchool->hasActiveLicense());
+        $this->assertNull(SchoolLicense::where('school_id', $createdSchool->id)->first());
     }
 
     public function test_unique_npsn_validation(): void
@@ -459,8 +455,7 @@ class SchoolMasterCrudTest extends TestCase
 
         $newSchool->refresh();
         // Decoupled license: update does not auto-provision license until BAST handover
-        $this->assertNull($newSchool->license);
-        $this->assertFalse($newSchool->hasActiveLicense());
+        $this->assertNull(SchoolLicense::where('school_id', $newSchool->id)->first());
     }
 
     public function test_school_with_associated_records_cannot_be_hard_deleted(): void
