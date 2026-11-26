@@ -161,14 +161,19 @@ class SchoolWorkspaceHubTest extends TestCase
 
         // Content verification
         $response->assertSee('BITANIC-HUB-2026-TEST');
-        $response->assertSee('XII ATPH 1 Unggulan');
-        $response->assertSee('Randi Siswa Praktikan');
-        $response->assertSee('0098765432');
         $response->assertSee('Bambang Guru ATPH');
         $response->assertSee('Siti Admin Sekolah');
         $response->assertSee('TK-HUB-01');
         $response->assertSee('Praktikum Sensor Tanah &amp; pH Modbus', false);
         $response->assertSee('88.5');
+
+        // Drill-down to classroom workspace confirms class & student details
+        $classResponse = $this->actingAs($this->superuser)
+            ->get(route('master.schools.show', ['school' => $this->school, 'tab' => 'classes', 'classroom_id' => $classroom->id]));
+        $classResponse->assertOk();
+        $classResponse->assertSee('XII ATPH 1 Unggulan');
+        $classResponse->assertSee('Randi Siswa Praktikan');
+        $classResponse->assertSee('0098765432');
     }
 
     public function test_guest_and_unauthorized_roles_cannot_access_school_workspace_hub(): void
