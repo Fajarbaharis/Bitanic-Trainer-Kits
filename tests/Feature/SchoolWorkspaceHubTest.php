@@ -149,7 +149,6 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertSee('SMK Pertanian Workspace Hub Testing');
         $response->assertSee('20205555');
         $response->assertSee('School Workspace Hub');
-        $response->assertSee(url('/?school_id='.$this->school->id));
 
         // Tab titles
         $response->assertSee('Profil &amp; Lisensi', false);
