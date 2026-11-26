@@ -185,16 +185,14 @@ class TeacherMasterController extends Controller
             ]);
         });
 
-        $redirectTo = $request->input('redirect_to');
-        if ($redirectTo && (str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, config('app.url')))) {
-            return redirect($redirectTo)
-                ->with('success', "Akun guru {$validated['name']} berhasil ditambahkan.");
-        }
-
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
-        return redirect()->route('master.teachers.index', $redirectParams)
-            ->with('success', "Akun guru {$validated['name']} berhasil ditambahkan.");
+        return $this->resolveSafeRedirect(
+            $request,
+            'master.teachers.index',
+            $redirectParams,
+            "Akun guru {$validated['name']} berhasil ditambahkan."
+        );
     }
 
     /**
@@ -267,16 +265,14 @@ class TeacherMasterController extends Controller
             ]);
         });
 
-        $redirectTo = $request->input('redirect_to');
-        if ($redirectTo && (str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, config('app.url')))) {
-            return redirect($redirectTo)
-                ->with('success', "Data guru {$user->name} berhasil diperbarui.");
-        }
-
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
-        return redirect()->route('master.teachers.index', $redirectParams)
-            ->with('success', "Data guru {$user->name} berhasil diperbarui.");
+        return $this->resolveSafeRedirect(
+            $request,
+            'master.teachers.index',
+            $redirectParams,
+            "Data guru {$user->name} berhasil diperbarui."
+        );
     }
 
     /**
@@ -365,7 +361,32 @@ class TeacherMasterController extends Controller
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $schoolId] : [];
 
-        return redirect()->route('master.teachers.index', $redirectParams)
-            ->with('success', "Akun guru {$userName} berhasil dihapus.");
+        return $this->resolveSafeRedirect(
+            $request,
+            'master.teachers.index',
+            $redirectParams,
+            "Akun guru {$userName} berhasil dihapus."
+        );
+    }
+
+    /**
+     * Resolve a safe redirect destination that preserves hub context while guarding against open redirects.
+     *
+     * @param  array<string, mixed>  $fallbackParams
+     */
+    private function resolveSafeRedirect(Request $request, string $fallbackRoute, array $fallbackParams, string $successMessage): RedirectResponse
+    {
+        $redirectTo = $request->input('redirect_to');
+        if ($redirectTo) {
+            $parsedHost = parse_url($redirectTo, PHP_URL_HOST);
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+            $currentHost = $request->getHost();
+
+            if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost) {
+                return redirect($redirectTo)->with('success', $successMessage);
+            }
+        }
+
+        return redirect()->route($fallbackRoute, $fallbackParams)->with('success', $successMessage);
     }
 }

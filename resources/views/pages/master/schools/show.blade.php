@@ -785,6 +785,7 @@
                                                 <form method="POST" action="{{ route('master.teachers.destroy', $teacher->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun guru ini?')" class="inline">
                                                     @csrf
                                                     @method('DELETE')
+                                                    <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false) }}">
                                                     <button
                                                         type="submit"
                                                         class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"

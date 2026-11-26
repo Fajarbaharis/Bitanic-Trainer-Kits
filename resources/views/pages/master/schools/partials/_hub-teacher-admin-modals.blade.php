@@ -26,7 +26,7 @@
         <form method="POST" action="{{ route('master.teachers.store') }}" class="space-y-3.5">
             @csrf
             <input type="hidden" name="school_id" value="{{ $school->id }}">
-            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers']) }}">
+            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false) }}">
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div class="sm:col-span-2">
@@ -119,7 +119,7 @@
             @csrf
             @method('PUT')
             <input type="hidden" name="school_id" value="{{ $school->id }}">
-            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers']) }}">
+            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false) }}">
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div class="sm:col-span-2">
@@ -262,7 +262,7 @@
             @method('PUT')
             <input type="hidden" name="role" value="admin_sekolah">
             <input type="hidden" name="school_id" value="{{ $school->id }}">
-            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins']) }}">
+            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins'], false) }}">
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Admin <span class="text-rose-500">*</span></label>

@@ -297,9 +297,15 @@ class UserDirectoryController extends Controller
         });
 
         $redirectTo = $request->input('redirect_to');
-        if ($redirectTo && (str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, config('app.url')))) {
-            return redirect($redirectTo)
-                ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
+        if ($redirectTo) {
+            $parsedHost = parse_url($redirectTo, PHP_URL_HOST);
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+            $currentHost = $request->getHost();
+
+            if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost) {
+                return redirect($redirectTo)
+                    ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
+            }
         }
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
