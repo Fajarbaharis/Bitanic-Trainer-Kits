@@ -142,7 +142,7 @@
                 <div class="space-y-1">
                     <h3 class="font-bold text-slate-800 text-sm">Belum ada Program Keahlian / Jurusan</h3>
                     <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                        Belum ada kelas yang terdaftar dan belum ada data siswa terdaftar. Mulai dengan menambahkan program keahlian pertama sekolah untuk membuka rombongan belajar.
+                        Mulai dengan menambahkan program keahlian pertama sekolah untuk membuka rombongan belajar.
                     </p>
                 </div>
                 <button

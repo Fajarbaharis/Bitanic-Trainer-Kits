@@ -218,8 +218,7 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertOk();
         $response->assertSee('SMK Baru Belum Terisi');
         $response->assertSee('Sekolah Ini Belum Memiliki Registri Lisensi LMS');
-        $response->assertSee('Belum ada kelas yang terdaftar');
-        $response->assertSee('Belum ada data siswa terdaftar');
+        $response->assertSee('Belum ada Program Keahlian / Jurusan');
         $response->assertSee('Belum ada Trainer Kit yang dialokasikan');
         $response->assertSee('Belum ada agenda jadwal praktikum');
         $response->assertSee('Belum ada laporan praktikum terkumpul');
