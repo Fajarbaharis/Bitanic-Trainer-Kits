@@ -363,7 +363,6 @@
                                         <div class="text-[10px] text-emerald-700 font-mono font-tabular mt-0.5 flex items-center gap-1">
                                             <i data-lucide="map-pin-check" class="w-3 h-3 text-emerald-600"></i>
                                             <span>{{ number_format($s['latitude'], 4) }}, {{ number_format($s['longitude'], 4) }}</span>
-                                            <span class="text-[9px] px-1 py-0.2 rounded bg-emerald-100 text-emerald-800 font-sans font-medium">Terverifikasi</span>
                                         </div>
                                     @elseif(($s['coordinate_status'] ?? '') === 'unverified')
                                         <div class="text-[10px] text-amber-700 font-mono font-tabular mt-0.5 flex items-center gap-1">
@@ -406,9 +405,16 @@
                                 </td>
 
                                 <td class="py-3 px-4">
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono font-tabular font-medium text-[11px]">
-                                        {{ $s['trainer_kits_count'] }} Unit
-                                    </span>
+                                    @if($s['trainer_kits_count'] > 0)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-[11px]" title="{{ $s['trainer_kits_count'] }} unit boks Trainer Kit milik sekolah">
+                                            <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
+                                            <span>{{ $s['trainer_kits_count'] }} Kit</span>
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 text-[11px]">
+                                            0 Kit
+                                        </span>
+                                    @endif
                                 </td>
 
                                 <td class="py-3 px-4 text-center">
@@ -482,11 +488,11 @@ function schoolDistributionApp(markersData) {
             this.map = L.map(container, {
                 zoomControl: true,
                 scrollWheelZoom: true,
+                attributionControl: false,
             }).setView([-2.5489, 118.0149], 5);
 
             // Official OpenStreetMap Tile Layer (100% Free, No API Key Required)
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
                 maxZoom: 19
             }).addTo(this.map);
 
@@ -588,7 +594,7 @@ function schoolDistributionApp(markersData) {
                 const kitCount = document.createElement('span');
                 kitCount.style.color = '#475569';
                 kitCount.style.fontWeight = '500';
-                kitCount.textContent = `${item.kits_count || 0} Unit Kit`;
+                kitCount.textContent = `${item.kits_count || 0} Kit`;
                 badgeRow.appendChild(kitCount);
                 popup.appendChild(badgeRow);
 

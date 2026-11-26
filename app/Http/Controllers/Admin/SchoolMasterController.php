@@ -255,7 +255,8 @@ class SchoolMasterController extends Controller
     public function show(
         School $school,
         SchoolLicenseResolver $licenseResolver,
-        DeviceAvailabilityResolver $availability
+        DeviceAvailabilityResolver $availability,
+        Request $request
     ): View {
         Gate::authorize('view', $school);
 
@@ -273,7 +274,15 @@ class SchoolMasterController extends Controller
         $today = Carbon::today('Asia/Jakarta');
         $license = $school->license;
         $licenseResolution = $license ? $licenseResolver->resolve($license, $today) : null;
-        $licenseTerms = $license ? $license->terms()->orderByDesc('start_date')->get() : collect();
+        $licenseTerms = $license
+            ? $license->terms()->orderByDesc('start_date')
+                ->paginate($this->resolvePerPage($request, 10, 'terms_per_page'), ['*'], 'terms_page')
+                ->withQueryString()
+            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, 10, 1, [
+                'path' => $request->url(),
+                'pageName' => 'terms_page',
+                'query' => $request->query(),
+            ]);
 
         // Academic counts
         $studentsCount = User::where('school_id', $school->id)->where('role', 'siswa')->count();
@@ -297,54 +306,72 @@ class SchoolMasterController extends Controller
         // Teachers & School Admins
         $teachers = User::where('school_id', $school->id)
             ->where('role', 'guru')
-            ->with('profile')
+            ->with(['profile', 'homeroomClassrooms'])
             ->orderBy('name')
-            ->get();
+            ->paginate($this->resolvePerPage($request, 10, 'teachers_per_page'), ['*'], 'teachers_page')
+            ->withQueryString();
 
         $schoolAdmins = User::where('school_id', $school->id)
             ->whereIn('role', ['admin', 'admin_sekolah'])
+            ->with('profile')
             ->orderBy('name')
-            ->get();
+            ->paginate($this->resolvePerPage($request, 10, 'admins_per_page'), ['*'], 'admins_page')
+            ->withQueryString();
 
         // Trainer Kits with Availability
-        $devices = Device::where('school_id', $school->id)
+        $allDevices = Device::where('school_id', $school->id)
             ->with(['calibrationProfiles'])
             ->orderBy('code')
             ->get();
-        $devices = $availability->applyToCollection($devices);
+        $allDevices = $availability->applyToCollection($allDevices);
+        $devicesTotal = $allDevices->count();
+        $devicesOnlineCount = $allDevices->where('is_online', true)->count();
+        $devicesPerPage = $this->resolvePerPage($request, 10, 'devices_per_page');
+        $devicesPage = max(1, (int) $request->query('devices_page', 1));
+        $devices = new \Illuminate\Pagination\LengthAwarePaginator(
+            $allDevices->forPage($devicesPage, $devicesPerPage)->values(),
+            $devicesTotal,
+            $devicesPerPage,
+            $devicesPage,
+            ['path' => $request->url(), 'pageName' => 'devices_page', 'query' => $request->query()]
+        );
 
         // Schedules
         $schedules = ActivitySchedule::where('school_id', $school->id)
             ->with(['device', 'classroom', 'participants.user'])
             ->latest('activity_date')
-            ->take(20)
-            ->get();
+            ->paginate($this->resolvePerPage($request, 10, 'schedules_per_page'), ['*'], 'schedules_page')
+            ->withQueryString();
 
         // Reports (LKS)
-        $reports = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id))
+        $reportsQuery = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id));
+        $reportsCount = (clone $reportsQuery)->count();
+        $reports = $reportsQuery
             ->with(['user.profile', 'module', 'device'])
             ->latest()
-            ->take(20)
-            ->get();
-        $reportsCount = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id))->count();
+            ->paginate($this->resolvePerPage($request, 10, 'reports_per_page'), ['*'], 'reports_page')
+            ->withQueryString();
 
         // Modules (Kurikulum & Modul Praktikum)
-        $modules = ModulePracticum::forSchool($school->id)
+        $modulesQuery = ModulePracticum::forSchool($school->id)
             ->with(['creator', 'school'])
             ->withCount(['studentReports' => function ($q) use ($school) {
                 $q->whereHas('user', fn ($u) => $u->where('school_id', $school->id));
             }])
-            ->orderBy('meeting_number')
-            ->get();
-        $modulesCount = $modules->count();
+            ->orderBy('meeting_number');
+        $modulesCount = (clone $modulesQuery)->count();
+        $modules = $modulesQuery
+            ->paginate($this->resolvePerPage($request, 10, 'modules_per_page'), ['*'], 'modules_page')
+            ->withQueryString();
 
         // Departments (Program Keahlian / Jurusan)
         $departments = Department::withCount('classrooms')
             ->where('school_id', $school->id)
             ->orderBy('name')
-            ->get();
+            ->paginate($this->resolvePerPage($request, 10, 'departments_per_page'), ['*'], 'departments_page')
+            ->withQueryString();
 
-        $departments->transform(function ($dept) use ($school) {
+        $departments->getCollection()->transform(function ($dept) use ($school) {
             $classIds = Classroom::where('school_id', $school->id)
                 ->where('department_id', $dept->id)
                 ->pluck('id');
@@ -362,6 +389,81 @@ class SchoolMasterController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Sub-level Hierarki dalam Tab "Program Keahlian & Kelas" (Superuser In-Place Workspace)
+        $departmentId = $request->query('department_id');
+        $classroomId = $request->query('classroom_id');
+
+        $selectedClassroom = null;
+        $selectedDepartment = null;
+        $departmentClasses = null;
+        $availableYears = collect();
+        $classroomStudents = null;
+        $allClassStudents = collect();
+        $deptViewMode = $request->query('view', 'card');
+        $academicYearFilter = $request->query('academic_year');
+
+        if (! empty($classroomId)) {
+            $selectedClassroom = Classroom::where('school_id', $school->id)
+                ->where('id', $classroomId)
+                ->with([
+                    'departmentProgram',
+                    'homeroomTeacher',
+                    'groups.device',
+                    'groups.leader',
+                    'groups.profiles.user',
+                    'profiles.user',
+                    'profiles.studentGroup',
+                ])
+                ->first();
+
+            if ($selectedClassroom) {
+                $selectedDepartment = $selectedClassroom->departmentProgram;
+                $classroomStudents = $selectedClassroom->profiles()
+                    ->with(['user.profile.studentGroup'])
+                    ->paginate($this->resolvePerPage($request, 10))
+                    ->withQueryString();
+
+                $allClassStudents = $selectedClassroom->profiles()
+                    ->with(['user', 'studentGroup'])
+                    ->get()
+                    ->map(fn ($p) => $p->user)
+                    ->filter()
+                    ->values();
+            }
+        }
+
+        if (! $selectedClassroom && ! empty($departmentId)) {
+            $selectedDepartment = Department::where('school_id', $school->id)
+                ->where('id', $departmentId)
+                ->first();
+
+            if ($selectedDepartment) {
+                $classesQuery = Classroom::where('school_id', $school->id)
+                    ->where('department_id', $selectedDepartment->id)
+                    ->with(['homeroomTeacher', 'groups'])
+                    ->withCount('profiles');
+
+                if (! empty($academicYearFilter)) {
+                    $classesQuery->where('academic_year', $academicYearFilter);
+                }
+
+                $availableYears = Classroom::where('school_id', $school->id)
+                    ->where('department_id', $selectedDepartment->id)
+                    ->whereNotNull('academic_year')
+                    ->distinct()
+                    ->pluck('academic_year');
+
+                $departmentClasses = $classesQuery->orderBy('name')
+                    ->paginate($this->resolvePerPage(
+                        $request,
+                        $deptViewMode === 'card' ? 12 : 10,
+                        'per_page',
+                        $deptViewMode === 'card' ? [12, 24, 48, 96] : [10, 25, 50, 100]
+                    ))
+                    ->withQueryString();
+            }
+        }
+
         return view('pages.master.schools.show', compact(
             'school',
             'license',
@@ -375,6 +477,8 @@ class SchoolMasterController extends Controller
             'teachers',
             'schoolAdmins',
             'devices',
+            'devicesTotal',
+            'devicesOnlineCount',
             'schedules',
             'reports',
             'reportsCount',
@@ -383,7 +487,15 @@ class SchoolMasterController extends Controller
             'departments',
             'totalClasses',
             'totalStudentsInClasses',
-            'unassignedClassrooms'
+            'unassignedClassrooms',
+            'selectedClassroom',
+            'selectedDepartment',
+            'departmentClasses',
+            'availableYears',
+            'classroomStudents',
+            'allClassStudents',
+            'deptViewMode',
+            'academicYearFilter'
         ));
     }
 
@@ -432,7 +544,9 @@ class SchoolMasterController extends Controller
             return $admin;
         });
 
-        return redirect()->route('master.schools.show', ['school' => $school, 'tab' => 'teachers'])
+        $subtab = $request->input('subtab', 'admins');
+
+        return redirect()->route('master.schools.show', ['school' => $school, 'tab' => 'teachers', 'subtab' => $subtab])
             ->with('success', "Akun Admin Sekolah '{$admin->name}' ({$admin->email}) berhasil dibuat.");
     }
 

@@ -316,8 +316,8 @@
                                         <span>{{ $school->trainer_kit_inventories_count }} Kit</span>
                                     </span>
                                 @elseif($school->devices_count > 0)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200" title="{{ $school->devices_count }} meja praktikum terdaftar">
-                                        <span>{{ $school->devices_count }} Meja</span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200" title="{{ $school->devices_count }} unit Trainer Kit terdaftar">
+                                        <span>{{ $school->devices_count }} Unit Kit</span>
                                     </span>
                                 @else
                                     <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">

@@ -111,7 +111,7 @@
                 <i data-lucide="school" class="w-5 h-5 text-blue-600"></i>
             </div>
             <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Rombel Terdaftar</p>
+                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Kelas Terdaftar</p>
                 <p class="text-lg font-bold text-slate-900 font-tabular">{{ $totalClasses }} <span class="text-xs font-normal text-slate-400">Kelas</span></p>
             </div>
         </div>
@@ -121,7 +121,7 @@
                 <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
             </div>
             <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Siswa di Rombel</p>
+                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Siswa di Kelas</p>
                 <p class="text-lg font-bold text-slate-900 font-tabular">{{ $totalStudentsInClasses }} <span class="text-xs font-normal text-slate-400">Siswa</span></p>
             </div>
         </div>
@@ -196,7 +196,7 @@
                         <div class="pt-2 flex items-center gap-4 text-xs text-slate-600">
                             <div class="flex items-center gap-1.5">
                                 <i data-lucide="school" class="w-4 h-4 text-slate-400"></i>
-                                <span><strong class="font-tabular font-bold text-slate-800">{{ $dept->classrooms_count }}</strong> Rombel</span>
+                                <span><strong class="font-tabular font-bold text-slate-800">{{ $dept->classrooms_count }}</strong> Kelas</span>
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
@@ -207,7 +207,7 @@
 
                     <!-- Footer Card Action: Masuk ke Daftar Kelas Jurusan Ini -->
                     <div class="p-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
-                        <span class="text-[11px] text-slate-400 font-medium">Klik untuk kelola rombel</span>
+                        <span class="text-[11px] text-slate-400 font-medium">Klik untuk kelola kelas</span>
                         <a
                             href="{{ route('classes.index', array_filter(['department_id' => $dept->id, 'school_id' => $selectedSchoolId, 'view' => $viewMode])) }}"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors shadow-2xs"
@@ -256,7 +256,7 @@
                             <th class="py-3 px-4 w-28">Kode</th>
                             <th class="py-3 px-4">Program Keahlian / Jurusan</th>
                             <th class="py-3 px-4">Deskripsi / Ruang Lingkup</th>
-                            <th class="py-3 px-4 text-center">Total Rombel</th>
+                            <th class="py-3 px-4 text-center">Total Kelas</th>
                             <th class="py-3 px-4 text-center">Total Siswa</th>
                             <th class="py-3 px-4 text-right">Aksi</th>
                         </tr>
@@ -325,7 +325,7 @@
         <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
             <div class="flex items-center justify-between mb-3">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-800">Rombel / Kelas Terdaftar</h2>
+                    <h2 class="text-sm font-bold text-slate-800">Kelas Terdaftar</h2>
                     <p class="text-xs text-slate-500">Daftar rombongan belajar aktif pada sekolah ini.</p>
                 </div>
                 <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold font-tabular">

@@ -408,7 +408,7 @@
 
                 <div class="p-3 rounded-lg bg-slate-50 text-[11px] text-slate-500 flex items-center gap-2">
                     <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
-                    <span>Akun otomatis aktif dan dapat langsung ditugaskan sebagai wali kelas di <strong>Kelas &amp; Rombel</strong>.</span>
+                    <span>Akun otomatis aktif dan dapat langsung ditugaskan sebagai wali kelas di <strong>Manajemen Kelas</strong>.</span>
                 </div>
 
                 <!-- Footer Actions -->
@@ -482,7 +482,7 @@
 
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex items-center gap-2.5">
                     <i data-lucide="info" class="w-4 h-4 text-slate-400 shrink-0"></i>
-                    <span>Penugasan wali kelas dikelola secara terpusat pada menu <strong>Kelas &amp; Rombel</strong>.</span>
+                    <span>Penugasan wali kelas dikelola secara terpusat pada menu <strong>Manajemen Kelas</strong>.</span>
                 </div>
 
                 <!-- Footer Actions -->

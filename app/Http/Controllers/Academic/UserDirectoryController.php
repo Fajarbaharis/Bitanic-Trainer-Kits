@@ -180,7 +180,7 @@ class UserDirectoryController extends Controller
                 'user_id' => $user->id,
                 'type' => $profileType,
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
-                'department' => ! empty($validated['department']) ? trim($validated['department']) : 'Agribisnis Tanaman Pangan & Hortikultura',
+                'department' => ! empty($validated['department']) ? trim($validated['department']) : ($classroom?->departmentProgram?->name ?? $classroom?->department ?? null),
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
                 'class_grade' => $classroom?->name,
                 'classroom_id' => $classroom?->id,
@@ -295,6 +295,12 @@ class UserDirectoryController extends Controller
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });
+
+        $redirectTo = $request->input('redirect_to');
+        if ($redirectTo && (str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, config('app.url')))) {
+            return redirect($redirectTo)
+                ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
+        }
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 

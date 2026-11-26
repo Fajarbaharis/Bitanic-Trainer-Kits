@@ -155,7 +155,7 @@ class TeacherMasterController extends Controller
                 'user_id' => $user->id,
                 'type' => 'guru',
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
-                'department' => ! empty($validated['department']) ? trim($validated['department']) : 'Agribisnis Tanaman Pangan & Hortikultura',
+                'department' => ! empty($validated['department']) ? trim($validated['department']) : null,
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
                 'classroom_id' => ! empty($validated['classroom_id']) ? (int) $validated['classroom_id'] : null,
                 'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
@@ -184,6 +184,12 @@ class TeacherMasterController extends Controller
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });
+
+        $redirectTo = $request->input('redirect_to');
+        if ($redirectTo && (str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, config('app.url')))) {
+            return redirect($redirectTo)
+                ->with('success', "Akun guru {$validated['name']} berhasil ditambahkan.");
+        }
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
@@ -260,6 +266,12 @@ class TeacherMasterController extends Controller
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });
+
+        $redirectTo = $request->input('redirect_to');
+        if ($redirectTo && (str_starts_with($redirectTo, '/') || str_starts_with($redirectTo, config('app.url')))) {
+            return redirect($redirectTo)
+                ->with('success', "Data guru {$user->name} berhasil diperbarui.");
+        }
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 

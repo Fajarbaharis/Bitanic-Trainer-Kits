@@ -208,8 +208,7 @@ class BulkImportUsersAction
                 $classGrade = ! empty($item['class_grade']) ? trim($item['class_grade']) : null;
                 if ($classGrade) {
                     $classroom = Classroom::firstOrCreate(
-                        ['name' => $classGrade, 'school_id' => $schoolId],
-                        ['department' => 'Agribisnis Tanaman Pangan & Hortikultura']
+                        ['name' => $classGrade, 'school_id' => $schoolId]
                     );
                     $classroomId = $classroom->id;
                 }

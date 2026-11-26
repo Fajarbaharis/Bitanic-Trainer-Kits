@@ -132,7 +132,7 @@
                 Data Siswa Praktikan
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Kelola rombel belajar, kelompok kerja laboratorium, dan alokasi meja Trainer Kit siswa
+                Kelola kelas belajar, kelompok kerja laboratorium, dan alokasi unit Trainer Kit siswa
             </p>
         </div>
 
@@ -214,7 +214,7 @@
         </div>
         <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
             <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-500">Terdaftar Rombel</span>
+                <span class="text-[11px] font-medium text-slate-500">Terdaftar Kelas</span>
                 <i data-lucide="graduation-cap" class="w-4 h-4 text-indigo-500"></i>
             </div>
             <span class="font-tabular font-bold text-lg text-indigo-700 mt-1 block">{{ $stats['in_class'] }}</span>
@@ -238,7 +238,7 @@
 
             <!-- Filter Kelas -->
             <select name="classroom_id" onchange="this.form.requestSubmit()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
-                <option value="">Semua Rombel / Kelas</option>
+                <option value="">Semua Kelas</option>
                 @foreach($classrooms as $cls)
                     <option value="{{ $cls->id }}" {{ (string)$currentClass === (string)$cls->id ? 'selected' : '' }}>{{ $cls->name }}</option>
                 @endforeach
@@ -294,9 +294,9 @@
                     <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                         <th class="py-3 px-4">Nama Siswa &amp; Email</th>
                         <th class="py-3 px-4">NIS / NISN</th>
-                        <th class="py-3 px-4">Kelas / Rombel</th>
+                        <th class="py-3 px-4">Kelas</th>
                         <th class="py-3 px-4">Kelompok Praktikum</th>
-                        <th class="py-3 px-4">Meja Kit Alokasi</th>
+                        <th class="py-3 px-4">Unit Kit Alokasi</th>
                         <th class="py-3 px-4">Kontak</th>
                         <th class="py-3 px-4">Status</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
@@ -330,7 +330,7 @@
                                 {{ $profile?->identifier_number ?: '—' }}
                             </td>
 
-                            <!-- Kelas / Rombel -->
+                            <!-- Kelas -->
                             <td class="py-3 px-4">
                                 @if($profile?->classroom)
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
@@ -503,9 +503,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Rombel Awal (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas Awal (Opsional)</label>
                     <select name="classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                        <option value="">-- Tanpa Rombel (Atur Nanti di Kelas &amp; Rombel) --</option>
+                        <option value="">-- Tanpa Kelas (Atur Nanti di Manajemen Kelas) --</option>
                         @foreach($classrooms as $cls)
                             <option value="{{ $cls->id }}">{{ $cls->name }}</option>
                         @endforeach
@@ -514,7 +514,7 @@
 
                 <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
                     <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                    <span>Pembagian kelompok praktikum laboratorium dan alokasi meja Trainer Kit dikelola terpusat di menu <strong>Kelas &amp; Rombel</strong>.</span>
+                    <span>Pembagian kelompok praktikum laboratorium dan alokasi unit Trainer Kit dikelola terpusat di menu <strong>Manajemen Kelas</strong>.</span>
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
@@ -541,7 +541,7 @@
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <h3 class="font-bold text-slate-900 text-base">Edit Data Siswa</h3>
-                    <p class="text-xs text-slate-500">Perbarui identitas, rombel, kelompok, dan alokasi meja Trainer Kit</p>
+                    <p class="text-xs text-slate-500">Perbarui identitas, kelas, kelompok, dan alokasi unit Trainer Kit</p>
                 </div>
                 <button type="button" @click="showEditModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -575,9 +575,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Rombel</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
                     <select name="classroom_id" x-model="editStudentData.classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                        <option value="">-- Tanpa Rombel --</option>
+                        <option value="">-- Tanpa Kelas --</option>
                         @foreach($classrooms as $cls)
                             <option value="{{ $cls->id }}">{{ $cls->name }}</option>
                         @endforeach
@@ -586,7 +586,7 @@
 
                 <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
                     <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                    <span>Pembagian kelompok praktikum laboratorium dan alokasi meja Trainer Kit dikelola terpusat di menu <strong>Kelas &amp; Rombel</strong>.</span>
+                    <span>Pembagian kelompok praktikum laboratorium dan alokasi unit Trainer Kit dikelola terpusat di menu <strong>Manajemen Kelas</strong>.</span>
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">

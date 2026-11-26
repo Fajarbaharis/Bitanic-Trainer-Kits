@@ -41,7 +41,7 @@
                 @endif
                 @if($department)
                     <a href="{{ route('classes.index', array_filter(['school_id' => $classroom->school_id, 'department_id' => $department->id])) }}" class="font-medium text-slate-500 hover:text-[#0c3c26] transition-colors">
-                        Rombel {{ $department->code }}
+                        Kelas {{ $department->code }}
                     </a>
                     <span class="text-slate-400">/</span>
                 @endif
@@ -93,7 +93,7 @@
                     <i data-lucide="graduation-cap" class="w-7 h-7 text-indigo-600"></i>
                 </div>
                 <div>
-                    <div class="text-[11px] font-semibold text-indigo-600 uppercase tracking-wider">Wali Kelas / Pembina Rombel</div>
+                    <div class="text-[11px] font-semibold text-indigo-600 uppercase tracking-wider">Wali Kelas</div>
                     <div class="text-base font-bold text-slate-900 mt-0.5">
                         {{ $classroom->homeroomTeacher->name ?? 'Belum Ditentukan' }}
                     </div>

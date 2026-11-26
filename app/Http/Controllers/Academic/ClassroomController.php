@@ -198,6 +198,10 @@ class ClassroomController extends Controller
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Kelas {$classroom->name} berhasil dibuat.");
+        }
+
         $redirectParams = [];
         if ($user && $user->isSuperuser()) {
             $redirectParams['school_id'] = $schoolId;
@@ -245,6 +249,10 @@ class ClassroomController extends Controller
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Kelas {$classroom->name} berhasil diperbarui.");
+        }
+
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
         if (! empty($classroom->department_id)) {
             $redirectParams['department_id'] = $classroom->department_id;
@@ -282,6 +290,10 @@ class ClassroomController extends Controller
             'details' => "Menghapus kelas {$className}.",
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Kelas {$className} berhasil dihapus.");
+        }
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
         if (! empty($departmentId)) {
@@ -373,6 +385,11 @@ class ClassroomController extends Controller
             'ip_address' => request()->ip() ?? '127.0.0.1',
         ]);
 
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))
+                ->with('success', "Wali kelas untuk {$classroom->name} berhasil diperbarui.");
+        }
+
         return redirect()->route('classes.show', $classroom->id)
             ->with('success', "Wali kelas untuk {$classroom->name} berhasil diperbarui.");
     }
@@ -430,6 +447,11 @@ class ClassroomController extends Controller
             ]);
         });
 
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))
+                ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.");
+        }
+
         return redirect()->route('classes.show', $classroom->id)
             ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.");
     }
@@ -453,6 +475,11 @@ class ClassroomController extends Controller
             'group_name' => null,
             'assigned_kit_id' => null,
         ]);
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))
+                ->with('success', "Siswa {$student->name} berhasil dikeluarkan dari kelas {$classroom->name}.");
+        }
 
         return redirect()->route('classes.show', $classroom->id)
             ->with('success', "Siswa {$student->name} berhasil dikeluarkan dari kelas {$classroom->name}.");
@@ -487,6 +514,10 @@ class ClassroomController extends Controller
             'details' => "Menambahkan kelompok {$group->name} pada kelas {$classroom->name}.",
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Kelompok {$group->name} berhasil dibuat.");
+        }
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
@@ -525,6 +556,10 @@ class ClassroomController extends Controller
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Kelompok {$group->name} berhasil diperbarui.");
+        }
+
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelompok {$group->name} berhasil diperbarui.");
@@ -559,6 +594,10 @@ class ClassroomController extends Controller
             'details' => "Menghapus kelompok {$groupName}".($memberCount > 0 ? " dan melepaskan alokasi {$memberCount} siswa anggota" : '').'.',
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Kelompok {$groupName} berhasil dihapus.".($memberCount > 0 ? " {$memberCount} anggota telah dikembalikan ke daftar siswa tanpa kelompok." : ''));
+        }
 
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 

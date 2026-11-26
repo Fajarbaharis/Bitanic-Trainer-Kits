@@ -197,12 +197,12 @@
                             {{-- Unit Kit --}}
                             <td class="py-3.5 px-4 whitespace-nowrap text-center">
                                 @if($kitCount > 0)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="{{ $kitCount }} unit Trainer Kit terdaftar">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-[10px]" title="{{ $kitCount }} unit Trainer Kit terdaftar">
                                         <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
                                         <span>{{ $kitCount }} Kit</span>
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200" title="Belum memiliki kepemilikan unit Trainer Kit">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 border border-slate-200 text-[10px]" title="Belum memiliki kepemilikan unit Trainer Kit">
                                         <span>0 Kit</span>
                                     </span>
                                 @endif

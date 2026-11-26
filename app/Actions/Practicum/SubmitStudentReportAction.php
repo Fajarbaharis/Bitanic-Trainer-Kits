@@ -262,7 +262,7 @@ class SubmitStudentReportAction
             $snapshot = [
                 'has_telemetry' => false,
                 'message' => ! $deviceId
-                    ? 'Siswa belum memiliki alokasi meja Trainer Kit praktikum.'
+                    ? 'Siswa belum memiliki alokasi unit Trainer Kit praktikum.'
                     : 'Belum ada transmisi data telemetri dari Trainer Kit yang terhubung.',
                 'recorded_at' => now()->toIso8601String(),
             ];

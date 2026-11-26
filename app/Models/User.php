@@ -93,6 +93,11 @@ class User extends Authenticatable
         return $this->hasOne(UserProfile::class);
     }
 
+    public function homeroomClassrooms(): HasMany
+    {
+        return $this->hasMany(Classroom::class, 'homeroom_teacher_id');
+    }
+
     public function getNisAttribute(): ?string
     {
         return $this->profile?->identifier_number;

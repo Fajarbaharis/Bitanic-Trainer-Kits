@@ -156,6 +156,7 @@
 
                 this.map = L.map('school-wizard-map-canvas', {
                     zoomControl: true,
+                    attributionControl: false,
                     scrollWheelZoom: true,
                     smoothWheelZoom: true,
                     doubleClickZoom: true,
@@ -165,7 +166,6 @@
 
                 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     maxZoom: 19,
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
                 }).addTo(this.map);
 
                 L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(this.map);

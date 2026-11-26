@@ -167,7 +167,7 @@
                         {{ $schoolName ?: 'Sekolah Mitra' }}
                     </a>
                     <span>/</span>
-                    <span class="text-emerald-700 font-semibold">Kelas &amp; Rombel</span>
+                    <span class="text-emerald-700 font-semibold">Manajemen Kelas</span>
                 </nav>
             @else
                 <div class="flex items-center gap-2 mb-1.5">
@@ -175,7 +175,7 @@
                         Master Data
                     </span>
                     <span class="text-xs text-slate-400">/</span>
-                    <span class="text-xs font-medium text-slate-500">Struktur Rombel</span>
+                    <span class="text-xs font-medium text-slate-500">Struktur Kelas</span>
                 </div>
             @endif
 
@@ -252,7 +252,7 @@
         </div>
     </div>
 
-    <!-- Navigation Tabs: Rombel vs Program Keahlian / Jurusan -->
+    <!-- Navigation Tabs: Kelas vs Program Keahlian / Jurusan -->
     <div class="flex items-center gap-2 border-b border-slate-200">
         <button
             type="button"
@@ -276,7 +276,7 @@
         </button>
     </div>
 
-    <!-- TAB 1: KELAS & ROMBEL -->
+    <!-- TAB 1: MANAJEMEN KELAS -->
     <div x-show="currentTab === 'classes'" class="space-y-6">
     <!-- Active Academic Year Banner & Filter -->
     <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -604,7 +604,7 @@
                             <th class="py-3 px-4">Kode Jurusan</th>
                             <th class="py-3 px-4">Nama Program Keahlian</th>
                             <th class="py-3 px-4">Deskripsi</th>
-                            <th class="py-3 px-4 text-center">Jumlah Rombel</th>
+                            <th class="py-3 px-4 text-center">Jumlah Kelas</th>
                             <th class="py-3 px-4 text-center">Status</th>
                             <th class="py-3 px-4 text-right">Aksi</th>
                         </tr>
@@ -891,9 +891,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Default Trainer Kit Meja</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Default Unit Trainer Kit</label>
                     <select name="device_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                        <option value="">-- Tanpa Meja Default --</option>
+                        <option value="">-- Tanpa Unit Default --</option>
                         @foreach ($devices as $device)
                             <option value="{{ $device->id }}">{{ $device->code }} - {{ $device->name }} ({{ $device->bench_location ?? 'Lab' }})</option>
                         @endforeach
@@ -949,9 +949,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Default Trainer Kit Meja</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Default Unit Trainer Kit</label>
                     <select name="device_id" x-model="editGroupData.device_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                        <option value="">-- Tanpa Meja Default --</option>
+                        <option value="">-- Tanpa Unit Default --</option>
                         @foreach ($devices as $device)
                             <option value="{{ $device->id }}">{{ $device->code }} - {{ $device->name }} ({{ $device->bench_location ?? 'Lab' }})</option>
                         @endforeach
@@ -1023,9 +1023,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Meja Trainer Kit</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Unit Trainer Kit</label>
                     <select name="assigned_kit_id" x-model="allocateData.assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                        <option value="">-- Gunakan Meja Default Kelompok --</option>
+                        <option value="">-- Gunakan Unit Default Kelompok --</option>
                         @foreach ($devices as $device)
                             <option value="{{ $device->code }}">{{ $device->code }} - {{ $device->name }}</option>
                         @endforeach

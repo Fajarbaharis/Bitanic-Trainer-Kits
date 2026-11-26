@@ -164,7 +164,7 @@ class UserExperienceImprovementsTest extends TestCase
         $response->assertSee('master-data-dropdown-container');
         $response->assertSee('Data Guru');
         $response->assertSee('Data Siswa');
-        $response->assertSee('Kelas &amp; Rombel', false);
+        $response->assertSee('Manajemen Kelas');
         $response->assertSee('Armada Trainer Kit');
     }
 

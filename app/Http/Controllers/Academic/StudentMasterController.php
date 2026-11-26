@@ -182,11 +182,13 @@ class StudentMasterController extends Controller
             $classroom = ! empty($validated['classroom_id']) ? Classroom::find($validated['classroom_id']) : null;
             $group = ! empty($validated['student_group_id']) ? StudentGroup::find($validated['student_group_id']) : null;
 
+            $departmentName = $classroom?->departmentProgram?->name ?? $classroom?->department ?? null;
+
             UserProfile::create([
                 'user_id' => $user->id,
                 'type' => 'siswa',
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
-                'department' => 'Agribisnis Tanaman Pangan & Hortikultura',
+                'department' => $departmentName,
                 'class_grade' => $classroom?->name,
                 'classroom_id' => $classroom?->id,
                 'group_name' => $group?->name,

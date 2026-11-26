@@ -28,7 +28,7 @@
                         Hub Sekolah
                     </a>
                     <span class="text-slate-400">/</span>
-                    <span class="font-medium text-slate-600">Rombel Jurusan</span>
+                    <span class="font-medium text-slate-600">Kelas Jurusan</span>
                     <span class="text-slate-400">/</span>
                 @else
                     <a href="{{ route('classes.index') }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
@@ -43,11 +43,11 @@
                     {{ $department->code }}
                 </span>
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                    Rombel: {{ $department->name }}
+                    Kelas: {{ $department->name }}
                 </h1>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Pilih rombel untuk masuk ke ruang kelas kerja (kelola wali kelas, tambah siswa langsung, dan kelompok praktikum)
+                Pilih kelas untuk masuk ke ruang kelas kerja (kelola wali kelas, tambah siswa langsung, dan kelompok praktikum)
             </p>
         </div>
 
@@ -260,7 +260,7 @@
                     <thead>
                         <tr class="border-b border-slate-200/80 bg-slate-50/80 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
                             <th class="py-3 px-4 w-12 text-center">No</th>
-                            <th class="py-3 px-4">Nama Rombel / Kelas</th>
+                            <th class="py-3 px-4">Nama Kelas</th>
                             <th class="py-3 px-4">Tahun Ajaran</th>
                             <th class="py-3 px-4">Wali Kelas</th>
                             <th class="py-3 px-4 text-center">Siswa Terdaftar</th>
@@ -361,7 +361,7 @@
                 <input type="hidden" name="department_id" value="{{ $department->id }}">
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelas / Rombel *</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelas *</label>
                     <input type="text" name="name" required placeholder="Contoh: X {{ $department->code }} 1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                 </div>
 
@@ -381,7 +381,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Deskripsi Rombel</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Deskripsi Kelas</label>
                     <textarea name="description" rows="2" placeholder="Keterangan singkat kelas..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
                 </div>
 
@@ -433,7 +433,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Deskripsi Rombel</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Deskripsi Kelas</label>
                     <textarea name="description" x-model="editClassData.description" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
                 </div>
 

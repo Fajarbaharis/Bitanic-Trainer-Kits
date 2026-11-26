@@ -17,12 +17,10 @@ abstract class Controller
 
     /**
      * Resolve and validate items per page for table pagination.
-     * Allowed options: 10, 25, 50, 100.
      */
-    protected function resolvePerPage(Request $request, int $default = 10): int
+    protected function resolvePerPage(Request $request, int $default = 10, string $key = 'per_page', array $allowed = [10, 25, 50, 100]): int
     {
-        $allowed = [10, 25, 50, 100];
-        $perPage = (int) $request->query('per_page', $default);
+        $perPage = (int) $request->query($key, $default);
 
         return in_array($perPage, $allowed, true) ? $perPage : $default;
     }

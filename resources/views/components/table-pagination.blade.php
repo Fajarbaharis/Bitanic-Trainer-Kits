@@ -1,17 +1,20 @@
 @props([
     'paginator',
     'options' => [10, 25, 50, 100],
+    'pageName' => null,
+    'perPageName' => 'per_page',
 ])
 
 @php
+    $resolvedPageName = $pageName ?: (method_exists($paginator, 'getPageName') ? $paginator->getPageName() : 'page');
     $total = method_exists($paginator, 'total') ? $paginator->total() : $paginator->count();
     $firstItem = method_exists($paginator, 'firstItem') ? $paginator->firstItem() : ($total > 0 ? 1 : 0);
     $lastItem = method_exists($paginator, 'lastItem') ? $paginator->lastItem() : $total;
-    $currentPerPage = method_exists($paginator, 'perPage') ? (int) $paginator->perPage() : (int) request('per_page', 10);
+    $currentPerPage = method_exists($paginator, 'perPage') ? (int) $paginator->perPage() : (int) request($perPageName, 10);
     if (!in_array($currentPerPage, $options, true)) {
-        $currentPerPage = 10;
+        $currentPerPage = in_array(10, $options, true) ? 10 : $options[0];
     }
-    $selectId = 'per_page_select_' . ($attributes->get('id') ?? uniqid());
+    $selectId = 'per_page_select_' . ($attributes->get('id') ?? str_replace('.', '_', uniqid($resolvedPageName . '_', true)));
 @endphp
 
 <div {{ $attributes->merge(['class' => 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 border-t border-slate-100 bg-slate-50/60 text-xs text-slate-600']) }}>
@@ -35,7 +38,7 @@
             >
                 @foreach($options as $option)
                     <option
-                        value="{{ request()->fullUrlWithQuery(['per_page' => $option, 'page' => 1]) }}"
+                        value="{{ request()->fullUrlWithQuery([$perPageName => $option, $resolvedPageName => 1]) }}"
                         @selected($currentPerPage === $option)
                     >
                         {{ $option }} baris
