@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Classroom;
+use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentGroup;
+use App\Models\StudentReport;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -224,6 +226,72 @@ class StudentMasterTest extends TestCase
         $response->assertRedirect(route('master.students.index'));
 
         $this->assertDatabaseMissing('users', ['id' => $cleanStudent->id]);
+    }
+
+    public function test_superuser_can_delete_student_with_reports_and_group_leadership(): void
+    {
+        $superuser = User::create([
+            'name' => 'Root Superuser',
+            'email' => 'root@bitanic.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'superuser',
+            'is_active' => true,
+        ]);
+
+        $this->groupA->update(['leader_id' => $this->siswaA->id]);
+
+        $module = ModulePracticum::create([
+            'school_id' => $this->schoolA->id,
+            'title' => 'Modul Uji Siswa',
+            'topic' => 'Irigasi Presisi',
+            'duration_minutes' => 90,
+            'learning_objectives' => ['Memahami sensor'],
+            'tools_and_materials' => ['Sensor Kit'],
+            'work_steps' => ['Langkah 1'],
+            'rubric_schema' => ['kriteria' => 'A'],
+            'min_passing_grade' => 75.0,
+        ]);
+
+        $report = StudentReport::create([
+            'school_id' => $this->schoolA->id,
+            'user_id' => $this->siswaA->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+        ]);
+
+        $response = $this->actingAs($superuser)->delete(route('master.students.destroy', $this->siswaA->id));
+
+        $response->assertRedirect(route('master.students.index', ['school_id' => $this->schoolA->id]));
+        $this->assertDatabaseMissing('users', ['id' => $this->siswaA->id]);
+        $this->assertDatabaseMissing('student_reports', ['id' => $report->id]);
+        $this->assertNull($this->groupA->fresh()->leader_id);
+    }
+
+    public function test_admin_sekolah_cannot_delete_student_with_reports(): void
+    {
+        $module = ModulePracticum::create([
+            'school_id' => $this->schoolA->id,
+            'title' => 'Modul Uji Laporan Siswa',
+            'topic' => 'Fertigasi',
+            'duration_minutes' => 90,
+            'learning_objectives' => ['Memahami fertigasi'],
+            'tools_and_materials' => ['Kit Nutrisi'],
+            'work_steps' => ['Langkah 1'],
+            'rubric_schema' => ['kriteria' => 'B'],
+            'min_passing_grade' => 75.0,
+        ]);
+
+        StudentReport::create([
+            'school_id' => $this->schoolA->id,
+            'user_id' => $this->siswaA->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+        ]);
+
+        $response = $this->actingAs($this->adminA)->delete(route('master.students.destroy', $this->siswaA->id));
+
+        $response->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id' => $this->siswaA->id]);
     }
 
     public function test_guru_and_siswa_cannot_access_student_master(): void

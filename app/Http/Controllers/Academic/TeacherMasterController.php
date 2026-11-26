@@ -331,13 +331,15 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Target pengguna bukan merupakan akun guru.');
         }
 
-        $hasAuditLogs = AuditLog::where('user_id', $user->id)->exists();
-        $hasHomeroom = Classroom::where('homeroom_teacher_id', $user->id)->exists();
+        if (! $currentUser->isSuperuser()) {
+            $hasAuditLogs = AuditLog::where('user_id', $user->id)->exists();
+            $hasHomeroom = Classroom::where('homeroom_teacher_id', $user->id)->exists();
 
-        if ($hasAuditLogs || $hasHomeroom) {
-            return back()->withErrors([
-                'user' => 'Guru memiliki riwayat penugasan atau log aktivitas. Gunakan tombol Nonaktifkan Akun untuk mengarsipkan akun ini tanpa merusak integritas data.',
-            ]);
+            if ($hasAuditLogs || $hasHomeroom) {
+                return back()->withErrors([
+                    'user' => 'Guru memiliki riwayat penugasan atau log aktivitas. Gunakan tombol Nonaktifkan Akun untuk mengarsipkan akun ini tanpa merusak integritas data.',
+                ]);
+            }
         }
 
         $userName = $user->name;
@@ -345,8 +347,16 @@ class TeacherMasterController extends Controller
         $schoolId = $user->school_id;
 
         DB::transaction(function () use ($user, $currentUser, $userName, $userEmail, $schoolId) {
+            if ($currentUser->isSuperuser()) {
+                Classroom::where('homeroom_teacher_id', $user->id)->update(['homeroom_teacher_id' => null]);
+            }
+
             $user->profile()?->delete();
             $user->delete();
+
+            $logDetails = $currentUser->isSuperuser()
+                ? "Akun guru {$userName} ({$userEmail}) berhasil dihapus oleh Superuser. Penugasan wali kelas terkait (jika ada) telah dikosongkan."
+                : "Akun guru tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.";
 
             AuditLog::create([
                 'school_id' => $schoolId,
@@ -354,7 +364,7 @@ class TeacherMasterController extends Controller
                 'actor_name' => $currentUser->name,
                 'actor_role' => $currentUser->role,
                 'action' => 'Penghapusan Akun Guru',
-                'details' => "Akun guru tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.",
+                'details' => $logDetails,
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });

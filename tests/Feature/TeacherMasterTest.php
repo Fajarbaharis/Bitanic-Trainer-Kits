@@ -268,6 +268,40 @@ class TeacherMasterTest extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $guruToDelete->id]);
     }
 
+    public function test_superuser_can_delete_homeroom_teacher_and_classroom_homeroom_is_unassigned(): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'X ATPH Wali',
+            'department' => 'ATPH',
+            'homeroom_teacher_id' => $this->guruA->id,
+        ]);
+
+        $this->assertEquals($this->guruA->id, $classroom->fresh()->homeroom_teacher_id);
+
+        $response = $this->actingAs($this->superuser)->delete(route('master.teachers.destroy', $this->guruA->id));
+
+        $response->assertRedirect(route('master.teachers.index', ['school_id' => $this->schoolA->id]));
+        $this->assertDatabaseMissing('users', ['id' => $this->guruA->id]);
+        $this->assertNull($classroom->fresh()->homeroom_teacher_id);
+    }
+
+    public function test_admin_sekolah_cannot_delete_homeroom_teacher(): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'X ATPH Wali Tetap',
+            'department' => 'ATPH',
+            'homeroom_teacher_id' => $this->guruA->id,
+        ]);
+
+        $response = $this->actingAs($this->adminA)->delete(route('master.teachers.destroy', $this->guruA->id));
+
+        $response->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id' => $this->guruA->id]);
+        $this->assertEquals($this->guruA->id, $classroom->fresh()->homeroom_teacher_id);
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get(route('master.teachers.index'))->assertRedirect(route('login'));
