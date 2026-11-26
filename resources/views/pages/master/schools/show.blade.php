@@ -655,36 +655,6 @@
         <!-- Sub-panel 1: Guru Pembimbing Praktikum (Default Active Sub-tab) -->
         <div x-show="teacherSubTab === 'teachers'" class="space-y-4">
             <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div class="space-y-0.5">
-                        <div class="flex items-center gap-2">
-                            <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
-                                <i data-lucide="award" class="w-4 h-4 text-emerald-700"></i>
-                            </div>
-                            <h3 class="text-sm font-bold text-slate-900 font-sans">
-                                Daftar Guru Pembimbing Praktikum
-                            </h3>
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 font-tabular border border-emerald-200/60">
-                                {{ $teachersCount }} Guru
-                            </span>
-                        </div>
-                        <p class="text-xs text-slate-500">
-                            Tenaga pendidik kejuruan yang mengampu jadwal lab, membina rombel, dan menilai LKS siswa.
-                        </p>
-                    </div>
-
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button
-                            type="button"
-                            @click="showCreateTeacherModal = true"
-                            class="px-3.5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                        >
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            <span>Tambah Guru</span>
-                        </button>
-                    </div>
-                </div>
-
                 <!-- Table Guru -->
                 <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
                     <div class="overflow-x-auto">
@@ -818,36 +788,6 @@
         <!-- Sub-panel 2: Akun Perwakilan Admin Sekolah -->
         <div x-show="teacherSubTab === 'admins'" class="space-y-4">
             <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div class="space-y-0.5">
-                        <div class="flex items-center gap-2">
-                            <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
-                                <i data-lucide="shield" class="w-4 h-4 text-indigo-600"></i>
-                            </div>
-                            <h3 class="text-sm font-bold text-slate-900 font-sans">
-                                Akun Admin Sekolah (Otoritas Institusi)
-                            </h3>
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 font-tabular border border-indigo-200/60">
-                                {{ $adminsCount }} Admin
-                            </span>
-                        </div>
-                        <p class="text-xs text-slate-500">
-                            Penanggung jawab teknis sekolah untuk mengelola data operasional guru, siswa, dan rombongan belajar.
-                        </p>
-                    </div>
-
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button
-                            type="button"
-                            @click="showCreateAdminModal = true"
-                            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                        >
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            <span>Tambah Admin Sekolah</span>
-                        </button>
-                    </div>
-                </div>
-
                 <!-- Table Admin Sekolah -->
                 <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
                     <div class="overflow-x-auto">
