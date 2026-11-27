@@ -10,6 +10,7 @@ use App\Models\School;
 use App\Models\SoilType;
 use App\Models\TelemetryReading;
 use App\Services\PlantConditionEvaluator;
+use App\Services\Tenancy\ResolvedSchoolContext;
 use App\Services\Tenancy\SchoolContextResolver;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -22,31 +23,147 @@ class PlantingMediaController extends Controller
 {
     public function index(Request $request): View
     {
-        $schoolId = $this->resolveSchoolId($request);
-        $medias = Media::with(['device', 'uploader', 'soilType'])
-            ->where('school_id', $schoolId)
+        $context = $this->resolveContext($request);
+        $targetSchoolId = $context->targetSchoolId;
+        $selectedSchoolId = $context->selectedSchoolId;
+        $schools = $context->schools;
+        $isSuperuser = $context->isSuperuser;
+
+        $search = trim((string) $request->query('q', ''));
+        $lowerSearch = mb_strtolower($search, 'UTF-8');
+        $deviceIdFilter = $request->query('device_id');
+
+        $medias = Media::with(['device', 'uploader', 'soilType', 'school'])
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($search !== '', function ($q) use ($lowerSearch) {
+                $q->where(function ($sub) use ($lowerSearch) {
+                    $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"])
+                        ->orWhereRaw('LOWER(CAST(plants AS TEXT)) LIKE ?', ["%{$lowerSearch}%"]);
+                });
+            })
+            ->when(! empty($deviceIdFilter), fn ($q) => $q->where('device_id', (int) $deviceIdFilter))
             ->latest()
             ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString();
-        $devices = $this->devicesForSchool($schoolId);
 
-        return view('pages.media.index', compact('medias', 'devices'));
+        $devices = Device::where('is_active', true)
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->orderBy('code')
+            ->get();
+
+        return view('pages.media.index', compact(
+            'medias',
+            'devices',
+            'schools',
+            'selectedSchoolId',
+            'isSuperuser',
+            'search',
+            'deviceIdFilter',
+            'targetSchoolId'
+        ));
     }
 
     public function create(Request $request): View
     {
-        $schoolId = $this->resolveSchoolId($request);
-        $devices = $this->devicesForSchool($schoolId);
-        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
-        $soilTypes = SoilType::forSchool($schoolId)->orderBy('name')->get();
+        $this->authorize('manage', Media::class);
+        $context = $this->resolveContext($request);
+        $targetSchoolId = $context->targetSchoolId ?? $request->user()?->school_id ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
+        $schools = $context->schools;
+        $isSuperuser = $context->isSuperuser;
 
-        return view('pages.media.create', compact('devices', 'cropTypes', 'soilTypes'));
+        $devices = $this->devicesForSchool($targetSchoolId);
+        $cropTypes = CropType::forSchool($targetSchoolId)->orderBy('name')->get();
+        $soilTypes = SoilType::forSchool($targetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
+
+        return view('pages.media.create', compact('devices', 'cropTypes', 'soilTypes', 'schools', 'isSuperuser', 'targetSchoolId'));
     }
 
     public function store(Request $request, PlantConditionEvaluator $evaluator): RedirectResponse
     {
         $this->authorize('manage', Media::class);
-        $schoolId = $this->resolveSchoolId($request);
+        $context = $this->resolveContext($request);
+        $user = $request->user();
+
+        if ($user->isSuperuser() && $request->filled('school_id')) {
+            $schoolId = (int) $request->input('school_id');
+        } else {
+            $schoolId = $context->targetSchoolId ?? (int) $user->school_id;
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'plants' => ['required', 'array', 'min:1', 'max:20'],
+            'plants.*' => ['required', 'string', 'max:100'],
+            'school_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('schools', 'id')->where('status', 'active'),
+            ],
+            'device_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true),
+            ],
+            'soil_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! SoilType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Jenis tanah tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
+        ], [
+            'name.required' => 'Nama media tanam wajib diisi.',
+            'plants.required' => 'Daftar tanaman wajib dipilih.',
+            'plants.array' => 'Daftar tanaman harus berupa array.',
+            'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
+        ]);
+
+        $deviceId = $validated['device_id'] ?? null;
+        $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
+        $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
+        $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
+        $cleanPlants = array_values(array_unique(array_filter($validated['plants'])));
+        $conditions = $evaluator->evaluate($cleanPlants, $latestReading, $soilType, $schoolId);
+
+        Media::create([
+            'school_id' => $schoolId,
+            'name' => $validated['name'],
+            'device_id' => $deviceId,
+            'soil_type_id' => $soilTypeId,
+            'plants' => $cleanPlants,
+            'plants_condition' => $conditions,
+            'uploaded_by' => $user->id,
+        ]);
+
+        $redirectParams = $user->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('media.index', $redirectParams)->with('success', 'Media tanam baru berhasil ditambahkan.');
+    }
+
+    public function edit(Request $request, int $id): View
+    {
+        $media = Media::findOrFail($id);
+        $this->authorize('manage', $media);
+
+        $schoolId = (int) $media->school_id;
+        $devices = $this->devicesForSchool($schoolId);
+        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
+        $soilTypes = SoilType::forSchool($schoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
+
+        return view('pages.media.edit', compact('media', 'devices', 'cropTypes', 'soilTypes'));
+    }
+
+    public function update(Request $request, int $id, PlantConditionEvaluator $evaluator): RedirectResponse
+    {
+        $media = Media::findOrFail($id);
+        $this->authorize('manage', $media);
+        $schoolId = (int) $media->school_id;
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'plants' => ['required', 'array', 'min:1', 'max:20'],
@@ -79,95 +196,45 @@ class PlantingMediaController extends Controller
         $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
         $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
-        $conditions = $evaluator->evaluate($validated['plants'], $latestReading, $soilType, $schoolId);
-
-        Media::create([
-            'school_id' => $schoolId,
-            'name' => $validated['name'],
-            'device_id' => $deviceId,
-            'soil_type_id' => $soilTypeId,
-            'plants' => $validated['plants'],
-            'plants_condition' => $conditions,
-            'uploaded_by' => $request->user()->id,
-        ]);
-
-        return redirect()->route('media.index')->with('success', 'Media tanam baru berhasil ditambahkan.');
-    }
-
-    public function edit(Request $request, int $id): View
-    {
-        $schoolId = $this->resolveSchoolId($request);
-        $media = Media::where('school_id', $schoolId)->findOrFail($id);
-        $this->authorize('manage', $media);
-        $devices = $this->devicesForSchool($schoolId);
-        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
-        $soilTypes = SoilType::forSchool($schoolId)->orderBy('name')->get();
-
-        return view('pages.media.edit', compact('media', 'devices', 'cropTypes', 'soilTypes'));
-    }
-
-    public function update(Request $request, int $id, PlantConditionEvaluator $evaluator): RedirectResponse
-    {
-        $schoolId = $this->resolveSchoolId($request);
-        $media = Media::where('school_id', $schoolId)->findOrFail($id);
-        $this->authorize('manage', $media);
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'plants' => ['required', 'array', 'min:1', 'max:20'],
-            'plants.*' => ['required', 'string', 'max:100'],
-            'device_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true),
-            ],
-            'soil_type_id' => [
-                'nullable',
-                'integer',
-                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
-                    if ($value === null || $value === '') {
-                        return;
-                    }
-                    if (! SoilType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
-                        $fail('Jenis tanah tidak ditemukan atau bukan milik sekolah Anda.');
-                    }
-                },
-            ],
-        ], [
-            'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
-        ]);
-
-        $deviceId = $validated['device_id'] ?? null;
-        $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
-        $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
-        $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
-        $conditions = $evaluator->evaluate($validated['plants'], $latestReading, $soilType, $schoolId);
+        $cleanPlants = array_values(array_unique(array_filter($validated['plants'])));
+        $conditions = $evaluator->evaluate($cleanPlants, $latestReading, $soilType, $schoolId);
 
         $media->update([
             'name' => $validated['name'],
             'device_id' => $deviceId,
             'soil_type_id' => $soilTypeId,
-            'plants' => $validated['plants'],
+            'plants' => $cleanPlants,
             'plants_condition' => $conditions,
         ]);
 
-        return redirect()->route('media.index')->with('success', 'Media tanam berhasil diperbarui.');
+        $redirectParams = $request->user()->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('media.index', $redirectParams)->with('success', 'Media tanam berhasil diperbarui.');
     }
 
     public function destroy(Request $request, int $id): RedirectResponse
     {
-        $schoolId = $this->resolveSchoolId($request);
-        $media = Media::where('school_id', $schoolId)->findOrFail($id);
+        $media = Media::findOrFail($id);
         $this->authorize('manage', $media);
+        $schoolId = (int) $media->school_id;
         $media->delete();
 
-        return redirect()->route('media.index')->with('success', 'Media tanam berhasil dihapus.');
+        $redirectParams = $request->user()->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()->route('media.index', $redirectParams)->with('success', 'Media tanam berhasil dihapus.');
+    }
+
+    private function resolveContext(Request $request): ResolvedSchoolContext
+    {
+        /** @var SchoolContextResolver $resolver */
+        $resolver = app(SchoolContextResolver::class);
+
+        return $resolver->resolve($request, $request->user());
     }
 
     private function resolveSchoolId(Request $request): int
     {
-        /** @var SchoolContextResolver $resolver */
-        $resolver = app(SchoolContextResolver::class);
-        $context = $resolver->resolve($request, $request->user());
+        $context = $this->resolveContext($request);
 
         if ($context->targetSchoolId !== null) {
             return (int) $context->targetSchoolId;
@@ -177,8 +244,12 @@ class PlantingMediaController extends Controller
     }
 
     /** @return Collection<int, Device> */
-    private function devicesForSchool(int $schoolId)
+    private function devicesForSchool(?int $schoolId)
     {
+        if ($schoolId === null) {
+            return Device::where('is_active', true)->orderBy('code')->get();
+        }
+
         return Device::where('school_id', $schoolId)
             ->where('is_active', true)
             ->orderBy('code')
