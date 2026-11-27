@@ -10,9 +10,13 @@ use App\Actions\Practicum\GradeStudentReportAction;
 use App\Actions\Practicum\SubmitStudentReportAction;
 use App\Actions\Practicum\UpdateModulePracticumAction;
 use App\Http\Controllers\Controller;
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
+use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentReport;
+use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,35 +32,89 @@ class ModulePracticumController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
-        $typeFilter = $request->query('type', 'all'); // 'all', 'global', 'custom'
+        /** @var SchoolContextResolver $resolver */
+        $resolver = app(SchoolContextResolver::class);
+        $context = $resolver->resolve($request, $user);
 
-        $query = ModulePracticum::with(['school', 'creator'])->orderBy('meeting_number');
+        $targetSchoolId = $context->targetSchoolId;
+        $selectedSchoolId = $context->selectedSchoolId;
+        $schools = $context->schools;
+        $isSuperuser = $context->isSuperuser;
 
-        if (! $user || ! $user->isSuperuser()) {
-            $schoolId = $user?->school_id;
-            $query->forSchool($schoolId);
-        } elseif ($request->filled('school_id')) {
-            $query->forSchool((int) $request->query('school_id'));
+        $tab = $request->query('tab', 'national');
+        if (! in_array($tab, ['national', 'school'], true)) {
+            $tab = 'national';
         }
 
-        if ($typeFilter === 'global') {
-            $query->global();
-        } elseif ($typeFilter === 'custom') {
-            $query->where('is_global', false)->whereNotNull('school_id');
+        $search = trim((string) $request->query('q', ''));
+        $lowerSearch = mb_strtolower($search, 'UTF-8');
+        $badgeFilter = trim((string) $request->query('badge', ''));
+
+        // Tab counts
+        $nationalCount = ModulePracticum::where('is_global', true)->count();
+        $schoolCountQuery = ModulePracticum::where('is_global', false);
+        if ($isSuperuser) {
+            if ($targetSchoolId !== null) {
+                $schoolCountQuery->where('school_id', $targetSchoolId);
+            } else {
+                $schoolCountQuery->whereNotNull('school_id');
+            }
+        } else {
+            $schoolCountQuery->where('school_id', $user?->school_id);
+        }
+        $schoolCount = $schoolCountQuery->count();
+
+        // Main Query
+        $query = ModulePracticum::with(['school', 'creator'])->orderBy('meeting_number');
+
+        if ($tab === 'national') {
+            $query->where('is_global', true);
+        } else {
+            $query->where('is_global', false);
+            if ($isSuperuser) {
+                if ($targetSchoolId !== null) {
+                    $query->where('school_id', $targetSchoolId);
+                } else {
+                    $query->whereNotNull('school_id');
+                }
+            } else {
+                $query->where('school_id', $user?->school_id);
+            }
+        }
+
+        if ($search !== '') {
+            $query->where(function ($sub) use ($lowerSearch) {
+                $sub->whereRaw('LOWER(title) LIKE ?', ["%{$lowerSearch}%"])
+                    ->orWhereRaw('LOWER(subtitle) LIKE ?', ["%{$lowerSearch}%"])
+                    ->orWhereRaw('LOWER(capaian_pembelajaran) LIKE ?', ["%{$lowerSearch}%"]);
+            });
+        }
+
+        if ($badgeFilter !== '') {
+            $query->where('badge', $badgeFilter);
         }
 
         $modules = $query->get();
 
-        // Ambil status penyelesaian modul untuk pengguna saat ini jika login
-        $userReports = $user ? StudentReport::where('user_id', $user->id)->get()->keyBy('module_id') : collect();
+        // All available badges for the filter dropdown
+        $allBadges = ModulePracticum::query()->distinct()->whereNotNull('badge')->pluck('badge')->sort()->values();
 
-        $schools = ($user && $user->isSuperuser()) ? School::orderBy('name')->get() : collect();
+        // User reports for completion badges if student
+        $userReports = $user ? StudentReport::where('user_id', $user->id)->get()->keyBy('module_id') : collect();
 
         return view('pages.modules.index', [
             'modules' => $modules,
             'userReports' => $userReports,
-            'typeFilter' => $typeFilter,
+            'tab' => $tab,
+            'nationalCount' => $nationalCount,
+            'schoolCount' => $schoolCount,
             'schools' => $schools,
+            'selectedSchoolId' => $selectedSchoolId,
+            'targetSchoolId' => $targetSchoolId,
+            'isSuperuser' => $isSuperuser,
+            'search' => $search,
+            'badgeFilter' => $badgeFilter,
+            'allBadges' => $allBadges,
         ]);
     }
 
@@ -123,7 +181,7 @@ class ModulePracticumController extends Controller
     /**
      * Display comprehensive details of a practicum module.
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
         $module = ModulePracticum::with(['school', 'creator', 'studentReports.user'])->findOrFail($id);
         $user = Auth::user();
@@ -136,24 +194,56 @@ class ModulePracticumController extends Controller
             abort(403, 'Akses modul dan laporan memerlukan asosiasi sekolah yang valid.');
         }
 
+        $schoolId = $user?->school_id ?? $module->school_id;
+
+        // Current user's own report (if student)
         $currentReport = $user ? StudentReport::where('user_id', $user->id)
             ->where('module_id', $module->id)
             ->first() : null;
 
-        // Jika Guru atau Admin Sekolah/Superuser, ambil seluruh laporan siswa di modul ini untuk dinilai
+        // Active schedules & devices for student filling LKS
+        $activeSchedules = collect();
+        $devices = collect();
+        if ($user && $schoolId) {
+            $devices = Device::where('school_id', $schoolId)->where('is_active', true)->orderBy('code')->get();
+
+            $activeSchedules = ActivitySchedule::with(['device', 'classroom', 'studentGroup'])
+                ->where('school_id', $schoolId)
+                ->where('module_practicum_id', $module->id)
+                ->latest('activity_date')
+                ->take(10)
+                ->get();
+        }
+
+        // For Teacher/Superuser/Admin grading
         $canGrade = $user && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin());
-        $allReports = $canGrade
-            ? StudentReport::with(['user.profile'])
+        $classrooms = collect();
+        $selectedClassroomId = $request->query('classroom_id');
+
+        if ($canGrade && $schoolId) {
+            $classrooms = Classroom::where('school_id', $schoolId)->orderBy('name')->get();
+        }
+
+        $allReportsQuery = $canGrade
+            ? StudentReport::with(['user.profile', 'activitySchedule.classroom', 'device'])
                 ->where('module_id', $module->id)
-                ->when(! $user->isSuperuser(), fn ($query) => $query->whereHas('user', fn ($studentQuery) => $studentQuery->where('school_id', $user->school_id)))
+                ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->school_id)))
+                ->when(! empty($selectedClassroomId), function ($q) use ($selectedClassroomId) {
+                    $q->whereHas('user', fn ($sq) => $sq->where('classroom_id', (int) $selectedClassroomId));
+                })
                 ->latest()
-                ->get()
-            : collect();
+            : null;
+
+        $allReports = $allReportsQuery ? $allReportsQuery->get() : collect();
 
         return view('pages.modules.show', [
             'module' => $module,
             'currentReport' => $currentReport,
             'allReports' => $allReports,
+            'activeSchedules' => $activeSchedules,
+            'devices' => $devices,
+            'classrooms' => $classrooms,
+            'selectedClassroomId' => $selectedClassroomId,
         ]);
     }
 

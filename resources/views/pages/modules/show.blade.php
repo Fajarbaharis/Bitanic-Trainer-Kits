@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="space-y-6" x-data="{ activeTab: 'theory' }">
+<div class="space-y-6" x-data="{ activeTab: '{{ request('tab', 'theory') }}' }">
     <!-- Breadcrumb & Actions -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <a
@@ -20,20 +20,6 @@
                 {{ $module->badge }}
             </span>
 
-            @can('clone', $module)
-                <form method="POST" action="{{ route('modules.clone', $module->id) }}" class="inline" onsubmit="return confirm('Duplikasi modul ini menjadi modul kustom sekolah?')">
-                    @csrf
-                    <button
-                        type="submit"
-                        class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1"
-                        title="Duplikasi modul ini ke sekolah Anda"
-                    >
-                        <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-500"></i>
-                        <span>Duplikasi Modul</span>
-                    </button>
-                </form>
-            @endcan
-
             @can('update', $module)
                 <a
                     href="{{ route('modules.edit', $module->id) }}"
@@ -45,22 +31,24 @@
             @endcan
 
             @can('delete', $module)
-                <form
-                    method="POST"
-                    action="{{ route('modules.destroy', $module->id) }}"
-                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus modul ini? Tindakan ini tidak dapat dibatalkan.')"
-                    class="inline"
+                <button
+                    type="button"
+                    @click="$dispatch('open-confirm-modal', {
+                        actionUrl: '{{ route('modules.destroy', $module->id) }}',
+                        method: 'DELETE',
+                        theme: 'danger',
+                        countdown: 5,
+                        title: 'Hapus Modul Praktikum',
+                        badge: 'Tindakan Kritis & Permanen',
+                        itemName: '{{ $module->title }} ({{ $module->code }})',
+                        itemDetails: 'Modul praktikum kurikulum ini akan dihapus secara permanen beserta panduan langkah praktikum di dalamnya. Tindakan ini tidak dapat dibatalkan.',
+                        confirmText: 'Ya, Hapus Permanen Sekarang'
+                    })"
+                    class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors flex items-center gap-1 cursor-pointer"
                 >
-                    @csrf
-                    @method('DELETE')
-                    <button
-                        type="submit"
-                        class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors flex items-center gap-1"
-                    >
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        <span>Hapus</span>
-                    </button>
-                </form>
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Hapus</span>
+                </button>
             @endcan
         </div>
     </div>
@@ -354,6 +342,56 @@
             <form method="POST" action="{{ route('modules.submit-lks', $module->id) }}" class="space-y-5">
                 @csrf
 
+                <!-- Integrasi Sesi Praktikum & Trainer Kit IoT -->
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i>
+                        <span class="text-xs font-bold text-slate-900">Alokasi Sesi Praktikum & Trainer Kit IoT</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="activity_schedule_id" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Sesi Jadwal Praktikum
+                            </label>
+                            <select
+                                name="activity_schedule_id"
+                                id="activity_schedule_id"
+                                {{ ($currentReport && $currentReport->status === 'graded') ? 'disabled' : '' }}
+                                class="w-full text-xs p-2.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none {{ ($currentReport && $currentReport->status === 'graded') ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"
+                            >
+                                <option value="">-- Hubungkan Jadwal Praktikum (Opsional) --</option>
+                                @foreach($activeSchedules as $sch)
+                                    <option value="{{ $sch->id }}" {{ (old('activity_schedule_id', $currentReport?->activity_schedule_id) == $sch->id) ? 'selected' : '' }}>
+                                        {{ $sch->activity_date?->format('d/m/Y') }} • {{ $sch->classroom?->name ?? 'Semua Kelas' }} • {{ substr($sch->start_time, 0, 5) }}-{{ substr($sch->end_time, 0, 5) }} ({{ $sch->device?->code ?? 'Tanpa Kit' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            <span class="text-[10px] text-slate-400 mt-0.5 block">Pilih sesi jadwal untuk verifikasi kehadiran dan data kelompok.</span>
+                        </div>
+
+                        <div>
+                            <label for="device_id" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Unit Trainer Kit IoT (7-in-1 Sensor)
+                            </label>
+                            <select
+                                name="device_id"
+                                id="device_id"
+                                {{ ($currentReport && $currentReport->status === 'graded') ? 'disabled' : '' }}
+                                class="w-full text-xs p-2.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none {{ ($currentReport && $currentReport->status === 'graded') ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"
+                            >
+                                <option value="">-- Pilih Stasiun IoT Telemetri (Opsional) --</option>
+                                @foreach($devices as $dev)
+                                    <option value="{{ $dev->id }}" {{ (old('device_id', $currentReport?->device_id) == $dev->id) ? 'selected' : '' }}>
+                                        {{ $dev->code }} — {{ $dev->name }} ({{ $dev->is_online ? 'Online' : 'Offline' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            <span class="text-[10px] text-slate-400 mt-0.5 block">Snapshot sensor 7 parameter akan diambil langsung saat pengumpulan.</span>
+                        </div>
+                    </div>
+                </div>
+
                 @foreach($module->lks_questions ?? [] as $q)
                     @php
                         $savedAns = $currentReport->lks_answers[$q['id']] ?? '';
@@ -455,67 +493,152 @@
                 @endforeach
             </div>
 
-            <!-- Guru Grading Table if reports exist -->
-            @if($allReports->isNotEmpty())
+            <!-- Guru Grading Table if reports exist or for authorized staff -->
+            @if(Auth::check() && (Auth::user()->isGuru() || Auth::user()->isSuperuser() || Auth::user()->isAdmin()))
                 <div class="pt-6 border-t border-slate-200 space-y-4">
-                    <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Laporan Siswa Masuk (Perlu Penilaian)</h4>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Laporan Siswa Masuk (Perlu Penilaian)</h4>
+                            <p class="text-[11px] text-slate-500">Evaluasi lembar kerja siswa berdasarkan rubrik 4-skala Kurikulum Merdeka.</p>
+                        </div>
 
-                    <div class="space-y-4">
-                        @foreach($allReports as $rep)
-                            <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <span class="text-xs font-bold text-slate-900">{{ $rep->user->name ?? 'Siswa' }}</span>
-                                        <span class="text-[11px] text-slate-500 font-mono ml-2">({{ $rep->user->email }})</span>
+                        @if($classrooms->isNotEmpty())
+                            <form method="GET" action="{{ route('modules.show', $module->id) }}" class="flex items-center gap-2">
+                                <input type="hidden" name="tab" value="rubric">
+                                <label for="classroom_id" class="text-xs font-medium text-slate-600 whitespace-nowrap">Filter Rombel:</label>
+                                <select
+                                    name="classroom_id"
+                                    id="classroom_id"
+                                    onchange="this.form.submit()"
+                                    class="px-2.5 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                                >
+                                    <option value="">Semua Rombel / Kelas</option>
+                                    @foreach($classrooms as $cls)
+                                        <option value="{{ $cls->id }}" {{ (string) $selectedClassroomId === (string) $cls->id ? 'selected' : '' }}>
+                                            {{ $cls->name }}{{ $cls->department ? ' (' . $cls->department . ')' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @if(!empty($selectedClassroomId))
+                                    <a
+                                        href="{{ route('modules.show', ['id' => $module->id, 'tab' => 'rubric']) }}"
+                                        class="text-xs text-slate-500 hover:text-slate-800 font-medium px-2 py-1 rounded hover:bg-slate-100 transition-colors"
+                                    >
+                                        Reset
+                                    </a>
+                                @endif
+                            </form>
+                        @endif
+                    </div>
+
+                    @if($allReports->isEmpty())
+                        <div class="p-8 text-center bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
+                            <div class="w-10 h-10 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                                <i data-lucide="inbox" class="w-5 h-5"></i>
+                            </div>
+                            <h5 class="text-xs font-bold text-slate-800">Belum Ada Pengumpulan Laporan</h5>
+                            <p class="text-[11px] text-slate-500 max-w-sm mx-auto">
+                                @if(!empty($selectedClassroomId))
+                                    Tidak ada laporan praktikum yang masuk dari rombel/kelas yang dipilih.
+                                @else
+                                    Siswa belum mengumpulkan laporan praktikum digital untuk modul pertemuan ini.
+                                @endif
+                            </p>
+                        </div>
+                    @else
+                        <div class="space-y-4">
+                            @foreach($allReports as $rep)
+                                <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
+                                    <div class="flex items-center justify-between flex-wrap gap-2">
+                                        <div class="space-y-0.5">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-xs font-bold text-slate-900">{{ $rep->user->name ?? 'Siswa' }}</span>
+                                                <span class="text-[11px] text-slate-500 font-mono">({{ $rep->user->email }})</span>
+                                                @if($rep->user?->classroom)
+                                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
+                                                        {{ $rep->user->classroom->name }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            @if($rep->device || $rep->activitySchedule)
+                                                <div class="text-[10px] text-slate-500 flex items-center gap-2 font-mono">
+                                                    @if($rep->device)
+                                                        <span>Unit IoT: <strong class="text-slate-700">{{ $rep->device->code }}</strong></span>
+                                                    @endif
+                                                    @if($rep->activitySchedule)
+                                                        <span>• Jadwal: {{ $rep->activitySchedule->activity_date?->format('d/m/Y') }}</span>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        <span class="px-2.5 py-1 rounded text-[10px] font-mono font-bold uppercase {{ $rep->status === 'graded' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
+                                            {{ $rep->status }} • Nilai: {{ $rep->final_grade ?? 'Belum Dinilai' }}
+                                        </span>
                                     </div>
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase {{ $rep->status === 'graded' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
-                                        {{ $rep->status }} • Nilai: {{ $rep->final_grade ?? '-' }}
-                                    </span>
-                                </div>
 
-                                <form method="POST" action="{{ route('modules.grade-report', $rep->id) }}" class="space-y-3 pt-2">
-                                    @csrf
-                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        @foreach($module->rubric ?? [] as $aspect)
-                                            <div>
-                                                <label class="block text-[11px] font-bold text-slate-700 mb-1">
-                                                    {{ $aspect['name'] }}
-                                                </label>
-                                                <select
-                                                    name="rubric_scores[{{ $aspect['id'] }}]"
-                                                    class="w-full text-xs p-2 rounded-lg border border-slate-300 bg-white focus:border-emerald-600 outline-none"
-                                                >
-                                                    <option value="4" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 4 ? 'selected' : '' }}>4 - Sangat Kompeten (100)</option>
-                                                    <option value="3" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 3 ? 'selected' : '' }}>3 - Kompeten (85)</option>
-                                                    <option value="2" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 2 ? 'selected' : '' }}>2 - Cukup (75)</option>
-                                                    <option value="1" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 1 ? 'selected' : '' }}>1 - Belum Kompeten (60)</option>
-                                                </select>
+                                    <!-- Student Answers Preview -->
+                                    <div class="p-3 rounded-lg bg-slate-50 border border-slate-100 space-y-2 text-xs">
+                                        <div class="font-bold text-slate-700 text-[11px]">Jawaban Observasi LKS:</div>
+                                        @foreach($module->lks_questions ?? [] as $q)
+                                            <div class="space-y-0.5 pl-2 border-l-2 border-emerald-500">
+                                                <div class="font-medium text-slate-800 text-[11px]">{{ $loop->iteration }}. {{ $q['question'] }}</div>
+                                                <div class="text-slate-600 text-[11px] italic">
+                                                    "{{ $rep->lks_answers[$q['id']] ?? '—' }}"
+                                                </div>
                                             </div>
                                         @endforeach
+                                        @if($rep->observation_notes)
+                                            <div class="pt-1 text-[11px] text-slate-500">
+                                                <strong class="text-slate-700">Catatan Siswa:</strong> {{ $rep->observation_notes }}
+                                            </div>
+                                        @endif
                                     </div>
 
-                                    <div>
-                                        <input
-                                            type="text"
-                                            name="teacher_feedback"
-                                            value="{{ $rep->teacher_feedback }}"
-                                            placeholder="Catatan guru pembimbing..."
-                                            class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:border-emerald-600 outline-none"
-                                        />
-                                    </div>
+                                    <form method="POST" action="{{ route('modules.grade-report', $rep->id) }}" class="space-y-3 pt-2">
+                                        @csrf
+                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            @foreach($module->rubric ?? [] as $aspect)
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">
+                                                        {{ $aspect['name'] }}
+                                                    </label>
+                                                    <select
+                                                        name="rubric_scores[{{ $aspect['id'] }}]"
+                                                        class="w-full text-xs p-2 rounded-lg border border-slate-300 bg-white focus:border-emerald-600 outline-none"
+                                                    >
+                                                        <option value="4" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 4 ? 'selected' : '' }}>4 - Sangat Kompeten (100)</option>
+                                                        <option value="3" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 3 ? 'selected' : '' }}>3 - Kompeten (85)</option>
+                                                        <option value="2" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 2 ? 'selected' : '' }}>2 - Cukup (75)</option>
+                                                        <option value="1" {{ ($rep->rubric_scores[$aspect['id']] ?? 3) == 1 ? 'selected' : '' }}>1 - Belum Kompeten (60)</option>
+                                                    </select>
+                                                </div>
+                                            @endforeach
+                                        </div>
 
-                                    <div class="flex justify-end">
-                                        <button
-                                            type="submit"
-                                            class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm"
-                                        >
-                                            Simpan Nilai Siswa
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        @endforeach
-                    </div>
+                                        <div>
+                                            <input
+                                                type="text"
+                                                name="teacher_feedback"
+                                                value="{{ $rep->teacher_feedback }}"
+                                                placeholder="Catatan guru pembimbing..."
+                                                class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:border-emerald-600 outline-none"
+                                            />
+                                        </div>
+
+                                        <div class="flex justify-end">
+                                            <button
+                                                type="submit"
+                                                class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm"
+                                            >
+                                                Simpan Nilai Siswa
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             @endif
         </div>
@@ -530,7 +653,7 @@
                         <i data-lucide="file-text" class="w-4 h-4 text-emerald-600"></i>
                         <span>Buku Panduan / Materi Praktikum #{{ $module->meeting_number }} (PDF)</span>
                     </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Format dokumen panduan resmi untuk siswa dan guru di meja praktikum.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Format dokumen panduan resmi untuk siswa dan guru saat praktikum.</p>
                 </div>
                 <a
                     href="{{ asset('storage/' . $module->pdf_path) }}"

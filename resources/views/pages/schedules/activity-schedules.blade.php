@@ -199,9 +199,14 @@
                             <!-- Modul Praktikum -->
                             <td class="py-3 px-3">
                                 @if($sched->modulePracticum)
-                                    <div class="font-medium text-slate-900 line-clamp-1">
-                                        Modul {{ $sched->modulePracticum->meeting_number }}: {{ $sched->modulePracticum->title }}
-                                    </div>
+                                    <a
+                                        href="{{ route('modules.show', $sched->modulePracticum->id) }}"
+                                        class="group/mod inline-flex items-center gap-1 font-medium text-emerald-700 hover:text-emerald-900 hover:underline line-clamp-1 transition-colors"
+                                        title="Buka Modul {{ $sched->modulePracticum->meeting_number }}"
+                                    >
+                                        <span>Modul {{ $sched->modulePracticum->meeting_number }}: {{ $sched->modulePracticum->title }}</span>
+                                        <i data-lucide="arrow-up-right" class="w-3 h-3 opacity-60 group-hover/mod:opacity-100 shrink-0"></i>
+                                    </a>
                                     <div class="text-[10px] text-slate-500">{{ $sched->title }}</div>
                                 @else
                                     <div class="font-medium text-slate-900 line-clamp-1">{{ $sched->title }}</div>
@@ -221,7 +226,7 @@
                                 @endif
                             </td>
 
-                            <!-- Alokasi Meja -->
+                            <!-- Alokasi Trainer Kit -->
                             <td class="py-3 px-3 whitespace-nowrap">
                                 @if($sched->device)
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
@@ -254,17 +259,25 @@
                             <!-- Aksi -->
                             @if($canManageSchedules)
                                 <td class="py-3 px-3 text-center whitespace-nowrap">
-                                    <form method="POST" action="{{ route('schedules.destroy', $sched->id) }}" onsubmit="return confirm('Hapus jadwal sesi praktikum ini?');" class="inline-block">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button
-                                            type="submit"
-                                            class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                            title="Hapus Jadwal"
-                                        >
-                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                        </button>
-                                    </form>
+                                    <button
+                                        type="button"
+                                        @click="$dispatch('open-confirm-modal', {
+                                            actionUrl: '{{ route('schedules.destroy', $sched->id) }}',
+                                            method: 'DELETE',
+                                            theme: 'danger',
+                                            countdown: 5,
+                                            title: 'Hapus Sesi Jadwal Praktikum',
+                                            badge: 'Tindakan Kritis & Permanen',
+                                            itemName: '{{ $sched->title }} ({{ $sched->activity_date }})',
+                                            itemDetails: 'Sesi jadwal praktikum laboratorium ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.',
+                                            confirmText: 'Ya, Hapus Permanen Sekarang'
+                                        })"
+                                        class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        title="Hapus Jadwal"
+                                        aria-label="Hapus {{ $sched->title }}"
+                                    >
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
                                 </td>
                             @endif
                         </tr>
@@ -367,13 +380,30 @@
                         />
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                        class="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                        x-data="{
+                            selectedClassroomId: '{{ old('classroom_id', '') }}',
+                            selectedGroupId: '{{ old('student_group_id', '') }}',
+                            groups: @js(($studentGroups ?? collect())->map(fn($g) => [
+                                'id' => (string) $g->id,
+                                'name' => $g->name,
+                                'classroom_id' => $g->classroom_id ? (string) $g->classroom_id : '',
+                            ])->values()),
+                            get filteredGroups() {
+                                if (!this.selectedClassroomId) return this.groups;
+                                return this.groups.filter(g => !g.classroom_id || g.classroom_id === this.selectedClassroomId);
+                            }
+                        }"
+                        x-effect="if (selectedGroupId && !filteredGroups.some(g => g.id === selectedGroupId)) { selectedGroupId = ''; }"
+                    >
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
                                 Kelas Praktikum
                             </label>
                             <select
                                 name="classroom_id"
+                                x-model="selectedClassroomId"
                                 class="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 outline-none"
                             >
                                 <option value="">-- Pilih Kelas (Opsional) --</option>
@@ -389,12 +419,13 @@
                             </label>
                             <select
                                 name="student_group_id"
+                                x-model="selectedGroupId"
                                 class="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 outline-none"
                             >
                                 <option value="">-- Pilih Kelompok (Opsional) --</option>
-                                @foreach($studentGroups ?? [] as $grp)
-                                    <option value="{{ $grp->id }}">{{ $grp->name }}</option>
-                                @endforeach
+                                <template x-for="grp in filteredGroups" :key="grp.id">
+                                    <option :value="grp.id" x-text="grp.name"></option>
+                                </template>
                             </select>
                         </div>
                     </div>

@@ -29,22 +29,24 @@
             </a>
 
             @can('delete', $module)
-                <form
-                    method="POST"
-                    action="{{ route('modules.destroy', $module->id) }}"
-                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus modul ini secara permanen? Tindakan ini tidak dapat dibatalkan.')"
-                    class="inline"
+                <button
+                    type="button"
+                    @click="$dispatch('open-confirm-modal', {
+                        actionUrl: '{{ route('modules.destroy', $module->id) }}',
+                        method: 'DELETE',
+                        theme: 'danger',
+                        countdown: 5,
+                        title: 'Hapus Modul Praktikum',
+                        badge: 'Tindakan Kritis & Permanen',
+                        itemName: '{{ $module->title }} ({{ $module->code }})',
+                        itemDetails: 'Modul praktikum kurikulum ini akan dihapus secara permanen beserta panduan langkah praktikum di dalamnya. Tindakan ini tidak dapat dibatalkan.',
+                        confirmText: 'Ya, Hapus Permanen Sekarang'
+                    })"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                    @csrf
-                    @method('DELETE')
-                    <button
-                        type="submit"
-                        class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-colors flex items-center gap-1.5"
-                    >
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        <span>Hapus Modul</span>
-                    </button>
-                </form>
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Hapus Modul</span>
+                </button>
             @endcan
         </div>
     </div>
@@ -161,7 +163,7 @@
                             <span>Berkas PDF aktif terpasang: {{ basename($module->pdf_path) }}</span>
                         </p>
                     @else
-                        <p class="text-[11px] text-slate-400 mt-0.5">Unggah modul format PDF agar dapat dibaca langsung oleh siswa melalui PDF Viewer di meja praktikum (maks. 20MB).</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Unggah modul format PDF agar dapat dibaca langsung oleh siswa melalui PDF Viewer saat praktikum (maks. 20MB).</p>
                     @endif
                 </div>
 

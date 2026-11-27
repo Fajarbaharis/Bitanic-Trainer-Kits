@@ -131,7 +131,7 @@
                         accept=".pdf,application/pdf"
                         class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
                     />
-                    <p class="text-[11px] text-slate-400 mt-0.5">Unggah modul format PDF agar dapat dibaca langsung oleh siswa melalui PDF Viewer di meja praktikum (opsional, maks. 20MB).</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Unggah modul format PDF agar dapat dibaca langsung oleh siswa melalui PDF Viewer saat praktikum (opsional, maks. 20MB).</p>
                 </div>
 
                 @if(Auth::user()->isSuperuser())
@@ -603,8 +603,8 @@ function moduleForm() {
                 'name' => 'Kerapihan & Kedisiplinan K3 Laboratorium',
                 'weight' => 50,
                 'criteria' => [
-                    'score4' => 'Menerapkan K3 dengan disiplin tinggi, meja kerja rapi, alat bersih.',
-                    'score3' => 'Menerapkan K3 dengan baik, meja cukup rapi.',
+                    'score4' => 'Menerapkan K3 dengan disiplin tinggi, area kerja rapi, alat bersih.',
+                    'score3' => 'Menerapkan K3 dengan baik, area kerja cukup rapi.',
                     'score2' => 'Memerlukan teguran untuk merapikan instrumen.',
                     'score1' => 'Melalaikan prosedur keselamatan kerja lab basah.'
                 ]

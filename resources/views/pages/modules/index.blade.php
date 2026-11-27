@@ -9,7 +9,7 @@
                 Modul Praktikum
             </h1>
             <p class="text-xs text-slate-500">
-                Materi dan panduan kegiatan praktikum pertanian presisi • 12 Modul Praktikum Pertanian Presisi & Modul Kustom Sekolah
+                Materi dan panduan kegiatan praktikum pertanian presisi • 12 Modul Kurikulum Merdeka ATPH 4.0 & Modul Kustom Sekolah
             </p>
         </div>
 
@@ -43,174 +43,232 @@
         </div>
     </div>
 
-    <!-- Filter Bar & School Scoping -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
-        <!-- Filter Tabs -->
-        <div class="inline-flex items-center p-1 bg-slate-100/80 rounded-xl text-xs font-semibold text-slate-600">
+    <!-- Segmented Navigation Tabs: Standar Nasional (12 Inti) vs Modul Kustom Sekolah -->
+    <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
+        <div class="flex items-center gap-2">
             <a
-                href="{{ route('modules.index', array_merge(request()->query(), ['type' => 'all'])) }}"
-                class="px-3 py-1.5 rounded-lg transition-colors {{ ($typeFilter ?? 'all') === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'hover:text-slate-900' }}"
+                href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'national'])) }}"
+                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'national' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
             >
-                Semua ({{ $modules->count() }})
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span>Standar Nasional (12 Inti)</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'national' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                    {{ $nationalCount }}
+                </span>
             </a>
+
             <a
-                href="{{ route('modules.index', array_merge(request()->query(), ['type' => 'global'])) }}"
-                class="px-3 py-1.5 rounded-lg transition-colors {{ ($typeFilter ?? '') === 'global' ? 'bg-white text-slate-900 shadow-2xs' : 'hover:text-slate-900' }}"
+                href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'school'])) }}"
+                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'school' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
             >
-                Kurikulum Standar (12 Inti)
-            </a>
-            <a
-                href="{{ route('modules.index', array_merge(request()->query(), ['type' => 'custom'])) }}"
-                class="px-3 py-1.5 rounded-lg transition-colors {{ ($typeFilter ?? '') === 'custom' ? 'bg-white text-slate-900 shadow-2xs' : 'hover:text-slate-900' }}"
-            >
-                Modul Kustom Sekolah
+                <i data-lucide="building-2" class="w-4 h-4"></i>
+                <span>Modul Kustom Sekolah</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'school' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                    {{ $schoolCount }}
+                </span>
             </a>
         </div>
-
-        @if(Auth::check() && Auth::user()->isSuperuser() && $schools->isNotEmpty())
-            <form method="GET" action="{{ route('modules.index') }}" class="flex items-center gap-2">
-                <input type="hidden" name="type" value="{{ $typeFilter ?? 'all' }}">
-                <label for="school_id" class="text-xs text-slate-500 font-medium">Filter Sekolah:</label>
-                <select
-                    name="school_id"
-                    id="school_id"
-                    onchange="this.form.requestSubmit()"
-                    class="px-2.5 py-1.5 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:ring-1 focus:ring-emerald-500"
-                >
-                    <option value="">Semua Sekolah Mitra</option>
-                    @foreach($schools as $sch)
-                        <option value="{{ $sch->id }}" {{ request('school_id') == $sch->id ? 'selected' : '' }}>
-                            {{ $sch->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </form>
-        @endif
     </div>
 
     <x-validation-errors title="Terdapat kesalahan:" />
 
-    <!-- Modules Grid -->
-    @if($modules->isEmpty())
-        <div class="p-12 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
-            <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                <i data-lucide="book-open" class="w-6 h-6"></i>
-            </div>
-            <h3 class="text-sm font-semibold text-slate-900">Belum Ada Modul pada Kategori Ini</h3>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                Tidak ada modul praktikum yang sesuai dengan filter yang dipilih. Silakan ubah filter atau tambahkan modul kustom baru.
-            </p>
-            @can('create', App\Models\ModulePracticum::class)
-                <a
-                    href="{{ route('modules.create') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
-                >
-                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>Buat Modul Kustom Baru</span>
-                </a>
-            @endcan
-        </div>
-    @else
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            @foreach($modules as $module)
-                @php
-                    $report = $userReports->get($module->id);
-                    $isCompleted = $report && $report->status === 'graded';
-                    $isSubmitted = $report && $report->status === 'submitted';
-                @endphp
-                <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-emerald-300 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
-                    <div class="space-y-3">
-                        <!-- Top Card Header: Sequence, Provenance & Subject Category -->
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs font-semibold text-slate-500 tabular-nums">
-                                    Modul {{ str_pad($module->meeting_number, 2, '0', STR_PAD_LEFT) }}
-                                </span>
-                                @if($module->isGlobal())
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/60" title="Kurikulum Standar Bitanic Core">
-                                        Standar
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Modul Kustom Milik {{ $module->school?->name ?? 'Sekolah' }}">
-                                        Kustom: {{ Str::limit($module->school?->name ?? 'Sekolah', 15) }}
-                                    </span>
-                                @endif
-                            </div>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
-                                {{ $module->badge }}
-                            </span>
-                        </div>
+    <!-- Turbo Frame for Filter & Grid -->
+    <turbo-frame id="modules_grid" target="_top" class="block space-y-4">
+        <!-- Filter Toolbar -->
+        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3">
+            <form
+                method="GET"
+                action="{{ route('modules.index') }}"
+                data-turbo-frame="modules_grid"
+                data-turbo-action="replace"
+                class="w-full md:w-auto flex-1 flex flex-col sm:flex-row items-center gap-2 flex-wrap"
+            >
+                <input type="hidden" name="tab" value="{{ $tab }}">
 
-                        <!-- Title & Subtitle -->
-                        <div class="space-y-1">
-                            <h3 class="text-sm font-semibold text-slate-900 leading-snug line-clamp-2">
-                                {{ $module->title }}
-                            </h3>
-                            <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                                {{ $module->subtitle }}
-                            </p>
-                        </div>
-
-                        <!-- Concise Learning Target Summary -->
-                        <div class="p-3 rounded-xl bg-slate-50/75 border border-slate-100 text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                            <span class="font-medium text-slate-800">Capaian:</span> {{ $module->capaian_pembelajaran }}
-                        </div>
+                @if($isSuperuser && $tab === 'school' && $schools->isNotEmpty())
+                    <div class="w-full sm:w-56">
+                        <select
+                            name="school_id"
+                            onchange="this.form.requestSubmit()"
+                            class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                        >
+                            <option value="">Semua Sekolah Mitra</option>
+                            @foreach($schools as $sch)
+                                <option value="{{ $sch->id }}" {{ (string) $selectedSchoolId === (string) $sch->id ? 'selected' : '' }}>
+                                    {{ $sch->name }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
+                @endif
 
-                    <!-- Footer Card: Duration, Status, Action -->
-                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-1.5 text-xs text-slate-500 tabular-nums font-normal">
-                            <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>{{ $module->duration_minutes }} menit</span>
-                        </div>
+                @if($allBadges->isNotEmpty())
+                    <div class="w-full sm:w-52">
+                        <select
+                            name="badge"
+                            onchange="this.form.requestSubmit()"
+                            class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                        >
+                            <option value="">Semua Kompetensi / Badge</option>
+                            @foreach($allBadges as $badge)
+                                <option value="{{ $badge }}" {{ $badgeFilter === $badge ? 'selected' : '' }}>
+                                    {{ $badge }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
 
-                        <div class="flex items-center gap-2">
-                            @if($isCompleted)
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
-                                    <i data-lucide="check" class="w-3 h-3"></i>
-                                    <span>Nilai: {{ $report->final_grade }}</span>
-                                </span>
-                            @elseif($isSubmitted)
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                                    Menunggu Nilai
-                                </span>
-                            @endif
+                <div class="relative w-full sm:w-72">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input
+                        type="search"
+                        name="q"
+                        value="{{ $search }}"
+                        @input.debounce.400ms="$el.form.requestSubmit()"
+                        placeholder="Cari judul modul atau capaian..."
+                        class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-500"
+                    />
+                </div>
 
-                            @can('clone', $module)
-                                <form method="POST" action="{{ route('modules.clone', $module->id) }}" class="inline" onsubmit="return confirm('Duplikasi modul ini menjadi modul kustom untuk sekolah Anda?')">
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        title="Duplikasi ke Modul Kustom Sekolah"
-                                        class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-emerald-700 transition-colors"
-                                    >
-                                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                </form>
-                            @endcan
+                @if(!empty($search) || !empty($badgeFilter) || ($isSuperuser && !empty($selectedSchoolId)))
+                    <a
+                        href="{{ route('modules.index', ['tab' => $tab]) }}"
+                        data-turbo-frame="modules_grid"
+                        data-turbo-action="replace"
+                        class="text-xs text-slate-500 hover:text-slate-800 font-medium px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
+                    >
+                        Reset Filter
+                    </a>
+                @endif
+            </form>
 
-                            @can('update', $module)
-                                <a
-                                    href="{{ route('modules.edit', $module->id) }}"
-                                    title="Edit Modul"
-                                    class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-indigo-700 transition-colors"
-                                >
-                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                                </a>
-                            @endcan
+            <div class="text-xs text-slate-500 font-tabular shrink-0 self-end md:self-center">
+                Total: <span class="font-bold text-slate-800">{{ $modules->count() }}</span> Modul Ditampilkan
+            </div>
+        </div>
 
+        <!-- Modules Grid -->
+        @if($modules->isEmpty())
+            <div class="p-12 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
+                <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-sm font-semibold text-slate-900">
+                    {{ $tab === 'national' ? 'Tidak Ada Modul Standar Nasional yang Cocok' : 'Belum Ada Modul Kustom Sekolah' }}
+                </h3>
+                <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                    @if(!empty($search) || !empty($badgeFilter))
+                        Tidak ditemukan modul praktikum yang cocok dengan pencarian kata kunci atau filter kompetensi yang dipilih.
+                    @elseif($tab === 'school')
+                        Sekolah Anda belum menambahkan modul praktikum kustom. Guru dapat membuat modul praktikum kustom baru yang disesuaikan dengan silabus sekolah.
+                    @else
+                        Modul Kurikulum Merdeka standar nasional belum tersedia.
+                    @endif
+                </p>
+                @if($tab === 'school')
+                    @can('create', App\Models\ModulePracticum::class)
+                        <div class="pt-2">
                             <a
-                                href="{{ route('modules.show', $module->id) }}"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors shrink-0"
+                                href="{{ route('modules.create') }}"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
                             >
-                                <span>Buka Modul</span>
-                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                                <span>Buat Modul Kustom Baru</span>
                             </a>
                         </div>
+                    @endcan
+                @endif
+            </div>
+        @else
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                @foreach($modules as $module)
+                    @php
+                        $report = $userReports->get($module->id);
+                        $isCompleted = $report && $report->status === 'graded';
+                        $isSubmitted = $report && $report->status === 'submitted';
+                    @endphp
+                    <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-emerald-300 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
+                        <div class="space-y-3">
+                            <!-- Top Card Header: Sequence, Provenance & Subject Category -->
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-semibold text-slate-500 tabular-nums">
+                                        Modul {{ str_pad($module->meeting_number, 2, '0', STR_PAD_LEFT) }}
+                                    </span>
+                                    @if($module->isGlobal())
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/60" title="Kurikulum Standar Bitanic Core">
+                                            Standar Nasional
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Modul Kustom Milik {{ $module->school?->name ?? 'Sekolah' }}">
+                                            Kustom: {{ Str::limit($module->school?->name ?? 'Sekolah', 15) }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700">
+                                    {{ $module->badge }}
+                                </span>
+                            </div>
+
+                            <!-- Title & Subtitle -->
+                            <div class="space-y-1">
+                                <h3 class="text-sm font-semibold text-slate-900 leading-snug line-clamp-2">
+                                    {{ $module->title }}
+                                </h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                    {{ $module->subtitle }}
+                                </p>
+                            </div>
+
+                            <!-- Concise Learning Target Summary -->
+                            <div class="p-3 rounded-xl bg-slate-50/75 border border-slate-100 text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                                <span class="font-medium text-slate-800">Capaian:</span> {{ $module->capaian_pembelajaran }}
+                            </div>
+                        </div>
+
+                        <!-- Footer Card: Duration, Status, Action -->
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-1.5 text-xs text-slate-500 tabular-nums font-normal">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span>{{ $module->duration_minutes }} menit</span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                @if($isCompleted)
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                                        <i data-lucide="check" class="w-3 h-3"></i>
+                                        <span>Nilai: {{ $report->final_grade }}</span>
+                                    </span>
+                                @elseif($isSubmitted)
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                        Menunggu Nilai
+                                    </span>
+                                @endif
+
+                                @can('update', $module)
+                                    <a
+                                        href="{{ route('modules.edit', $module->id) }}"
+                                        title="Edit Modul"
+                                        class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-indigo-700 transition-colors"
+                                    >
+                                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                @endcan
+
+                                <a
+                                    href="{{ route('modules.show', $module->id) }}"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors shrink-0"
+                                >
+                                    <span>Buka Modul</span>
+                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                </a>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            @endforeach
-        </div>
-    @endif
+                @endforeach
+            </div>
+        @endif
+    </turbo-frame>
 </div>
 @endsection
