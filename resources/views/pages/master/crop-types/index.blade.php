@@ -9,6 +9,8 @@
         name: '',
         scientific_name: '',
         category: 'Sayuran Buah',
+        target_scope: '{{ $tab === 'school' ? 'school' : 'national' }}',
+        school_id: '{{ $schoolFilter ?? '' }}',
         growing_days: '',
         description: '',
         optimal_ph_min: 6.0,
@@ -26,11 +28,13 @@
         optimal_k_min: 120,
         optimal_k_max: 220
     },
-    resetForm() {
+    resetForm(scope = '{{ $tab === 'school' ? 'school' : 'national' }}') {
         this.formItem = {
             name: '',
             scientific_name: '',
             category: 'Sayuran Buah',
+            target_scope: scope,
+            school_id: '{{ $schoolFilter ?? '' }}',
             growing_days: '',
             description: '',
             optimal_ph_min: 6.0,
@@ -48,101 +52,115 @@
             optimal_k_min: 120,
             optimal_k_max: 220
         };
-    },
-    cloneCrop(crop) {
-        this.formItem = {
-            name: crop.name + ' (Kustom)',
-            scientific_name: crop.scientific_name || '',
-            category: crop.category || 'Sayuran Buah',
-            growing_days: crop.growing_days || '',
-            description: crop.description ? ('Salinan dari ' + crop.name + '. ' + crop.description) : ('Varietas lokal adaptasi dari ' + crop.name),
-            optimal_ph_min: crop.optimal_ph_min,
-            optimal_ph_max: crop.optimal_ph_max,
-            optimal_ec_min: crop.optimal_ec_min,
-            optimal_ec_max: crop.optimal_ec_max,
-            optimal_temp_min: crop.optimal_temp_min,
-            optimal_temp_max: crop.optimal_temp_max,
-            optimal_moisture_min: crop.optimal_moisture_min,
-            optimal_moisture_max: crop.optimal_moisture_max,
-            optimal_n_min: crop.optimal_n_min || 100,
-            optimal_n_max: crop.optimal_n_max || 180,
-            optimal_p_min: crop.optimal_p_min || 40,
-            optimal_p_max: crop.optimal_p_max || 80,
-            optimal_k_min: crop.optimal_k_min || 120,
-            optimal_k_max: crop.optimal_k_max || 220
-        };
-        this.createModalOpen = true;
     }
 }">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2">
-                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                    Master Data Jenis Tanaman
-                </h1>
-                @if(Auth::user()->isSuperuser())
-                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Standar Nasional
-                    </span>
-                @else
-                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                        <i data-lucide="building-2" class="w-3.5 h-3.5"></i> {{ Auth::user()->school?->name ?? 'Tenant Sekolah' }}
-                    </span>
-                @endif
-            </div>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
+                Master Data Jenis Tanaman
+            </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
                 Katalog komoditas hortikultura & standar baku parameter nutrisi praktikum ATPH 4.0
             </p>
         </div>
 
         @can('create', \App\Models\CropType::class)
-            <div class="flex items-center gap-2.5">
-                <button
-                    type="button"
-                    @click="resetForm(); createModalOpen = true"
-                    class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>{{ Auth::user()->isSuperuser() ? 'Tambah Standar Nasional' : 'Tambah Varietas Sekolah' }}</span>
-                </button>
-            </div>
+            {{-- Tombol Tambah hanya tampil jika Superuser (di kedua tab) ATAU jika Admin/Guru saat berada di Tab Varietas Sekolah --}}
+            @if(Auth::user()->isSuperuser() || $tab === 'school')
+                <div class="flex items-center gap-2.5">
+                    @if(Auth::user()->isSuperuser())
+                        @if($tab === 'school')
+                            <button
+                                type="button"
+                                @click="resetForm('school'); createModalOpen = true"
+                                class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Tambah Varietas Sekolah</span>
+                            </button>
+                        @else
+                            <button
+                                type="button"
+                                @click="resetForm('national'); createModalOpen = true"
+                                class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                            >
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Tambah Standar Nasional</span>
+                            </button>
+                        @endif
+                    @else
+                        <button
+                            type="button"
+                            @click="resetForm('school'); createModalOpen = true"
+                            class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Tambah Varietas Sekolah</span>
+                        </button>
+                    @endif
+                </div>
+            @endif
         @endcan
     </div>
 
+    <!-- Segmented Navigation Tabs -->
+    <div class="border-b border-slate-200">
+        <nav class="flex space-x-2 -mb-px" aria-label="Tabs">
+            <a
+                href="{{ route('master.crop-types.index', array_merge(request()->except(['tab', 'page']), ['tab' => 'national'])) }}"
+                class="inline-flex items-center gap-2 py-3 px-4 border-b-2 text-xs font-semibold transition-colors {{ $tab === 'national' ? 'border-emerald-600 text-emerald-700 bg-emerald-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}"
+            >
+                <i data-lucide="shield-check" class="w-4 h-4 {{ $tab === 'national' ? 'text-emerald-600' : 'text-slate-400' }}"></i>
+                <span>Standar Nasional Bitanic</span>
+                <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-tabular {{ $tab === 'national' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                    {{ $nationalCount }}
+                </span>
+            </a>
+
+            <a
+                href="{{ route('master.crop-types.index', array_merge(request()->except(['tab', 'page']), ['tab' => 'school'])) }}"
+                class="inline-flex items-center gap-2 py-3 px-4 border-b-2 text-xs font-semibold transition-colors {{ $tab === 'school' ? 'border-indigo-600 text-indigo-700 bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}"
+            >
+                <i data-lucide="sprout" class="w-4 h-4 {{ $tab === 'school' ? 'text-indigo-600' : 'text-slate-400' }}"></i>
+                <span>Varietas Unggulan Sekolah</span>
+                <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-tabular {{ $tab === 'school' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600' }}">
+                    {{ $schoolCount }}
+                </span>
+            </a>
+        </nav>
+    </div>
+
+
     <!-- Filter & Search Toolbar -->
     <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3">
-        <form method="GET" action="{{ route('master.crop-types.index') }}" class="w-full md:w-auto flex-1 flex flex-col sm:flex-row items-center gap-2">
+        <form
+            method="GET"
+            action="{{ route('master.crop-types.index') }}"
+            data-turbo-frame="crop_types_table"
+            data-turbo-action="replace"
+            class="w-full md:w-auto flex-1 flex flex-col sm:flex-row items-center gap-2"
+        >
+            <input type="hidden" name="tab" value="{{ $tab }}" />
+
             <div class="relative w-full sm:max-w-xs">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
                 <input
                     type="text"
                     name="q"
                     value="{{ $search }}"
+                    @input.debounce.400ms="$el.form.requestSubmit()"
                     placeholder="Cari komoditas, nama latin..."
                     class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500"
                 />
-            </div>
-
-            <!-- Filter Sumber / Origin -->
-            <div class="w-full sm:w-auto">
-                <select
-                    name="origin"
-                    onchange="this.form.submit()"
-                    class="w-full sm:w-auto px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 font-medium"
-                >
-                    <option value="all" {{ ($selectedOrigin ?? 'all') === 'all' ? 'selected' : '' }}>Semua Sumber</option>
-                    <option value="global" {{ ($selectedOrigin ?? '') === 'global' ? 'selected' : '' }}>Standar Nasional (Bitanic)</option>
-                    <option value="school" {{ ($selectedOrigin ?? '') === 'school' ? 'selected' : '' }}>Kustom Sekolah</option>
-                </select>
             </div>
 
             <!-- Filter Kategori -->
             <div class="w-full sm:w-auto">
                 <select
                     name="category"
-                    onchange="this.form.submit()"
-                    class="w-full sm:w-auto px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500"
+                    onchange="this.form.requestSubmit()"
+                    class="w-full sm:w-auto px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 font-medium cursor-pointer"
                 >
                     <option value="">Semua Kategori</option>
                     @foreach($categories as $cat)
@@ -153,18 +171,41 @@
                 </select>
             </div>
 
-            <button type="submit" class="w-full sm:w-auto px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
-                Filter
+            <!-- Filter Sekolah Khusus Superuser di Tab Sekolah -->
+            @if($tab === 'school' && Auth::user()->isSuperuser() && $schools->isNotEmpty())
+                <div class="w-full sm:w-auto">
+                    <select
+                        name="school_id"
+                        onchange="this.form.requestSubmit()"
+                        class="w-full sm:w-auto px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:ring-1 focus:ring-indigo-500 font-medium cursor-pointer"
+                    >
+                        <option value="">Semua Sekolah (Nasional)</option>
+                        @foreach($schools as $sch)
+                            <option value="{{ $sch->id }}" {{ (string)$schoolFilter === (string)$sch->id ? 'selected' : '' }}>
+                                {{ $sch->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+
+            <button type="submit" class="w-full sm:w-auto px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer">
+                Cari
             </button>
-            @if(!empty($search) || !empty($selectedCategory) || ($selectedOrigin ?? 'all') !== 'all')
-                <a href="{{ route('master.crop-types.index') }}" class="w-full sm:w-auto text-center px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-slate-800">
+            @if(!empty($search) || !empty($selectedCategory) || !empty($schoolFilter))
+                <a
+                    href="{{ route('master.crop-types.index', ['tab' => $tab]) }}"
+                    data-turbo-frame="crop_types_table"
+                    data-turbo-action="replace"
+                    class="w-full sm:w-auto text-center px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-slate-800"
+                >
                     Reset
                 </a>
             @endif
         </form>
 
         <div class="text-xs text-slate-500 font-mono">
-            Total: <span class="font-bold text-slate-800 font-tabular">{{ $totalCount }}</span> Komoditas
+            Total: <span class="font-bold text-slate-800 font-tabular">{{ $tab === 'national' ? $nationalCount : $schoolCount }}</span> Komoditas
         </div>
     </div>
 
@@ -175,13 +216,13 @@
             <table class="w-full text-left text-xs">
                 <thead>
                     <tr class="border-b border-slate-200 text-slate-600 font-medium bg-slate-50/70">
-                        <th class="py-3 px-4">Nama & Sumber</th>
+                        <th class="py-3 px-4">Komoditas & Nama Latin</th>
                         <th class="py-3 px-4">Kategori & Umur</th>
-                        <th class="py-3 px-4">pH Ideal</th>
-                        <th class="py-3 px-4">EC (µS/cm)</th>
-                        <th class="py-3 px-4">Suhu (°C)</th>
+                        <th class="py-3 px-4">Rentang pH Ideal</th>
+                        <th class="py-3 px-4">Rentang EC (µS/cm)</th>
+                        <th class="py-3 px-4">Suhu Ideal (°C)</th>
                         <th class="py-3 px-4">Kelembapan (%)</th>
-                        <th class="py-3 px-4">NPK Target (mg/kg)</th>
+                        <th class="py-3 px-4">Target NPK (mg/kg)</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -192,13 +233,13 @@
                                 <div class="font-semibold text-slate-900 text-sm">{{ $crop->name }}</div>
                                 <div class="italic text-[11px] text-slate-400 mt-0.5">{{ $crop->scientific_name ?? '—' }}</div>
                                 <div class="mt-1">
-                                    @if($crop->is_global || empty($crop->school_id))
+                                    @if($tab === 'national')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
                                             <i data-lucide="shield-check" class="w-3 h-3 text-emerald-600"></i> Standar Nasional
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200/80">
-                                            <i data-lucide="building-2" class="w-3 h-3 text-indigo-600"></i> {{ $crop->school?->name ?? 'Kustom Sekolah' }}
+                                            <i data-lucide="building-2" class="w-3 h-3 text-indigo-600"></i> {{ $crop->school?->name ?? 'Varietas Sekolah' }}
                                         </span>
                                     @endif
                                 </div>
@@ -236,59 +277,74 @@
                                         <button
                                             type="button"
                                             @click="activeItem = {{ json_encode($crop) }}; editModalOpen = true"
-                                            class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-slate-100 transition-colors"
+                                            class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                             title="Ubah"
                                         >
                                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                         </button>
-                                    @else
-                                        @can('create', \App\Models\CropType::class)
-                                            {{-- Tombol Salin ke Sekolah (Fork/Clone Template) untuk Guru/Admin Sekolah --}}
-                                            @if(!Auth::user()->isSuperuser() && ($crop->is_global || empty($crop->school_id)))
-                                                <button
-                                                    type="button"
-                                                    @click="cloneCrop({{ json_encode($crop) }})"
-                                                    class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition-colors flex items-center gap-1"
-                                                    title="Salin acuan ini menjadi varietas kustom sekolah Anda"
-                                                >
-                                                    <i data-lucide="copy" class="w-3 h-3"></i>
-                                                    <span>Salin ke Sekolah</span>
-                                                </button>
-                                            @endif
-                                        @endcan
                                     @endcan
 
                                     @can('delete', $crop)
-                                        <form
-                                            method="POST"
-                                            action="{{ route('master.crop-types.destroy', $crop->id) }}"
-                                            onsubmit="return confirm('Hapus master komoditas tanaman ini?')"
-                                            class="inline"
+                                        <button
+                                            type="button"
+                                            @click="$dispatch('open-confirm-modal', {
+                                                actionUrl: '{{ route('master.crop-types.destroy', $crop->id) }}',
+                                                method: 'DELETE',
+                                                theme: 'danger',
+                                                countdown: 5,
+                                                title: 'Hapus Jenis Tanaman',
+                                                badge: 'Tindakan Kritis & Permanen',
+                                                itemName: '{{ $crop->name }} ({{ $crop->scientific_name }})',
+                                                itemDetails: 'Menghapus master referensi jenis tanaman ini secara permanen. Tindakan ini tidak dapat dibatalkan.',
+                                                confirmText: 'Ya, Hapus Permanen Sekarang'
+                                            })"
+                                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                            title="Hapus"
+                                            aria-label="Hapus {{ $crop->name }}"
                                         >
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                                title="Hapus"
-                                            >
-                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                            </button>
-                                        </form>
-                                    @else
-                                        @if($crop->is_global || empty($crop->school_id))
-                                            <span title="Acuan nasional dilindungi" class="p-1.5 text-slate-300 cursor-not-allowed">
-                                                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-                                            </span>
-                                        @endif
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
                                     @endcan
+
+                                    @if($crop->is_global && !Auth::user()->isSuperuser())
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-400 bg-slate-50 border border-slate-200/60" title="Acuan nasional baku dilindungi">
+                                            <i data-lucide="lock" class="w-3 h-3 text-slate-400"></i>
+                                            <span>Terlindungi</span>
+                                        </span>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-8 text-center text-slate-400">
-                                Belum ada data jenis tanaman ditemukan.
+                            <td colspan="8" class="py-12 px-4 text-center">
+                                @if($tab === 'school')
+                                    <div class="max-w-md mx-auto space-y-3">
+                                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto text-indigo-600">
+                                            <i data-lucide="sprout" class="w-6 h-6"></i>
+                                        </div>
+                                        <h3 class="text-sm font-bold text-slate-800">Belum Ada Varietas Tanaman Khusus Sekolah</h3>
+                                        <p class="text-xs text-slate-500 leading-relaxed">
+                                            Sekolah Anda dapat langsung menggunakan 22 Komoditas Standar Nasional Bitanic untuk seluruh modul praktikum, atau mendaftarkan varietas tanaman lokal greenhouse sendiri.
+                                        </p>
+                                        @can('create', \App\Models\CropType::class)
+                                            <div class="pt-2">
+                                                <button
+                                                    type="button"
+                                                    @click="resetForm('school'); createModalOpen = true"
+                                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                                >
+                                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                                    <span>Daftarkan Varietas Sekolah</span>
+                                                </button>
+                                            </div>
+                                        @endcan
+                                    </div>
+                                @else
+                                    <div class="text-slate-400 text-xs py-4">
+                                        Belum ada data jenis tanaman standar nasional ditemukan.
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @endforelse
@@ -306,28 +362,45 @@
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">
-                        {{ Auth::user()->isSuperuser() ? 'Tambah Standar Nasional Tanaman' : 'Tambah Varietas Tanaman Sekolah' }}
+                        <span x-text="formItem.target_scope === 'national' ? 'Tambah Standar Nasional Jenis Tanaman' : 'Tambah Varietas Tanaman Sekolah'"></span>
                     </h3>
                     <p class="text-[11px] text-slate-500">
-                        {{ Auth::user()->isSuperuser() ? 'Data ini akan menjadi acuan global untuk semua sekolah.' : 'Data ini akan tersimpan khusus untuk laboratorium sekolah Anda.' }}
+                        <span x-text="formItem.target_scope === 'national' ? 'Data ini akan menjadi acuan baku nasional untuk seluruh sekolah.' : 'Data ini akan tersimpan khusus untuk laboratorium sekolah Anda.'"></span>
                     </p>
                 </div>
-                <button type="button" @click="createModalOpen = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                <button type="button" @click="createModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
             <form method="POST" action="{{ route('master.crop-types.store') }}" class="p-5 space-y-3.5 text-xs overflow-y-auto">
                 @csrf
+                <input type="hidden" name="target_scope" x-model="formItem.target_scope" />
+                <input type="hidden" name="tab" value="{{ $tab }}" />
+
+                @if(Auth::user()->isSuperuser())
+                    <template x-if="formItem.target_scope === 'school'">
+                        <div class="space-y-1 p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                            <label class="font-semibold text-indigo-900">Pilih Sekolah Pemilik Varietas <span class="text-rose-500">*</span></label>
+                            <select name="school_id" x-model="formItem.school_id" required class="w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-slate-800 focus:ring-1 focus:ring-indigo-500">
+                                <option value="">-- Pilih Sekolah --</option>
+                                @foreach($schools as $sch)
+                                    <option value="{{ $sch->id }}">{{ $sch->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </template>
+                @endif
+
                 <div class="grid grid-cols-2 gap-3">
                     <div class="col-span-2 sm:col-span-1 space-y-1">
-                        <label class="font-semibold text-slate-700">Nama Tanaman / Varietas <span class="text-rose-500">*</span></label>
-                        <input type="text" name="name" x-model="formItem.name" required placeholder="Contoh: Tomat Cherry Servo" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
+                        <label class="font-semibold text-slate-700">Nama Tanaman / Komoditas <span class="text-rose-500">*</span></label>
+                        <input type="text" name="name" x-model="formItem.name" required placeholder="Contoh: Cabai Katokkon Toraja" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
                     </div>
                     <div class="col-span-2 sm:col-span-1 space-y-1">
-                        <label class="font-semibold text-slate-700">Nama Latin/Ilmiah</label>
-                        <input type="text" name="scientific_name" x-model="formItem.scientific_name" placeholder="Solanum lycopersicum" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 italic" />
+                        <label class="font-semibold text-slate-700">Nama Latin / Ilmiah</label>
+                        <input type="text" name="scientific_name" x-model="formItem.scientific_name" placeholder="Capsicum chinense" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 italic" />
                     </div>
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-700">Kategori <span class="text-rose-500">*</span></label>
-                        <input type="text" name="category" x-model="formItem.category" required placeholder="Sayuran Buah" list="cropCategoriesList" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
+                        <input type="text" name="category" x-model="formItem.category" required list="cropCategoriesList" placeholder="Pilih/Ketik Kategori" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
                         <datalist id="cropCategoriesList">
                             <option value="Sayuran Buah">
                             <option value="Sayuran Daun">
@@ -339,7 +412,7 @@
                     </div>
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-700">Umur Panen (Hari / HST)</label>
-                        <input type="number" name="growing_days" x-model="formItem.growing_days" placeholder="60" min="1" max="365" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 font-tabular" />
+                        <input type="number" name="growing_days" x-model="formItem.growing_days" placeholder="Contoh: 90" min="1" max="365" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 font-tabular" />
                     </div>
                 </div>
 
@@ -424,8 +497,8 @@
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    <button type="button" @click="createModalOpen = false" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold">Batal</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Simpan Data</button>
+                    <button type="button" @click="createModalOpen = false" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer">Simpan Data</button>
                 </div>
             </form>
         </div>
@@ -436,11 +509,13 @@
         <div @click.away="editModalOpen = false" class="w-full max-w-xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-900">Ubah Master Jenis Tanaman</h3>
-                <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
             <form method="POST" :action="'/master/crop-types/' + activeItem.id" class="p-5 space-y-3.5 text-xs overflow-y-auto">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="tab" value="{{ $tab }}" />
+
                 <div class="grid grid-cols-2 gap-3">
                     <div class="col-span-2 sm:col-span-1 space-y-1">
                         <label class="font-semibold text-slate-700">Nama Tanaman <span class="text-rose-500">*</span></label>
@@ -542,8 +617,8 @@
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    <button type="button" @click="editModalOpen = false" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold">Batal</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">Simpan Perubahan</button>
+                    <button type="button" @click="editModalOpen = false" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer">Simpan Perubahan</button>
                 </div>
             </form>
         </div>

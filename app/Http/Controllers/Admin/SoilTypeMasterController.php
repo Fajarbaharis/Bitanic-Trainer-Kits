@@ -28,23 +28,42 @@ class SoilTypeMasterController extends Controller
         }
 
         $search = trim((string) $request->query('q', ''));
-        $origin = $request->query('origin', 'all');
-
-        $query = SoilType::query()->with('school')->orderBy('name');
-
-        // Tenancy scoping: non-superusers can only see global + their own school's soil types
-        if (! $user->isSuperuser()) {
-            $query->forSchool($user->school_id);
+        $tab = $request->query('tab', $request->query('origin') === 'school' ? 'school' : 'national');
+        if (! in_array($tab, ['national', 'school'], true)) {
+            $tab = 'national';
         }
 
-        // Origin filter
-        if ($origin === 'global') {
+        $schoolFilter = $request->query('school_id');
+
+        // Tab counts
+        $nationalCount = SoilType::query()
+            ->where(fn (Builder $q) => $q->where('is_global', true)->orWhereNull('school_id'))
+            ->count();
+
+        $schoolCountQuery = SoilType::query()->where('is_global', false);
+        if ($user->isSuperuser()) {
+            $schoolCountQuery->whereNotNull('school_id');
+            if (! empty($schoolFilter)) {
+                $schoolCountQuery->where('school_id', (int) $schoolFilter);
+            }
+        } else {
+            $schoolCountQuery->where('school_id', $user->school_id);
+        }
+        $schoolCount = $schoolCountQuery->count();
+
+        // Main Query
+        $query = SoilType::query()->with('school')->orderBy('name');
+
+        if ($tab === 'national') {
             $query->where(function (Builder $q) {
                 $q->where('is_global', true)->orWhereNull('school_id');
             });
-        } elseif ($origin === 'school') {
+        } else {
             if ($user->isSuperuser()) {
                 $query->where('is_global', false)->whereNotNull('school_id');
+                if (! empty($schoolFilter)) {
+                    $query->where('school_id', (int) $schoolFilter);
+                }
             } else {
                 $query->where('is_global', false)->where('school_id', $user->school_id);
             }
@@ -73,17 +92,18 @@ class SoilTypeMasterController extends Controller
         }
         $availableCrops = $availableCropsQuery->orderBy('name')->pluck('name')->unique()->values();
 
-        // Scoped count
-        $totalCountQuery = SoilType::query();
-        if (! $user->isSuperuser()) {
-            $totalCountQuery->forSchool($user->school_id);
-        }
+        $schools = $user->isSuperuser()
+            ? \App\Models\School::orderBy('name')->get(['id', 'name'])
+            : collect();
 
         return view('pages.master.soil-types.index', [
             'soilTypes' => $soilTypes,
             'search' => $search,
-            'selectedOrigin' => $origin,
-            'totalCount' => $totalCountQuery->count(),
+            'tab' => $tab,
+            'nationalCount' => $nationalCount,
+            'schoolCount' => $schoolCount,
+            'schoolFilter' => $schoolFilter,
+            'schools' => $schools,
             'availableCrops' => $availableCrops,
             'user' => $user,
         ]);
@@ -101,8 +121,8 @@ class SoilTypeMasterController extends Controller
             abort(401);
         }
 
-        $isGlobal = $user->isSuperuser();
-        $schoolId = $isGlobal ? null : (int) $user->school_id;
+        $isGlobal = $user->isSuperuser() && $request->input('target_scope', 'national') === 'national';
+        $schoolId = $isGlobal ? null : (int) ($user->isSuperuser() ? $request->input('school_id') : $user->school_id);
 
         $codeRule = Rule::unique('soil_types', 'code');
         if ($isGlobal) {
@@ -164,7 +184,7 @@ class SoilTypeMasterController extends Controller
             ? "Master data jenis tanah '{$soilType->name}' berhasil ditambahkan ke Standar Nasional."
             : "Data jenis tanah '{$soilType->name}' berhasil ditambahkan ke koleksi sekolah Anda.";
 
-        return redirect()->route('master.soil-types.index')->with('success', $msg);
+        return redirect()->route('master.soil-types.index', ['tab' => $isGlobal ? 'national' : 'school'])->with('success', $msg);
     }
 
     /**
@@ -218,7 +238,9 @@ class SoilTypeMasterController extends Controller
             'recommended_crops' => $cropsArray,
         ]);
 
-        return redirect()->route('master.soil-types.index')
+        $tab = ($soilType->is_global || empty($soilType->school_id)) ? 'national' : 'school';
+
+        return redirect()->route('master.soil-types.index', ['tab' => $tab])
             ->with('success', "Master data jenis tanah '{$soilType->name}' berhasil diperbarui.");
     }
 
@@ -229,10 +251,11 @@ class SoilTypeMasterController extends Controller
     {
         $this->authorize('delete', $soilType);
 
+        $tab = ($soilType->is_global || empty($soilType->school_id)) ? 'national' : 'school';
         $name = $soilType->name;
         $soilType->delete();
 
-        return redirect()->route('master.soil-types.index')
+        return redirect()->route('master.soil-types.index', ['tab' => $tab])
             ->with('success', "Jenis tanah '{$name}' berhasil dihapus.");
     }
 }
