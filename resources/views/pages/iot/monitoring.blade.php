@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="space-y-6">
-    <!-- Header / Konteks: Balanced Workstation Header -->
+    <!-- Header / Konteks: Trainer Kit Header -->
     <div class="space-y-3">
         <!-- Top Title -->
         <div class="space-y-0.5">
@@ -14,10 +14,10 @@
             </p>
         </div>
 
-        <!-- Workstation Selector & Connection Status Row (Natural context layout) -->
+        <!-- Trainer Kit Selector & Connection Status Row (Natural context layout) -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
             <div class="flex items-center gap-3 flex-wrap">
-                <!-- Stasiun Meja Praktik Selector -->
+                <!-- Stasiun Trainer Kit Selector -->
                 <form method="GET" action="{{ url('/iot-monitoring') }}" class="inline-flex items-center gap-2">
                     <label for="device-selector" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Stasiun:</label>
                     <select
@@ -364,7 +364,7 @@
             </div>
         </div>
 
-        <!-- Tampilan 1: Grafik Tren Sensor & Aktuator Meja -->
+        <!-- Tampilan 1: Grafik Tren Sensor & Aktuator Trainer Kit -->
         <div x-show="activeSection === 'chart'" class="space-y-4">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <!-- Kiri: Chart Tren Telemetri Utama -->

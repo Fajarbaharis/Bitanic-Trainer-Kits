@@ -111,7 +111,7 @@
                     <span>Ketentuan Hak Akses & Tata Kelola Lisensi Bitanic</span>
                 </div>
                 <p class="text-[11px] text-emerald-800/90 leading-relaxed">
-                    Setiap sekolah berhak atas 1 (satu) lisensi LMS terpadu yang mencakup seluruh modul praktikum Kurikulum Merdeka ATPH 4.0 dan stasiun workstation laboratorium IoT. Otorisasi perpanjangan tahunan dikelola secara terpusat oleh Superuser Platform Makerindo.
+                    Setiap sekolah berhak atas 1 (satu) lisensi LMS terpadu yang mencakup seluruh modul praktikum Kurikulum Merdeka ATPH 4.0 dan perangkat Trainer Kit IoT. Otorisasi perpanjangan tahunan dikelola secara terpusat oleh Superuser Platform Makerindo.
                 </p>
             </div>
         </div>

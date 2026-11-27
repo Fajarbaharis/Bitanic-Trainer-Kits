@@ -27,10 +27,10 @@
 
         $welcomeCondition = match (true) {
             $isGuest => 'Informasi pembelajaran vokasi, jadwal praktikum, dan perangkat IoT pertanian presisi.',
-            $totalKitsCount === 0 => 'Belum ada meja praktikum terdaftar pada laboratorium.',
-            $offlineKitsCount === $totalKitsCount => $offlineKitsCount . ' dari ' . $totalKitsCount . ' meja praktik belum mengirim telemetri. Periksa koneksi kit agar siap dipakai.',
-            $offlineKitsCount > 0 => $offlineKitsCount . ' dari ' . $totalKitsCount . ' meja praktik sedang offline. Segera lakukan pengecekan stasiun.',
-            default => 'Semua ' . $totalKitsCount . ' meja praktik aktif terhubung dan siap digunakan untuk kegiatan praktikum.',
+            $totalKitsCount === 0 => 'Belum ada Trainer Kit terdaftar pada laboratorium.',
+            $offlineKitsCount === $totalKitsCount => $offlineKitsCount . ' dari ' . $totalKitsCount . ' unit Trainer Kit belum mengirim telemetri. Periksa koneksi kit agar siap dipakai.',
+            $offlineKitsCount > 0 => $offlineKitsCount . ' dari ' . $totalKitsCount . ' unit Trainer Kit sedang offline. Segera lakukan pengecekan unit.',
+            default => 'Semua ' . $totalKitsCount . ' unit Trainer Kit aktif terhubung dan siap digunakan untuk kegiatan praktikum.',
         };
     @endphp
 
@@ -122,7 +122,7 @@
                         <i data-lucide="cpu" class="w-5 h-5 text-indigo-700"></i>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">IoT Trainer Kit Meja Praktik</h3>
+                        <h3 class="text-sm font-semibold text-slate-900">IoT Trainer Kit</h3>
                         <p class="text-xs text-slate-600 leading-relaxed">Perangkat keras 7-in-1 sensor tanah (pH, EC, N, P, K, suhu, kelembaban) + aktuator pompa irigasi, terhubung via serial Modbus.</p>
                     </div>
                     <a href="{{ url('/trainer-kits') }}" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 inline-flex items-center gap-1">
@@ -137,8 +137,8 @@
                         <i data-lucide="calendar" class="w-5 h-5 text-amber-700"></i>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">Jadwal Kelas &amp; Meja Praktik</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Penjadwalan terintegrasi: alokasi meja Trainer Kit, guru pengampu, kelompok siswa, dan agenda praktikum per pertemuan.</p>
+                        <h3 class="text-sm font-semibold text-slate-900">Jadwal Praktikum &amp; Trainer Kit</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">Penjadwalan terintegrasi: alokasi Trainer Kit, guru pengampu, kelompok siswa, dan agenda praktikum per pertemuan.</p>
                     </div>
                     <a href="{{ url('/schedules') }}" class="text-xs font-semibold text-amber-700 hover:text-amber-800 inline-flex items-center gap-1">
                         <span>Lihat Jadwal</span>
@@ -194,8 +194,8 @@
 
             {{-- CTA to Login --}}
             <div class="p-6 rounded-2xl bg-white border border-slate-200 text-center shadow-2xs">
-                <h3 class="text-base font-bold text-slate-900">Siap Menggunakan Workstation Laboratorium?</h3>
-                <p class="text-xs text-slate-600 mt-1 max-w-xl mx-auto">Masuk menggunakan akun sekolah untuk mengakses stasiun telemetri meja, pengisian laporan praktikum digital, dan evaluasi hasil belajar.</p>
+                <h3 class="text-base font-bold text-slate-900">Siap Menggunakan Trainer Kit IoT?</h3>
+                <p class="text-xs text-slate-600 mt-1 max-w-xl mx-auto">Masuk menggunakan akun sekolah untuk mengakses telemetri Trainer Kit, pengisian laporan praktikum digital, dan evaluasi hasil belajar.</p>
                 <div class="flex flex-wrap items-center justify-center gap-3 mt-4">
                     <a href="{{ url('/login') }}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs">
                         Masuk ke Bitanic
@@ -830,18 +830,18 @@
                     {{-- Title --}}
                     <div class="flex items-center gap-2 text-emerald-200 text-xs font-semibold">
                         <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
-                        <span>Armada meja praktik</span>
+                        <span>Armada Trainer Kit</span>
                     </div>
 
                     {{-- Big Counter --}}
                     <div>
-                        <span class="text-xs text-emerald-300 block mb-0.5">Meja Online</span>
+                        <span class="text-xs text-emerald-300 block mb-0.5">Unit Online</span>
                         <div class="flex items-baseline gap-2">
                             <span class="font-tabular text-4xl sm:text-5xl font-bold tracking-tight text-white">{{ $onlineKitsCount }}</span>
                             <span class="text-sm font-medium text-emerald-200/80">/ {{ $totalKitsCount }}</span>
                             <span class="text-xs text-emerald-300/80">
                                 @if($totalKitsCount === 0)
-                                    Belum ada meja terdaftar
+                                    Belum ada Trainer Kit terdaftar
                                 @elseif($onlineKitsCount === $totalKitsCount)
                                     Armada siap pakai
                                 @else
@@ -882,7 +882,7 @@
                         </a>
                     @empty
                         <div class="col-span-3 text-center py-2 text-xs text-emerald-200/60">
-                            Belum ada meja terdaftar
+                            Belum ada Trainer Kit terdaftar
                         </div>
                     @endforelse
                 </div>
@@ -908,7 +908,7 @@
                                 · {{ $todaySchedule->participants->first()->user->name }}
                             @endif
                         @else
-                            Belum ada jadwal terdaftar untuk {{ $totalKitsCount }} meja praktik
+                            Belum ada jadwal terdaftar untuk {{ $totalKitsCount }} unit Trainer Kit
                         @endif
                     </dd>
                 </div>
@@ -949,16 +949,16 @@
                         </dt>
                         <dd class="flex items-baseline gap-1.5 mt-1">
                             <span class="font-tabular text-2xl font-bold {{ count($anomalies) > 0 ? 'text-rose-700' : 'text-slate-900' }}">{{ $affectedStationsCount }}</span>
-                            <span class="text-xs font-medium text-slate-500">meja terdampak</span>
+                            <span class="text-xs font-medium text-slate-500">unit terdampak</span>
                         </dd>
                     </div>
                     <dd class="text-xs text-slate-500 mt-3">
                         @if($hasFreshHardwareTelemetry && count($anomalies) > 0)
                             <span class="text-rose-600 font-medium">{{ count($anomalies) }} parameter melewati ambang pada data terbaru</span>
                         @elseif($totalKitsCount === 0)
-                            Belum ada meja terdaftar untuk diperiksa
+                            Belum ada Trainer Kit terdaftar untuk diperiksa
                         @elseif($onlineKitsCount === 0)
-                            <span class="text-amber-700 font-medium">{{ $offlineKitsCount }} meja offline</span> belum dievaluasi karena tidak ada data hardware segar.
+                            <span class="text-amber-700 font-medium">{{ $offlineKitsCount }} unit offline</span> belum dievaluasi karena tidak ada data hardware segar.
                         @else
                             Belum ada data hardware segar untuk diperiksa
                         @endif
@@ -985,7 +985,7 @@
                             <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
                             <span>Agenda Praktikum Terdekat</span>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Pemakaian meja laboratorium SMK per jam.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Pemakaian Trainer Kit per jam.</p>
                     </div>
                     <a href="{{ url('/schedules') }}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 transition-colors">
                         <span>Kalender lengkap</span>
@@ -998,7 +998,7 @@
                     <table class="w-full text-xs text-center border-collapse min-w-[560px]">
                         <thead>
                             <tr class="bg-slate-50/70 border-b border-slate-200 text-slate-500 font-mono text-[11px]">
-                                <th class="w-16 py-2 px-2 text-left font-sans font-semibold text-slate-700">Meja</th>
+                                <th class="w-16 py-2 px-2 text-left font-sans font-semibold text-slate-700">Unit Kit</th>
                                 @foreach(range(6, 17) as $hour)
                                     <th class="py-2 px-1 border-l border-slate-200 font-medium">{{ sprintf('%02d', $hour) }}</th>
                                 @endforeach
@@ -1041,7 +1041,7 @@
                         @if($todaySchedulesCount > 0)
                             <span>{{ $todaySchedulesCount }} alokasi sesi praktikum aktif hari ini pada rentang jam operasional (06.00–18.00).</span>
                         @else
-                            <span>Sesi praktikum belum ada jadwal. Sesi yang ditambahkan guru atau admin tampil sebagai balok di baris mejanya.</span>
+                            <span>Sesi praktikum belum ada jadwal. Sesi yang ditambahkan guru atau admin tampil sebagai balok pada baris unit Trainer Kit.</span>
                         @endif
                     </p>
                 </div>
@@ -1064,7 +1064,7 @@
                             <i data-lucide="{{ $onlineKitsCount > 0 ? 'check-circle' : 'alert-triangle' }}" class="w-4 h-4 shrink-0 mt-0.5 {{ $onlineKitsCount > 0 ? 'text-emerald-600' : 'text-amber-500' }}"></i>
                             <div class="min-w-0">
                                 <p class="font-semibold text-slate-800">Kit terhubung</p>
-                                <p class="text-[11px] text-slate-400 truncate">Meja yang mengirim telemetri</p>
+                                <p class="text-[11px] text-slate-400 truncate">Kit yang mengirim telemetri</p>
                             </div>
                         </div>
                         <span class="font-semibold {{ $onlineKitsCount === 0 ? 'text-amber-700' : 'text-emerald-700' }} shrink-0">
@@ -1127,15 +1127,15 @@
             </div>
         </section>
 
-        {{-- 4. HARDWARE FLEET TABLE (Status Meja Praktikum IoT) --}}
+        {{-- 4. HARDWARE FLEET TABLE (Status Armada Trainer Kit IoT) --}}
         <section class="rounded-2xl bg-white border border-slate-200/90 p-5 space-y-4 shadow-2xs" aria-labelledby="fleet-heading">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <h3 id="fleet-heading" class="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <i data-lucide="cpu" class="w-4 h-4 text-emerald-700"></i>
-                        <span>Status meja praktikum IoT</span>
+                        <span>Status Trainer Kit IoT</span>
                     </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Kondisi telemetri terkini pada masing-masing kit meja siswa.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Kondisi telemetri terkini pada masing-masing unit Trainer Kit siswa.</p>
                 </div>
 
                 <div class="flex items-center gap-3 text-xs">
@@ -1171,14 +1171,14 @@
                 <table class="w-full text-xs min-w-[840px]" role="table">
                     <thead>
                         <tr class="text-left font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200 whitespace-nowrap">
-                            <th class="py-3 px-3 w-44 min-w-[150px]">Meja</th>
+                            <th class="py-3 px-3 w-44 min-w-[150px]">Unit Trainer Kit</th>
                             <th class="py-3 px-3 w-28 min-w-[90px] text-center">Status</th>
                             <th class="py-3 px-3 w-28 min-w-[90px] text-center">pH</th>
                             <th class="py-3 px-3 w-28 min-w-[90px] text-center">Kelembapan Tanah (%)</th>
                             <th class="py-3 px-3 w-24 min-w-[80px] text-right">EC (µS/cm)</th>
                             <th class="py-3 px-3 w-32 min-w-[110px]">Terakhir</th>
                             <th class="py-3 px-3 w-24 min-w-[80px] text-center">Sumber</th>
-                            <th class="py-3 px-3 w-28 min-w-[90px] text-right">Aksi</th>
+                            <th class="py-3 px-4 w-28 min-w-[90px] text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -1191,7 +1191,7 @@
                                 $ecVal = $latest && $latest->ec !== null ? (float) $latest->ec : null;
                             @endphp
                             <tr class="hover:bg-slate-50/60 transition-colors">
-                                {{-- Meja --}}
+                                {{-- Unit Trainer Kit --}}
                                 <td class="py-3 px-3">
                                     <div>
                                         <span class="font-mono text-xs font-bold text-slate-900">{{ $kit->code }}</span>
@@ -1278,9 +1278,9 @@
                                     <a
                                         href="{{ url('/iot-monitoring?device_id=' . $kit->id) }}"
                                         class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors"
-                                        aria-label="Lihat detail stasiun meja {{ $kit->code }}"
+                                        aria-label="Lihat detail unit {{ $kit->code }}"
                                     >
-                                        <span>Stasiun</span>
+                                        <span>Detail</span>
                                         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                     </a>
                                 </td>
@@ -1288,8 +1288,8 @@
                         @empty
                             <tr>
                                 <td colspan="8" class="py-8 text-center space-y-1">
-                                    <p class="text-xs font-semibold text-slate-700">Belum Ada Meja Praktikum IoT Terdaftar</p>
-                                    <p class="text-xs text-slate-500">Stasiun meja praktikum akan tampil di sini setelah didaftarkan.</p>
+                                    <p class="text-xs font-semibold text-slate-700">Belum Ada Trainer Kit Terdaftar</p>
+                                    <p class="text-xs text-slate-500">Unit Trainer Kit akan tampil di sini setelah didaftarkan.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -1308,7 +1308,7 @@
                             <i data-lucide="trending-up" class="w-4 h-4 text-slate-500"></i>
                             <span>Tren telemetri 24 jam</span>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Rata-rata seluruh meja pada cakupan sekolah.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Rata-rata seluruh Trainer Kit pada cakupan sekolah.</p>
                     </div>
 
                     {{-- Legend --}}
@@ -1437,9 +1437,9 @@
                 @else
                     <div class="pt-2 text-[11px] text-slate-500 leading-relaxed border-t border-slate-100">
                         @if($totalKitsCount === 0)
-                            <p class="text-slate-500">Data Pemantauan Tidak Tersedia. Belum ada meja terdaftar.</p>
+                            <p class="text-slate-500">Data Pemantauan Tidak Tersedia. Belum ada Trainer Kit terdaftar.</p>
                         @elseif($onlineKitsCount === 0)
-                            <p class="text-slate-500">Data Pemantauan Tidak Tersedia. Semua meja praktikum sedang offline, jadi belum ada telemetri segar untuk dievaluasi. Hanya data hardware segar yang dihitung.</p>
+                            <p class="text-slate-500">Data Pemantauan Tidak Tersedia. Semua unit Trainer Kit sedang offline, jadi belum ada telemetri segar untuk dievaluasi. Hanya data hardware segar yang dihitung.</p>
                         @elseif(!$hasFreshHardwareTelemetry)
                             <p class="text-slate-500">Data Pemantauan Tidak Tersedia. Belum ada data hardware segar.</p>
                         @else

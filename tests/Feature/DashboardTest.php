@@ -299,9 +299,9 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Belum ada meja terdaftar');
+        $response->assertSee('Belum ada Trainer Kit terdaftar');
         $response->assertDontSee('Semua Siap Pakai');
-        $response->assertSee('Belum Ada Meja Praktikum IoT Terdaftar');
+        $response->assertSee('Belum Ada Trainer Kit Terdaftar');
 
         // No fabricated values anywhere on the page
         $content = (string) $response->getContent();
@@ -427,7 +427,7 @@ class DashboardTest extends TestCase
         // Should NOT trigger active anomaly alerts since device is offline / stale
         // Honest state: offline fleet means monitoring data is unavailable, not "normal"
         $response->assertSee('Data Pemantauan Tidak Tersedia');
-        $response->assertSee('Semua meja praktikum sedang offline');
+        $response->assertSee('Semua unit Trainer Kit sedang offline');
         $response->assertDontSee('Perlu Intervensi');
         $response->assertDontSee('Kemasaman masam ekstrem');
 
@@ -521,7 +521,7 @@ class DashboardTest extends TestCase
         $response->assertOk();
         $response->assertSeeText('2 parameter melewati ambang pada data terbaru');
         $this->assertMatchesRegularExpression(
-            '/font-tabular[^>]*>\s*1\s*<\/span>\s*<span[^>]*>meja terdampak/s',
+            '/font-tabular[^>]*>\s*1\s*<\/span>\s*<span[^>]*>unit terdampak/s',
             $response->getContent(),
         );
         $response->assertDontSee('2 Stasiun Meja');

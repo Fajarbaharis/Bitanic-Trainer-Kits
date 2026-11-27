@@ -415,11 +415,11 @@
                 <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
                 @if($isSchoolAdmin)
-                    <!-- Master Data Sekolah (Collapsible Accordion: Guru, Siswa, Kelas & Rombel, Armada Trainer Kit) -->
+                    <!-- Master Data Sekolah (Collapsible Accordion: Guru, Siswa, Kelas & Rombel) -->
                     <div
                         id="master-data-dropdown-container"
                         x-data="{
-                            open: {{ (Request::is('master-data*') || Request::is('classes*') || Request::is('trainer-kits*')) ? 'true' : 'false' }} || (() => { try { return sessionStorage.getItem('bitanic_master_data_open') === 'true'; } catch(e) { return false; } })(),
+                            open: {{ (Request::is('master-data*') || Request::is('classes*')) ? 'true' : 'false' }} || (() => { try { return sessionStorage.getItem('bitanic_master_data_open') === 'true'; } catch(e) { return false; } })(),
                             toggle() {
                                 this.open = !this.open;
                                 try { sessionStorage.setItem('bitanic_master_data_open', this.open ? 'true' : 'false'); } catch(e) {}
@@ -490,18 +490,6 @@
                                 <span class="truncate">Manajemen Kelas</span>
                             </a>
 
-                            <!-- Sub-menu Armada Trainer Kit -->
-                            <a
-                                href="{{ url('/trainer-kits') }}"
-                                title="Armada Trainer Kit"
-                                @click="open = true; try { sessionStorage.setItem('bitanic_master_data_open', 'true'); } catch(e) {}"
-                                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors
-                                    {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-2xs' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                                aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
-                            >
-                                <i data-lucide="cpu" class="w-3.5 h-3.5 shrink-0 {{ Request::is('trainer-kits*') ? 'text-white' : 'text-slate-400' }}"></i>
-                                <span class="truncate">Armada Trainer Kit</span>
-                            </a>
                         </div>
                     </div>
                 @else

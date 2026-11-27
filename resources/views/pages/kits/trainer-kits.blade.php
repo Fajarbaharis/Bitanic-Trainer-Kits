@@ -34,13 +34,6 @@
                 </form>
             @endif
 
-            <a
-                href="{{ url('/raw-logs') }}"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium shadow-2xs transition-colors"
-            >
-                <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>Debugger Serial</span>
-            </a>
 
             @if(!empty($isSuperuser))
                 <button
@@ -539,33 +532,47 @@
                     @endif
 
                     @if(!empty($canRotateApiKey))
-                        <form method="POST" action="{{ route('kits.api-key.rotate', $kit->id) }}" class="inline">
-                            @csrf
-                            <button
-                                type="submit"
-                                onclick="return confirm('Rotasi kunci API untuk {{ $kit->code }}? Kunci lama akan segera direvokasi.')"
-                                class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs"
-                                title="Rotasi Kunci API Hardware"
-                            >
-                                <i data-lucide="key" class="w-3.5 h-3.5"></i>
-                                <span class="sr-only sm:not-sr-only text-[11px]">Rotasi Key</span>
-                            </button>
-                        </form>
+                        <button
+                            type="button"
+                            @click="$dispatch('open-confirm-modal', {
+                                actionUrl: '{{ route('kits.api-key.rotate', $kit->id) }}',
+                                method: 'POST',
+                                theme: 'warning',
+                                countdown: 0,
+                                title: 'Rotasi Kunci API Trainer Kit',
+                                badge: 'Keamanan Perangkat',
+                                itemName: '{{ $kit->code }} ({{ $kit->name }})',
+                                itemDetails: 'Kunci API perangkat lama akan langsung direvokasi secara permanen. Anda perlu memasukkan kunci API baru ke firmware perangkat agar telemetri dapat terhubung kembali.',
+                                confirmText: 'Ya, Rotasi Kunci Sekarang'
+                            })"
+                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
+                            title="Rotasi Kunci API Hardware"
+                        >
+                            <i data-lucide="key" class="w-3.5 h-3.5"></i>
+                            <span class="sr-only sm:not-sr-only text-[11px]">Rotasi Key</span>
+                        </button>
                     @endif
 
                     @if(!empty($canReboot))
-                        <form method="POST" action="{{ route('kits.reboot', $kit->id) }}" class="inline">
-                            @csrf
-                            <button
-                                type="submit"
-                                onclick="return confirm('Catat simulasi soft-reboot untuk {{ $kit->code }}? Tidak ada perintah fisik yang dikirim.')"
-                                class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs"
-                                title="Catat Simulasi Soft-Reboot (Transport Hardware Belum Tersedia)"
-                            >
-                                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
-                                <span class="sr-only">Catat Simulasi Soft-Reboot (Transport Hardware Belum Tersedia)</span>
-                            </button>
-                        </form>
+                        <button
+                            type="button"
+                            @click="$dispatch('open-confirm-modal', {
+                                actionUrl: '{{ route('kits.reboot', $kit->id) }}',
+                                method: 'POST',
+                                theme: 'info',
+                                countdown: 0,
+                                title: 'Catat Simulasi Soft-Reboot',
+                                badge: 'Simulasi Telemetri',
+                                itemName: '{{ $kit->code }} ({{ $kit->name }})',
+                                itemDetails: 'Perintah ini akan mencatat log simulasi soft-reboot pada sistem. Karena transport fisik firmware belum terpasang, tidak ada sinyal fisik yang dikirimkan ke trainer kit.',
+                                confirmText: 'Ya, Catat Simulasi'
+                            })"
+                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
+                            title="Catat Simulasi Soft-Reboot (Transport Hardware Belum Tersedia)"
+                        >
+                            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                            <span class="sr-only">Catat Simulasi Soft-Reboot</span>
+                        </button>
                     @endif
                 </div>
 

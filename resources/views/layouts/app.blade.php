@@ -116,8 +116,8 @@
         </div>
     </div>
 
-    <!-- Slide-Over Drawer AI Gemini (Temporarily hidden across all pages) -->
-    {{-- @include('components.slide-over-ai') --}}
+    <!-- Global Action Confirmation Modal (4 Categories) -->
+    <x-action-confirm-modal />
 
     @stack('scripts')
 </body>

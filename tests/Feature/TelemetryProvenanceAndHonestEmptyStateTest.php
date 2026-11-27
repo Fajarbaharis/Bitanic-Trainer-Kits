@@ -27,8 +27,8 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
         $dashboardResponse = $this->actingAs($teacher)->get('/');
         $dashboardResponse->assertOk();
         $dashboardResponse->assertSee('Dashboard');
-        $dashboardResponse->assertSee('Belum ada meja terdaftar');
-        $dashboardResponse->assertSee('Belum Ada Meja Praktikum IoT Terdaftar');
+        $dashboardResponse->assertSee('Belum ada Trainer Kit terdaftar');
+        $dashboardResponse->assertSee('Belum Ada Trainer Kit Terdaftar');
         $dashboardResponse->assertDontSee('6.50');
         $dashboardResponse->assertDontSee('45.0%');
         $dashboardResponse->assertDontSee('1400');

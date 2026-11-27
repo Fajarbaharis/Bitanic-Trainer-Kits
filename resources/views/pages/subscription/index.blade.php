@@ -99,7 +99,7 @@
                         @if($plan->code === 'plan-lab-enterprise')
                             <li class="flex items-center gap-2">
                                 <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                                <span>Alokasi 6 Meja Trainer Kit Praktik</span>
+                                <span>Alokasi 6 Unit Trainer Kit Praktik</span>
                             </li>
                             <li class="flex items-center gap-2">
                                 <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>

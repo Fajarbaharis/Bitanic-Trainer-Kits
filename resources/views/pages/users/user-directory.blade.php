@@ -46,6 +46,42 @@
         this.showEditModal = true;
     },
 
+    deleteModal: {
+        open: false,
+        title: '',
+        itemName: '',
+        itemDetails: '',
+        actionUrl: '',
+        countdown: 5,
+        timer: null,
+        startTimer() {
+            this.countdown = 5;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = setInterval(() => {
+                if (this.countdown > 0) {
+                    this.countdown--;
+                } else {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            }, 1000);
+        },
+        close() {
+            this.open = false;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = null;
+        }
+    },
+
+    confirmDelete(url, title, name, details) {
+        this.deleteModal.actionUrl = url;
+        this.deleteModal.title = title;
+        this.deleteModal.itemName = name;
+        this.deleteModal.itemDetails = details;
+        this.deleteModal.open = true;
+        this.deleteModal.startTimer();
+    },
+
     async handleFileSelect(e) {
         const file = e.target.files[0];
         if (!file) return;
@@ -372,28 +408,33 @@
                                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                             </button>
                                             @if($u->id !== auth()->id())
-                                                <form method="POST" action="{{ route('users.toggle-status', $u->id) }}" onsubmit="return confirm('Ubah status aktif akun ini?')">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg transition-colors {{ ($u->is_active ?? true) ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50' }}"
-                                                        title="{{ ($u->is_active ?? true) ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
-                                                    >
-                                                        <i data-lucide="{{ ($u->is_active ?? true) ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
-                                                <form method="POST" action="{{ route('users.destroy', $u->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun ini secara permanen?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                                        title="Hapus Akun"
-                                                    >
-                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    type="button"
+                                                    @click="$dispatch('open-confirm-modal', {
+                                                        actionUrl: '{{ route('users.toggle-status', $u->id) }}',
+                                                        method: 'PATCH',
+                                                        theme: 'info',
+                                                        countdown: 0,
+                                                        title: 'Ubah Status Akun Pengguna',
+                                                        badge: 'Status Akun',
+                                                        itemName: '{{ $u->name }} ({{ $u->email }})',
+                                                        itemDetails: 'Mengubah status akun menjadi {{ ($u->is_active ?? true) ? 'Nonaktif (pengguna tidak akan dapat masuk ke sistem)' : 'Aktif (pengguna dapat masuk kembali ke sistem)' }}.',
+                                                        confirmText: 'Ya, {{ ($u->is_active ?? true) ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}'
+                                                    })"
+                                                    class="p-1.5 rounded-lg transition-colors cursor-pointer {{ ($u->is_active ?? true) ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50' }}"
+                                                    title="{{ ($u->is_active ?? true) ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
+                                                >
+                                                    <i data-lucide="{{ ($u->is_active ?? true) ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="confirmDelete('{{ route('users.destroy', $u->id) }}', 'Hapus Akun Pengguna', '{{ $u->name }} ({{ $u->email }})', 'Menghapus akun ini akan menghapus hak akses login dan seluruh profil terkait. Tindakan ini permanen.')"
+                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                    title="Hapus Akun"
+                                                    aria-label="Hapus {{ $u->name }}"
+                                                >
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
                                             @endif
                                         </div>
                                     @else
@@ -755,5 +796,8 @@
             </div>
         </div>
     @endif
+
+    <!-- Modal Konfirmasi Hapus dengan Countdown 5 Detik -->
+    <x-delete-confirm-modal />
 </div>
 @endsection
