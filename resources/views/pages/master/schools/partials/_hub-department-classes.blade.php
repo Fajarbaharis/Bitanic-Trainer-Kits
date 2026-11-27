@@ -12,7 +12,7 @@
                 </h2>
             </div>
             <p class="text-xs text-slate-500 max-w-2xl">
-                {{ $selectedDepartment->description ?: 'Pengelolaan rombongan belajar dan alokasi workstation siswa praktikan pada jurusan ini.' }}
+                {{ $selectedDepartment->description ?: 'Pengelolaan rombongan belajar dan alokasi Trainer Kit siswa praktikan pada jurusan ini.' }}
             </p>
         </div>
 
@@ -119,6 +119,22 @@
                                     title="Edit Kelas"
                                 >
                                     <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="$dispatch('open-confirm-modal', {
+                                        actionUrl: '{{ route('classes.destroy', $cls->id) }}?redirect_to={{ urlencode(request()->fullUrl()) }}',
+                                        method: 'DELETE',
+                                        theme: 'danger',
+                                        countdown: 5,
+                                        title: 'Hapus Kelas',
+                                        message: 'Apakah Anda yakin ingin menghapus kelas {{ addslashes($cls->name) }} ({{ $cls->academic_year }})? Menghapus kelas ini akan melepaskan status kelas seluruh siswa dan jadwal praktikum terkait. Data akun siswa dan guru TIDAK akan terhapus, hanya dilepas dari kelas ini.',
+                                        confirmText: 'Ya, Hapus Kelas'
+                                    })"
+                                    class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Hapus Kelas"
+                                >
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
                                 </button>
                             </div>
                         </div>
@@ -233,6 +249,22 @@
                                             title="Edit Kelas"
                                         >
                                             <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="$dispatch('open-confirm-modal', {
+                                                actionUrl: '{{ route('classes.destroy', $cls->id) }}?redirect_to={{ urlencode(request()->fullUrl()) }}',
+                                                method: 'DELETE',
+                                                theme: 'danger',
+                                                countdown: 5,
+                                                title: 'Hapus Kelas',
+                                                message: 'Apakah Anda yakin ingin menghapus kelas {{ addslashes($cls->name) }} ({{ $cls->academic_year }})? Menghapus kelas ini akan melepaskan status kelas seluruh siswa dan jadwal praktikum terkait. Data akun siswa dan guru TIDAK akan terhapus, hanya dilepas dari kelas ini.',
+                                                confirmText: 'Ya, Hapus Kelas'
+                                            })"
+                                            class="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                            title="Hapus Kelas"
+                                        >
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
                                         </button>
                                         <a
                                             href="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $cls->id]) }}"

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\StudentGroup;
@@ -292,5 +293,119 @@ class ClassroomManagementTest extends TestCase
         $otherSchoolTeacher = User::factory()->create(['role' => 'guru', 'school_id' => $otherSchool->id]);
         $attackResponse = $this->actingAs($otherSchoolTeacher)->post(route('students.unassign-group', $student->id));
         $attackResponse->assertStatus(404);
+    }
+
+    public function test_superuser_can_delete_classroom_and_cascades_safely_without_deleting_students(): void
+    {
+        $superuser = User::factory()->create(['role' => 'superuser']);
+        $school = School::factory()->create(['status' => 'active']);
+        $classroom = Classroom::create(['name' => 'XII ATPH 99', 'school_id' => $school->id]);
+        $group = StudentGroup::create([
+            'classroom_id' => $classroom->id,
+            'school_id' => $school->id,
+            'name' => 'Kelompok 99',
+        ]);
+
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group->id,
+            'group_name' => 'Kelompok 99',
+        ]);
+
+        $response = $this->actingAs($superuser)->delete(route('classes.destroy', $classroom->id));
+        $response->assertRedirect();
+
+        // Classroom and group deleted
+        $this->assertDatabaseMissing('classrooms', ['id' => $classroom->id]);
+        $this->assertDatabaseMissing('student_groups', ['id' => $group->id]);
+
+        // Student account STILL EXISTS, only unlinked
+        $this->assertDatabaseHas('users', ['id' => $student->id]);
+        $profile->refresh();
+        $this->assertNull($profile->classroom_id);
+        $this->assertNull($profile->student_group_id);
+    }
+
+    public function test_non_superuser_cannot_delete_department(): void
+    {
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $department = Department::create([
+            'school_id' => $school->id,
+            'code' => 'ATPH-TEST',
+            'name' => 'Agribisnis ATPH Test',
+        ]);
+
+        $response = $this->actingAs($teacher)->delete(route('classes.departments.destroy', $department->id));
+        $response->assertStatus(403);
+        $this->assertDatabaseHas('departments', ['id' => $department->id]);
+    }
+
+    public function test_superuser_can_delete_department_and_cascades_classes_without_deleting_students(): void
+    {
+        $superuser = User::factory()->create(['role' => 'superuser']);
+        $school = School::factory()->create(['status' => 'active']);
+        $department = Department::create([
+            'school_id' => $school->id,
+            'code' => 'KIM',
+            'name' => 'Kimia Industri',
+        ]);
+
+        $classroom = Classroom::create([
+            'name' => 'X KIM 1',
+            'school_id' => $school->id,
+            'department_id' => $department->id,
+            'academic_year' => '2026/2027',
+        ]);
+
+        $group = StudentGroup::create([
+            'classroom_id' => $classroom->id,
+            'school_id' => $school->id,
+            'name' => 'Kelompok Kimia 1',
+        ]);
+
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $profile = UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group->id,
+            'department' => 'Kimia Industri',
+        ]);
+
+        $schedule = \App\Models\ActivitySchedule::create([
+            'school_id' => $school->id,
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group->id,
+            'title' => 'Praktikum Kimia Organik',
+            'activity_date' => now()->toDateString(),
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+            'status' => 'scheduled',
+            'created_by' => $superuser->id,
+        ]);
+
+        $response = $this->actingAs($superuser)->delete(route('classes.departments.destroy', $department->id));
+        $response->assertRedirect();
+
+        // Department and class deleted
+        $this->assertDatabaseMissing('departments', ['id' => $department->id]);
+        $this->assertDatabaseMissing('classrooms', ['id' => $classroom->id]);
+        $this->assertDatabaseMissing('student_groups', ['id' => $group->id]);
+
+        // Activity Schedule is unlinked, not deleted
+        $schedule->refresh();
+        $this->assertNull($schedule->classroom_id);
+        $this->assertNull($schedule->student_group_id);
+
+        // Student account STILL EXISTS, only unlinked
+        $this->assertDatabaseHas('users', ['id' => $student->id]);
+        $profile->refresh();
+        $this->assertNull($profile->classroom_id);
+        $this->assertNull($profile->student_group_id);
+        $this->assertNull($profile->department);
     }
 }

@@ -1111,7 +1111,7 @@
                                     href="{{ route('master.licenses.show', $license) }}"
                                     class="text-[11px] font-semibold text-amber-800 hover:underline inline-flex items-center gap-1 shrink-0 ml-2"
                                 >
-                                    <span>Workstation Lisensi</span>
+                                    <span>Kelola Lisensi</span>
                                     <i data-lucide="arrow-right" class="w-3 h-3"></i>
                                 </a>
                             @endif

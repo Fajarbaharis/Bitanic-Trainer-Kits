@@ -26,6 +26,23 @@
     editGroupData: { id: null, name: '', device_id: '', leader_id: '', notes: '' },
     allocateStudentData: { student_id: '', student_group_id: '', assigned_kit_id: '' },
 
+    init() {
+        this.$watch('activeTab', (tab) => {
+            const url = new URL(window.location);
+            if (tab === 'profile') {
+                url.searchParams.delete('tab');
+            } else {
+                url.searchParams.set('tab', tab);
+            }
+            window.history.replaceState({}, '', url);
+        });
+
+        window.addEventListener('popstate', () => {
+            const params = new URLSearchParams(window.location.search);
+            this.activeTab = params.get('tab') || 'profile';
+        });
+    },
+
     openEditTeacher(teacher, profile) {
         this.editTeacherData = {
             id: teacher.id,
@@ -140,19 +157,25 @@
                 <span>Edit Profil</span>
             </a>
 
-            <!-- Toggle Active Status -->
-            <form action="{{ route('master.schools.toggle-status', $school) }}" method="POST" class="inline">
-                @csrf
-                @method('PATCH')
-                <button
-                    type="submit"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-colors {{ $school->status === 'active' ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100' : 'bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100' }}"
-                    onclick="return confirm('Ubah status operasional sekolah ini?');"
-                >
-                    <i data-lucide="{{ $school->status === 'active' ? 'power-off' : 'power' }}" class="w-3.5 h-3.5"></i>
-                    <span>{{ $school->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}</span>
-                </button>
-            </form>
+            <!-- Toggle Active Status with Global Modal -->
+            <button
+                type="button"
+                @click="$dispatch('open-confirm-modal', {
+                    actionUrl: '{{ route('master.schools.toggle-status', $school) }}',
+                    method: 'PATCH',
+                    theme: 'info',
+                    countdown: 0,
+                    title: 'Ubah Status Operasional Sekolah',
+                    badge: 'Status Operasional',
+                    itemName: '{{ $school->name }}',
+                    itemDetails: 'Mengubah status sekolah ini menjadi {{ $school->status === 'active' ? 'Nonaktif (akses pengguna sekolah akan ditangguhkan)' : 'Aktif (seluruh layanan dan akses LMS dapat digunakan)' }}.',
+                    confirmText: 'Ya, {{ $school->status === 'active' ? 'Nonaktifkan Sekolah' : 'Aktifkan Sekolah' }}'
+                })"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer {{ $school->status === 'active' ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100' : 'bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100' }}"
+            >
+                <i data-lucide="{{ $school->status === 'active' ? 'power-off' : 'power' }}" class="w-3.5 h-3.5"></i>
+                <span>{{ $school->status === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}</span>
+            </button>
         </div>
     </div>
 
@@ -215,12 +238,15 @@
                 </div>
             </div>
             <div>
-                <div class="flex items-baseline gap-2">
+                <div class="flex items-baseline flex-wrap gap-2">
                     <span class="text-3xl font-bold text-slate-900 font-tabular">{{ $devicesTotal }}</span>
                     <span class="text-xs text-slate-500">Unit Kit</span>
                     <span class="text-xs font-medium text-emerald-700">({{ $devicesOnlineCount }} Online)</span>
+                    @if(!empty($pendingKitsCount) && $pendingKitsCount > 0)
+                        <span class="text-xs text-slate-500 font-normal" title="{{ $pendingKitsCount }} unit dalam pengiriman / menunggu BAST">(+{{ $pendingKitsCount }} menunggu BAST)</span>
+                    @endif
                 </div>
-                <p class="text-[11px] text-slate-400 mt-0.5">Sensor 7-in-1 Serial & 4 relai aktuator</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Sensor 7-in-1 Serial & 4 relai aktuator (BAST)</p>
             </div>
             <div class="pt-2 mt-2 border-t border-slate-100">
                 <button @click="activeTab = 'devices'" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
@@ -259,7 +285,7 @@
                         @elseif($licStatus === 'expired')
                             Masa aktif telah kedaluwarsa
                         @else
-                            Masa aktif tidak terbatas / termin aktif
+                            Masa aktif tidak terbatas / periode lisensi aktif
                         @endif
                     </p>
                 @else
@@ -321,7 +347,7 @@
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $studentsCount }}</span>
             </button>
 
-            <!-- Tab 4: Trainer Kit Meja -->
+            <!-- Tab 4: Trainer Kit -->
             <button
                 type="button"
                 @click="activeTab = 'devices'"
@@ -329,7 +355,7 @@
                 class="whitespace-nowrap py-3 px-3 sm:px-4 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors"
             >
                 <i data-lucide="cpu" class="w-4 h-4"></i>
-                <span>Trainer Kit Meja</span>
+                <span>Trainer Kit</span>
                 <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $devicesTotal }}</span>
             </button>
 
@@ -457,13 +483,13 @@
             </div>
         </div>
 
-        <!-- Sub-panel B: Lisensi LMS Institusional & Termin Kontrak -->
+        <!-- Sub-panel B: Lisensi LMS Institusional & Periode Lisensi -->
         <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Status Lisensi LMS &amp; Termin Hak Akses</span>
+                        <span>Status Lisensi LMS &amp; Periode Lisensi</span>
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Kontrak lisensi institusional yang memvalidasi seluruh unit Trainer Kit di sekolah ini.</p>
                 </div>
@@ -504,7 +530,7 @@
 
                 <!-- Terms History Table -->
                 <div class="mt-4">
-                    <h4 class="text-xs font-bold text-slate-800 mb-2 uppercase tracking-wider">Riwayat Termin Kontrak Lisensi</h4>
+                    <h4 class="text-xs font-bold text-slate-800 mb-2 uppercase tracking-wider">Riwayat Periode Lisensi</h4>
                     <div class="border border-slate-200 rounded-xl overflow-hidden">
                         <table class="w-full text-left text-xs">
                             <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase border-b border-slate-200">
@@ -512,7 +538,7 @@
                                     <th class="py-2.5 px-3">Periode</th>
                                     <th class="py-2.5 px-3">Tanggal Mulai</th>
                                     <th class="py-2.5 px-3">Tanggal Kedaluwarsa</th>
-                                    <th class="py-2.5 px-3">Status Termin</th>
+                                    <th class="py-2.5 px-3">Status Periode Lisensi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
@@ -531,7 +557,7 @@
                                         };
                                     @endphp
                                     <tr class="hover:bg-slate-50/60">
-                                        <td class="py-2.5 px-3 font-semibold text-slate-900">Termin #{{ $loop->iteration }}</td>
+                                        <td class="py-2.5 px-3 font-semibold text-slate-900">Periode Lisensi #{{ $loop->iteration }}</td>
                                         <td class="py-2.5 px-3 font-mono text-slate-700">{{ $term->start_date->format('d/m/Y') }}</td>
                                         <td class="py-2.5 px-3 font-mono text-slate-700">{{ $term->expiration_date->format('d/m/Y') }}</td>
                                         <td class="py-2.5 px-3">
@@ -542,7 +568,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="py-4 px-3 text-center text-slate-400 italic">Belum ada termin kontrak terdaftar.</td>
+                                        <td colspan="4" class="py-4 px-3 text-center text-slate-400 italic">Belum ada periode lisensi terdaftar.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
@@ -724,18 +750,25 @@
                                                     </button>
                                                 </form>
 
-                                                <form method="POST" action="{{ route('users.destroy', $adminUser->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun admin sekolah ini?')" class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins'], false) }}">
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                        title="Hapus Akun"
-                                                    >
-                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    type="button"
+                                                    @click="$dispatch('open-confirm-modal', {
+                                                        actionUrl: '{{ route('users.destroy', $adminUser->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins'], false)) }}',
+                                                        method: 'DELETE',
+                                                        theme: 'danger',
+                                                        countdown: 5,
+                                                        title: 'Hapus Akun Admin Sekolah',
+                                                        badge: 'Tindakan Kritis & Permanen',
+                                                        itemName: '{{ $adminUser->name }} ({{ $adminUser->email }})',
+                                                        itemDetails: 'Menghapus akun administrator sekolah ini akan mencabut seluruh akses kelola sekolah. Tindakan ini permanen.',
+                                                        confirmText: 'Ya, Hapus Permanen Sekarang'
+                                                    })"
+                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                    title="Hapus Akun"
+                                                    aria-label="Hapus {{ $adminUser->name }}"
+                                                >
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -857,18 +890,25 @@
                                                     </button>
                                                 </form>
 
-                                                <form method="POST" action="{{ route('master.teachers.destroy', $teacher->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun guru ini?')" class="inline">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false) }}">
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                        title="Hapus Akun"
-                                                    >
-                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    type="button"
+                                                    @click="$dispatch('open-confirm-modal', {
+                                                        actionUrl: '{{ route('master.teachers.destroy', $teacher->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false)) }}',
+                                                        method: 'DELETE',
+                                                        theme: 'danger',
+                                                        countdown: 5,
+                                                        title: 'Hapus Akun Guru',
+                                                        badge: 'Tindakan Kritis & Permanen',
+                                                        itemName: '{{ $teacher->name }} ({{ $teacher->email }})',
+                                                        itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan wali kelas akan dikosongkan. Tindakan ini permanen.',
+                                                        confirmText: 'Ya, Hapus Permanen Sekarang'
+                                                    })"
+                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                    title="Hapus Akun"
+                                                    aria-label="Hapus {{ $teacher->name }}"
+                                                >
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>

@@ -29,16 +29,24 @@
                 <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i>
                 <span>Lihat Persebaran Mitra</span>
             </a>
-            <form action="{{ route('master.regions.sync') }}" method="POST" onsubmit="return confirm('Sinkronisasi ulang referensi wilayah dari berkas master resmi?');">
-                @csrf
-                <button
-                    type="submit"
-                    class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#082819] shadow-xs transition-colors"
-                >
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-300"></i>
-                    <span>Sinkronisasi Referensi</span>
-                </button>
-            </form>
+            <button
+                type="button"
+                @click="$dispatch('open-confirm-modal', {
+                    actionUrl: '{{ route('master.regions.sync') }}',
+                    method: 'POST',
+                    theme: 'info',
+                    countdown: 0,
+                    title: 'Sinkronisasi Referensi Wilayah',
+                    badge: 'Sinkronisasi Master',
+                    itemName: 'Master Wilayah Kemendagri / BPS',
+                    itemDetails: 'Sistem akan memindai dan memperbarui data provinsi, kabupaten/kota, kecamatan, dan kelurahan sesuai berkas master resmi.',
+                    confirmText: 'Ya, Jalankan Sinkronisasi'
+                })"
+                class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#082819] shadow-xs transition-colors cursor-pointer"
+            >
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-300"></i>
+                <span>Sinkronisasi Referensi</span>
+            </button>
         </div>
     </div>
 

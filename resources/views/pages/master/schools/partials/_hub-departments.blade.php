@@ -1,38 +1,5 @@
 {{-- LEVEL 1: KATALOG PROGRAM KEAHLIAN / JURUSAN --}}
 <div class="space-y-6">
-    <!-- Quick Stats Summary -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center shrink-0">
-                <i data-lucide="book-open" class="w-5 h-5 text-emerald-700"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Program Keahlian</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $departments->total() }} <span class="text-xs font-normal text-slate-400">Jurusan</span></p>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                <i data-lucide="school" class="w-5 h-5 text-blue-600"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Kelas Terdaftar</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $totalClasses }} <span class="text-xs font-normal text-slate-400">Kelas</span></p>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
-                <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Siswa di Kelas</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $totalStudentsInClasses }} <span class="text-xs font-normal text-slate-400">Siswa</span></p>
-            </div>
-        </div>
-    </div>
-
     <!-- Toolbar & Mode Switcher -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
         <div class="flex items-center gap-2">
@@ -101,6 +68,22 @@
                                 title="Edit Jurusan"
                             >
                                 <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </button>
+                            <button
+                                type="button"
+                                @click="$dispatch('open-confirm-modal', {
+                                    actionUrl: '{{ route('classes.departments.destroy', $dept->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'departments'], false)) }}',
+                                    method: 'DELETE',
+                                    theme: 'danger',
+                                    countdown: 5,
+                                    title: 'Hapus Program Keahlian / Jurusan',
+                                    message: 'Apakah Anda yakin ingin menghapus program keahlian {{ addslashes($dept->name) }} ({{ $dept->code }})? Seluruh {{ $dept->classrooms_count }} kelas di bawah jurusan ini akan otomatis terhapus. Data guru dan siswa tidak akan dihapus, hanya dilepaskan status kelas dan jurusannya.',
+                                    confirmText: 'Ya, Hapus Jurusan'
+                                })"
+                                class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Hapus Jurusan"
+                            >
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
                         </div>
                     </div>
@@ -199,6 +182,22 @@
                                         title="Edit Jurusan"
                                     >
                                         <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="$dispatch('open-confirm-modal', {
+                                            actionUrl: '{{ route('classes.departments.destroy', $dept->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'departments'], false)) }}',
+                                            method: 'DELETE',
+                                            theme: 'danger',
+                                            countdown: 5,
+                                            title: 'Hapus Program Keahlian / Jurusan',
+                                            message: 'Apakah Anda yakin ingin menghapus program keahlian {{ addslashes($dept->name) }} ({{ $dept->code }})? Seluruh {{ $dept->classrooms_count }} kelas di bawah jurusan ini akan otomatis terhapus. Data guru dan siswa tidak akan dihapus, hanya dilepaskan status kelas dan jurusannya.',
+                                            confirmText: 'Ya, Hapus Jurusan'
+                                        })"
+                                        class="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                                        title="Hapus Jurusan"
+                                    >
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                     <a
                                         href="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'department_id' => $dept->id]) }}"

@@ -22,9 +22,44 @@
         this.showEditGroupModal = true;
     },
 
-    openAllocateModal(groupId, groupName) {
         this.allocateStudentData.student_group_id = groupId;
         this.showAllocateStudentModal = true;
+    },
+
+    deleteModal: {
+        open: false,
+        title: '',
+        itemName: '',
+        itemDetails: '',
+        actionUrl: '',
+        countdown: 5,
+        timer: null,
+        startTimer() {
+            this.countdown = 5;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = setInterval(() => {
+                if (this.countdown > 0) {
+                    this.countdown--;
+                } else {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            }, 1000);
+        },
+        close() {
+            this.open = false;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = null;
+        }
+    },
+
+    confirmDelete(url, title, name, details) {
+        this.deleteModal.actionUrl = url;
+        this.deleteModal.title = title;
+        this.deleteModal.itemName = name;
+        this.deleteModal.itemDetails = details;
+        this.deleteModal.open = true;
+        this.deleteModal.startTimer();
     }
 }">
 
@@ -33,14 +68,19 @@
         <div>
             <!-- Breadcrumbs Navigasi Berjenjang -->
             <div class="flex items-center gap-2 mb-1 flex-wrap text-xs">
-                @if($classroom->school_id)
+                @if(!empty($isSuperuser) && $classroom->school_id)
                     <a href="{{ route('master.schools.show', ['school' => $classroom->school_id, 'tab' => 'classes']) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
                         Hub Sekolah
                     </a>
                     <span class="text-slate-400">/</span>
+                @else
+                    <a href="{{ route('classes.index', array_filter(['school_id' => !empty($isSuperuser) ? $classroom->school_id : null])) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
+                        Katalog Jurusan
+                    </a>
+                    <span class="text-slate-400">/</span>
                 @endif
                 @if($department)
-                    <a href="{{ route('classes.index', array_filter(['school_id' => $classroom->school_id, 'department_id' => $department->id])) }}" class="font-medium text-slate-500 hover:text-[#0c3c26] transition-colors">
+                    <a href="{{ route('classes.index', array_filter(['school_id' => !empty($isSuperuser) ? $classroom->school_id : null, 'department_id' => $department->id])) }}" class="font-medium text-slate-500 hover:text-[#0c3c26] transition-colors">
                         Kelas {{ $department->code }}
                     </a>
                     <span class="text-slate-400">/</span>
@@ -64,12 +104,24 @@
         <!-- Action Toolbar -->
         <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
             <a
-                href="{{ $department ? route('classes.index', array_filter(['school_id' => $classroom->school_id, 'department_id' => $department->id])) : route('master.schools.show', ['school' => $classroom->school_id, 'tab' => 'classes']) }}"
+                href="{{ $department ? route('classes.index', array_filter(['school_id' => !empty($isSuperuser) ? $classroom->school_id : null, 'department_id' => $department->id])) : (!empty($isSuperuser) ? route('master.schools.show', ['school' => $classroom->school_id, 'tab' => 'classes']) : route('classes.index')) }}"
                 class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-slate-200/80 shadow-2xs"
             >
                 <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
-                <span>{{ $department ? 'Kembali ke Daftar Kelas' : 'Kembali ke Hub Sekolah' }}</span>
+                <span>{{ $department ? 'Kembali ke Daftar Kelas' : (!empty($isSuperuser) ? 'Kembali ke Hub Sekolah' : 'Kembali ke Katalog Jurusan') }}</span>
             </a>
+
+            @if(!empty($isSuperuser))
+                <button
+                    type="button"
+                    @click="confirmDelete('{{ route('classes.destroy', $classroom->id) }}', 'Hapus Kelas', '{{ $classroom->name }} ({{ $classroom->academic_year }})', 'Menghapus kelas ini akan melepaskan status kelas seluruh siswa dan jadwal praktikum terkait. Data akun siswa dan guru TIDAK akan terhapus, hanya dilepas dari kelas ini.')"
+                    class="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-rose-200/80 shadow-2xs cursor-pointer"
+                    title="Hapus Kelas"
+                >
+                    <i data-lucide="trash-2" class="w-4 h-4 text-rose-500"></i>
+                    <span>Hapus Kelas</span>
+                </button>
+            @endif
 
             <button
                 type="button"
@@ -222,17 +274,24 @@
                                 </td>
                                 <td class="py-3 px-4 text-right">
                                     @if($student)
-                                        <form method="POST" action="{{ route('classes.students.remove', [$classroom->id, $student->id]) }}" onsubmit="return confirm('Keluarkan siswa {{ $student->name }} dari kelas {{ $classroom->name }}?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                title="Keluarkan dari kelas"
-                                            >
-                                                <i data-lucide="user-minus" class="w-3.5 h-3.5"></i>
-                                            </button>
-                                        </form>
+                                        <button
+                                            type="button"
+                                            @click="$dispatch('open-confirm-modal', {
+                                                actionUrl: '{{ route('classes.students.remove', [$classroom->id, $student->id]) }}',
+                                                method: 'DELETE',
+                                                theme: 'warning',
+                                                countdown: 0,
+                                                title: 'Keluarkan Siswa dari Kelas',
+                                                badge: 'Pelepasan Anggota',
+                                                itemName: '{{ $student->name }} ({{ $classroom->name }})',
+                                                itemDetails: 'Siswa akan dikeluarkan dari rombel kelas ini. Akun siswa TETAP AMAN dan tidak terhapus dari sekolah.',
+                                                confirmText: 'Ya, Keluarkan Siswa'
+                                            })"
+                                            class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                            title="Keluarkan dari kelas"
+                                        >
+                                            <i data-lucide="user-minus" class="w-3.5 h-3.5"></i>
+                                        </button>
                                     @endif
                                 </td>
                             </tr>
@@ -298,13 +357,24 @@
                                 >
                                     <i data-lucide="edit-3" class="w-4 h-4"></i>
                                 </button>
-                                <form method="POST" action="{{ route('groups.destroy', $grp->id) }}" onsubmit="return confirm('Hapus kelompok {{ $grp->name }}?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
-                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                    </button>
-                                </form>
+                                <button
+                                    type="button"
+                                    @click="$dispatch('open-confirm-modal', {
+                                        actionUrl: '{{ route('groups.destroy', $grp->id) }}',
+                                        method: 'DELETE',
+                                        theme: 'warning',
+                                        countdown: 0,
+                                        title: 'Hapus Kelompok Praktikum',
+                                        badge: 'Pembubaran Kelompok',
+                                        itemName: '{{ $grp->name }}',
+                                        itemDetails: 'Kelompok praktikum ini akan dihapus. Seluruh siswa anggota kelompok akan otomatis dilepaskan dan tetap berada di dalam kelas ini.',
+                                        confirmText: 'Ya, Hapus Kelompok'
+                                    })"
+                                    class="p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Hapus Kelompok"
+                                >
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
                             </div>
                         </div>
 
@@ -544,5 +614,8 @@
             </form>
         </div>
     </div>
+
+    <!-- Modal Konfirmasi Hapus dengan Countdown 5 Detik -->
+    <x-delete-confirm-modal />
 </div>
 @endsection

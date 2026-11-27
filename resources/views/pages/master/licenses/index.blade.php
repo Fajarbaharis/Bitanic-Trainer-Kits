@@ -196,11 +196,28 @@
 
                             {{-- Unit Kit --}}
                             <td class="py-3.5 px-4 whitespace-nowrap text-center">
-                                @if($kitCount > 0)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-[10px]" title="{{ $kitCount }} unit Trainer Kit terdaftar">
-                                        <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
-                                        <span>{{ $kitCount }} Kit</span>
-                                    </span>
+                                @php
+                                    $activeKits = $handedOverCount;
+                                    $pendingKits = max(0, $kitCount - $handedOverCount);
+                                @endphp
+                                @if($activeKits > 0)
+                                    <div class="inline-flex flex-col items-center gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-[10px]" title="{{ $activeKits }} unit Trainer Kit aktif / sudah BAST">
+                                            <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
+                                            <span>{{ $activeKits }} Kit</span>
+                                        </span>
+                                        @if($pendingKits > 0)
+                                            <span class="text-[9px] text-slate-500 font-normal" title="{{ $pendingKits }} unit menunggu serah terima (BAST)">
+                                                +{{ $pendingKits }} menunggu BAST
+                                            </span>
+                                        @endif
+                                    </div>
+                                @elseif($pendingKits > 0)
+                                    <div class="inline-flex flex-col items-center gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-normal text-[10px]" title="{{ $pendingKits }} unit terjual tapi belum serah terima fisik (BAST)">
+                                            <span>{{ $pendingKits }} Menunggu BAST</span>
+                                        </span>
+                                    </div>
                                 @else
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 border border-slate-200 text-[10px]" title="Belum memiliki kepemilikan unit Trainer Kit">
                                         <span>0 Kit</span>
@@ -286,7 +303,7 @@
                                 @if($lic && $lic->terms->isNotEmpty())
                                     <span class="inline-flex items-center gap-1 text-slate-700 font-tabular">
                                         <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-400"></i>
-                                        <span>Termin #{{ $lic->terms->count() }}</span>
+                                        <span>Periode Lisensi #{{ $lic->terms->count() }}</span>
                                     </span>
                                 @else
                                     <span class="text-slate-400 font-mono text-xs">—</span>

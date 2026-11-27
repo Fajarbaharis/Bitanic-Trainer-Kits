@@ -638,7 +638,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         $response->assertSee('Total Unit Fisik');
         $response->assertSee('Stok Belum Terjual');
         $response->assertSee('Unit Milik Sekolah');
-        $response->assertSee('Terhubung Workstation');
+        $response->assertSee('Terhubung Unit Aktif');
         $response->assertSee('Aktif Operasional');
 
         // Test tabs

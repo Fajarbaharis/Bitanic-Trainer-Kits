@@ -15,6 +15,7 @@ use App\Models\Regency;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\StudentReport;
+use App\Models\TrainerKitInventory;
 use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\Hardware\DeviceAvailabilityResolver;
@@ -46,7 +47,19 @@ class SchoolMasterController extends Controller
         $regencyCode = $request->query('regency_code');
 
         $query = School::with(['provinceRelation', 'regencyRelation', 'districtRelation'])
-            ->withCount(['users', 'devices', 'trainerKitInventories', 'schedules', 'auditLogs']);
+            ->withCount([
+                'users',
+                'devices',
+                'trainerKitInventories',
+                'trainerKitInventories as handed_over_kits_count' => function ($q) {
+                    $q->whereNotNull('handover_date');
+                },
+                'trainerKitInventories as pending_kits_count' => function ($q) {
+                    $q->whereNull('handover_date');
+                },
+                'schedules',
+                'auditLogs',
+            ]);
 
         if (! empty($search)) {
             $tokens = array_filter(preg_split('/\s+/', trim($search)));
@@ -327,6 +340,9 @@ class SchoolMasterController extends Controller
         $allDevices = $availability->applyToCollection($allDevices);
         $devicesTotal = $allDevices->count();
         $devicesOnlineCount = $allDevices->where('is_online', true)->count();
+        $pendingKitsCount = TrainerKitInventory::where('school_id', $school->id)
+            ->whereNull('handover_date')
+            ->count();
         $devicesPerPage = $this->resolvePerPage($request, 10, 'devices_per_page');
         $devicesPage = max(1, (int) $request->query('devices_page', 1));
         $devices = new LengthAwarePaginator(
@@ -480,6 +496,7 @@ class SchoolMasterController extends Controller
             'devices',
             'devicesTotal',
             'devicesOnlineCount',
+            'pendingKitsCount',
             'schedules',
             'reports',
             'reportsCount',

@@ -170,15 +170,25 @@
                                                 {{ $group ? 'Ganti Kelompok' : 'Pilih Kelompok' }}
                                             </button>
 
-                                            <!-- Form Lepas dari Kelas -->
-                                            <form action="{{ route('classes.students.remove', ['classroom' => $selectedClassroom->id, 'student' => $studentUser->id]) }}" method="POST" onsubmit="return confirm('Keluarkan siswa {{ $studentUser->name }} dari kelas ini? (Akun siswa tidak terhapus dari sekolah)')" class="inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id]) }}">
-                                                <button type="submit" class="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer" title="Keluarkan dari Kelas">
-                                                    <i data-lucide="user-x" class="w-3.5 h-3.5"></i>
-                                                </button>
-                                            </form>
+                                            <!-- Tombol Lepas dari Kelas dengan Modal Kustom -->
+                                            <button
+                                                type="button"
+                                                @click="$dispatch('open-confirm-modal', {
+                                                    actionUrl: '{{ route('classes.students.remove', ['classroom' => $selectedClassroom->id, 'student' => $studentUser->id]) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id])) }}',
+                                                    method: 'DELETE',
+                                                    theme: 'warning',
+                                                    countdown: 0,
+                                                    title: 'Keluarkan Siswa dari Kelas',
+                                                    badge: 'Pelepasan Anggota',
+                                                    itemName: '{{ $studentUser->name }} ({{ $selectedClassroom->name }})',
+                                                    itemDetails: 'Siswa akan dikeluarkan dari daftar rombel kelas ini. Akun siswa TETAP AMAN dan tidak terhapus dari sekolah.',
+                                                    confirmText: 'Ya, Keluarkan Siswa'
+                                                })"
+                                                class="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                title="Keluarkan dari Kelas"
+                                            >
+                                                <i data-lucide="user-x" class="w-3.5 h-3.5"></i>
+                                            </button>
                                         @endif
                                     </div>
                                 </td>
@@ -249,14 +259,24 @@
                                 >
                                     <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <form action="{{ route('groups.destroy', $group) }}" method="POST" onsubmit="return confirm('Hapus kelompok {{ $group->name }}? (Siswa di dalamnya akan dilepas dari kelompok)')" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id]) }}">
-                                    <button type="submit" class="p-1 rounded-md text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer" title="Hapus Kelompok">
-                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                </form>
+                                <button
+                                    type="button"
+                                    @click="$dispatch('open-confirm-modal', {
+                                        actionUrl: '{{ route('groups.destroy', $group) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id])) }}',
+                                        method: 'DELETE',
+                                        theme: 'warning',
+                                        countdown: 0,
+                                        title: 'Hapus Kelompok Praktikum',
+                                        badge: 'Pembubaran Kelompok',
+                                        itemName: '{{ $group->name }}',
+                                        itemDetails: 'Kelompok praktikum ini akan dihapus. Seluruh siswa anggota kelompok akan otomatis dilepaskan dan tetap berada di dalam kelas ini.',
+                                        confirmText: 'Ya, Hapus Kelompok'
+                                    })"
+                                    class="p-1 rounded-md text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Hapus Kelompok"
+                                >
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
                             </div>
                         </div>
 
@@ -278,13 +298,24 @@
                                 @forelse($group->profiles as $memberProfile)
                                     <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 text-xs">
                                         <span class="font-medium text-slate-800 truncate">{{ $memberProfile->user?->name ?? 'Siswa' }}</span>
-                                        <form action="{{ route('students.unassign-group', $memberProfile->user_id) }}" method="POST" onsubmit="return confirm('Keluarkan siswa ini dari kelompok?')" class="inline">
-                                            @csrf
-                                            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id]) }}">
-                                            <button type="submit" class="text-slate-400 hover:text-rose-600 text-[11px] p-0.5" title="Lepas dari kelompok">
-                                                <i data-lucide="x" class="w-3 h-3"></i>
-                                            </button>
-                                        </form>
+                                        <button
+                                            type="button"
+                                            @click="$dispatch('open-confirm-modal', {
+                                                actionUrl: '{{ route('students.unassign-group', $memberProfile->user_id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id])) }}',
+                                                method: 'POST',
+                                                theme: 'warning',
+                                                countdown: 0,
+                                                title: 'Keluarkan Siswa dari Kelompok',
+                                                badge: 'Pelepasan Anggota',
+                                                itemName: '{{ $memberProfile->user?->name ?? 'Siswa' }} ({{ $group->name }})',
+                                                itemDetails: 'Siswa akan dikeluarkan dari kelompok kerja ini dan statusnya menjadi belum teralokasi ke kelompok manapun di kelas.',
+                                                confirmText: 'Ya, Lepas dari Kelompok'
+                                            })"
+                                            class="text-slate-400 hover:text-rose-600 text-[11px] p-0.5 cursor-pointer"
+                                            title="Lepas dari kelompok"
+                                        >
+                                            <i data-lucide="x" class="w-3 h-3"></i>
+                                        </button>
                                     </div>
                                 @empty
                                     <div class="text-[11px] text-slate-400 italic py-1">Belum ada siswa di kelompok ini.</div>

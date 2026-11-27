@@ -16,6 +16,42 @@
             description: cls.description || ''
         };
         this.showEditClassModal = true;
+    },
+
+    deleteModal: {
+        open: false,
+        title: '',
+        itemName: '',
+        itemDetails: '',
+        actionUrl: '',
+        countdown: 5,
+        timer: null,
+        startTimer() {
+            this.countdown = 5;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = setInterval(() => {
+                if (this.countdown > 0) {
+                    this.countdown--;
+                } else {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            }, 1000);
+        },
+        close() {
+            this.open = false;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = null;
+        }
+    },
+
+    confirmDelete(url, title, name, details) {
+        this.deleteModal.actionUrl = url;
+        this.deleteModal.title = title;
+        this.deleteModal.itemName = name;
+        this.deleteModal.itemDetails = details;
+        this.deleteModal.open = true;
+        this.deleteModal.startTimer();
     }
 }">
 
@@ -23,12 +59,14 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-1.5 mb-1.5 flex-wrap text-xs">
-                @if(!empty($selectedSchoolId))
+                @if(!empty($isSuperuser) && !empty($selectedSchoolId))
                     <a href="{{ route('master.schools.show', ['school' => $selectedSchoolId, 'tab' => 'classes']) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
                         Hub Sekolah
                     </a>
                     <span class="text-slate-400">/</span>
-                    <span class="font-medium text-slate-600">Kelas Jurusan</span>
+                    <a href="{{ route('classes.index', array_filter(['school_id' => $selectedSchoolId])) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
+                        Katalog Jurusan
+                    </a>
                     <span class="text-slate-400">/</span>
                 @else
                     <a href="{{ route('classes.index') }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
@@ -53,7 +91,7 @@
 
         <!-- Action Toolbar -->
         <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            @if(!empty($selectedSchoolId))
+            @if(!empty($isSuperuser) && !empty($selectedSchoolId))
                 <a
                     href="{{ route('master.schools.show', ['school' => $selectedSchoolId, 'tab' => 'classes']) }}"
                     class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs"
@@ -67,8 +105,20 @@
                     class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs"
                 >
                     <i data-lucide="chevron-left" class="w-4 h-4 text-slate-500"></i>
-                    <span>Ganti Jurusan</span>
+                    <span>Kembali ke Katalog Jurusan</span>
                 </a>
+            @endif
+
+            @if(!empty($isSuperuser))
+                <button
+                    type="button"
+                    @click="confirmDelete('{{ route('classes.departments.destroy', $department->id) }}', 'Hapus Program Keahlian / Jurusan', '{{ addslashes($department->name) }} ({{ $department->code }})', 'Seluruh {{ $classrooms->total() }} kelas di bawah jurusan ini akan otomatis terhapus. Data guru dan siswa tidak akan dihapus, hanya dilepaskan status kelas dan jurusannya.')"
+                    class="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-rose-200/80 shadow-2xs cursor-pointer"
+                    title="Hapus Jurusan {{ $department->code }}"
+                >
+                    <i data-lucide="trash-2" class="w-4 h-4 text-rose-500"></i>
+                    <span>Hapus Jurusan {{ $department->code }}</span>
+                </button>
             @endif
 
             <button
@@ -166,7 +216,7 @@
                                     {{ $cls->name }}
                                 </h2>
                             </div>
-                            <div class="flex items-center gap-1">
+                            <div class="flex items-center gap-1 shrink-0">
                                 <button
                                     type="button"
                                     @click="openEditClass({{ json_encode($cls) }})"
@@ -175,6 +225,16 @@
                                 >
                                     <i data-lucide="edit-3" class="w-4 h-4"></i>
                                 </button>
+                                @if(!empty($isSuperuser))
+                                    <button
+                                        type="button"
+                                        @click="confirmDelete('{{ route('classes.destroy', $cls->id) }}', 'Hapus Kelas', '{{ $cls->name }} ({{ $cls->academic_year }})', 'Menghapus kelas ini akan melepaskan status kelas seluruh siswa dan jadwal praktikum terkait. Data akun siswa dan guru TIDAK akan terhapus, hanya dilepas dari kelas ini.')"
+                                        class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        title="Hapus Kelas"
+                                    >
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                @endif
                             </div>
                         </div>
 
@@ -311,6 +371,16 @@
                                         >
                                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                         </button>
+                                        @if(!empty($isSuperuser))
+                                            <button
+                                                type="button"
+                                                @click="confirmDelete('{{ route('classes.destroy', $cls->id) }}', 'Hapus Kelas', '{{ $cls->name }} ({{ $cls->academic_year }})', 'Menghapus kelas ini akan melepaskan status kelas seluruh siswa dan jadwal praktikum terkait. Data akun siswa dan guru TIDAK akan terhapus, hanya dilepas dari kelas ini.')"
+                                                class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                title="Hapus Kelas"
+                                            >
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        @endif
                                         <a
                                             href="{{ route('classes.show', $cls->id) }}"
                                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white font-medium text-xs transition-colors"
@@ -444,5 +514,8 @@
             </form>
         </div>
     </div>
+
+    <!-- Modal Konfirmasi Hapus dengan Countdown 5 Detik -->
+    <x-delete-confirm-modal />
 </div>
 @endsection

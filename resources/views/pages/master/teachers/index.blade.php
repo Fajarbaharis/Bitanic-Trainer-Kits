@@ -27,28 +27,64 @@
             classroom_id: p ? (p.classroom_id || '') : ''
         };
         this.showEditModal = true;
+    },
+
+    deleteModal: {
+        open: false,
+        title: '',
+        itemName: '',
+        itemDetails: '',
+        actionUrl: '',
+        countdown: 5,
+        timer: null,
+        startTimer() {
+            this.countdown = 5;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = setInterval(() => {
+                if (this.countdown > 0) {
+                    this.countdown--;
+                } else {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            }, 1000);
+        },
+        close() {
+            this.open = false;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = null;
+        }
+    },
+
+    confirmDelete(url, title, name, details) {
+        this.deleteModal.actionUrl = url;
+        this.deleteModal.title = title;
+        this.deleteModal.itemName = name;
+        this.deleteModal.itemDetails = details;
+        this.deleteModal.open = true;
+        this.deleteModal.startTimer();
     }
 }">
     <!-- Header Section -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            @if(!empty($selectedSchoolId))
+            @if(!empty($isSuperuser) && !empty($selectedSchoolId))
                 <nav class="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1.5 flex-wrap">
                     <a href="{{ route('master.schools.index') }}" class="hover:text-slate-800 transition-colors">Direktori Sekolah</a>
                     <span>/</span>
-                    <a href="{{ route('master.schools.show', $selectedSchoolId) }}" class="hover:text-emerald-700 font-semibold text-slate-800 transition-colors">
+                    <a href="{{ route('master.schools.show', $selectedSchoolId) }}" class="hover:text-slate-900 font-semibold text-slate-800 transition-colors">
                         {{ $schoolName ?: 'Sekolah Mitra' }}
                     </a>
                     <span>/</span>
-                    <span class="text-emerald-700 font-semibold">Data Guru</span>
+                    <span class="text-slate-700 font-semibold">Data Guru</span>
                 </nav>
             @else
                 <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60">
                         Master Data
                     </span>
                     <span class="text-xs text-slate-400">/</span>
-                    <span class="text-xs font-medium text-slate-500">Tenaga Pendidik</span>
+                    <span class="text-xs font-medium text-slate-700">Data Guru</span>
                 </div>
             @endif
 
@@ -62,8 +98,8 @@
 
         <!-- School Scope / Selector & Actions -->
         <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            @if(!empty($selectedSchoolId))
-                <!-- Tombol Kembali ke Workspace Hub Sekolah -->
+            @if(!empty($isSuperuser) && !empty($selectedSchoolId))
+                <!-- Tombol Kembali ke Workspace Hub Sekolah (Khusus Superuser) -->
                 <a
                     href="{{ route('master.schools.show', $selectedSchoolId) }}"
                     class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition-colors border border-slate-200/80 shadow-2xs"
@@ -72,12 +108,10 @@
                     <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
                     <span>Kembali ke Hub</span>
                 </a>
+            @endif
 
-                <span class="text-xs text-emerald-800 font-semibold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80 shadow-2xs flex items-center gap-1.5">
-                    <i data-lucide="building-2" class="w-3.5 h-3.5 text-emerald-600"></i>
-                    <span>{{ $schoolName }}</span>
-                </span>
-            @elseif(!empty($isSuperuser) && $schools->isNotEmpty())
+
+            @if(!empty($isSuperuser) && $schools->isNotEmpty())
                 <form method="GET" action="{{ route('master.teachers.index') }}" class="flex items-center gap-2">
                     @if($search !== '')<input type="hidden" name="q" value="{{ $search }}">@endif
                     @if($currentStatus)<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
@@ -89,11 +123,6 @@
                         @endforeach
                     </select>
                 </form>
-            @elseif(!empty($schoolName))
-                <span class="text-xs text-slate-600 font-medium bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs flex items-center gap-1.5">
-                    <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-400"></i>
-                    {{ $schoolName }}
-                </span>
             @endif
 
             <button
@@ -305,18 +334,16 @@
                                         </button>
                                     </form>
 
-                                    <!-- Delete Button -->
-                                    <form method="POST" action="{{ route('master.teachers.destroy', $teacher->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun guru ini? Pastikan guru tidak memiliki riwayat penugasan atau log.')" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button
-                                            type="submit"
-                                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                            title="Hapus Akun"
-                                        >
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                    </form>
+                                    <!-- Delete Button with 5s Safety Countdown -->
+                                    <button
+                                        type="button"
+                                        @click="confirmDelete('{{ route('master.teachers.destroy', $teacher->id) }}', 'Hapus Akun Guru', '{{ $teacher->name }} ({{ $teacher->email }})', 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan wali kelas akan dikosongkan. Tindakan ini permanen.')"
+                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        title="Hapus Akun"
+                                        aria-label="Hapus {{ $teacher->name }}"
+                                    >
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
                                 </div>
                             </td>
                         </tr>
@@ -497,5 +524,8 @@
             </form>
         </div>
     </div>
+
+    <!-- Modal Konfirmasi Hapus dengan Countdown 5 Detik -->
+    <x-delete-confirm-modal />
 </div>
 @endsection

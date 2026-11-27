@@ -310,15 +310,28 @@
                             </td>
 
                             <td class="py-3 px-4 text-center font-tabular font-medium text-slate-800">
-                                @if($school->trainer_kit_inventories_count > 0)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold" title="{{ $school->trainer_kit_inventories_count }} unit boks Trainer Kit milik sekolah">
-                                        <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
-                                        <span>{{ $school->trainer_kit_inventories_count }} Kit</span>
-                                    </span>
-                                @elseif($school->devices_count > 0)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200" title="{{ $school->devices_count }} unit Trainer Kit terdaftar">
-                                        <span>{{ $school->devices_count }} Unit Kit</span>
-                                    </span>
+                                @php
+                                    $activeKits = $school->devices_count > 0 ? $school->devices_count : ($school->handed_over_kits_count ?? 0);
+                                    $pendingKits = $school->pending_kits_count ?? max(0, ($school->trainer_kit_inventories_count ?? 0) - $activeKits);
+                                @endphp
+                                @if($activeKits > 0)
+                                    <div class="inline-flex flex-col items-center gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold" title="{{ $activeKits }} unit boks Trainer Kit aktif / serah terima fisik (BAST)">
+                                            <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
+                                            <span>{{ $activeKits }} Kit</span>
+                                        </span>
+                                        @if($pendingKits > 0)
+                                            <span class="text-[10px] text-slate-500 font-normal" title="{{ $pendingKits }} unit telah dialokasikan namun belum serah terima fisik (BAST)">
+                                                +{{ $pendingKits }} menunggu BAST
+                                            </span>
+                                        @endif
+                                    </div>
+                                @elseif($pendingKits > 0)
+                                    <div class="inline-flex flex-col items-center gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-normal" title="{{ $pendingKits }} unit terjual tapi belum serah terima fisik (BAST)">
+                                            <span>{{ $pendingKits }} Menunggu BAST</span>
+                                        </span>
+                                    </div>
                                 @else
                                     <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400">
                                         0 Kit
@@ -360,31 +373,45 @@
                                         <i data-lucide="edit" class="w-4 h-4"></i>
                                     </a>
 
-                                    <form action="{{ route('master.schools.toggle-status', $school) }}" method="POST" class="inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button
-                                            type="submit"
-                                            class="p-1.5 rounded-lg transition-colors {{ $school->status === 'active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50' }}"
-                                            title="{{ $school->status === 'active' ? 'Nonaktifkan Sekolah' : 'Aktifkan Sekolah' }}"
-                                            onclick="return confirm('Apakah Anda yakin ingin {{ $school->status === 'active' ? 'menonaktifkan' : 'mengaktifkan' }} sekolah {{ $school->name }}?');"
-                                        >
-                                            <i data-lucide="{{ $school->status === 'active' ? 'power-off' : 'power' }}" class="w-4 h-4"></i>
-                                        </button>
-                                    </form>
+                                    <button
+                                        type="button"
+                                        @click="$dispatch('open-confirm-modal', {
+                                            actionUrl: '{{ route('master.schools.toggle-status', $school) }}',
+                                            method: 'PATCH',
+                                            theme: 'info',
+                                            countdown: 0,
+                                            title: 'Ubah Status Operasional Sekolah',
+                                            badge: 'Status Operasional',
+                                            itemName: '{{ $school->name }}',
+                                            itemDetails: 'Mengubah status sekolah menjadi {{ $school->status === 'active' ? 'Nonaktif (akses layanan sekolah ditangguhkan)' : 'Aktif (seluruh layanan dapat digunakan)' }}.',
+                                            confirmText: 'Ya, {{ $school->status === 'active' ? 'Nonaktifkan Sekolah' : 'Aktifkan Sekolah' }}'
+                                        })"
+                                        class="p-1.5 rounded-lg transition-colors cursor-pointer {{ $school->status === 'active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50' }}"
+                                        title="{{ $school->status === 'active' ? 'Nonaktifkan Sekolah' : 'Aktifkan Sekolah' }}"
+                                    >
+                                        <i data-lucide="{{ $school->status === 'active' ? 'power-off' : 'power' }}" class="w-4 h-4"></i>
+                                    </button>
 
                                     @if($school->users_count === 0 && $school->devices_count === 0 && $school->schedules_count === 0 && $school->audit_logs_count === 0)
-                                        <form action="{{ route('master.schools.destroy', $school) }}" method="POST" class="inline" onsubmit="return confirm('Hapus sekolah {{ $school->name }} secara permanen? Tindakan ini tidak dapat dibatalkan.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
-                                                title="Hapus Sekolah"
-                                            >
-                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                            </button>
-                                        </form>
+                                        <button
+                                            type="button"
+                                            @click="$dispatch('open-confirm-modal', {
+                                                actionUrl: '{{ route('master.schools.destroy', $school) }}',
+                                                method: 'DELETE',
+                                                theme: 'danger',
+                                                countdown: 5,
+                                                title: 'Hapus Sekolah Mitra',
+                                                badge: 'Tindakan Kritis & Permanen',
+                                                itemName: '{{ $school->name }} ({{ $school->npsn ?: 'Tanpa NPSN' }})',
+                                                itemDetails: 'Menghapus data sekolah mitra ini secara permanen dari basis data Bitanic. Tindakan ini tidak dapat dibatalkan.',
+                                                confirmText: 'Ya, Hapus Permanen Sekarang'
+                                            })"
+                                            class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                            title="Hapus Sekolah"
+                                            aria-label="Hapus {{ $school->name }}"
+                                        >
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
                                     @endif
                                 </div>
                             </td>

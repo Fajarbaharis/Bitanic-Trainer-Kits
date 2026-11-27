@@ -154,7 +154,7 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertSee('Profil &amp; Lisensi', false);
         $response->assertSee('Kelas &amp; Siswa', false);
         $response->assertSee('Guru &amp; Admin', false);
-        $response->assertSee('Trainer Kit Meja', false);
+        $response->assertSee('Trainer Kit', false);
         $response->assertSee('Jadwal Lab', false);
         $response->assertSee('Laporan Praktikum');
 

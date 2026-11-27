@@ -35,7 +35,7 @@
                     $statusLabels = [
                         'registered' => 'Stok Pabrik',
                         'sold' => 'Terjual / Dimiliki',
-                        'assigned' => 'Terikat Workstation',
+                        'assigned' => 'Terhubung Unit Aktif',
                         'activated' => 'Aktif Operasional',
                         'maintenance' => 'Perawatan',
                         'decommissioned' => 'Dipensiunkan',
@@ -156,7 +156,7 @@
                 </div>
             </div>
         @elseif($inventory->status === 'sold')
-            <!-- State 2: Sold but not yet assigned to workstation -->
+            <!-- State 2: Sold but not yet assigned to operational unit -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-blue-50/50 border border-blue-200">
                 <div class="flex items-start gap-3">
                     <div class="p-2 rounded-lg bg-blue-100 text-blue-700 shrink-0 mt-0.5">
@@ -183,7 +183,7 @@
                 </div>
             </div>
         @elseif($inventory->status === 'assigned')
-            <!-- State 3: Assigned to workstation but not yet activated -->
+            <!-- State 3: Assigned to operational unit but not yet activated -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-indigo-50/50 border border-indigo-200">
                 <div class="flex items-start gap-3">
                     <div class="p-2 rounded-lg bg-indigo-100 text-indigo-700 shrink-0 mt-0.5">
@@ -573,16 +573,23 @@
                     <p class="text-rose-700 text-[11px] leading-relaxed">
                         Unit ini belum memiliki riwayat penjualan ataupun penugasan sekolah. Anda dapat menghapusnya secara aman dari registri inventaris.
                     </p>
-                    <form method="POST" action="{{ route('master.trainer-kits.destroy', $inventory) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus nomor seri ini dari inventaris pabrik?');">
-                        @csrf
-                        @method('DELETE')
-                        <button
-                            type="submit"
-                            class="w-full py-2 px-3 text-xs font-semibold text-rose-700 hover:text-white bg-white hover:bg-rose-600 border border-rose-300 rounded-xl transition-colors cursor-pointer"
-                        >
-                            Hapus dari Inventaris
-                        </button>
-                    </form>
+                    <button
+                        type="button"
+                        @click="$dispatch('open-confirm-modal', {
+                            actionUrl: '{{ route('master.trainer-kits.destroy', $inventory) }}',
+                            method: 'DELETE',
+                            theme: 'danger',
+                            countdown: 5,
+                            title: 'Hapus Unit Trainer Kit Pabrik',
+                            badge: 'Tindakan Kritis & Permanen',
+                            itemName: '{{ $inventory->serial_number }} (Batch {{ $inventory->batch_code }})',
+                            itemDetails: 'Menghapus nomor seri unit trainer kit ini dari registri pabrik secara permanen. Tindakan ini tidak dapat dibatalkan.',
+                            confirmText: 'Ya, Hapus Permanen Sekarang'
+                        })"
+                        class="w-full py-2 px-3 text-xs font-semibold text-rose-700 hover:text-white bg-white hover:bg-rose-600 border border-rose-300 rounded-xl transition-colors cursor-pointer"
+                    >
+                        Hapus dari Inventaris
+                    </button>
                 </div>
             @endif
         </div>
@@ -643,7 +650,7 @@
                             >
                                 <option value="registered" {{ $inventory->status === 'registered' ? 'selected' : '' }}>Stok Pabrik (Registered)</option>
                                 <option value="sold" {{ $inventory->status === 'sold' ? 'selected' : '' }}>Terjual (Sold)</option>
-                                <option value="assigned" {{ $inventory->status === 'assigned' ? 'selected' : '' }}>Terikat Workstation (Assigned)</option>
+                                <option value="assigned" {{ $inventory->status === 'assigned' ? 'selected' : '' }}>Terhubung Unit Aktif (Assigned)</option>
                                 <option value="activated" {{ $inventory->status === 'activated' ? 'selected' : '' }}>Aktif Operasional (Activated)</option>
                                 <option value="maintenance" {{ $inventory->status === 'maintenance' ? 'selected' : '' }}>Perawatan (Maintenance)</option>
                                 <option value="decommissioned" {{ $inventory->status === 'decommissioned' ? 'selected' : '' }}>Dipensiunkan (Decommissioned)</option>
