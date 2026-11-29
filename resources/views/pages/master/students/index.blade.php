@@ -5,25 +5,56 @@
     showCreateModal: false,
     showEditModal: false,
     showImportModal: false,
+    departmentsList: {{ Js::from($departments->map(fn($d) => ['id' => (int) $d->id, 'name' => $d->name, 'code' => $d->code])) }},
+    classroomsList: {{ Js::from($classrooms->map(fn($c) => ['id' => (int) $c->id, 'name' => $c->name, 'department_id' => $c->department_id ? (int) $c->department_id : null])) }},
+    createDepartmentId: '',
+    createClassroomId: '',
     editStudentData: {
         id: null,
         name: '',
         email: '',
         identifier_number: '',
         phone: '',
+        department_id: '',
         classroom_id: '',
         student_group_id: '',
         assigned_kit_id: ''
     },
 
+    openCreate() {
+        this.createDepartmentId = '';
+        this.createClassroomId = '';
+        this.showCreateModal = true;
+    },
+
+    getFilteredClassrooms(deptId) {
+        if (!deptId) return [];
+        return this.classroomsList.filter(c => String(c.department_id) === String(deptId));
+    },
+
     openEdit(s, p) {
+        let deptId = '';
+        if (p && p.classroom_id) {
+            const cls = this.classroomsList.find(c => String(c.id) === String(p.classroom_id));
+            if (cls && cls.department_id) {
+                deptId = String(cls.department_id);
+            }
+        }
+        if (!deptId && p && p.department) {
+            const dept = this.departmentsList.find(d => d.name === p.department || d.code === p.department);
+            if (dept) {
+                deptId = String(dept.id);
+            }
+        }
+
         this.editStudentData = {
             id: s.id,
             name: s.name,
             email: s.email,
             identifier_number: p ? (p.identifier_number || '') : '',
             phone: p ? (p.phone || '') : '',
-            classroom_id: p ? (p.classroom_id || '') : '',
+            department_id: deptId,
+            classroom_id: p && p.classroom_id ? String(p.classroom_id) : '',
             student_group_id: p ? (p.student_group_id || '') : '',
             assigned_kit_id: p ? (p.assigned_kit_id || '') : ''
         };
@@ -214,7 +245,7 @@
 
             <button
                 type="button"
-                @click="showCreateModal = true"
+                @click="openCreate()"
                 class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs flex items-center gap-2 transition-colors shadow-2xs cursor-pointer"
             >
                 <i data-lucide="user-plus" class="w-4 h-4"></i>
@@ -529,14 +560,39 @@
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas Awal (Opsional)</label>
-                    <select name="classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                        <option value="">-- Tanpa Kelas (Atur Nanti di Manajemen Kelas) --</option>
-                        @foreach($classrooms as $cls)
-                            <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                        @endforeach
-                    </select>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Program Keahlian (Opsional)</label>
+                        <select
+                            name="department_id"
+                            x-model="createDepartmentId"
+                            @change="createClassroomId = ''"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none"
+                        >
+                            <option value="">-- Pilih Jurusan Terlebih Dahulu --</option>
+                            @foreach($departments as $dept)
+                                <option value="{{ $dept->id }}">{{ $dept->name }} ({{ $dept->code }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas Awal (Opsional)</label>
+                        <select
+                            name="classroom_id"
+                            x-model="createClassroomId"
+                            :disabled="!createDepartmentId"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <option value="" x-text="!createDepartmentId ? '-- Pilih Jurusan Terlebih Dahulu --' : '-- Tanpa Kelas (Atur Nanti di Manajemen Kelas) --'"></option>
+                            <template x-for="cls in getFilteredClassrooms(createDepartmentId)" :key="cls.id">
+                                <option :value="cls.id" x-text="cls.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+                <div x-show="createDepartmentId && getFilteredClassrooms(createDepartmentId).length === 0" class="p-2 rounded-lg bg-amber-50 border border-amber-200/60 text-[11px] text-amber-800 flex items-center gap-1.5">
+                    <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+                    <span>Belum ada kelas yang terdaftar pada jurusan ini. Siswa tetap dapat didaftarkan tanpa kelas terlebih dahulu.</span>
                 </div>
 
                 <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
@@ -601,14 +657,39 @@
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
-                    <select name="classroom_id" x-model="editStudentData.classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                        <option value="">-- Tanpa Kelas --</option>
-                        @foreach($classrooms as $cls)
-                            <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                        @endforeach
-                    </select>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Program Keahlian (Opsional)</label>
+                        <select
+                            name="department_id"
+                            x-model="editStudentData.department_id"
+                            @change="editStudentData.classroom_id = ''"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none"
+                        >
+                            <option value="">-- Tanpa Jurusan / Pilih Nanti --</option>
+                            @foreach($departments as $dept)
+                                <option value="{{ $dept->id }}">{{ $dept->name }} ({{ $dept->code }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas (Opsional)</label>
+                        <select
+                            name="classroom_id"
+                            x-model="editStudentData.classroom_id"
+                            :disabled="!editStudentData.department_id"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <option value="" x-text="!editStudentData.department_id ? '-- Pilih Jurusan Terlebih Dahulu --' : '-- Tanpa Kelas --'"></option>
+                            <template x-for="cls in getFilteredClassrooms(editStudentData.department_id)" :key="cls.id">
+                                <option :value="String(cls.id)" x-text="cls.name" :selected="String(cls.id) === String(editStudentData.classroom_id)"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+                <div x-show="editStudentData.department_id && getFilteredClassrooms(editStudentData.department_id).length === 0" class="p-2 rounded-lg bg-amber-50 border border-amber-200/60 text-[11px] text-amber-800 flex items-center gap-1.5">
+                    <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+                    <span>Belum ada kelas yang terdaftar pada jurusan ini.</span>
                 </div>
 
                 <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">

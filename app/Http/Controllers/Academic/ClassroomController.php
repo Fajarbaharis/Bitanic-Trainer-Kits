@@ -373,6 +373,17 @@ class ClassroomController extends Controller
             ->paginate($studentPerPage)
             ->withQueryString();
 
+        $unassignedStudents = User::where('school_id', $schoolId)
+            ->where('role', 'siswa')
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereDoesntHave('profile')
+                    ->orWhereHas('profile', fn ($pq) => $pq->whereNull('classroom_id'));
+            })
+            ->with('profile')
+            ->orderBy('name')
+            ->get();
+
         return view('pages.classrooms.classroom-workspace', [
             'classroom' => $classroom,
             'department' => $classroom->departmentProgram,
@@ -380,6 +391,7 @@ class ClassroomController extends Controller
             'devices' => $devices,
             'students' => $paginatedProfiles,
             'allClassStudents' => $allStudentsInClass,
+            'unassignedStudents' => $unassignedStudents,
             'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
             'isSuperuser' => (bool) $request->user()?->isSuperuser(),
         ]);
@@ -547,9 +559,12 @@ class ClassroomController extends Controller
             return redirect($request->input('redirect_to'))->with('success', "Kelompok {$group->name} berhasil dibuat.");
         }
 
-        $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
+        $redirectParams = ['classroom' => $classroom->id, 'tab' => 'groups'];
+        if ($user && $user->isSuperuser()) {
+            $redirectParams['school_id'] = $schoolId;
+        }
 
-        return redirect()->route('classes.index', $redirectParams)->with('success', "Kelompok {$group->name} berhasil dibuat.");
+        return redirect()->route('classes.show', $redirectParams)->with('success', "Kelompok {$group->name} berhasil dibuat.");
     }
 
     public function updateGroup(Request $request, StudentGroup $group): RedirectResponse
@@ -588,6 +603,15 @@ class ClassroomController extends Controller
             return redirect($request->input('redirect_to'))->with('success', "Kelompok {$group->name} berhasil diperbarui.");
         }
 
+        if ($group->classroom_id) {
+            $redirectParams = ['classroom' => $group->classroom_id, 'tab' => 'groups'];
+            if ($user && $user->isSuperuser()) {
+                $redirectParams['school_id'] = $schoolId;
+            }
+
+            return redirect()->route('classes.show', $redirectParams)->with('success', "Kelompok {$group->name} berhasil diperbarui.");
+        }
+
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelompok {$group->name} berhasil diperbarui.");
@@ -608,6 +632,7 @@ class ClassroomController extends Controller
         }
 
         $groupName = $group->name;
+        $classroomId = $group->classroom_id;
         $schoolId = $group->school_id;
         $user = $request->user();
 
@@ -627,9 +652,19 @@ class ClassroomController extends Controller
             return redirect($request->input('redirect_to'))->with('success', "Kelompok {$groupName} berhasil dihapus.".($memberCount > 0 ? " {$memberCount} anggota telah dikembalikan ke daftar siswa tanpa kelompok." : ''));
         }
 
+        if ($classroomId) {
+            $redirectParams = ['classroom' => $classroomId, 'tab' => 'groups'];
+            if ($user && $user->isSuperuser()) {
+                $redirectParams['school_id'] = $schoolId;
+            }
+
+            return redirect()->route('classes.show', $redirectParams)->with('success', "Kelompok {$groupName} berhasil dihapus.".($memberCount > 0 ? " {$memberCount} anggota telah dikembalikan ke daftar siswa tanpa kelompok." : ''));
+        }
+
         $redirectParams = ($user && $user->isSuperuser()) ? ['school_id' => $schoolId] : [];
 
         return redirect()->route('classes.index', $redirectParams)->with('success', "Kelompok {$groupName} berhasil dihapus.".($memberCount > 0 ? " {$memberCount} anggota telah dikembalikan ke daftar siswa tanpa kelompok." : ''));
+
     }
 
     public function unassignStudentGroup(Request $request, User $student): RedirectResponse

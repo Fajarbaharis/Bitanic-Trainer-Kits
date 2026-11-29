@@ -87,6 +87,10 @@ class TeacherMasterController extends Controller
                 : 0,
         ];
 
+        $departments = $targetSchoolId
+            ? \App\Models\Department::where('school_id', $targetSchoolId)->where('is_active', true)->orderBy('name')->get()
+            : collect();
+
         $classrooms = $targetSchoolId
             ? Classroom::where('school_id', $targetSchoolId)->orderBy('name')->get()
             : collect();
@@ -100,6 +104,7 @@ class TeacherMasterController extends Controller
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
             'isSuperuser' => $isSuperuser,
+            'departments' => $departments,
             'classrooms' => $classrooms,
         ]);
     }

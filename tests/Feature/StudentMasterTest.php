@@ -301,4 +301,50 @@ class StudentMasterTest extends TestCase
         $this->actingAs($this->guruA)->get(route('master.students.index'))->assertStatus(403);
         $this->actingAs($this->siswaA)->get(route('master.students.index'))->assertStatus(403);
     }
+
+    public function test_admin_sekolah_can_create_student_with_department_and_classroom(): void
+    {
+        $dept = \App\Models\Department::create([
+            'school_id' => $this->schoolA->id,
+            'code' => 'ATPH',
+            'name' => 'Agribisnis Tanaman Pangan & Hortikultura',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
+            'name' => 'Siswa Jurusan ATPH',
+            'email' => 'siswa.atph@smk.id',
+            'department_id' => $dept->id,
+            'classroom_id' => $this->classA->id,
+        ]);
+
+        $response->assertRedirect(route('master.students.index'));
+        $user = User::where('email', 'siswa.atph@smk.id')->first();
+        $this->assertNotNull($user);
+        $this->assertEquals($dept->name, $user->profile?->department);
+        $this->assertEquals($this->classA->id, $user->profile?->classroom_id);
+    }
+
+    public function test_admin_sekolah_can_create_student_with_department_without_classroom(): void
+    {
+        $dept = \App\Models\Department::create([
+            'school_id' => $this->schoolA->id,
+            'code' => 'ATPH2',
+            'name' => 'Agribisnis Tanaman Pangan',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
+            'name' => 'Siswa Jurusan Tanpa Kelas',
+            'email' => 'siswa.tanpakelas@smk.id',
+            'department_id' => $dept->id,
+            'classroom_id' => null,
+        ]);
+
+        $response->assertRedirect(route('master.students.index'));
+        $user = User::where('email', 'siswa.tanpakelas@smk.id')->first();
+        $this->assertNotNull($user);
+        $this->assertEquals($dept->name, $user->profile?->department);
+        $this->assertNull($user->profile?->classroom_id);
+    }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Academic;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\StudentGroup;
@@ -101,6 +102,10 @@ class StudentMasterController extends Controller
             })->whereNotNull('student_group_id')->count(),
         ];
 
+        $departments = $targetSchoolId
+            ? Department::where('school_id', $targetSchoolId)->where('is_active', true)->orderBy('name')->get()
+            : collect();
+
         $classrooms = $targetSchoolId
             ? Classroom::where('school_id', $targetSchoolId)->orderBy('name')->get()
             : collect();
@@ -124,6 +129,7 @@ class StudentMasterController extends Controller
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
             'isSuperuser' => $isSuperuser,
+            'departments' => $departments,
             'classrooms' => $classrooms,
             'groups' => $groups,
             'devices' => $devices,
@@ -159,6 +165,7 @@ class StudentMasterController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'identifier_number' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:50'],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $targetSchoolId)],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
@@ -179,10 +186,11 @@ class StudentMasterController extends Controller
                 'is_active' => true,
             ]);
 
+            $department = ! empty($validated['department_id']) ? Department::find($validated['department_id']) : null;
             $classroom = ! empty($validated['classroom_id']) ? Classroom::find($validated['classroom_id']) : null;
             $group = ! empty($validated['student_group_id']) ? StudentGroup::find($validated['student_group_id']) : null;
 
-            $departmentName = $classroom?->departmentProgram?->name ?? $classroom?->department ?? null;
+            $departmentName = $classroom?->departmentProgram?->name ?? $classroom?->department ?? $department?->name ?? null;
 
             UserProfile::create([
                 'user_id' => $user->id,
@@ -246,6 +254,7 @@ class StudentMasterController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'identifier_number' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:50'],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $targetSchoolId)],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
@@ -257,13 +266,17 @@ class StudentMasterController extends Controller
                 'email' => strtolower(trim($validated['email'])),
             ]);
 
+            $department = ! empty($validated['department_id']) ? Department::find($validated['department_id']) : null;
             $classroom = ! empty($validated['classroom_id']) ? Classroom::find($validated['classroom_id']) : null;
             $group = ! empty($validated['student_group_id']) ? StudentGroup::find($validated['student_group_id']) : null;
 
             $profile = $user->profile()->firstOrCreate([], ['type' => 'siswa']);
+            $departmentName = $classroom?->departmentProgram?->name ?? $classroom?->department ?? $department?->name ?? $profile->department;
+
             $profile->update([
                 'type' => 'siswa',
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'department' => $departmentName,
                 'class_grade' => $classroom?->name ?? $profile->class_grade,
                 'classroom_id' => $classroom?->id,
                 'group_name' => $group?->name ?? $profile->group_name,

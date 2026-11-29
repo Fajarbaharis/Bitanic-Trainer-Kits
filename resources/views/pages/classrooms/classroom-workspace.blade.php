@@ -2,12 +2,14 @@
 
 @section('content')
 <div class="space-y-6" x-data="{
-    activeTab: 'students',
+    activeTab: '{{ request()->query('tab', 'students') }}',
     showAddStudentModal: false,
     showHomeroomModal: false,
     showGroupModal: false,
     showEditGroupModal: false,
     showAllocateStudentModal: false,
+    addStudentMode: 'new',
+    selectedExistingStudentId: '',
     editGroupData: { id: null, name: '', device_id: '', leader_id: '', notes: '' },
     allocateStudentData: { student_id: '', student_group_id: '', assigned_kit_id: '' },
 
@@ -22,6 +24,7 @@
         this.showEditGroupModal = true;
     },
 
+    openAllocateModal(groupId, groupName) {
         this.allocateStudentData.student_group_id = groupId;
         this.showAllocateStudentModal = true;
     },
@@ -430,7 +433,7 @@
     </div>
 
     <!-- ============================================================== -->
-    <!-- MODAL: TAMBAH SISWA LANGSUNG KE KELAS INI (ZERO REDUNDANCY)    -->
+    <!-- MODAL: TAMBAH SISWA KE KELAS (BARU ATAU ALOKASI DARI SEKOLAH)   -->
     <!-- ============================================================== -->
     <div
         x-show="showAddStudentModal"
@@ -440,42 +443,99 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showAddStudentModal = false">
             <div class="flex items-center justify-between">
                 <div>
-                    <h3 class="font-bold text-slate-900 text-base">Tambah Siswa Baru</h3>
-                    <p class="text-xs text-slate-500">Otomatis terdaftar langsung di kelas <strong>{{ $classroom->name }}</strong></p>
+                    <h3 class="font-bold text-slate-900 text-base">Tambah Siswa ke Kelas</h3>
+                    <p class="text-xs text-slate-500">Target kelas: <strong>{{ $classroom->name }}</strong></p>
                 </div>
-                <button type="button" @click="showAddStudentModal = false" class="text-slate-400 hover:text-slate-600">
+                <button type="button" @click="showAddStudentModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('classes.students.storeDirect', $classroom->id) }}" class="space-y-3.5">
-                @csrf
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Siswa *</label>
-                    <input type="text" name="name" required placeholder="Contoh: Muhammad Rizki" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                </div>
+            <!-- Segmented Control: Pilihan Mode Tambah -->
+            <div class="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <button
+                    type="button"
+                    @click="addStudentMode = 'new'"
+                    class="flex-1 py-1.5 px-3 rounded-lg transition-colors cursor-pointer text-center"
+                    :class="addStudentMode === 'new' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                >
+                    + Buat Akun Baru
+                </button>
+                <button
+                    type="button"
+                    @click="addStudentMode = 'existing'"
+                    class="flex-1 py-1.5 px-3 rounded-lg transition-colors cursor-pointer text-center"
+                    :class="addStudentMode === 'existing' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                >
+                    Pilih Siswa Sekolah
+                    @if(isset($unassignedStudents) && $unassignedStudents->isNotEmpty())
+                        <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-100 text-[#0c3c26]">{{ $unassignedStudents->count() }}</span>
+                    @endif
+                </button>
+            </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Email *</label>
-                    <input type="email" name="email" required placeholder="rizki@siswa.smk.id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Form Opsi 1: Pendaftaran Akun Siswa Baru -->
+            <div x-show="addStudentMode === 'new'">
+                <form method="POST" action="{{ route('classes.students.storeDirect', $classroom->id) }}" class="space-y-3.5">
+                    @csrf
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">NISN / NIS</label>
-                        <input type="text" name="identifier_number" placeholder="00xxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Siswa *</label>
+                        <input type="text" name="name" required placeholder="Contoh: Muhammad Rizki" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kontak (WA)</label>
-                        <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
-                    </div>
-                </div>
 
-                <div class="pt-2 flex items-center justify-end gap-2">
-                    <button type="button" @click="showAddStudentModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Siswa ke Kelas Ini</button>
-                </div>
-            </form>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Email *</label>
+                        <input type="email" name="email" required placeholder="rizki@siswa.smk.id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">NISN / NIS</label>
+                            <input type="text" name="identifier_number" placeholder="00xxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kontak (WA)</label>
+                            <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex items-center justify-end gap-2">
+                        <button type="button" @click="showAddStudentModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs cursor-pointer">Daftarkan & Masukkan ke Kelas</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Form Opsi 2: Alokasi Siswa Terdaftar (Belum Masuk Kelas) -->
+            <div x-show="addStudentMode === 'existing'" x-cloak>
+                <form :action="'{{ url('/students') }}/' + selectedExistingStudentId + '/allocation'" method="POST" class="space-y-3.5">
+                    @csrf
+                    <input type="hidden" name="classroom_id" value="{{ $classroom->id }}">
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Siswa (Belum Memiliki Kelas) *</label>
+                        @if(isset($unassignedStudents) && $unassignedStudents->isNotEmpty())
+                            <select x-model="selectedExistingStudentId" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                                <option value="">-- Pilih Siswa Sekolah --</option>
+                                @foreach ($unassignedStudents as $unassigned)
+                                    <option value="{{ $unassigned->id }}">{{ $unassigned->name }} (NIS: {{ $unassigned->profile?->identifier_number ?: '—' }} • {{ $unassigned->email }})</option>
+                                @endforeach
+                            </select>
+                            <p class="text-[11px] text-slate-400 mt-1.5">Siswa yang dipilih akan otomatis dimasukkan ke dalam rombel kelas <strong>{{ $classroom->name }}</strong>.</p>
+                        @else
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60 text-slate-500 text-xs text-center space-y-1">
+                                <p class="font-semibold text-slate-700">Semua siswa sudah memiliki kelas</p>
+                                <p class="text-[11px] text-slate-400">Tidak ada siswa aktif yang berstatus belum memiliki kelas di sekolah ini. Gunakan tab <strong>Buat Akun Baru</strong> jika ingin mendaftarkan siswa baru.</p>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pt-2 flex items-center justify-end gap-2">
+                        <button type="button" @click="showAddStudentModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                        <button type="submit" :disabled="!selectedExistingStudentId" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs disabled:opacity-50 cursor-pointer">Alokasikan ke Kelas Ini</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -571,6 +631,63 @@
                 <div class="pt-2 flex items-center justify-end gap-2">
                     <button type="button" @click="showGroupModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
                     <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Kelompok</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- MODAL: EDIT KELOMPOK PRAKTIKUM                                  -->
+    <!-- ============================================================== -->
+    <div
+        x-show="showEditGroupModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditGroupModal = false">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base">Edit Kelompok Praktikum</h3>
+                <button type="button" @click="showEditGroupModal = false" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form :action="'{{ url('/groups') }}/' + editGroupData.id" method="POST" class="space-y-3.5">
+                @csrf
+                @method('PUT')
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelompok *</label>
+                    <input type="text" name="name" x-model="editGroupData.name" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit Default</label>
+                    <select name="device_id" x-model="editGroupData.device_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
+                        <option value="">-- Tanpa Unit Default --</option>
+                        @foreach ($devices as $device)
+                            <option value="{{ $device->id }}">{{ $device->name }} ({{ $device->code }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ketua Kelompok (Opsional)</label>
+                    <select name="leader_id" x-model="editGroupData.leader_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                        <option value="">-- Pilih Ketua --</option>
+                        @foreach ($allClassStudents as $stu)
+                            <option value="{{ $stu->id }}">{{ $stu->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
+                    <textarea name="notes" x-model="editGroupData.notes" rows="2" placeholder="Komoditas fokus, bedengan, dll..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" @click="showEditGroupModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Perubahan</button>
                 </div>
             </form>
         </div>
