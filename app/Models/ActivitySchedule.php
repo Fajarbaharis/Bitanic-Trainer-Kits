@@ -38,6 +38,10 @@ class ActivitySchedule extends Model
                 $schedule->school_id = School::where('slug', 'smk-ppn-1-sukaraja')->value('id') ?? School::first()?->id;
             }
         });
+
+        static::deleting(function (ActivitySchedule $schedule) {
+            $schedule->media()->update(['activity_schedule_id' => null]);
+        });
     }
 
     public function school(): BelongsTo

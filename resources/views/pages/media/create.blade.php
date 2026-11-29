@@ -101,7 +101,7 @@
                 >
                     <option value="">-- Tanpa Unit Trainer Kit (Gunakan Estimasi Standar) --</option>
                     @foreach($devices as $device)
-                        <option value="{{ $device->id }}" {{ (string) old('device_id') === (string) $device->id ? 'selected' : '' }}>
+                        <option value="{{ $device->id }}" {{ (string) old('device_id', $preselectedDeviceId ?? '') === (string) $device->id ? 'selected' : '' }}>
                             {{ $device->code }} — {{ $device->name }}{{ $device->bench_location ? ' (' . $device->bench_location . ')' : '' }}
                         </option>
                     @endforeach
@@ -152,6 +152,31 @@
                     Menghubungkan plot dengan Master Jenis Tanah membantu evaluasi kecocokan pH, EC, dan kelembapan media secara otomatis.
                 </p>
                 @error('soil_type_id')
+                    <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <!-- Activity Schedule Selection (Tautan Jadwal Praktikum) -->
+            <div class="space-y-1.5">
+                <label for="activity_schedule_id" class="block text-xs font-semibold text-slate-700">
+                    Jadwal Praktikum Terkait (Opsional)
+                </label>
+                <select
+                    name="activity_schedule_id"
+                    id="activity_schedule_id"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('activity_schedule_id') border-rose-300 bg-rose-50/50 @enderror cursor-pointer"
+                >
+                    <option value="">-- Tidak Ditautkan ke Jadwal Khusus --</option>
+                    @foreach($schedules ?? collect() as $sched)
+                        <option value="{{ $sched->id }}" {{ (string) old('activity_schedule_id', $preselectedScheduleId ?? '') === (string) $sched->id ? 'selected' : '' }}>
+                            {{ $sched->activity_date ? $sched->activity_date->format('d/m/Y') : '—' }} · {{ substr((string) $sched->start_time, 0, 5) }} · {{ $sched->title }}{{ $sched->classroom ? ' ('.$sched->classroom->name.')' : '' }}
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-[11px] text-slate-500">
+                    Menghubungkan plot ke sesi jadwal praktikum memudahkan guru dan praktikan melacak media tanam per pertemuan.
+                </p>
+                @error('activity_schedule_id')
                     <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                 @enderror
             </div>

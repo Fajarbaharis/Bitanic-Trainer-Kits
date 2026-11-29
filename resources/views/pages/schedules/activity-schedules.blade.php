@@ -212,6 +212,25 @@
                                     <div class="font-medium text-slate-900 line-clamp-1">{{ $sched->title }}</div>
                                     <div class="text-[10px] text-slate-400 italic">Praktikum Mandiri (Tanpa Modul)</div>
                                 @endif
+                                @if($sched->media->isNotEmpty())
+                                    <div class="mt-1">
+                                        @can('manage', \App\Models\Media::class)
+                                            <a
+                                                href="{{ route('media.index', array_filter(['activity_schedule_id' => $sched->id, 'school_id' => !empty($isSuperuser) ? $sched->school_id : null])) }}"
+                                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-medium transition-colors"
+                                                title="Lihat plot media tanam untuk jadwal ini"
+                                            >
+                                                <i data-lucide="sprout" class="w-3 h-3 shrink-0"></i>
+                                                <span>{{ $sched->media->count() }} Plot: {{ $sched->media->pluck('name')->take(2)->implode(', ') }}{{ $sched->media->count() > 2 ? '…' : '' }}</span>
+                                            </a>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-medium">
+                                                <i data-lucide="sprout" class="w-3 h-3 text-emerald-600 shrink-0"></i>
+                                                <span>{{ $sched->media->count() }} Plot: {{ $sched->media->pluck('name')->take(2)->implode(', ') }}{{ $sched->media->count() > 2 ? '…' : '' }}</span>
+                                            </span>
+                                        @endcan
+                                    </div>
+                                @endif
                             </td>
 
                             <!-- Kelas & Kelompok -->

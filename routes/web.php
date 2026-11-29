@@ -116,6 +116,9 @@ Route::get('/assessment', [CompetencyAssessmentController::class, 'index'])
 Route::get('/assessment/export', [CompetencyAssessmentController::class, 'exportCsv'])
     ->middleware('auth')
     ->name('assessment.export');
+Route::post('/assessment/students/{student}/assessment-profile', [CompetencyAssessmentController::class, 'updateStudentProfile'])
+    ->middleware(['auth', 'role:guru'])
+    ->name('assessment.student-profile.update');
 
 // 9. Master Data Pengguna (Guru & Siswa) - Khusus Admin Sekolah & Superuser
 Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(function () {

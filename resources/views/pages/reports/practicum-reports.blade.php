@@ -13,7 +13,7 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-3 shrink-0 flex-wrap">
+        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
             @if(!empty($isSuperuser) && $schools->isNotEmpty())
                 <form method="GET" action="{{ url('/reports') }}" class="flex items-center gap-2">
                     <label for="school_id" class="text-xs font-semibold text-slate-600">Sekolah:</label>
@@ -90,186 +90,232 @@
         </div>
     </div>
 
-    <!-- Filter Bar -->
-    <div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-        <form method="GET" action="{{ url('/reports') }}" class="flex flex-wrap items-center gap-3">
-            @if($isSuperuser && $selectedSchoolId)
-                <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
-            @endif
+    <!-- Turbo Frame: Filter Bar + Reports Table -->
+    <turbo-frame id="reports_table" target="_top" class="block space-y-4">
+        <!-- Filter Bar -->
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+            <form
+                method="GET"
+                action="{{ url('/reports') }}"
+                data-turbo-frame="reports_table"
+                data-turbo-action="replace"
+                class="flex flex-wrap items-center gap-3"
+            >
+                @if($isSuperuser && $selectedSchoolId)
+                    <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+                @endif
 
-            <div class="flex items-center gap-2">
-                <label for="status" class="text-xs font-semibold text-slate-600">Status:</label>
-                <select
-                    id="status"
-                    name="status"
-                    onchange="this.form.requestSubmit()"
-                    class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                    <option value="">Semua Status</option>
-                    <option value="submitted" {{ $currentStatus === 'submitted' ? 'selected' : '' }}>Menunggu Review</option>
-                    <option value="graded" {{ $currentStatus === 'graded' ? 'selected' : '' }}>Selesai Dinilai</option>
-                    <option value="revision_needed" {{ $currentStatus === 'revision_needed' ? 'selected' : '' }}>Perlu Revisi</option>
-                </select>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <label for="module_id" class="text-xs font-semibold text-slate-600">Modul:</label>
-                <select
-                    id="module_id"
-                    name="module_id"
-                    onchange="this.form.requestSubmit()"
-                    class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-xs"
-                >
-                    <option value="">Semua Modul Praktikum</option>
-                    @foreach($modules as $m)
-                        <option value="{{ $m->id }}" {{ (string)$currentModuleId === (string)$m->id ? 'selected' : '' }}>
-                            #{{ $m->meeting_number }} — {{ $m->title }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            @if(isset($classrooms) && $classrooms->isNotEmpty())
                 <div class="flex items-center gap-2">
-                    <label for="class" class="text-xs font-semibold text-slate-600">Kelas:</label>
+                    <label for="status" class="text-xs font-semibold text-slate-600">Status:</label>
                     <select
-                        id="class"
-                        name="class"
+                        id="status"
+                        name="status"
                         onchange="this.form.requestSubmit()"
-                        class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
-                        <option value="">Semua Kelas</option>
-                        @foreach($classrooms as $cls)
-                            <option value="{{ $cls->name }}" {{ (string)$currentClass === (string)$cls->name ? 'selected' : '' }}>
-                                {{ $cls->name }}
+                        <option value="">Semua Status</option>
+                        <option value="submitted" {{ $currentStatus === 'submitted' ? 'selected' : '' }}>Menunggu Review</option>
+                        <option value="graded" {{ $currentStatus === 'graded' ? 'selected' : '' }}>Selesai Dinilai</option>
+                        <option value="revision_needed" {{ $currentStatus === 'revision_needed' ? 'selected' : '' }}>Perlu Revisi</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <label for="module_id" class="text-xs font-semibold text-slate-600">Modul:</label>
+                    <select
+                        id="module_id"
+                        name="module_id"
+                        onchange="this.form.requestSubmit()"
+                        class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-xs cursor-pointer"
+                    >
+                        <option value="">Semua Modul Praktikum</option>
+                        @foreach($modules as $m)
+                            <option value="{{ $m->id }}" {{ (string)$currentModuleId === (string)$m->id ? 'selected' : '' }}>
+                                #{{ $m->meeting_number }} — {{ $m->title }}
                             </option>
                         @endforeach
                     </select>
                 </div>
-            @endif
 
-            @if($currentStatus || $currentModuleId || $currentClass)
-                <a href="{{ url('/reports' . ($isSuperuser && $selectedSchoolId ? '?school_id='.$selectedSchoolId : '')) }}" class="text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors">
-                    Reset Filter
-                </a>
-            @endif
-        </form>
-    </div>
+                @if(isset($classrooms) && $classrooms->isNotEmpty())
+                    <div class="flex items-center gap-2">
+                        <label for="class" class="text-xs font-semibold text-slate-600">Kelas:</label>
+                        <select
+                            id="class"
+                            name="class"
+                            onchange="this.form.requestSubmit()"
+                            class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                        >
+                            <option value="">Semua Kelas</option>
+                            @foreach($classrooms as $cls)
+                                <option value="{{ $cls->name }}" {{ (string)$currentClass === (string)$cls->name ? 'selected' : '' }}>
+                                    {{ $cls->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
 
-    <!-- Reports Table -->
-    <turbo-frame id="reports_table" target="_top" class="block">
-    <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-                <h2 class="text-sm font-bold text-slate-900">Daftar Laporan Praktikum Siswa</h2>
-                <p class="text-[11px] text-slate-500">Penilaian rubrik 4-skala dan bukti telemetri sensor praktikum</p>
-            </div>
-            <div class="text-[11px] text-slate-500 font-medium">
-                Total data: <span class="font-semibold text-slate-800 tabular-nums">{{ $reports->total() }}</span> laporan
-            </div>
+                @if($currentStatus || $currentModuleId || $currentClass)
+                    <a
+                        href="{{ url('/reports' . ($isSuperuser && $selectedSchoolId ? '?school_id='.$selectedSchoolId : '')) }}"
+                        data-turbo-frame="reports_table"
+                        data-turbo-action="replace"
+                        class="text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors"
+                    >
+                        Reset Filter
+                    </a>
+                @endif
+            </form>
         </div>
 
-        <div class="overflow-x-auto -mx-4 sm:mx-0">
-            <table class="w-full text-left text-xs">
-                <thead>
-                    <tr class="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-[11px] font-semibold">
-                        <th class="py-2.5 px-3">Praktikan</th>
-                        <th class="py-2.5 px-3">Modul &amp; Pertemuan</th>
-                        <th class="py-2.5 px-3">Snapshot Sensor Telemetri</th>
-                        <th class="py-2.5 px-3">Waktu Kumpul</th>
-                        <th class="py-2.5 px-3">Status</th>
-                        <th class="py-2.5 px-3">Nilai</th>
-                        <th class="py-2.5 px-3 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 font-sans text-xs">
-                    @forelse($reports as $r)
-                        @php
-                            $snap = $r->telemetry_snapshot ?? [];
-                        @endphp
-                        <tr class="hover:bg-slate-50/80 transition-colors">
-                            <td class="py-3 px-3">
-                                <div class="font-semibold text-slate-900">{{ $r->user->name ?? 'Siswa Praktikan' }}</div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">
-                                    <span class="font-mono">{{ $r->user->profile->identifier_number ?? 'NISN —' }}</span>
-                                    <span class="text-slate-300 mx-1">·</span>
-                                    <span>{{ $r->user->profile->class_grade ?? 'Kelas ATPH' }}</span>
-                                </div>
-                            </td>
-                            <td class="py-3 px-3">
-                                <div class="font-semibold text-slate-800 line-clamp-1">
-                                    #{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}
-                                </div>
-                                <span class="inline-block mt-0.5 text-[10px] font-medium text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                    {{ $r->module->badge ?? 'Praktikum' }}
-                                </span>
-                            </td>
-                            <td class="py-3 px-3">
-                                @if(!empty($snap))
-                                    <div class="flex items-center gap-1.5 font-mono text-[11px] text-slate-700 flex-wrap">
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 tabular-nums">pH: {{ $snap['ph'] ?? '-' }}</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 tabular-nums">Lengas: {{ $snap['moisture'] ?? '-' }}%</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 tabular-nums">EC: {{ $snap['ec'] ?? '-' }}</span>
+        <!-- Reports Table -->
+        <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900">Daftar Laporan Praktikum Siswa</h2>
+                    <p class="text-[11px] text-slate-500">Penilaian rubrik 4-skala dan bukti telemetri sensor praktikum</p>
+                </div>
+                <div class="text-[11px] text-slate-500 font-medium">
+                    Total data: <span class="font-semibold text-slate-800 tabular-nums">{{ $reports->total() }}</span> laporan
+                </div>
+            </div>
+
+            <div class="overflow-x-auto -mx-4 sm:mx-0">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-[11px] font-semibold">
+                            <th class="py-2.5 px-3">Praktikan</th>
+                            <th class="py-2.5 px-3">Modul &amp; Pertemuan</th>
+                            <th class="py-2.5 px-3">Snapshot Sensor Telemetri</th>
+                            <th class="py-2.5 px-3">Waktu Kumpul</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-3">Nilai</th>
+                            <th class="py-2.5 px-3 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-sans text-xs">
+                        @forelse($reports as $r)
+                            @php
+                                $snap = $r->telemetry_snapshot ?? [];
+                                $hasTelemetry = ! empty($snap) && (
+                                    ($snap['has_telemetry'] ?? null) === true
+                                    || (! array_key_exists('has_telemetry', $snap) && (isset($snap['ph']) || isset($snap['moisture']) || isset($snap['humidity']) || isset($snap['ec'])))
+                                );
+                                $moistureVal = $snap['moisture'] ?? $snap['humidity'] ?? null;
+                                $studentClass = $r->user?->profile?->classroom?->name ?? $r->user?->profile?->class_grade ?? 'Kelas ATPH';
+                                $isEvaluator = $user && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin());
+                                $actionUrl = $isEvaluator
+                                    ? route('modules.show', array_filter([
+                                        'id' => $r->module_id ?? 1,
+                                        'tab' => 'rubric',
+                                        'classroom_id' => $r->user?->profile?->classroom_id,
+                                    ]))
+                                    : route('modules.show', [
+                                        'id' => $r->module_id ?? 1,
+                                        'tab' => 'lks',
+                                    ]);
+                                $actionLabel = $isEvaluator
+                                    ? ($r->status === 'graded' ? 'Lihat Rubrik' : 'Nilai LKS & Rubrik')
+                                    : ($r->status === 'revision' ? 'Revisi LKS' : 'Lihat LKS');
+                            @endphp
+                            <tr class="hover:bg-slate-50/80 transition-colors">
+                                <td class="py-3 px-3">
+                                    <div class="font-semibold text-slate-900">{{ $r->user->name ?? 'Siswa Praktikan' }}</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        <span class="font-mono">{{ $r->user->profile->identifier_number ?? 'NISN —' }}</span>
+                                        <span class="text-slate-300 mx-1">·</span>
+                                        <span>{{ $studentClass }}</span>
                                     </div>
-                                @else
-                                    <span class="text-slate-400 italic text-[11px]">Tidak ada snapshot</span>
-                                @endif
-                            </td>
-                            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-[11px] text-slate-600 font-medium">
-                                {{ $r->created_at ? $r->created_at->format('d/m/Y H:i') : '-' }} WIB
-                            </td>
-                            <td class="py-3 px-3 whitespace-nowrap">
-                                @if($r->status === 'graded')
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Selesai Dinilai
-                                    </span>
-                                @elseif($r->status === 'submitted')
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Menunggu Review
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Perlu Revisi
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="py-3 px-3 tabular-nums font-semibold text-sm whitespace-nowrap">
-                                @if($r->final_grade !== null)
-                                    <span class="text-slate-900">{{ number_format($r->final_grade, 0) }}</span>
-                                    <span class="text-xs text-slate-400 font-normal">/100</span>
-                                @else
-                                    <span class="text-slate-400 font-normal text-xs">-</span>
-                                @endif
-                            </td>
-                            <td class="py-3 px-3 text-right whitespace-nowrap">
-                                <a
-                                    href="{{ url('/modules/' . ($r->module_id ?? 1)) }}"
-                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
-                                >
-                                    <span>Buka Modul &amp; Rubrik</span>
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                                </a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="py-12 text-center text-slate-400">
-                                <div class="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                                    <i data-lucide="file-text" class="w-6 h-6"></i>
-                                </div>
-                                <h3 class="text-sm font-semibold text-slate-800">Belum Ada Laporan Praktikum</h3>
-                                <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                                    Pengumpulan laporan praktikum akan terdaftar di sini setelah siswa mengumpulkan laporan dari modul praktikum.
-                                </p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                </td>
+                                <td class="py-3 px-3">
+                                    <div class="font-semibold text-slate-800 line-clamp-1">
+                                        #{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}
+                                    </div>
+                                    <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                        <span class="inline-block text-[10px] font-medium text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                            {{ $r->module->badge ?? 'Praktikum' }}
+                                        </span>
+                                        @if($r->device)
+                                            <span class="inline-block text-[10px] font-mono font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                                {{ $r->device->code }}
+                                            </span>
+                                        @endif
+                                        @if($r->schedule)
+                                            <span class="text-[10px] text-slate-500">
+                                                · Sesi {{ $r->schedule->activity_date?->format('d/m') }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="py-3 px-3">
+                                    @if($hasTelemetry)
+                                        <div class="flex items-center gap-1.5 font-mono text-[11px] text-slate-700 flex-wrap">
+                                            <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 tabular-nums">pH: {{ $snap['ph'] ?? '-' }}</span>
+                                            <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 tabular-nums">Lengas: {{ $moistureVal ?? '-' }}%</span>
+                                            <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 tabular-nums">EC: {{ $snap['ec'] ?? '-' }}</span>
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400 italic text-[11px]">
+                                            {{ $snap['message'] ?? 'Tidak ada snapshot' }}
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-3 whitespace-nowrap tabular-nums text-[11px] text-slate-600 font-medium">
+                                    {{ $r->created_at ? $r->created_at->format('d/m/Y H:i') : '-' }} WIB
+                                </td>
+                                <td class="py-3 px-3 whitespace-nowrap">
+                                    @if($r->status === 'graded')
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Selesai Dinilai
+                                        </span>
+                                    @elseif($r->status === 'submitted')
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Menunggu Review
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Perlu Revisi
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-3 tabular-nums font-semibold text-sm whitespace-nowrap">
+                                    @if($r->final_grade !== null)
+                                        <span class="text-slate-900">{{ number_format($r->final_grade, 0) }}</span>
+                                        <span class="text-xs text-slate-400 font-normal">/100</span>
+                                    @else
+                                        <span class="text-slate-400 font-normal text-xs">-</span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-3 text-right whitespace-nowrap">
+                                    <a
+                                        href="{{ $actionUrl }}"
+                                        class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
+                                    >
+                                        <span>{{ $actionLabel }}</span>
+                                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="py-12 text-center text-slate-400">
+                                    <div class="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                                        <i data-lucide="file-text" class="w-6 h-6"></i>
+                                    </div>
+                                    <h3 class="text-sm font-semibold text-slate-800">Belum Ada Laporan Praktikum</h3>
+                                    <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                                        Pengumpulan laporan praktikum akan terdaftar di sini setelah siswa mengumpulkan laporan dari modul praktikum.
+                                    </p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
 
-        <x-table-pagination :paginator="$reports" class="-mx-4 sm:-mx-5 -mb-4 sm:-mb-5 rounded-b-2xl border-t border-slate-100" />
-    </div>
+            <x-table-pagination :paginator="$reports" class="-mx-4 sm:-mx-5 -mb-4 sm:-mb-5 rounded-b-2xl border-t border-slate-100" />
+        </div>
     </turbo-frame>
 </div>
 @endsection

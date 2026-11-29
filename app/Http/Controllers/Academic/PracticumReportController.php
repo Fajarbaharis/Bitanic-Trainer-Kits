@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\ModulePracticum;
 use App\Models\StudentReport;
+use App\Models\User;
 use App\Services\Tenancy\SchoolContextResolver;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -30,25 +32,7 @@ class PracticumReportController extends Controller
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
-        $baseQuery = StudentReport::query();
-        if ($user?->isSiswa()) {
-            $baseQuery->where('user_id', $user->id);
-        } elseif ($targetSchoolId) {
-            $baseQuery->whereHas('user', fn ($u) => $u->where('school_id', $targetSchoolId));
-        }
-
-        if ($classFilter) {
-            // class_grade is a free-text label (e.g. "XII ATPH 1") while classroom_id is an
-            // integer key. Comparing the label against the integer column is invalid SQL on
-            // PostgreSQL, so only the numeric form is matched against classroom_id.
-            $isNumericClass = is_numeric($classFilter);
-            $baseQuery->whereHas('user.profile', function ($p) use ($classFilter, $isNumericClass) {
-                $p->where('class_grade', $classFilter);
-                if ($isNumericClass) {
-                    $p->orWhere('classroom_id', (int) $classFilter);
-                }
-            });
-        }
+        $baseQuery = $this->buildFilteredBaseQuery($user, $targetSchoolId, $classFilter);
 
         $stats = [
             'total' => (clone $baseQuery)->count(),
@@ -58,7 +42,7 @@ class PracticumReportController extends Controller
             'avg_grade' => (clone $baseQuery)->whereNotNull('final_grade')->avg('final_grade'),
         ];
 
-        $query = (clone $baseQuery)->with(['user.profile', 'module', 'teacher', 'device', 'evidenceReading'])
+        $query = (clone $baseQuery)->with(['user.profile.classroom', 'module', 'teacher', 'device', 'schedule', 'evidenceReading'])
             ->latest();
 
         if ($statusFilter && in_array($statusFilter, ['submitted', 'graded', 'revision', 'revision_needed'])) {
@@ -107,22 +91,7 @@ class PracticumReportController extends Controller
         $targetSchoolId = $context->targetSchoolId;
         $filename = 'rekap_laporan_praktikum_'.now()->format('Ymd_His').'.csv';
 
-        $baseQuery = StudentReport::query();
-        if ($user?->isSiswa()) {
-            $baseQuery->where('user_id', $user->id);
-        } elseif ($targetSchoolId) {
-            $baseQuery->whereHas('user', fn ($u) => $u->where('school_id', $targetSchoolId));
-        }
-
-        if ($classFilter) {
-            $isNumericClass = is_numeric($classFilter);
-            $baseQuery->whereHas('user.profile', function ($p) use ($classFilter, $isNumericClass) {
-                $p->where('class_grade', $classFilter);
-                if ($isNumericClass) {
-                    $p->orWhere('classroom_id', (int) $classFilter);
-                }
-            });
-        }
+        $baseQuery = $this->buildFilteredBaseQuery($user, $targetSchoolId, $classFilter);
 
         if ($statusFilter && in_array($statusFilter, ['submitted', 'graded', 'revision', 'revision_needed'])) {
             $dbStatus = $statusFilter === 'revision_needed' ? 'revision' : $statusFilter;
@@ -149,7 +118,7 @@ class PracticumReportController extends Controller
                 'Feedback Guru',
             ]);
 
-            $baseQuery->with(['user.profile', 'module', 'teacher'])
+            $baseQuery->with(['user.profile.classroom', 'module', 'teacher'])
                 ->chunk(100, function ($chunk) use ($handle) {
                     foreach ($chunk as $report) {
                         $profile = $report->user?->profile;
@@ -179,6 +148,35 @@ class PracticumReportController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
+    }
+
+    /**
+     * Build the base StudentReport query scoped by school tenancy and classroom filter.
+     *
+     * @return Builder<StudentReport>
+     */
+    protected function buildFilteredBaseQuery(?User $user, ?int $targetSchoolId, mixed $classFilter): Builder
+    {
+        $baseQuery = StudentReport::query();
+
+        if ($user?->isSiswa()) {
+            $baseQuery->where('user_id', $user->id);
+        } elseif ($targetSchoolId) {
+            $baseQuery->whereHas('user', fn ($u) => $u->where('school_id', $targetSchoolId));
+        }
+
+        if ($classFilter) {
+            $isNumericClass = is_numeric($classFilter);
+            $baseQuery->whereHas('user.profile', function ($p) use ($classFilter, $isNumericClass) {
+                $p->where('class_grade', $classFilter)
+                    ->orWhereHas('classroom', fn ($cq) => $cq->where('name', $classFilter));
+                if ($isNumericClass) {
+                    $p->orWhere('classroom_id', (int) $classFilter);
+                }
+            });
+        }
+
+        return $baseQuery;
     }
 
     /**

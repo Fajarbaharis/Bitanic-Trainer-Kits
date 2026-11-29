@@ -80,7 +80,15 @@
                     />
                 </div>
 
-                @if(!empty($search) || !empty($deviceIdFilter) || ($isSuperuser && !empty($selectedSchoolId)))
+                @if(!empty($scheduleIdFilter))
+                    <input type="hidden" name="activity_schedule_id" value="{{ $scheduleIdFilter }}">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
+                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                        <span>Filter Jadwal #{{ $scheduleIdFilter }}</span>
+                    </span>
+                @endif
+
+                @if(!empty($search) || !empty($deviceIdFilter) || !empty($scheduleIdFilter) || ($isSuperuser && !empty($selectedSchoolId)))
                     <a
                         href="{{ route('media.index') }}"
                         data-turbo-frame="media_table"
@@ -107,7 +115,7 @@
                     <div class="space-y-1">
                         <h3 class="text-sm font-bold text-slate-800">Tidak ada plot media tanam</h3>
                         <p class="text-xs text-slate-500 max-w-md mx-auto">
-                            @if(!empty($search) || !empty($deviceIdFilter))
+                            @if(!empty($search) || !empty($deviceIdFilter) || !empty($scheduleIdFilter))
                                 Tidak ada plot yang cocok dengan kriteria pencarian Anda. Coba atur ulang filter pencarian.
                             @else
                                 Belum ada plot media tanam yang didaftarkan. Tambahkan plot untuk mengaitkan substrat media, tanaman, dan stasiun Trainer Kit IoT.
@@ -163,6 +171,21 @@
                                         @else
                                             <div class="mt-1 text-[11px] text-slate-400 italic">Tanpa acuan spesifik tanah</div>
                                         @endif
+                                        @if($media->activitySchedule)
+                                            <div class="mt-1">
+                                                <a
+                                                    href="{{ route('schedules.index', $isSuperuser ? ['school_id' => $media->school_id] : []) }}"
+                                                    data-turbo-frame="_top"
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200/80 text-[10px] font-medium transition-colors"
+                                                    title="Buka Jadwal Praktikum terkait"
+                                                >
+                                                    <i data-lucide="calendar" class="w-3 h-3 shrink-0"></i>
+                                                    <span class="truncate max-w-[200px]">
+                                                        {{ $media->activitySchedule->title }}{{ $media->activitySchedule->classroom ? ' · '.$media->activitySchedule->classroom->name : '' }}
+                                                    </span>
+                                                </a>
+                                            </div>
+                                        @endif
                                         <div class="text-[10px] text-slate-400 font-tabular mt-1">Dibuat: {{ $media->created_at?->translatedFormat('d M Y, H:i') ?? '—' }}</div>
                                     </td>
 
@@ -177,7 +200,7 @@
 
                                     <td class="px-5 py-4">
                                         @if($media->device)
-                                            <div class="space-y-0.5">
+                                            <div class="space-y-1">
                                                 <div class="flex items-center gap-1.5">
                                                     <span class="w-2 h-2 rounded-full {{ $media->device->is_active ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
                                                     <span class="font-mono text-slate-900 font-bold text-xs">{{ $media->device->code }}</span>
@@ -186,6 +209,26 @@
                                                 @if($media->device->bench_location)
                                                     <div class="text-[10px] text-slate-400">Meja: {{ $media->device->bench_location }}</div>
                                                 @endif
+                                                <div class="flex items-center gap-1.5 pt-0.5 flex-wrap">
+                                                    <a
+                                                        href="{{ route('iot.index', array_filter(['device_id' => $media->device_id, 'school_id' => $isSuperuser ? $media->school_id : null])) }}"
+                                                        data-turbo-frame="_top"
+                                                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[10px] font-semibold transition-colors"
+                                                        title="Buka Monitoring Sensor Live untuk unit ini"
+                                                    >
+                                                        <i data-lucide="gauge" class="w-2.5 h-2.5"></i>
+                                                        <span>Monitoring</span>
+                                                    </a>
+                                                    <a
+                                                        href="{{ route('analytics.index', array_filter(['device_id' => $media->device_id, 'school_id' => $isSuperuser ? $media->school_id : null])) }}"
+                                                        data-turbo-frame="_top"
+                                                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[10px] font-semibold transition-colors"
+                                                        title="Buka Analitik Agronomi untuk unit ini"
+                                                    >
+                                                        <i data-lucide="line-chart" class="w-2.5 h-2.5"></i>
+                                                        <span>Analitik</span>
+                                                    </a>
+                                                </div>
                                             </div>
                                         @else
                                             <span class="text-slate-400 text-xs italic">Estimasi Standar (Tanpa IoT)</span>
@@ -205,9 +248,12 @@
                                     </td>
 
                                     <td class="px-5 py-4">
-                                        @if(!empty($media->plants_condition))
+                                        @php
+                                            $displayedConditions = $media->live_conditions ?? $media->plants_condition;
+                                        @endphp
+                                        @if(!empty($displayedConditions))
                                             <div class="space-y-1.5 max-w-sm">
-                                                @foreach(array_slice($media->plants_condition, 0, 2) as $condition)
+                                                @foreach(array_slice($displayedConditions, 0, 2) as $condition)
                                                     @php
                                                         $evalStatus = $condition['status'] ?? 'pending';
                                                         $evalBadge = match ($evalStatus) {
@@ -232,8 +278,8 @@
                                                         <div class="opacity-90 line-clamp-2 text-[10px]">{{ $condition['kondisi'] ?? '—' }}</div>
                                                     </div>
                                                 @endforeach
-                                                @if(count($media->plants_condition) > 2)
-                                                    <span class="text-[10px] text-slate-400 font-medium block">+{{ count($media->plants_condition) - 2 }} komoditas lainnya</span>
+                                                @if(count($displayedConditions) > 2)
+                                                    <span class="text-[10px] text-slate-400 font-medium block">+{{ count($displayedConditions) - 2 }} komoditas lainnya</span>
                                                 @endif
                                             </div>
                                         @else

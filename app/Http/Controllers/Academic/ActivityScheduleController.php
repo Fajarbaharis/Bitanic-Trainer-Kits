@@ -13,6 +13,7 @@ use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ActivityScheduleController extends Controller
@@ -30,7 +31,7 @@ class ActivityScheduleController extends Controller
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
-        $schedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum'])
+        $schedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum', 'media:id,activity_schedule_id,name'])
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('activity_date', 'asc')
             ->orderBy('start_time', 'asc')
@@ -189,7 +190,10 @@ class ActivityScheduleController extends Controller
 
         $this->authorize('manage', $schedule);
 
-        $schedule->delete();
+        DB::transaction(function () use ($schedule): void {
+            $schedule->media()->update(['activity_schedule_id' => null]);
+            $schedule->delete();
+        });
 
         return redirect()->route('schedules.index')
             ->with('success', 'Jadwal praktikum berhasil dihapus.');

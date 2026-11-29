@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Academic;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Classroom;
 use App\Models\School;
 use App\Models\User;
+use App\Models\UserProfile;
 use App\Services\Tenancy\SchoolContextResolver;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -29,47 +34,15 @@ class CompetencyAssessmentController extends Controller
 
         $classFilter = $request->query('class');
 
-        $query = User::where('role', 'siswa')
-            ->with(['profile.classroom', 'profile.studentGroup', 'studentReports.module'])
-            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->when($isStudent, fn ($q) => $q->where('id', $user->id));
+        $baseQuery = $this->buildStudentBaseQuery($user, $targetSchoolId, $isStudent, $classFilter);
 
-        if ($classFilter) {
-            $isNumericClass = is_numeric($classFilter);
-            $query->whereHas('profile', function ($q) use ($classFilter, $isNumericClass) {
-                $q->where('class_grade', $classFilter);
-                if ($isNumericClass) {
-                    $q->orWhere('classroom_id', (int) $classFilter);
-                }
-            });
-        }
+        $students = (clone $baseQuery)
+            ->with(['profile.classroom', 'profile.studentGroup.device', 'studentReports.module'])
+            ->paginate($this->resolvePerPage($request, 10))
+            ->withQueryString();
 
-        $students = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
-
-        $allStudents = User::where('role', 'siswa')
-            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->when($isStudent, fn ($q) => $q->where('id', $user->id))
-            ->when($isStudent && $classFilter, function ($q) use ($user, $classFilter) {
-                $isNumeric = is_numeric($classFilter);
-                $profileQuery = fn ($pq) => $pq->where('user_id', $user->id)
-                    ->where(function ($sub) use ($classFilter, $isNumeric) {
-                        $sub->where('class_grade', $classFilter);
-                        if ($isNumeric) {
-                            $sub->orWhere('classroom_id', (int) $classFilter);
-                        }
-                    });
-                $q->whereHas('profile', $profileQuery);
-            })
-            ->when(! $isStudent && $classFilter, function ($q) use ($classFilter) {
-                $isNumeric = is_numeric($classFilter);
-                $q->whereHas('profile', function ($pq) use ($classFilter, $isNumeric) {
-                    $pq->where('class_grade', $classFilter);
-                    if ($isNumeric) {
-                        $pq->orWhere('classroom_id', (int) $classFilter);
-                    }
-                });
-            })
-            ->with(['profile.classroom', 'profile.studentGroup', 'studentReports'])
+        $allStudents = (clone $baseQuery)
+            ->with(['profile.classroom', 'profile.studentGroup.device', 'studentReports'])
             ->get();
 
         $resolveStudentGrade = function ($student): ?float {
@@ -137,27 +110,13 @@ class CompetencyAssessmentController extends Controller
         $context = $contextResolver->resolve($request, $user);
 
         $targetSchoolId = $context->targetSchoolId;
-        $selectedSchoolId = $context->selectedSchoolId;
-        $isSuperuser = $context->isSuperuser;
         $isStudent = (bool) $user?->isSiswa();
 
         $classFilter = $request->query('class');
 
-        $query = User::where('role', 'siswa')
-            ->with(['profile.classroom', 'profile.studentGroup', 'studentReports'])
-            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->when($isStudent, fn ($q) => $q->where('id', $user->id))
+        $query = $this->buildStudentBaseQuery($user, $targetSchoolId, $isStudent, $classFilter)
+            ->with(['profile.classroom', 'profile.studentGroup.device', 'studentReports'])
             ->orderBy('name');
-
-        if ($classFilter) {
-            $isNumericClass = is_numeric($classFilter);
-            $query->whereHas('profile', function ($q) use ($classFilter, $isNumericClass) {
-                $q->where('class_grade', $classFilter);
-                if ($isNumericClass) {
-                    $q->orWhere('classroom_id', (int) $classFilter);
-                }
-            });
-        }
 
         $filename = 'rekapitulasi-nilai-kompetensi-'.now()->format('Ymd_His').'.csv';
 
@@ -188,12 +147,16 @@ class CompetencyAssessmentController extends Controller
                         ? ($grade >= 85 ? 'A' : ($grade >= 75 ? 'B' : ($grade >= 65 ? 'C' : 'D')))
                         : '—';
 
+                    $kitCode = $profile?->assigned_kit_id
+                        ? (is_numeric($profile->assigned_kit_id) ? 'TK-0'.$profile->assigned_kit_id : $profile->assigned_kit_id)
+                        : ($profile?->studentGroup?->device?->code ?? 'Belum Ditugaskan');
+
                     fputcsv($handle, [
                         $this->sanitizeCsvCell($student->name),
                         $this->sanitizeCsvCell($profile?->identifier_number ?? '—'),
-                        $this->sanitizeCsvCell($profile?->class_grade ?? ($profile?->classroom?->name ?? '—')),
-                        $this->sanitizeCsvCell($profile?->group_name ?? ($profile?->studentGroup?->name ?? '—')),
-                        $this->sanitizeCsvCell($profile?->assigned_kit_id ? 'TK-0'.$profile->assigned_kit_id : 'Belum Ditugaskan'),
+                        $this->sanitizeCsvCell($profile?->classroom?->name ?? ($profile?->class_grade ?? '—')),
+                        $this->sanitizeCsvCell($profile?->studentGroup?->name ?? ($profile?->group_name ?? '—')),
+                        $this->sanitizeCsvCell($kitCode),
                         $profile?->attendance_percent !== null ? number_format((float) $profile->attendance_percent, 1).'%' : '—',
                         $grade !== null ? number_format($grade, 1) : '—',
                         $pred,
@@ -207,6 +170,128 @@ class CompetencyAssessmentController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
+    }
+
+    /**
+     * Update a student's IoT certification status and/or practicum attendance percentage.
+     */
+    public function updateStudentProfile(Request $request, int $student): RedirectResponse
+    {
+        $actor = $request->user();
+        if (! $actor || (! $actor->isGuru() && ! $actor->isAdmin() && ! $actor->isSuperuser())) {
+            abort(403, 'Anda tidak memiliki wewenang memperbarui profil asesmen siswa.');
+        }
+
+        $isSuperuser = (bool) $actor->isSuperuser();
+        if (! $isSuperuser && ! $actor->school_id) {
+            abort(403, 'Akun pengajar tidak terikat pada sekolah aktif.');
+        }
+
+        $targetStudent = User::query()
+            ->where('role', 'siswa')
+            ->when(! $isSuperuser, fn ($query) => $query->where('school_id', $actor->school_id))
+            ->findOrFail($student);
+
+        $validated = $request->validate([
+            'trainer_certified' => ['sometimes', 'boolean'],
+            'attendance_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'school_id' => ['nullable', 'integer'],
+            'class' => ['nullable', 'string', 'max:100'],
+        ], [
+            'trainer_certified.boolean' => 'Status sertifikasi IoT harus berupa nilai valid.',
+            'attendance_percent.numeric' => 'Persentase presensi harus berupa angka.',
+            'attendance_percent.min' => 'Persentase presensi minimal 0%.',
+            'attendance_percent.max' => 'Persentase presensi maksimal 100%.',
+        ]);
+
+        $hasCertification = array_key_exists('trainer_certified', $validated);
+        $hasAttendance = array_key_exists('attendance_percent', $validated);
+
+        if (! $hasCertification && ! $hasAttendance) {
+            return redirect()->back()->with('error', 'Tidak ada perubahan presensi atau sertifikasi yang dikirim.');
+        }
+
+        DB::transaction(function () use ($actor, $targetStudent, $validated, $hasCertification, $hasAttendance, $request): void {
+            $profile = UserProfile::firstOrCreate(
+                ['user_id' => $targetStudent->id],
+                ['type' => 'siswa']
+            );
+
+            $before = [
+                'trainer_certified' => (bool) $profile->trainer_certified,
+                'attendance_percent' => $profile->attendance_percent !== null ? (float) $profile->attendance_percent : null,
+            ];
+
+            $updates = [];
+            if ($hasCertification) {
+                $updates['trainer_certified'] = (bool) $validated['trainer_certified'];
+            }
+            if ($hasAttendance) {
+                $rawAttendance = $validated['attendance_percent'];
+                $updates['attendance_percent'] = ($rawAttendance !== null && $rawAttendance !== '')
+                    ? round((float) $rawAttendance, 2)
+                    : null;
+            }
+
+            $profile->update($updates);
+
+            $after = [
+                'trainer_certified' => (bool) $profile->trainer_certified,
+                'attendance_percent' => $profile->attendance_percent !== null ? (float) $profile->attendance_percent : null,
+            ];
+
+            AuditLog::create([
+                'school_id' => $targetStudent->school_id ?? $actor->school_id,
+                'user_id' => $actor->id,
+                'actor_name' => $actor->name,
+                'actor_role' => $actor->role,
+                'action' => 'Pembaruan Asesmen IoT & Presensi',
+                'target_type' => 'UserProfile',
+                'target_id' => $profile->id,
+                'diff' => [
+                    'before' => $before,
+                    'after' => $after,
+                ],
+                'details' => sprintf(
+                    'Memperbarui profil asesmen siswa %s (Sertifikasi IoT: %s, Presensi: %s).',
+                    $targetStudent->name,
+                    $after['trainer_certified'] ? 'Tersertifikasi' : 'Proses Belajar',
+                    $after['attendance_percent'] !== null ? number_format($after['attendance_percent'], 1).'%' : '—'
+                ),
+                'ip_address' => $request->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        $redirectParams = array_filter([
+            'school_id' => $isSuperuser ? ($validated['school_id'] ?? $targetStudent->school_id) : null,
+            'class' => $validated['class'] ?? null,
+        ], fn ($value) => $value !== null && $value !== '');
+
+        return redirect()
+            ->route('assessment.index', $redirectParams)
+            ->with('success', "Profil asesmen siswa {$targetStudent->name} berhasil diperbarui.");
+    }
+
+    /**
+     * Build the base student query scoped by school tenancy, self-visibility, and class filter.
+     *
+     * @return Builder<User>
+     */
+    protected function buildStudentBaseQuery(?User $user, ?int $targetSchoolId, bool $isStudent, mixed $classFilter): Builder
+    {
+        return User::where('role', 'siswa')
+            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($isStudent, fn ($q) => $q->where('id', $user->id))
+            ->when($classFilter, function ($q) use ($classFilter) {
+                $isNumeric = is_numeric($classFilter);
+                $q->whereHas('profile', function ($pq) use ($classFilter, $isNumeric) {
+                    $pq->where('class_grade', $classFilter)
+                        ->orWhereHas('classroom', fn ($cq) => $cq->where('name', $classFilter));
+                    if ($isNumeric) {
+                        $pq->orWhere('classroom_id', (int) $classFilter);
+                    }
+                });
+            });
     }
 
     /**

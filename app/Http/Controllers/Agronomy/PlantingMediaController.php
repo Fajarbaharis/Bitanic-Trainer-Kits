@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Agronomy;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivitySchedule;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
@@ -21,7 +22,7 @@ use Illuminate\View\View;
 
 class PlantingMediaController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, PlantConditionEvaluator $evaluator): View
     {
         $context = $this->resolveContext($request);
         $targetSchoolId = $context->targetSchoolId;
@@ -32,8 +33,9 @@ class PlantingMediaController extends Controller
         $search = trim((string) $request->query('q', ''));
         $lowerSearch = mb_strtolower($search, 'UTF-8');
         $deviceIdFilter = $request->query('device_id');
+        $scheduleIdFilter = $request->query('activity_schedule_id');
 
-        $medias = Media::with(['device', 'uploader', 'soilType', 'school'])
+        $medias = Media::with(['device.latestReading', 'uploader', 'soilType', 'school', 'activitySchedule.classroom', 'activitySchedule.modulePracticum'])
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->when($search !== '', function ($q) use ($lowerSearch) {
                 $q->where(function ($sub) use ($lowerSearch) {
@@ -42,9 +44,19 @@ class PlantingMediaController extends Controller
                 });
             })
             ->when(! empty($deviceIdFilter), fn ($q) => $q->where('device_id', (int) $deviceIdFilter))
+            ->when(! empty($scheduleIdFilter), fn ($q) => $q->where('activity_schedule_id', (int) $scheduleIdFilter))
             ->latest()
             ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString();
+
+        $medias->getCollection()->each(function (Media $media) use ($evaluator): void {
+            if ($media->device?->latestReading && ! empty($media->plants)) {
+                $media->setAttribute(
+                    'live_conditions',
+                    $evaluator->evaluate($media->plants, $media->device->latestReading, $media->soilType, $media->school_id)
+                );
+            }
+        });
 
         $devices = Device::where('is_active', true)
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
@@ -59,6 +71,7 @@ class PlantingMediaController extends Controller
             'isSuperuser',
             'search',
             'deviceIdFilter',
+            'scheduleIdFilter',
             'targetSchoolId'
         ));
     }
@@ -66,16 +79,57 @@ class PlantingMediaController extends Controller
     public function create(Request $request): View
     {
         $this->authorize('manage', Media::class);
+        $user = $request->user();
+        $requestedDeviceId = $request->query('device_id');
+        $requestedScheduleId = $request->query('activity_schedule_id');
         $context = $this->resolveContext($request);
-        $targetSchoolId = $context->targetSchoolId ?? $request->user()?->school_id ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
+        $targetSchoolId = $context->targetSchoolId;
+
+        if ($user->isSuperuser() && ! $targetSchoolId && $requestedDeviceId) {
+            $devSchoolId = Device::where('is_active', true)->whereKey((int) $requestedDeviceId)->value('school_id');
+            if ($devSchoolId) {
+                $targetSchoolId = (int) $devSchoolId;
+            }
+        }
+        if ($user->isSuperuser() && ! $targetSchoolId && $requestedScheduleId) {
+            $schedSchoolId = ActivitySchedule::whereKey((int) $requestedScheduleId)->value('school_id');
+            if ($schedSchoolId) {
+                $targetSchoolId = (int) $schedSchoolId;
+            }
+        }
+
+        $targetSchoolId = $targetSchoolId ?? $user?->school_id ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
         $devices = $this->devicesForSchool($targetSchoolId);
+        $schedules = $this->schedulesForSchool($targetSchoolId);
         $cropTypes = CropType::forSchool($targetSchoolId)->orderBy('name')->get();
         $soilTypes = SoilType::forSchool($targetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
+        $preselectedScheduleId = $requestedScheduleId
+            ? $schedules->first(fn ($s) => (string) $s->id === (string) $requestedScheduleId)?->id
+            : null;
+        $preselectedDeviceId = $requestedDeviceId
+            ? $devices->first(fn ($d) => (string) $d->id === (string) $requestedDeviceId)?->id
+            : null;
+        if (! $preselectedDeviceId && $preselectedScheduleId) {
+            $scheduleDeviceId = $schedules->firstWhere('id', $preselectedScheduleId)?->device_id;
+            if ($scheduleDeviceId) {
+                $preselectedDeviceId = $devices->first(fn ($d) => (string) $d->id === (string) $scheduleDeviceId)?->id;
+            }
+        }
 
-        return view('pages.media.create', compact('devices', 'cropTypes', 'soilTypes', 'schools', 'isSuperuser', 'targetSchoolId'));
+        return view('pages.media.create', compact(
+            'devices',
+            'schedules',
+            'cropTypes',
+            'soilTypes',
+            'schools',
+            'isSuperuser',
+            'targetSchoolId',
+            'preselectedDeviceId',
+            'preselectedScheduleId'
+        ));
     }
 
     public function store(Request $request, PlantConditionEvaluator $evaluator): RedirectResponse
@@ -116,15 +170,22 @@ class PlantingMediaController extends Controller
                     }
                 },
             ],
+            'activity_schedule_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('activity_schedules', 'id')->where('school_id', $schoolId),
+            ],
         ], [
             'name.required' => 'Nama media tanam wajib diisi.',
             'plants.required' => 'Daftar tanaman wajib dipilih.',
             'plants.array' => 'Daftar tanaman harus berupa array.',
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
+            'activity_schedule_id.exists' => 'Jadwal praktikum tidak ditemukan atau bukan milik sekolah Anda.',
         ]);
 
         $deviceId = $validated['device_id'] ?? null;
         $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
+        $scheduleId = ! empty($validated['activity_schedule_id']) ? (int) $validated['activity_schedule_id'] : null;
         $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
         $cleanPlants = array_values(array_unique(array_filter($validated['plants'])));
@@ -135,6 +196,7 @@ class PlantingMediaController extends Controller
             'name' => $validated['name'],
             'device_id' => $deviceId,
             'soil_type_id' => $soilTypeId,
+            'activity_schedule_id' => $scheduleId,
             'plants' => $cleanPlants,
             'plants_condition' => $conditions,
             'uploaded_by' => $user->id,
@@ -152,10 +214,11 @@ class PlantingMediaController extends Controller
 
         $schoolId = (int) $media->school_id;
         $devices = $this->devicesForSchool($schoolId);
+        $schedules = $this->schedulesForSchool($schoolId);
         $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
         $soilTypes = SoilType::forSchool($schoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
 
-        return view('pages.media.edit', compact('media', 'devices', 'cropTypes', 'soilTypes'));
+        return view('pages.media.edit', compact('media', 'devices', 'schedules', 'cropTypes', 'soilTypes'));
     }
 
     public function update(Request $request, int $id, PlantConditionEvaluator $evaluator): RedirectResponse
@@ -185,15 +248,22 @@ class PlantingMediaController extends Controller
                     }
                 },
             ],
+            'activity_schedule_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('activity_schedules', 'id')->where('school_id', $schoolId),
+            ],
         ], [
             'name.required' => 'Nama media tanam wajib diisi.',
             'plants.required' => 'Daftar tanaman wajib dipilih.',
             'plants.array' => 'Daftar tanaman harus berupa array.',
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
+            'activity_schedule_id.exists' => 'Jadwal praktikum tidak ditemukan atau bukan milik sekolah Anda.',
         ]);
 
         $deviceId = $validated['device_id'] ?? null;
         $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
+        $scheduleId = ! empty($validated['activity_schedule_id']) ? (int) $validated['activity_schedule_id'] : null;
         $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
         $cleanPlants = array_values(array_unique(array_filter($validated['plants'])));
@@ -203,6 +273,7 @@ class PlantingMediaController extends Controller
             'name' => $validated['name'],
             'device_id' => $deviceId,
             'soil_type_id' => $soilTypeId,
+            'activity_schedule_id' => $scheduleId,
             'plants' => $cleanPlants,
             'plants_condition' => $conditions,
         ]);
@@ -253,6 +324,17 @@ class PlantingMediaController extends Controller
         return Device::where('school_id', $schoolId)
             ->where('is_active', true)
             ->orderBy('code')
+            ->get();
+    }
+
+    /** @return Collection<int, ActivitySchedule> */
+    private function schedulesForSchool(?int $schoolId): Collection
+    {
+        return ActivitySchedule::with(['classroom:id,name', 'modulePracticum:id,meeting_number,title'])
+            ->when($schoolId !== null, fn ($q) => $q->where('school_id', $schoolId))
+            ->orderByDesc('activity_date')
+            ->orderBy('start_time')
+            ->limit(60)
             ->get();
     }
 
