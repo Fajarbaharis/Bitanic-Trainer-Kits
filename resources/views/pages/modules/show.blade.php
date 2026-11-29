@@ -300,36 +300,29 @@
                             Perangkat: {{ $currentReport->telemetry_snapshot['device_code'] ?? '-' }}
                         </span>
                     </div>
-                    @if(isset($currentReport->telemetry_snapshot['ph']))
+                    @php
+                        $snap = $currentReport->telemetry_snapshot ?? [];
+                        $hasAnySnapMetric = ($snap['has_telemetry'] ?? null) === true || isset($snap['ph']) || isset($snap['ec']);
+                        $snapMetrics = [
+                            ['label' => 'pH', 'value' => $snap['ph'] ?? null, 'dec' => 2, 'unit' => ''],
+                            ['label' => 'EC', 'value' => $snap['ec'] ?? null, 'dec' => 0, 'unit' => ' µS'],
+                            ['label' => 'Suhu', 'value' => $snap['temperature'] ?? null, 'dec' => 1, 'unit' => '°C'],
+                            ['label' => 'Kelembapan', 'value' => $snap['humidity'] ?? ($snap['moisture'] ?? null), 'dec' => 1, 'unit' => '%'],
+                            ['label' => 'N', 'value' => $snap['nitrogen'] ?? null, 'dec' => 1, 'unit' => ''],
+                            ['label' => 'P', 'value' => $snap['phosphorus'] ?? null, 'dec' => 1, 'unit' => ''],
+                            ['label' => 'K', 'value' => $snap['potassium'] ?? null, 'dec' => 1, 'unit' => ''],
+                        ];
+                    @endphp
+                    @if($hasAnySnapMetric)
                         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">pH</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['ph'], 2) }}</span>
-                            </div>
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">EC</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['ec'], 0) }} µS</span>
-                            </div>
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">Suhu</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['temperature'], 1) }}°C</span>
-                            </div>
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">Kelembapan</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['humidity'], 1) }}%</span>
-                            </div>
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">N</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['nitrogen'], 1) }}</span>
-                            </div>
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">P</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['phosphorus'], 1) }}</span>
-                            </div>
-                            <div class="p-2 rounded bg-white border border-slate-200 text-center">
-                                <span class="text-[10px] text-slate-500 uppercase block">K</span>
-                                <span class="text-xs font-mono font-bold text-slate-800">{{ number_format($currentReport->telemetry_snapshot['potassium'], 1) }}</span>
-                            </div>
+                            @foreach($snapMetrics as $m)
+                                <div class="p-2 rounded bg-white border border-slate-200 text-center">
+                                    <span class="text-[10px] text-slate-500 uppercase block">{{ $m['label'] }}</span>
+                                    <span class="text-xs font-mono font-bold text-slate-800 font-tabular">
+                                        {{ $m['value'] !== null ? number_format((float) $m['value'], $m['dec']) . $m['unit'] : '—' }}
+                                    </span>
+                                </div>
+                            @endforeach
                         </div>
                     @else
                         <p class="text-xs text-slate-500 italic">
@@ -344,10 +337,31 @@
 
                 <!-- Integrasi Sesi Praktikum & Trainer Kit IoT -->
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i>
-                        <span class="text-xs font-bold text-slate-900">Alokasi Sesi Praktikum & Trainer Kit IoT</span>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i>
+                            <span class="text-xs font-bold text-slate-900">Alokasi Sesi Praktikum &amp; Trainer Kit IoT</span>
+                        </div>
+
+                        @if(isset($studentKitInfo))
+                            @if($studentKitInfo['device'])
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    <span>Terhubung: {{ $studentKitInfo['device']->code }} ({{ $studentKitInfo['source'] === 'schedule' ? 'Jadwal Aktif' : 'Alokasi Kelompok/Profil' }})</span>
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                                    <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                                    <span>Belum ada alokasi unit Kit/Jadwal aktif (pilih manual atau hubungi guru)</span>
+                                </span>
+                            @endif
+                        @endif
                     </div>
+
+                    @php
+                        $preselectedScheduleId = old('activity_schedule_id', $currentReport?->activity_schedule_id ?? ($studentKitInfo['active_schedule'] ?? null)?->id);
+                        $preselectedDeviceId = old('device_id', $currentReport?->device_id ?? ($studentKitInfo['device'] ?? null)?->id);
+                    @endphp
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -362,7 +376,7 @@
                             >
                                 <option value="">-- Hubungkan Jadwal Praktikum (Opsional) --</option>
                                 @foreach($activeSchedules as $sch)
-                                    <option value="{{ $sch->id }}" {{ (old('activity_schedule_id', $currentReport?->activity_schedule_id) == $sch->id) ? 'selected' : '' }}>
+                                    <option value="{{ $sch->id }}" {{ (string) $preselectedScheduleId === (string) $sch->id ? 'selected' : '' }}>
                                         {{ $sch->activity_date?->format('d/m/Y') }} • {{ $sch->classroom?->name ?? 'Semua Kelas' }} • {{ substr($sch->start_time, 0, 5) }}-{{ substr($sch->end_time, 0, 5) }} ({{ $sch->device?->code ?? 'Tanpa Kit' }})
                                     </option>
                                 @endforeach
@@ -382,7 +396,7 @@
                             >
                                 <option value="">-- Pilih Stasiun IoT Telemetri (Opsional) --</option>
                                 @foreach($devices as $dev)
-                                    <option value="{{ $dev->id }}" {{ (old('device_id', $currentReport?->device_id) == $dev->id) ? 'selected' : '' }}>
+                                    <option value="{{ $dev->id }}" {{ (string) $preselectedDeviceId === (string) $dev->id ? 'selected' : '' }}>
                                         {{ $dev->code }} — {{ $dev->name }} ({{ $dev->is_online ? 'Online' : 'Offline' }})
                                     </option>
                                 @endforeach
@@ -554,19 +568,22 @@
                                             <div class="flex items-center gap-2">
                                                 <span class="text-xs font-bold text-slate-900">{{ $rep->user->name ?? 'Siswa' }}</span>
                                                 <span class="text-[11px] text-slate-500 font-mono">({{ $rep->user->email }})</span>
-                                                @if($rep->user?->classroom)
+                                                @php
+                                                    $repClassroomName = $rep->user?->profile?->classroom?->name ?? $rep->user?->profile?->class_grade;
+                                                @endphp
+                                                @if($repClassroomName)
                                                     <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
-                                                        {{ $rep->user->classroom->name }}
+                                                        {{ $repClassroomName }}
                                                     </span>
                                                 @endif
                                             </div>
-                                            @if($rep->device || $rep->activitySchedule)
+                                            @if($rep->device || $rep->schedule)
                                                 <div class="text-[10px] text-slate-500 flex items-center gap-2 font-mono">
                                                     @if($rep->device)
                                                         <span>Unit IoT: <strong class="text-slate-700">{{ $rep->device->code }}</strong></span>
                                                     @endif
-                                                    @if($rep->activitySchedule)
-                                                        <span>• Jadwal: {{ $rep->activitySchedule->activity_date?->format('d/m/Y') }}</span>
+                                                    @if($rep->schedule)
+                                                        <span>• Jadwal: {{ $rep->schedule->activity_date?->format('d/m/Y') }}</span>
                                                     @endif
                                                 </div>
                                             @endif
@@ -597,6 +614,9 @@
 
                                     <form method="POST" action="{{ route('modules.grade-report', $rep->id) }}" class="space-y-3 pt-2">
                                         @csrf
+                                        @if(!empty($selectedClassroomId))
+                                            <input type="hidden" name="classroom_id" value="{{ $selectedClassroomId }}">
+                                        @endif
                                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                             @foreach($module->rubric ?? [] as $aspect)
                                                 <div>

@@ -42,7 +42,7 @@ class ModulePracticumController extends Controller
         $isSuperuser = $context->isSuperuser;
 
         $tab = $request->query('tab', 'national');
-        if (! in_array($tab, ['national', 'school'], true)) {
+        if (! in_array($tab, ['national', 'school'], true) || ($isSuperuser && $tab === 'school')) {
             $tab = 'national';
         }
 
@@ -204,6 +204,7 @@ class ModulePracticumController extends Controller
         // Active schedules & devices for student filling LKS
         $activeSchedules = collect();
         $devices = collect();
+        $studentKitInfo = null;
         if ($user && $schoolId) {
             $devices = Device::where('school_id', $schoolId)->where('is_active', true)->orderBy('code')->get();
 
@@ -213,6 +214,38 @@ class ModulePracticumController extends Controller
                 ->latest('activity_date')
                 ->take(10)
                 ->get();
+
+            if ($user->isSiswa()) {
+                $user->loadMissing(['profile.studentGroup.device', 'profile.classroom']);
+                $profile = $user->profile;
+                $assignedKitCode = $profile?->assigned_kit_id;
+                $resolvedDevice = null;
+                if ($assignedKitCode) {
+                    $resolvedDevice = is_numeric($assignedKitCode)
+                        ? Device::where('id', (int) $assignedKitCode)->orWhere('code', (string) $assignedKitCode)->first()
+                        : Device::where('code', (string) $assignedKitCode)->first();
+                }
+                if (! $resolvedDevice && $profile?->studentGroup?->device) {
+                    $resolvedDevice = $profile->studentGroup->device;
+                }
+
+                $currentTime = now()->format('H:i:s');
+                $activeScheduleToday = ActivitySchedule::with('device')
+                    ->whereDate('activity_date', today())
+                    ->whereHas('participants', fn ($q) => $q->where('user_id', $user->id))
+                    ->whereNotNull('device_id')
+                    ->where('start_time', '<=', $currentTime)
+                    ->where('end_time', '>=', $currentTime)
+                    ->where('school_id', $schoolId)
+                    ->latest()
+                    ->first();
+
+                $studentKitInfo = [
+                    'device' => $activeScheduleToday?->device ?? $resolvedDevice,
+                    'active_schedule' => $activeScheduleToday,
+                    'source' => $activeScheduleToday ? 'schedule' : ($resolvedDevice ? 'profile' : null),
+                ];
+            }
         }
 
         // For Teacher/Superuser/Admin grading
@@ -225,11 +258,11 @@ class ModulePracticumController extends Controller
         }
 
         $allReportsQuery = $canGrade
-            ? StudentReport::with(['user.profile', 'activitySchedule.classroom', 'device'])
+            ? StudentReport::with(['user.profile.classroom', 'schedule.classroom', 'device'])
                 ->where('module_id', $module->id)
                 ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->school_id)))
                 ->when(! empty($selectedClassroomId), function ($q) use ($selectedClassroomId) {
-                    $q->whereHas('user', fn ($sq) => $sq->where('classroom_id', (int) $selectedClassroomId));
+                    $q->whereHas('user.profile', fn ($pq) => $pq->where('classroom_id', (int) $selectedClassroomId));
                 })
                 ->latest()
             : null;
@@ -244,6 +277,7 @@ class ModulePracticumController extends Controller
             'devices' => $devices,
             'classrooms' => $classrooms,
             'selectedClassroomId' => $selectedClassroomId,
+            'studentKitInfo' => $studentKitInfo,
         ]);
     }
 
@@ -363,7 +397,7 @@ class ModulePracticumController extends Controller
             'revision_notes' => $request->input('revision_notes'),
         ]);
 
-        return redirect()->route('modules.show', $module->id)
+        return redirect()->route('modules.show', ['id' => $module->id, 'tab' => 'lks'])
             ->with('success', 'Laporan & LKS Modul #'.$module->meeting_number.' berhasil dikumpulkan.');
     }
 
@@ -377,6 +411,7 @@ class ModulePracticumController extends Controller
             'rubric_scores.*' => 'required|integer|between:1,4',
             'teacher_feedback' => 'nullable|string|max:5000',
             'adjustment_reason' => 'nullable|string|max:2000',
+            'classroom_id' => 'nullable|integer',
         ]);
 
         $report = StudentReport::with(['module', 'user'])->findOrFail($reportId);
@@ -392,7 +427,13 @@ class ModulePracticumController extends Controller
             $request->input('adjustment_reason')
         );
 
-        return redirect()->route('modules.show', $report->module_id)
+        $redirectParams = array_filter([
+            'id' => $report->module_id,
+            'tab' => 'rubric',
+            'classroom_id' => $request->input('classroom_id'),
+        ]);
+
+        return redirect()->route('modules.show', $redirectParams)
             ->with('success', 'Nilai rubrik kompetensi untuk siswa berhasil disimpan.');
     }
 
@@ -406,6 +447,7 @@ class ModulePracticumController extends Controller
     ): RedirectResponse {
         $request->validate([
             'instructions' => 'required|string|max:2000',
+            'classroom_id' => 'nullable|integer',
         ]);
 
         $report = StudentReport::with(['module', 'user'])->findOrFail($reportId);
@@ -415,7 +457,13 @@ class ModulePracticumController extends Controller
 
         $action->execute($report, $teacher, $request->input('instructions'));
 
-        return redirect()->route('modules.show', $report->module_id)
+        $redirectParams = array_filter([
+            'id' => $report->module_id,
+            'tab' => 'rubric',
+            'classroom_id' => $request->input('classroom_id'),
+        ]);
+
+        return redirect()->route('modules.show', $redirectParams)
             ->with('success', 'Permintaan revisi berhasil dikirimkan kepada siswa.');
     }
 }

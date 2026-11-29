@@ -9,17 +9,19 @@
                 Modul Praktikum
             </h1>
             <p class="text-xs text-slate-500">
-                Materi dan panduan kegiatan praktikum pertanian presisi • 12 Modul Kurikulum Merdeka ATPH 4.0 & Modul Kustom Sekolah
+                {{ $isSuperuser ? 'Materi dan panduan kegiatan praktikum pertanian presisi • Standar Kurikulum Merdeka ATPH 4.0' : 'Materi dan panduan kegiatan praktikum pertanian presisi • 12 Modul Kurikulum Merdeka ATPH 4.0 & Modul Kustom Sekolah' }}
             </p>
         </div>
 
         <div class="flex items-center gap-3 shrink-0 flex-wrap">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white border border-slate-200/80 text-xs font-medium text-slate-700 shadow-2xs">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span class="tabular-nums">{{ $modules->count() }} Modul Praktikum</span>
-                <span class="text-slate-300">•</span>
-                <span class="tabular-nums">{{ round($modules->sum('duration_minutes') / 60) }} Jam Praktikum</span>
-            </div>
+            @if(! $isSuperuser)
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white border border-slate-200/80 text-xs font-medium text-slate-700 shadow-2xs">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span class="tabular-nums">{{ $modules->count() }} Modul Praktikum</span>
+                    <span class="text-slate-300">•</span>
+                    <span class="tabular-nums">{{ round($modules->sum('duration_minutes') / 60) }} Jam Praktikum</span>
+                </div>
+            @endif
 
             @can('create', App\Models\ModulePracticum::class)
                 <a
@@ -27,11 +29,11 @@
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
                 >
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>Tambah Modul Kustom</span>
+                    <span>{{ $isSuperuser ? 'Tambah Modul Standar Nasional' : 'Tambah Modul Kustom' }}</span>
                 </a>
             @endcan
 
-            @if(Auth::check() && (Auth::user()->isGuru() || Auth::user()->isSuperuser() || Auth::user()->isAdmin()))
+            @if(Auth::check() && ! $isSuperuser && (Auth::user()->isGuru() || Auth::user()->isAdmin()))
                 <a
                     href="{{ url('/reports') }}"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
@@ -43,32 +45,34 @@
         </div>
     </div>
 
-    <!-- Segmented Navigation Tabs: Standar Nasional (12 Inti) vs Modul Kustom Sekolah -->
-    <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
-        <div class="flex items-center gap-2">
-            <a
-                href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'national'])) }}"
-                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'national' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
-            >
-                <i data-lucide="award" class="w-4 h-4"></i>
-                <span>Standar Nasional (12 Inti)</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'national' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                    {{ $nationalCount }}
-                </span>
-            </a>
+    @if(! $isSuperuser)
+        {{-- Segmented Navigation Tabs --}}
+        <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
+            <div class="flex items-center gap-2">
+                <a
+                    href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'national'])) }}"
+                    class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'national' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
+                >
+                    <i data-lucide="award" class="w-4 h-4"></i>
+                    <span>Standar Nasional (12 Inti)</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'national' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                        {{ $nationalCount }}
+                    </span>
+                </a>
 
-            <a
-                href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'school'])) }}"
-                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'school' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
-            >
-                <i data-lucide="building-2" class="w-4 h-4"></i>
-                <span>Modul Kustom Sekolah</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'school' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                    {{ $schoolCount }}
-                </span>
-            </a>
+                <a
+                    href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'school'])) }}"
+                    class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'school' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
+                >
+                    <i data-lucide="building-2" class="w-4 h-4"></i>
+                    <span>Modul Kustom Sekolah</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'school' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                        {{ $schoolCount }}
+                    </span>
+                </a>
+            </div>
         </div>
-    </div>
+    @endif
 
     <x-validation-errors title="Terdapat kesalahan:" />
 

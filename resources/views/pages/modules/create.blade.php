@@ -8,13 +8,13 @@
             <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
                 <a href="{{ route('modules.index') }}" class="hover:text-slate-800 transition-colors">Modul Praktikum</a>
                 <span>/</span>
-                <span class="text-slate-800 font-semibold">Tambah Modul Kustom</span>
+                <span class="text-slate-800 font-semibold">{{ Auth::user()->isSuperuser() ? 'Tambah Modul Standar Nasional' : 'Tambah Modul Kustom' }}</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Tambah Modul Praktikum Baru
+                {{ Auth::user()->isSuperuser() ? 'Tambah Modul Standar Nasional' : 'Tambah Modul Praktikum Baru' }}
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Susun silabus, langkah kerja, rubrik penilaian 4-skala, dan pertanyaan laporan praktikum untuk siswa.
+                {{ Auth::user()->isSuperuser() ? 'Susun silabus, materi panduan, langkah kerja, pinout wiring, dan rubrik penilaian untuk kurikulum standar nasional Bitanic.' : 'Susun silabus, langkah kerja, rubrik penilaian 4-skala, dan pertanyaan laporan praktikum untuk siswa.' }}
             </p>
         </div>
 
@@ -577,7 +577,7 @@
 function moduleForm() {
     return {
         schoolId: '{{ old('school_id', '') }}',
-        isGlobal: {{ old('is_global') ? 'true' : 'false' }},
+        isGlobal: {{ old('is_global', Auth::user()?->isSuperuser() ? '1' : '0') ? 'true' : 'false' }},
         tujuanList: {!! json_encode(old('tujuan_pembelajaran', ['Mampu mengidentifikasi parameter sensor dan mengoperasikan kit sesuai SOP lab.'])) !!},
         alatList: {!! json_encode(old('alat_bahan', ['1 Unit BITANIC Precision Agriculture Trainer Kit', 'Sample Media Tanam'])) !!},
         wiringList: {!! json_encode(old('wiring_pinout', [

@@ -105,15 +105,7 @@
                 </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-xs text-emerald-900 space-y-1">
-                <div class="flex items-center gap-1.5 font-semibold text-emerald-950">
-                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700"></i>
-                    <span>Ketentuan Hak Akses & Tata Kelola Lisensi Bitanic</span>
-                </div>
-                <p class="text-[11px] text-emerald-800/90 leading-relaxed">
-                    Setiap sekolah berhak atas 1 (satu) lisensi LMS terpadu yang mencakup seluruh modul praktikum Kurikulum Merdeka ATPH 4.0 dan perangkat Trainer Kit IoT. Otorisasi perpanjangan tahunan dikelola secara terpusat oleh Superuser Platform Makerindo.
-                </p>
-            </div>
+
         </div>
 
         {{-- Terms History (Read-Only) --}}
