@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\CropType;
+use App\Models\Device;
+use App\Models\Media;
 use App\Models\SoilType;
 use App\Models\TelemetryReading;
 
@@ -193,5 +195,30 @@ class PlantConditionEvaluator
         }
 
         return 'Estimasi Agronomi Standar';
+    }
+
+    /**
+     * Resolve the latest planting media plot for a device and evaluate its crop suitability live.
+     *
+     * @return array{media: Media|null, total_plots: int, evaluations: array<int, array{tanaman: string, kondisi: string, status?: string, sumber_acuan?: string}>}
+     */
+    public function resolveForDevice(Device $device, ?TelemetryReading $latestReading = null): array
+    {
+        $mediaQuery = Media::with('soilType')
+            ->where('device_id', $device->id)
+            ->when($device->school_id, fn ($q) => $q->where('school_id', $device->school_id));
+
+        $totalPlots = (clone $mediaQuery)->count();
+        $media = (clone $mediaQuery)->latest()->first();
+
+        $evaluations = ($media && ! empty($media->plants))
+            ? $this->evaluate($media->plants, $latestReading, $media->soilType, $device->school_id)
+            : [];
+
+        return [
+            'media' => $media,
+            'total_plots' => $totalPlots,
+            'evaluations' => $evaluations,
+        ];
     }
 }

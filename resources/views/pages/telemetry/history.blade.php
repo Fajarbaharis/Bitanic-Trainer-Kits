@@ -33,6 +33,33 @@
                 </form>
             @endif
 
+            @php
+                $historyCrossParams = array_filter([
+                    'device_id' => $selectedDevice ?? null,
+                    'school_id' => !empty($isSuperuser) ? ($selectedSchoolId ?? null) : null,
+                ], fn ($val) => $val !== null && $val !== '');
+            @endphp
+
+            <a
+                href="{{ route('iot.index', $historyCrossParams) }}"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
+                title="Buka dashboard monitoring sensor real-time"
+            >
+                <i data-lucide="gauge" class="w-4 h-4"></i>
+                <span>Monitoring Live</span>
+            </a>
+
+            @if(!auth()->user()?->isSiswa())
+                <a
+                    href="{{ route('analytics.index', $historyCrossParams) }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-emerald-50 hover:border-emerald-200 text-slate-700 hover:text-emerald-800 text-xs font-semibold shadow-2xs transition-colors"
+                    title="Buka Analitik Agronomi untuk evaluasi tren sensor"
+                >
+                    <i data-lucide="line-chart" class="w-4 h-4"></i>
+                    <span>Analitik Agronomi</span>
+                </a>
+            @endif
+
             <a
                 href="{{ route('telemetry.history.export', request()->query()) }}"
                 class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"

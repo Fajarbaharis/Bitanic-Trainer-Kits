@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
+use App\Services\PlantConditionEvaluator;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,8 @@ class IotMonitoringController extends Controller
         Request $request,
         DeviceAvailabilityResolver $resolver,
         AgronomicThresholdResolver $thresholdResolver,
-        SchoolContextResolver $contextResolver
+        SchoolContextResolver $contextResolver,
+        PlantConditionEvaluator $plantEvaluator
     ): View {
         $deviceId = $request->query('device_id');
         $user = $request->user();
@@ -203,6 +205,10 @@ class IotMonitoringController extends Controller
             ],
         ];
 
+        $mediaContext = $activeDevice
+            ? $plantEvaluator->resolveForDevice($activeDevice, $latest)
+            : ['media' => null, 'total_plots' => 0, 'evaluations' => []];
+
         return view('pages.iot.monitoring', [
             'activeDevice' => $activeDevice,
             'devices' => $allDevices,
@@ -217,6 +223,10 @@ class IotMonitoringController extends Controller
             'chartData' => $chartData,
             'thresholds' => $thresholds,
             'evaluations' => $evaluations,
+            'activeMedia' => $mediaContext['media'],
+            'deviceMediasCount' => $mediaContext['total_plots'],
+            'mediaEvaluations' => $mediaContext['evaluations'],
+            'selectedSchoolId' => $context->selectedSchoolId,
         ]);
     }
 

@@ -101,6 +101,16 @@
         </div>
     </div>
 
+    <!-- Konteks Plot Media Tanam & Evaluasi Komoditas Aktif -->
+    <x-agronomy-plot-context
+        :media="$activeMedia ?? null"
+        :evaluations="$mediaEvaluations ?? []"
+        :device="$selectedDevice ?? null"
+        :totalPlots="$deviceMediasCount ?? 0"
+        context="analytics"
+        :schoolId="$selectedSchoolId ?? null"
+    />
+
     <!-- Section 1: Tren Parameter -->
     <div
         class="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4"

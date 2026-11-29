@@ -102,6 +102,16 @@ class Device extends Model
         return $this->hasOne(TrainerKitInventory::class);
     }
 
+    public function media(): HasMany
+    {
+        return $this->hasMany(Media::class);
+    }
+
+    public function latestMedia(): HasOne
+    {
+        return $this->hasOne(Media::class)->latestOfMany();
+    }
+
     /**
      * Get the currently active calibration profile for a given parameter at a point in time.
      */

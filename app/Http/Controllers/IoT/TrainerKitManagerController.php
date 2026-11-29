@@ -59,7 +59,7 @@ class TrainerKitManagerController extends Controller
                 ->all();
         }
 
-        $kits = Device::with(['latestReading', 'activeApiKey', 'school', 'trainerKitInventory.handover'])
+        $kits = Device::with(['latestReading', 'activeApiKey', 'school', 'trainerKitInventory.handover', 'latestMedia.soilType'])
             ->when($targetSchoolId, fn ($query) => $query->where('school_id', $targetSchoolId))
             ->when($search !== '', function ($query) use ($search, $likeOp, $canViewSensitiveMetadata) {
                 $pattern = '%'.$search.'%';

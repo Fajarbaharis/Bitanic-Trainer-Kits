@@ -138,6 +138,16 @@
         </div>
     </div>
 
+    <!-- Konteks Plot Media Tanam & Evaluasi Komoditas Aktif -->
+    <x-agronomy-plot-context
+        :media="$activeMedia ?? null"
+        :evaluations="$mediaEvaluations ?? []"
+        :device="$activeDevice ?? null"
+        :totalPlots="$deviceMediasCount ?? 0"
+        context="monitoring"
+        :schoolId="$selectedSchoolId ?? null"
+    />
+
     <!-- Section: Parameter Sensor (School-Scoped Thresholds) -->
     <div class="space-y-4">
         <div>

@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Services\Agronomy\AgronomicThresholdResolver;
+use App\Services\PlantConditionEvaluator;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,8 +17,12 @@ class AnalyticsController extends Controller
     /**
      * Display the agronomic analytics page with data-backed correlation summaries and threshold matrices.
      */
-    public function index(Request $request, AgronomicThresholdResolver $thresholdResolver, SchoolContextResolver $contextResolver): View
-    {
+    public function index(
+        Request $request,
+        AgronomicThresholdResolver $thresholdResolver,
+        SchoolContextResolver $contextResolver,
+        PlantConditionEvaluator $plantEvaluator
+    ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
 
@@ -538,6 +543,13 @@ class AnalyticsController extends Controller
             ),
         ];
 
+        $latestOverallReading = $selectedDevice
+            ? TelemetryReading::where('device_id', $selectedDevice->id)->latest('recorded_at')->first()
+            : null;
+        $mediaContext = $selectedDevice
+            ? $plantEvaluator->resolveForDevice($selectedDevice, $latestOverallReading)
+            : ['media' => null, 'total_plots' => 0, 'evaluations' => []];
+
         return view('pages.analytics.agronomy-analytics', [
             'devices' => $devices,
             'schools' => $schools,
@@ -556,6 +568,9 @@ class AnalyticsController extends Controller
             'periodAxisLabel' => $rangeAxisLabels[$range],
             'provenanceSummary' => $provenanceSummary,
             'latestTransmissionTime' => $latestTransmissionTime,
+            'activeMedia' => $mediaContext['media'],
+            'deviceMediasCount' => $mediaContext['total_plots'],
+            'mediaEvaluations' => $mediaContext['evaluations'],
         ]);
     }
 }

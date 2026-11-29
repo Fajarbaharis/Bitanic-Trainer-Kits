@@ -99,108 +99,6 @@
         </div>
     </div>
 
-    {{-- School Inventory Distribution Banner + Expandable BAST/Warranty Table --}}
-    @if(!empty($canViewSensitiveMetadata) && !empty($inventoryStats['total']))
-        <div class="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
-            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div class="p-2 rounded-lg bg-emerald-50 text-[#0c3c26] shrink-0">
-                        <i data-lucide="boxes" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-900">Aset Fisik Trainer Kit Sekolah</h4>
-                        <p class="text-[11px] text-slate-500 mt-0.5">
-                            Total Aset Fisik: <span class="font-semibold text-slate-800 font-tabular">{{ $inventoryStats['total'] }} unit</span>
-                            &bull; Aktif Terhubung: <span class="font-semibold text-emerald-700 font-tabular">{{ $inventoryStats['mounted'] }} unit</span>
-                            &bull; Belum Terhubung: <span class="font-semibold text-amber-700 font-tabular">{{ $inventoryStats['unmounted'] }} unit</span>
-                        </p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 flex-wrap shrink-0">
-                    @if(!empty($inventoryStats['unmounted']) && !empty($canManageKits))
-                        <div class="text-[11px] text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium">
-                            <i data-lucide="info" class="w-3.5 h-3.5 text-amber-600"></i>
-                            <span>{{ $inventoryStats['unmounted'] }} unit siap dipasang</span>
-                        </div>
-                    @endif
-                    <button
-                        type="button"
-                        @click="showInventoryDrawer = !showInventoryDrawer"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors cursor-pointer"
-                    >
-                        <span x-text="showInventoryDrawer ? 'Tutup Rincian Boks' : 'Lihat Rincian Boks & BAST'">Lihat Rincian Boks &amp; BAST</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-150" :class="{ 'rotate-180': showInventoryDrawer }"></i>
-                    </button>
-                </div>
-            </div>
-
-            <div x-show="showInventoryDrawer" x-cloak class="border-t border-slate-200/80 bg-slate-50/50 overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs">
-                    <thead>
-                        <tr class="border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider bg-slate-50">
-                            <th class="py-2.5 px-4">Serial &amp; Model</th>
-                            <th class="py-2.5 px-4">Status Unit</th>
-                            <th class="py-2.5 px-4">No. BAST &amp; Serah Terima</th>
-                            <th class="py-2.5 px-4">Garansi Hardware</th>
-                            <th class="py-2.5 px-4">Unit Operasional Sekolah</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200/60 bg-white">
-                        @foreach($availableInventories as $inv)
-                            <tr class="hover:bg-slate-50/70">
-                                <td class="py-2.5 px-4 whitespace-nowrap">
-                                    <div class="font-mono font-bold text-slate-900">{{ $inv->serial_number }}</div>
-                                    <div class="text-[11px] text-slate-500">{{ $inv->model_name }}</div>
-                                </td>
-                                <td class="py-2.5 px-4 whitespace-nowrap">
-                                    @php
-                                        $invLabel = match($inv->status) {
-                                            'sold' => 'Milik Sekolah (Belum Terhubung)',
-                                            'assigned' => 'Terhubung ke Unit Sekolah',
-                                            'activated' => 'Aktif Operasional',
-                                            'maintenance' => 'Dalam Perawatan',
-                                            default => ucfirst($inv->status),
-                                        };
-                                    @endphp
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border bg-slate-50 text-slate-700 border-slate-200">
-                                        {{ $invLabel }}
-                                    </span>
-                                </td>
-                                <td class="py-2.5 px-4 whitespace-nowrap">
-                                    @if($inv->handover)
-                                        <div class="font-mono text-slate-800">{{ $inv->handover->bast_number }}</div>
-                                        <div class="text-[10px] text-slate-400 font-tabular">{{ $inv->handover->handover_date?->translatedFormat('d M Y') }}</div>
-                                    @else
-                                        <span class="text-slate-400 italic text-[11px]">Menunggu BAST</span>
-                                    @endif
-                                </td>
-                                <td class="py-2.5 px-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border {{ $inv->warranty_status_badge_class }}">
-                                        {{ $inv->warranty_status_label }}
-                                    </span>
-                                    @if($inv->warranty_expiration_date)
-                                        <div class="text-[10px] text-slate-400 font-tabular mt-0.5">
-                                            s.d. {{ $inv->warranty_expiration_date->translatedFormat('d M Y') }}
-                                        </div>
-                                    @endif
-                                </td>
-                                <td class="py-2.5 px-4 whitespace-nowrap">
-                                    @if($inv->device)
-                                        <span class="font-mono font-semibold text-[#0c3c26]">{{ $inv->device->code }}</span>
-                                        <span class="text-slate-500">— {{ $inv->device->name }}</span>
-                                    @else
-                                        <span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/70 text-[11px] font-medium">
-                                            Cadangan di Gudang Sekolah
-                                        </span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    @endif
 
     {{-- Search & Status Filter Toolbar --}}
     <div class="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-2xs">
@@ -488,15 +386,52 @@
                     </div>
                 </div>
 
+                {{-- Active Planting Media Plot Context --}}
+                @if($kit->latestMedia)
+                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+                        <div class="flex items-center gap-1.5 text-slate-600 min-w-0">
+                            <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                            <span class="truncate font-medium text-slate-800">{{ $kit->latestMedia->name }}</span>
+                        </div>
+                        @if(!empty($kit->latestMedia->plants))
+                            <span class="text-[10px] text-slate-500 shrink-0 truncate max-w-[140px]">
+                                {{ implode(', ', array_slice($kit->latestMedia->plants, 0, 2)) }}{{ count($kit->latestMedia->plants) > 2 ? '…' : '' }}
+                            </span>
+                        @endif
+                    </div>
+                @endif
+
                 {{-- Action Toolbar --}}
-                <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
+                <div class="pt-3 border-t border-slate-100 flex items-center gap-2 flex-wrap">
                     <a
                         href="{{ url('/iot-monitoring?device_id=' . $kit->id) }}"
-                        class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
+                        class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
                     >
                         <span>Buka Stasiun</span>
                         <i data-lucide="external-link" class="w-3 h-3"></i>
                     </a>
+
+                    @if(!auth()->user()?->isSiswa())
+                        <a
+                            href="{{ route('analytics.index', array_filter(['device_id' => $kit->id, 'school_id' => !empty($isSuperuser) ? $kit->school_id : null])) }}"
+                            class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition-colors"
+                            title="Buka Analitik Agronomi untuk {{ $kit->code }}"
+                        >
+                            <i data-lucide="line-chart" class="w-3.5 h-3.5"></i>
+                            <span>Analitik</span>
+                        </a>
+                    @endif
+
+                    @can('manage', \App\Models\Media::class)
+                        <a
+                            href="{{ route('media.index', array_filter(['device_id' => $kit->id, 'school_id' => !empty($isSuperuser) ? $kit->school_id : null])) }}"
+                            class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-slate-700 hover:text-emerald-800 text-xs font-medium transition-colors"
+                            title="Kelola Media Tanam tertaut ke {{ $kit->code }}"
+                        >
+                            <i data-lucide="sprout" class="w-3.5 h-3.5"></i>
+                            <span>Media</span>
+                        </a>
+                    @endcan
 
                     @if(!empty($canManageKits))
                         <button
