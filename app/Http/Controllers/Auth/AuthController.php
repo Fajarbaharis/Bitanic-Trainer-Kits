@@ -114,7 +114,10 @@ class AuthController extends Controller
                 ->with('warning', 'Demi keamanan akun vokasi Anda, silakan ubah kata sandi awal sebelum melanjutkan.');
         }
 
-        return redirect()->intended(route('dashboard'));
+        $userName = $user?->name ?? 'Pengguna';
+
+        return redirect()->intended(route('dashboard'))
+            ->with('success', "Selamat datang kembali, {$userName}! Anda berhasil masuk.");
     }
 
     /**
