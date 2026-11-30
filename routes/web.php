@@ -161,6 +161,7 @@ Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(fu
     Route::post('/classes/{classroom}/students', [ClassroomController::class, 'storeStudentDirect'])->name('classes.students.storeDirect');
     Route::delete('/classes/{classroom}/students/{student}', [ClassroomController::class, 'removeStudentFromClass'])->name('classes.students.remove');
     Route::post('/classes/{classroom}/groups', [ClassroomController::class, 'storeGroup'])->name('classes.groups.store');
+    Route::post('/classes/{classroom}/groups/{group}/bulk-allocate', [ClassroomController::class, 'bulkAllocateStudentsToGroup'])->name('classes.groups.bulk-allocate');
     Route::put('/groups/{group}', [ClassroomController::class, 'updateGroup'])->name('groups.update');
     Route::delete('/groups/{group}', [ClassroomController::class, 'destroyGroup'])->name('groups.destroy');
     Route::post('/students/{student}/allocation', [ClassroomController::class, 'allocateStudent'])->name('students.allocate');

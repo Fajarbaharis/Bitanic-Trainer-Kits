@@ -342,9 +342,7 @@ class ClassroomController extends Controller
         $classroom->load([
             'departmentProgram',
             'homeroomTeacher',
-            'groups.device',
-            'groups.leader',
-            'groups.profiles.user',
+            'groups' => fn ($q) => $q->withCount('schedules')->with(['device', 'leader', 'profiles.user']),
             'profiles.user',
             'profiles.studentGroup',
         ]);
@@ -363,13 +361,62 @@ class ClassroomController extends Controller
         $allStudentsInClass = $classroom->profiles()
             ->with(['user', 'studentGroup'])
             ->get()
-            ->map(fn ($p) => $p->user)
+            ->map(function ($p) {
+                if (! $p->user) {
+                    return null;
+                }
+                $user = $p->user;
+                $user->student_group_id = $p->student_group_id;
+                $user->group_name = $p->group_name ?? $p->studentGroup?->name;
+                $user->identifier_number = $p->identifier_number;
+
+                return $user;
+            })
             ->filter()
             ->values();
 
+        $search = trim((string) $request->query('q', ''));
+        $status = $request->query('status');
+        $groupFilter = $request->query('student_group_id');
+
         $studentPerPage = $this->resolvePerPage($request, 10);
-        $paginatedProfiles = $classroom->profiles()
+        $profilesQuery = $classroom->profiles()
             ->with(['user.profile.studentGroup'])
+            ->whereHas('user', function ($uq) use ($status) {
+                $uq->where('role', 'siswa');
+
+                if ($status === 'active') {
+                    $uq->where('is_active', true);
+                } elseif ($status === 'inactive') {
+                    $uq->where('is_active', false);
+                }
+            });
+
+        if ($search !== '') {
+            $profilesQuery->where(function ($pq) use ($search) {
+                $like = '%'.mb_strtolower($search, 'UTF-8').'%';
+                $pq->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$like])
+                    ->orWhereHas('user', function ($uq) use ($like) {
+                        $uq->whereRaw('LOWER(name) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$like]);
+                    })
+                    ->orWhereHas('studentGroup', function ($gq) use ($like) {
+                        $gq->whereRaw('LOWER(name) LIKE ?', [$like]);
+                    });
+            });
+        }
+
+        if ($groupFilter === 'unassigned') {
+            $profilesQuery->whereNull('student_group_id');
+        } elseif ($groupFilter) {
+            $profilesQuery->where('student_group_id', (int) $groupFilter);
+        }
+
+        $paginatedProfiles = $profilesQuery
+            ->join('users', 'users.id', '=', 'user_profiles.user_id')
+            ->orderBy('users.name')
+            ->select('user_profiles.*')
             ->paginate($studentPerPage)
             ->withQueryString();
 
@@ -394,6 +441,9 @@ class ClassroomController extends Controller
             'unassignedStudents' => $unassignedStudents,
             'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
             'isSuperuser' => (bool) $request->user()?->isSuperuser(),
+            'search' => $search,
+            'currentStatus' => $status,
+            'currentGroup' => $groupFilter,
         ]);
     }
 
@@ -508,6 +558,10 @@ class ClassroomController extends Controller
             abort(403, 'Siswa bukan berasal dari sekolah ini.');
         }
 
+        StudentGroup::where('classroom_id', $classroom->id)
+            ->where('leader_id', $student->id)
+            ->update(['leader_id' => null]);
+
         $student->profile()->update([
             'classroom_id' => null,
             'class_grade' => null,
@@ -538,6 +592,16 @@ class ClassroomController extends Controller
             'leader_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'siswa')],
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
+
+        if (! empty($data['leader_id'])) {
+            $isClassMember = UserProfile::where('user_id', $data['leader_id'])
+                ->where('classroom_id', $classroom->id)
+                ->exists();
+
+            if (! $isClassMember) {
+                return back()->withErrors(['leader_id' => 'Ketua kelompok harus merupakan siswa yang terdaftar di kelas ini.'])->withInput();
+            }
+        }
 
         $group = StudentGroup::create($data + [
             'school_id' => $schoolId,
@@ -581,12 +645,33 @@ class ClassroomController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
+        if (! empty($data['leader_id'])) {
+            $isClassMember = UserProfile::where('user_id', $data['leader_id'])
+                ->where('classroom_id', $group->classroom_id)
+                ->exists();
+
+            if (! $isClassMember) {
+                return back()->withErrors(['leader_id' => 'Ketua kelompok harus merupakan siswa yang terdaftar di kelas ini.'])->withInput();
+            }
+        }
+
+        $oldDeviceId = $group->device_id ? (int) $group->device_id : null;
+        $newDeviceId = ! empty($data['device_id']) ? (int) $data['device_id'] : null;
+
         $group->update($data);
 
-        // Update denormalized group_name on member profiles
-        $group->profiles()->update([
+        $profileUpdates = [
             'group_name' => $data['name'],
-        ]);
+        ];
+
+        if ($oldDeviceId !== $newDeviceId) {
+            $newDeviceCode = $newDeviceId
+                ? Device::whereKey($newDeviceId)->value('code')
+                : null;
+            $profileUpdates['assigned_kit_id'] = $newDeviceCode;
+        }
+
+        $group->profiles()->update($profileUpdates);
 
         $user = $request->user();
         AuditLog::create([
@@ -681,7 +766,15 @@ class ClassroomController extends Controller
 
         $profile = $student->profile;
         if ($profile) {
+            $oldGroupId = $profile->student_group_id;
             $oldGroupName = $profile->group_name ?? 'kelompok';
+
+            if ($oldGroupId) {
+                StudentGroup::whereKey($oldGroupId)
+                    ->where('leader_id', $student->id)
+                    ->update(['leader_id' => null]);
+            }
+
             $profile->update([
                 'student_group_id' => null,
                 'group_name' => null,
@@ -697,6 +790,19 @@ class ClassroomController extends Controller
                 'details' => "Melepaskan siswa {$student->name} dari kelompok {$oldGroupName}.",
                 'ip_address' => $request->ip() ?? '127.0.0.1',
             ]);
+        }
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Siswa {$student->name} berhasil dilepas dari kelompok.");
+        }
+
+        if ($profile && $profile->classroom_id) {
+            $redirectParams = ['classroom' => $profile->classroom_id, 'tab' => 'groups'];
+            if ($user && $user->isSuperuser()) {
+                $redirectParams['school_id'] = $schoolId;
+            }
+
+            return redirect()->route('classes.show', $redirectParams)->with('success', "Siswa {$student->name} berhasil dilepas dari kelompok.");
         }
 
         return back()->with('success', "Siswa {$student->name} berhasil dilepas dari kelompok.");
@@ -753,6 +859,28 @@ class ClassroomController extends Controller
 
         DB::transaction(function () use ($student, $classroom, $group, $kit, $schoolId, $user) {
             $profile = $student->profile()->firstOrCreate([], ['type' => 'siswa']);
+            $oldClassroomId = $profile->classroom_id ? (int) $profile->classroom_id : null;
+            $oldGroupId = $profile->student_group_id ? (int) $profile->student_group_id : null;
+            $newGroupId = $group?->id ? (int) $group->id : null;
+
+            if ($oldClassroomId && $oldClassroomId !== (int) $classroom->id) {
+                StudentGroup::where('classroom_id', $oldClassroomId)
+                    ->where('leader_id', $student->id)
+                    ->update(['leader_id' => null]);
+            }
+
+            if ($oldGroupId && $oldGroupId !== $newGroupId) {
+                StudentGroup::whereKey($oldGroupId)
+                    ->where('leader_id', $student->id)
+                    ->update(['leader_id' => null]);
+            }
+
+            if ($newGroupId === null) {
+                StudentGroup::where('classroom_id', $classroom->id)
+                    ->where('leader_id', $student->id)
+                    ->update(['leader_id' => null]);
+            }
+
             $profile->update([
                 'classroom_id' => $classroom->id,
                 'class_grade' => $classroom->name,
@@ -772,7 +900,85 @@ class ClassroomController extends Controller
             ]);
         });
 
-        return back()->with('success', "Alokasi siswa {$student->name} berhasil diperbarui.");
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Alokasi siswa {$student->name} berhasil diperbarui.");
+        }
+
+        $redirectParams = ['classroom' => $classroom->id, 'tab' => 'groups'];
+        if ($user && $user->isSuperuser()) {
+            $redirectParams['school_id'] = $schoolId;
+        }
+
+        return redirect()->route('classes.show', $redirectParams)->with('success', "Alokasi siswa {$student->name} berhasil diperbarui.");
+    }
+
+    /**
+     * Alokasi massal anggota kelompok kerja laboratorium menggunakan multi-selection checkbox.
+     */
+    public function bulkAllocateStudentsToGroup(Request $request, Classroom $classroom, StudentGroup $group): RedirectResponse
+    {
+        $this->authorizeClassroom($request, $classroom);
+        $this->authorizeGroup($request, $group);
+
+        $schoolId = $classroom->school_id;
+        $user = $request->user();
+
+        if ((int) $group->classroom_id !== (int) $classroom->id) {
+            abort(422, 'Kelompok tidak berada di dalam kelas yang dipilih.');
+        }
+
+        $validated = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => ['integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'siswa')],
+        ]);
+
+        $studentIds = array_map('intval', $validated['student_ids']);
+
+        // Pastikan seluruh siswa terdaftar di kelas ini
+        $validClassStudentIds = UserProfile::whereIn('user_id', $studentIds)
+            ->where('classroom_id', $classroom->id)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (count($validClassStudentIds) !== count($studentIds)) {
+            return back()->withErrors(['student_ids' => 'Beberapa siswa terpilih tidak terdaftar di kelas ini.']);
+        }
+
+        $kitCode = $group->device?->code;
+
+        DB::transaction(function () use ($validClassStudentIds, $classroom, $group, $kitCode, $schoolId, $user) {
+            // Update profile siswa terpilih
+            UserProfile::whereIn('user_id', $validClassStudentIds)->update([
+                'student_group_id' => $group->id,
+                'group_name' => $group->name,
+                'assigned_kit_id' => $kitCode,
+            ]);
+
+            AuditLog::create([
+                'school_id' => $schoolId,
+                'user_id' => $user?->id,
+                'actor_name' => $user?->name ?? 'Sistem',
+                'actor_role' => $user?->role ?? 'guru',
+                'action' => 'Alokasi Massal Kelompok',
+                'details' => "Mengalokasikan ".count($validClassStudentIds)." siswa ke kelompok {$group->name} pada kelas {$classroom->name}.",
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        $count = count($validClassStudentIds);
+        $message = "Berhasil memasukkan {$count} siswa ke {$group->name}.";
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', $message);
+        }
+
+        $redirectParams = ['classroom' => $classroom->id, 'tab' => 'groups'];
+        if ($user && $user->isSuperuser()) {
+            $redirectParams['school_id'] = $schoolId;
+        }
+
+        return redirect()->route('classes.show', $redirectParams)->with('success', $message);
     }
 
     public function updateAcademicSettings(Request $request): RedirectResponse
