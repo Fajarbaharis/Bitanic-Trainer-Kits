@@ -115,7 +115,7 @@ class AuthController extends Controller
         }
 
         return redirect()->intended(route('dashboard'))
-            ->with('success', 'Berhasil masuk.');
+            ->with('success', 'Berhasil masuk ke sistem Bitanic.');
     }
 
     /**
@@ -128,6 +128,6 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/login')->with('success', 'Berhasil keluar.');
+        return redirect('/login')->with('success', 'Berhasil keluar dari sistem Bitanic.');
     }
 }
