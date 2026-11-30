@@ -114,10 +114,8 @@ class AuthController extends Controller
                 ->with('warning', 'Demi keamanan akun vokasi Anda, silakan ubah kata sandi awal sebelum melanjutkan.');
         }
 
-        $userName = $user?->name ?? 'Pengguna';
-
         return redirect()->intended(route('dashboard'))
-            ->with('success', "Selamat datang kembali, {$userName}! Anda berhasil masuk.");
+            ->with('success', 'Berhasil masuk.');
     }
 
     /**
@@ -130,6 +128,6 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/login')->with('success', 'Sesi Anda telah berakhir. Berhasil keluar.');
+        return redirect('/login')->with('success', 'Berhasil keluar.');
     }
 }
