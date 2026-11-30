@@ -544,12 +544,8 @@
                     </button>
                 </div>
 
-                {{-- Pesan + tombol submit ditumpuk agar pesan tidak menimpa tombol --}}
+                {{-- Tombol submit dan pesan error form --}}
                 <div class="form-actions">
-                    @if (session('success'))
-                        <p class="form-message success" role="status">{{ session('success') }}</p>
-                    @endif
-
                     @if ($errors->any())
                         <p class="form-message error" role="alert">{{ $errors->first() }}</p>
                     @endif
@@ -571,6 +567,9 @@
                 <span>{{ $platformBranding['version'] ?? 'Versi 2.0 (LMS Edition)' }}</span>
             </div>
         </section>
+
+        {{-- Floating Notification Toast for Flash Messages (e.g. Logout Success) --}}
+        @include('components.toast-notifications')
 
         {{-- Modal Bantuan Lupa Kata Sandi --}}
         <div
