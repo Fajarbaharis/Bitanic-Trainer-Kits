@@ -16,7 +16,7 @@
     selectedStudentIds: [],
     modalSearch: '',
     modalFilter: 'unassigned',
-    studentsPool: @js($allStudentsInClass),
+    studentsPool: @js($allClassStudents ?? $allStudentsInClass ?? []),
     editStudentData: {
         id: null,
         name: '',
@@ -28,6 +28,17 @@
         student_group_id: '',
         assigned_kit_id: '',
         is_active: true
+    },
+    tableSelectedStudentIds: [],
+    tableTargetGroupId: '',
+
+    toggleTableSelectAll(pageIds) {
+        const allSelected = pageIds.length > 0 && pageIds.every(id => this.tableSelectedStudentIds.includes(id));
+        if (allSelected) {
+            this.tableSelectedStudentIds = this.tableSelectedStudentIds.filter(id => !pageIds.includes(id));
+        } else {
+            this.tableSelectedStudentIds = Array.from(new Set([...this.tableSelectedStudentIds, ...pageIds]));
+        }
     },
 
     switchTab(tab) {
@@ -366,11 +377,76 @@
         </div>
 
         <turbo-frame id="classroom_students_table" target="_top" class="block">
+            <!-- Floating / Sticky Action Bar saat Siswa Dipilih via Checkbox -->
+            <div
+                x-show="tableSelectedStudentIds.length > 0"
+                x-cloak
+                class="p-3 mb-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+            >
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-[#0c3c26] text-white text-xs font-bold font-tabular" x-text="tableSelectedStudentIds.length"></span>
+                    <span class="text-xs font-semibold text-slate-800">Siswa dipilih dari tabel</span>
+                </div>
+
+                <form
+                    :action="'{{ url('/classes/' . $classroom->id . '/groups') }}/' + tableTargetGroupId + '/bulk-allocate'"
+                    method="POST"
+                    class="flex items-center gap-2 flex-wrap"
+                >
+                    @csrf
+                    <input type="hidden" name="redirect_to" value="{{ request()->fullUrlWithQuery(['tab' => 'students']) }}">
+                    <template x-for="id in tableSelectedStudentIds" :key="id">
+                        <input type="hidden" name="student_ids[]" :value="id">
+                    </template>
+
+                    <div class="flex items-center gap-1.5">
+                        <label for="tableTargetGroupSelect" class="text-xs font-medium text-slate-600 shrink-0">Pindahkan ke:</label>
+                        <select
+                            id="tableTargetGroupSelect"
+                            x-model="tableTargetGroupId"
+                            required
+                            class="text-xs bg-white border border-emerald-300 rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 cursor-pointer font-medium"
+                        >
+                            <option value="">-- Pilih Kelompok Tujuan --</option>
+                            @foreach($classroom->groups as $grp)
+                                <option value="{{ $grp->id }}">{{ $grp->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="!tableTargetGroupId"
+                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+                    >
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        <span>Terapkan</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="tableSelectedStudentIds = []"
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                </form>
+            </div>
+
             <div class="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="border-b border-slate-200/80 bg-slate-50/80 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                                <th class="py-3 px-3 w-10 text-center">
+                                    <input
+                                        type="checkbox"
+                                        @click="toggleTableSelectAll({{ json_encode($students->pluck('user_id')->all()) }})"
+                                        :checked="{{ json_encode($students->pluck('user_id')->all()) }}.length > 0 && {{ json_encode($students->pluck('user_id')->all()) }}.every(id => tableSelectedStudentIds.includes(id))"
+                                        class="w-4 h-4 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]/20 cursor-pointer align-middle"
+                                        title="Pilih semua siswa di halaman ini"
+                                    >
+                                </th>
                                 <th class="py-3 px-4 w-12 text-center">No</th>
                                 <th class="py-3 px-4">Nama Siswa</th>
                                 <th class="py-3 px-4">NISN / NIS</th>
@@ -386,6 +462,16 @@
                                     $student = $profile->user;
                                 @endphp
                                 <tr class="hover:bg-slate-50/70 transition-colors">
+                                    <td class="py-3 px-3 text-center">
+                                        @if($student)
+                                            <input
+                                                type="checkbox"
+                                                :value="{{ $student->id }}"
+                                                x-model="tableSelectedStudentIds"
+                                                class="w-4 h-4 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]/20 cursor-pointer align-middle"
+                                            >
+                                        @endif
+                                    </td>
                                     <td class="py-3 px-4 text-center text-slate-400 font-tabular">
                                         {{ $students->firstItem() + $idx }}
                                     </td>
@@ -577,9 +663,10 @@
                     <button
                         type="button"
                         @click="openAllocateModal({{ $grp->id }}, '{{ $grp->name }}')"
-                        class="w-full py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors text-center"
+                        class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-[#0c3c26] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-colors text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                        + Masukkan Siswa ke Kelompok Ini
+                        <i data-lucide="check-square" class="w-4 h-4 text-emerald-700"></i>
+                        <span>+ Tambah Anggota (Pilih Massal Checkbox)</span>
                     </button>
                 </div>
             @empty

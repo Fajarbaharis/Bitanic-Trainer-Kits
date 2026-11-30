@@ -438,6 +438,7 @@ class ClassroomController extends Controller
             'devices' => $devices,
             'students' => $paginatedProfiles,
             'allClassStudents' => $allStudentsInClass,
+            'allStudentsInClass' => $allStudentsInClass,
             'unassignedStudents' => $unassignedStudents,
             'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
             'isSuperuser' => (bool) $request->user()?->isSuperuser(),
