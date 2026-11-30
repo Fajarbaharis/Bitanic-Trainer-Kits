@@ -807,7 +807,8 @@
                             <span>Daftarkan <span x-text="batchQuantity || 1"></span> Unit ke Stok Pabrik</span>
                         </button>
                     </div>
-    <!-- Modal Registrasi Unit Fisik Baru ends -->
+                </form>
+            </div>
         </div>
     </div>
 
