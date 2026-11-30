@@ -86,4 +86,30 @@ class TrainerKitConfigService
 
         return $candidate;
     }
+
+    /**
+     * Generate a collision-free random serial number keeping the prefix intact and only randomizing the numeric sequence.
+     */
+    public function generateRandomSerialNumber(?string $prefix = null, ?int $digits = null): string
+    {
+        $config = $this->get();
+        $activePrefix = $prefix !== null ? $prefix : $config['serial_prefix'];
+        $activeDigits = $digits !== null ? $digits : $config['serial_digits'];
+
+        $min = 1;
+        $max = (int) pow(10, $activeDigits) - 1;
+        $format = sprintf('%%s%%0%dd', $activeDigits);
+
+        // Try random candidates within range
+        for ($attempts = 0; $attempts < 50; $attempts++) {
+            $randSeq = random_int($min, $max);
+            $candidate = sprintf($format, $activePrefix, $randSeq);
+            if (! TrainerKitInventory::where('serial_number', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        // If high collision in range, fallback to sequential suggestion
+        return $this->suggestNextSerialNumber($activePrefix, $activeDigits);
+    }
 }

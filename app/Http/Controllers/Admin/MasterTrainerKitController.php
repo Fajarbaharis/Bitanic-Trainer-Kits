@@ -156,6 +156,8 @@ class MasterTrainerKitController extends Controller
         $suggestedBastNumber = app(TrainerKitBastNumberGenerator::class)->generate();
         $suggestedSaleReference = app(TrainerKitSaleReferenceGenerator::class)->generate();
 
+        $existingSerials = TrainerKitInventory::pluck('serial_number');
+
         return view('pages.master.trainer-kits.index', compact(
             'inventories',
             'search',
@@ -178,7 +180,8 @@ class MasterTrainerKitController extends Controller
             'suggestedSerialNumber',
             'suggestedBatchNumber',
             'suggestedBastNumber',
-            'suggestedSaleReference'
+            'suggestedSaleReference',
+            'existingSerials'
         ));
     }
 

@@ -65,10 +65,30 @@
         this.activeSchoolName = '';
         this.selectionMode = null;
     },
+    existingSerials: @js($existingSerials ?? []),
     generateSerial() {
-        const rand = Math.floor(1000 + Math.random() * 9000);
-        const year = new Date().getFullYear();
-        this.serialNumber = `BTK-${year}-${rand}`;
+        const digits = this.serialDigits || 3;
+        const max = Math.pow(10, digits) - 1;
+        let candidate = '';
+        let found = false;
+
+        for (let i = 0; i < 50; i++) {
+            const randNum = Math.floor(1 + Math.random() * max);
+            const numStr = String(randNum).padStart(digits, '0');
+            candidate = (this.serialPrefix || '') + numStr;
+
+            if (!this.existingSerials.includes(candidate)) {
+                found = true;
+                break;
+            }
+        }
+
+        if (found) {
+            this.serialNumber = candidate;
+        } else {
+            // Fallback: jika nomor acak padat, pakai saran urutan sistem
+            this.resetSerial();
+        }
     },
     resetSerial() {
         this.serialNumber = '{{ $suggestedSerialNumber }}';
