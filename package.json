@@ -16,7 +16,7 @@
     "dependencies": {
         "@types/leaflet": "^1.9.22",
         "alpinejs": "^3.17.5",
-        "apexcharts": "^8.8.2",
+        "apexcharts": "^8.9.1",
         "leaflet": "^1.9.4",
         "lucide": "^1.73.0"
     }
