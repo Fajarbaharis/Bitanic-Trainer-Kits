@@ -105,12 +105,12 @@
             <!-- Clean Footer -->
             <footer class="h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
                 <div class="flex items-center gap-2">
-                    <span class="font-semibold text-slate-700">BITANIC Platform</span>
-                    <span>•</span>
-                    <span>Laboratorium IoT SMK Pertanian Presisi</span>
+                    <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
+                    <span class="hidden sm:inline">•</span>
+                    <span class="hidden sm:inline">Laboratorium IoT SMK Pertanian Presisi</span>
                 </div>
                 <div>
-                    <span>Versi 2.0 (LMS Edition)</span>
+                    <span>{{ $platformBranding['version'] ?? 'Versi 2.0 (LMS Edition)' }}</span>
                 </div>
             </footer>
         </div>

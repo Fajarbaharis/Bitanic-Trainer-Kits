@@ -177,7 +177,7 @@
 
             <a href="{{ url('/') }}" class="inline-flex items-center justify-center" aria-label="Bitanic - Kembali ke dashboard">
                 <img
-                    src="{{ asset('logo-dark.png') }}"
+                    src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
                     alt="Bitanic"
                     class="h-9 w-auto max-w-[145px] object-contain"
                 />
@@ -191,7 +191,7 @@
         <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2 py-1">
             <a href="{{ url('/') }}" class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors" title="Bitanic - Kembali ke dashboard" aria-label="Bitanic - Kembali ke dashboard">
                 <img
-                    src="{{ asset('logo-dark.png') }}"
+                    src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
                     alt="Bitanic"
                     class="h-5 w-auto object-contain"
                 />

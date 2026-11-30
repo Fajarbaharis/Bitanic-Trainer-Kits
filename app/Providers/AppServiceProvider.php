@@ -24,7 +24,9 @@ use App\Policies\SchoolPolicy;
 use App\Policies\SoilTypePolicy;
 use App\Policies\StudentReportPolicy;
 use App\Policies\TrainerKitInventoryPolicy;
+use App\Services\System\PlatformBrandingService;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -53,5 +55,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ModulePracticum::class, ModulePracticumPolicy::class);
         Gate::policy(CropType::class, CropTypePolicy::class);
         Gate::policy(SoilType::class, SoilTypePolicy::class);
+
+        View::composer(['auth.login', 'layouts.app', 'components.sidebar'], function ($view): void {
+            $view->with('platformBranding', app(PlatformBrandingService::class)->get());
+        });
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Admin\UpdatePlatformBrandingAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\SchoolSetting;
 use App\Services\Agronomy\AgronomicThresholdResolver;
+use App\Services\System\PlatformBrandingService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -186,6 +188,7 @@ class SettingsAuditController extends Controller
     {
         $context = $this->resolveForIndex($request);
         $defaultThresholds = AgronomicThresholdResolver::defaultFormThresholds();
+        $platformBranding = $context['isSuperuser'] ? app(PlatformBrandingService::class)->get() : null;
 
         if ($context['needsSelection']) {
             $setting = (object) [
@@ -208,6 +211,7 @@ class SettingsAuditController extends Controller
                 'selectedSchoolId' => null,
                 'license' => null,
                 'needsSchoolSelection' => true,
+                'platformBranding' => $platformBranding,
             ]);
         }
 
@@ -250,6 +254,7 @@ class SettingsAuditController extends Controller
             'selectedSchoolId' => $schoolId,
             'license' => $license,
             'needsSchoolSelection' => false,
+            'platformBranding' => $platformBranding,
         ]);
     }
 
@@ -346,6 +351,45 @@ class SettingsAuditController extends Controller
             return redirect()->route('settings.index', $redirectParams)
                 ->with('success', 'Konfigurasi profil laboratorium dan ambang batas agronomi berhasil diperbarui.');
         });
+    }
+
+    /**
+     * Update global platform branding, version, and copyright (superuser only).
+     */
+    public function updateBranding(Request $request, UpdatePlatformBrandingAction $action): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isSuperuser(), 403, 'Akses ditolak: hanya Superuser yang dapat mengubah identitas platform.');
+
+        $validated = $request->validate([
+            'app_version' => ['required', 'string', 'max:50'],
+            'app_copyright' => ['required', 'string', 'max:150'],
+            'logo_light' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'logo_dark' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'reset_logo_light' => ['nullable', 'boolean'],
+            'reset_logo_dark' => ['nullable', 'boolean'],
+        ]);
+
+        $action->execute(
+            data: [
+                'app_version' => $validated['app_version'],
+                'app_copyright' => $validated['app_copyright'],
+                'reset_logo_light' => $request->boolean('reset_logo_light'),
+                'reset_logo_dark' => $request->boolean('reset_logo_dark'),
+            ],
+            actor: $user,
+            logoLight: $request->file('logo_light'),
+            logoDark: $request->file('logo_dark'),
+            ipAddress: $request->ip() ?? '127.0.0.1',
+        );
+
+        $redirectParams = array_filter([
+            'school_id' => $request->input('school_id'),
+            'tab' => 'branding',
+        ]);
+
+        return redirect()->route('settings.index', $redirectParams)
+            ->with('success', 'Identitas branding, versi, dan copyright platform berhasil diperbarui.');
     }
 
     /**

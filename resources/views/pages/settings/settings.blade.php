@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="space-y-6" x-data="{
-    activeTab: '{{ request()->has('page') ? 'audit' : 'config' }}'
+    activeTab: '{{ request()->query('tab', request()->has('page') ? 'audit' : 'config') }}'
 }">
     <!-- Page Header (Unboxed, Bitanic Standard) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -68,14 +68,20 @@
                 @endif
             @endif
         </div>
+
+        @if(!empty($isSuperuser) && !empty($platformBranding))
+            <div class="space-y-4">
+                @include('pages.settings.partials._branding-form')
+            </div>
+        @endif
     @else
         <!-- Section Tabs -->
-        <div class="flex items-center gap-2 border-b border-slate-200/80 pb-2">
+        <div class="flex items-center gap-2 border-b border-slate-200/80 pb-2 flex-wrap">
             <button
                 type="button"
                 @click="activeTab = 'config'"
                 :class="activeTab === 'config' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
             >
                 <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
                 <span>Konfigurasi Laboratorium</span>
@@ -84,7 +90,7 @@
                 type="button"
                 @click="activeTab = 'license'"
                 :class="activeTab === 'license' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
             >
                 <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
                 <span>Lisensi LMS</span>
@@ -98,11 +104,22 @@
                 type="button"
                 @click="activeTab = 'audit'"
                 :class="activeTab === 'audit' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
             >
                 <i data-lucide="history" class="w-3.5 h-3.5"></i>
                 <span>Riwayat Aktivitas (Audit Trail)</span>
             </button>
+            @if(!empty($isSuperuser) && !empty($platformBranding))
+                <button
+                    type="button"
+                    @click="activeTab = 'branding'"
+                    :class="activeTab === 'branding' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
+                    class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
+                >
+                    <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+                    <span>Branding &amp; Versi</span>
+                </button>
+            @endif
         </div>
 
     <!-- Tab 1: Konfigurasi Laboratorium Form -->
@@ -552,6 +569,13 @@
         </div>
         </turbo-frame>
     </div>
+
+    @if(!empty($isSuperuser) && !empty($platformBranding))
+        <!-- Tab 4: Branding & Versi Platform (Superuser Only) -->
+        <div x-show="activeTab === 'branding'" x-cloak class="space-y-6">
+            @include('pages.settings.partials._branding-form')
+        </div>
+    @endif
     @endif
 </div>
 @endsection

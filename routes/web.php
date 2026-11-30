@@ -207,6 +207,9 @@ Route::get('/settings', [SettingsAuditController::class, 'index'])
 Route::post('/settings/school', [SettingsAuditController::class, 'updateSchool'])
     ->middleware(['auth', 'role:superuser,admin'])
     ->name('settings.update');
+Route::post('/settings/branding', [SettingsAuditController::class, 'updateBranding'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.branding.update');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {

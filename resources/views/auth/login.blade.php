@@ -278,6 +278,18 @@
         .btn:active { transform: translateY(0); }
         .btn:disabled { cursor: progress; filter: saturate(.7) brightness(.95); }
 
+        .login-card-meta {
+            position: absolute;
+            left: calc(var(--u) * 45);
+            right: calc(var(--u) * 45);
+            bottom: calc(var(--u) * 22);
+            text-align: center;
+            font-size: calc(var(--u) * 12.5);
+            font-weight: 500;
+            color: #7c8980;
+            line-height: 1.4;
+        }
+
         /* ===== MOBILE / LAYAR SEMPIT ===== */
         @media (max-width: 900px) {
             body { overflow: auto; display: block; }
@@ -297,7 +309,7 @@
                 display: flex; flex-direction: column; gap: 14px;
             }
             .card-logo, .login-card h2, .login-card .sub,
-            .login-card form, .field, .row, .form-actions, .btn { position: static; transform: none; left: auto; top: auto; }
+            .login-card form, .field, .row, .form-actions, .btn, .login-card-meta { position: static; transform: none; left: auto; top: auto; bottom: auto; }
 
             .card-logo { width: 180px; margin: 0 auto 8px; }
             .login-card h2 { font-size: 28px; }
@@ -313,6 +325,7 @@
             .form-message { font-size: 14px; }
             .btn { width: 100%; height: 54px; font-size: 18px; gap: 12px; }
             .btn svg { width: 24px; height: 24px; }
+            .login-card-meta { font-size: 12px; margin-top: 4px; }
         }
 
         /* ===== MODAL BANTUAN LUPA KATA SANDI ===== */
@@ -419,7 +432,7 @@
             {{-- Konten teks --}}
             <div class="hero-content">
                 {{-- Logo (white version for dark hero) --}}
-                <img class="hero-logo" src="{{ asset('logo.png') }}" alt="Bitanic" width="2172" height="724">
+                <img class="hero-logo" src="{{ $platformBranding['logo_light_url'] ?? asset('logo.png') }}" alt="Bitanic" width="2172" height="724">
 
                 <span class="badge">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -445,7 +458,7 @@
 
         {{-- ============ PANEL KANAN (LOGIN) ============ --}}
         <section class="login-card" aria-labelledby="login-title">
-            <img class="card-logo" src="{{ asset('logo-dark.png') }}" alt="Bitanic" width="2172" height="724">
+            <img class="card-logo" src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}" alt="Bitanic" width="2172" height="724">
 
             <h2 id="login-title">Selamat datang kembali</h2>
             <p class="sub">Masuk dengan akun sekolah untuk melanjutkan pembelajaran.</p>
@@ -551,6 +564,12 @@
                     </button>
                 </div>
             </form>
+
+            <div class="login-card-meta">
+                <span>{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
+                <span aria-hidden="true"> • </span>
+                <span>{{ $platformBranding['version'] ?? 'Versi 2.0 (LMS Edition)' }}</span>
+            </div>
         </section>
 
         {{-- Modal Bantuan Lupa Kata Sandi --}}
