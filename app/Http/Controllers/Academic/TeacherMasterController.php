@@ -228,13 +228,24 @@ class TeacherMasterController extends Controller
             'department' => ['nullable', 'string', 'max:255'],
             'specialization' => ['nullable', 'string', 'max:255'],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        if (array_key_exists('is_active', $validated) && ! $validated['is_active'] && $currentUser->id === $user->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
         DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
-            $user->update([
+            $userData = [
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
-            ]);
+            ];
+
+            if (array_key_exists('is_active', $validated)) {
+                $userData['is_active'] = (bool) $validated['is_active'];
+            }
+
+            $user->update($userData);
 
             $profile = $user->profile()->firstOrCreate([], ['type' => 'guru']);
             $profile->update([

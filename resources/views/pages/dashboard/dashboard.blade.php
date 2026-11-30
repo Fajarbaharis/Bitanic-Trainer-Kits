@@ -262,13 +262,6 @@
                         <i data-lucide="cpu" class="w-3.5 h-3.5 text-slate-500"></i>
                         <span>Fleet Trainer Kit</span>
                     </a>
-                    <a
-                        href="{{ url('/raw-logs') }}"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
-                    >
-                        <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                        <span>Debugger Serial</span>
-                    </a>
                 </div>
             </div>
         </section>
@@ -694,17 +687,6 @@
 
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
                         <div class="space-y-0.5">
-                            <span class="font-semibold text-slate-800">Pemeriksaan Raw Frame</span>
-                            <p class="text-[11px] text-slate-500">Log heksadesimal CRC16 &amp; status buffer</p>
-                        </div>
-                        <a href="{{ url('/raw-logs') }}" class="font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 text-[11px]">
-                            <span>Buka Terminal</span>
-                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                        </a>
-                    </div>
-
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                        <div class="space-y-0.5">
                             <span class="font-semibold text-slate-800">Audit Trail &amp; Keamanan</span>
                             <p class="text-[11px] text-slate-500">Log aktivitas otorisasi &amp; modifikasi data</p>
                         </div>
@@ -799,14 +781,6 @@
                         >
                             <i data-lucide="cpu" class="w-3.5 h-3.5 text-slate-500"></i>
                             <span>Trainer Kit</span>
-                        </a>
-                        <a
-                            href="{{ url('/raw-logs') }}"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors font-medium"
-                            title="Debugger Serial &amp; Log Sensor"
-                        >
-                            <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500"></i>
-                            <span>Debugger Serial</span>
                         </a>
                         <a
                             href="{{ url('/telemetry/history') }}"

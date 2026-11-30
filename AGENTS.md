@@ -116,10 +116,10 @@ Never touch `bitanic_db` (development) from tests.
 
 | Role | Scope | Key Routes |
 |------|-------|------------|
-| `superuser`/`admin` | All schools, settings, audit, API keys, imports | `/settings`, `/users-data`, `/trainer-kits` (mutations), `/raw-logs/inject` |
+| `superuser`/`admin` | All schools, settings, audit, API keys, imports | `/settings`, `/users-data`, `/trainer-kits` (mutations) |
 | `guru` | Own school, classes, schedules, grading, relay (sim), calibration | `/schedules` (CRUD), `/reports` (grade), `/modules` (grade), `/iot-monitoring` |
 | `siswa` | Own school, own reports, allocated monitoring, LKS submit | `/modules` (submit), `/reports` (own), `/assessment` (self) |
-| Guest | Public catalogue, monitoring (default school, restricted metadata), analytics, history, raw-logs | `/`, `/modules`, `/analytics`, `/telemetry/history`, `/iot-monitoring`, `/trainer-kits` (read), `/raw-logs` |
+| Guest | Public catalogue, monitoring (default school, restricted metadata), analytics, history | `/`, `/modules`, `/analytics`, `/telemetry/history`, `/iot-monitoring`, `/trainer-kits` (read) |
 
 **Middleware**: `auth`, `role:...`, `device.key` (API), `EnsurePasswordIsChanged`, `AuthenticateDeviceApiKey`.
 

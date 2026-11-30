@@ -41,6 +41,7 @@ class StudentMasterController extends Controller
         }
 
         $search = trim((string) $request->query('q', ''));
+        $departmentFilter = $request->query('department_id');
         $classFilter = $request->query('classroom_id');
         $groupFilter = $request->query('student_group_id');
         $status = $request->query('status');
@@ -49,6 +50,10 @@ class StudentMasterController extends Controller
             ->where('role', 'siswa')
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('name');
+
+        if ($departmentFilter) {
+            $query->whereHas('profile.classroom', fn ($pq) => $pq->where('department_id', (int) $departmentFilter));
+        }
 
         if ($classFilter) {
             $query->whereHas('profile', fn ($pq) => $pq->where('classroom_id', (int) $classFilter));
@@ -76,7 +81,11 @@ class StudentMasterController extends Controller
                         ->orWhereHas('profile', function ($pq) use ($like) {
                             $pq->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
                                 ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$like])
-                                ->orWhereRaw('LOWER(COALESCE(assigned_kit_id, \'\')) LIKE ?', [$like]);
+                                ->orWhereRaw('LOWER(COALESCE(assigned_kit_id, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(group_name, \'\')) LIKE ?', [$like])
+                                ->orWhereHas('studentGroup', function ($gq) use ($like) {
+                                    $gq->whereRaw('LOWER(name) LIKE ?', [$like]);
+                                });
                         });
                 });
             }
@@ -96,10 +105,10 @@ class StudentMasterController extends Controller
                 $uq->where('role', 'siswa')
                     ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId));
             })->whereNotNull('classroom_id')->count(),
-            'in_group' => UserProfile::whereHas('user', function ($uq) use ($targetSchoolId) {
+            'without_class' => UserProfile::whereHas('user', function ($uq) use ($targetSchoolId) {
                 $uq->where('role', 'siswa')
                     ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId));
-            })->whereNotNull('student_group_id')->count(),
+            })->whereNull('classroom_id')->count(),
         ];
 
         $departments = $targetSchoolId
@@ -122,6 +131,7 @@ class StudentMasterController extends Controller
             'students' => $students,
             'stats' => $stats,
             'search' => $search,
+            'currentDepartment' => $departmentFilter,
             'currentClass' => $classFilter,
             'currentGroup' => $groupFilter,
             'currentStatus' => $status,
@@ -258,13 +268,24 @@ class StudentMasterController extends Controller
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        if (array_key_exists('is_active', $validated) && ! $validated['is_active'] && $currentUser->id === $user->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
         DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
-            $user->update([
+            $userData = [
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
-            ]);
+            ];
+
+            if (array_key_exists('is_active', $validated)) {
+                $userData['is_active'] = (bool) $validated['is_active'];
+            }
+
+            $user->update($userData);
 
             $department = ! empty($validated['department_id']) ? Department::find($validated['department_id']) : null;
             $classroom = ! empty($validated['classroom_id']) ? Classroom::find($validated['classroom_id']) : null;
@@ -295,6 +316,20 @@ class StudentMasterController extends Controller
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });
+
+        $redirectTo = $request->input('redirect_to');
+        if ($redirectTo) {
+            $parsedHost = parse_url($redirectTo, PHP_URL_HOST);
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+            $currentHost = $request->getHost();
+
+            $isLoopback = in_array($parsedHost, ['localhost', '127.0.0.1', '::1'], true)
+                && (in_array($currentHost, ['localhost', '127.0.0.1', '::1'], true) || in_array($appHost, ['localhost', '127.0.0.1', '::1'], true));
+
+            if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost || $isLoopback) {
+                return redirect($redirectTo)->with('success', "Data siswa {$user->name} berhasil diperbarui.");
+            }
+        }
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 

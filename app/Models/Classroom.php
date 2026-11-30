@@ -71,6 +71,11 @@ class Classroom extends Model
 
     public function profiles(): HasMany
     {
+        return $this->hasMany(UserProfile::class)->where('type', 'siswa');
+    }
+
+    public function allProfiles(): HasMany
+    {
         return $this->hasMany(UserProfile::class);
     }
 }

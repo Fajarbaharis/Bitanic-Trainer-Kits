@@ -4,6 +4,82 @@
 <div class="space-y-6" x-data="{
     showCreateModal: false,
     showEditModal: false,
+    showImportModal: false,
+    importLoading: false,
+    importError: null,
+    importPreview: null,
+    uploadProgress: false,
+
+    async handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        this.importLoading = true;
+        this.importError = null;
+        this.importPreview = null;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('default_role', 'guru');
+        formData.append('_token', '{{ csrf_token() }}');
+        @if($selectedSchoolId)
+        formData.append('school_id', '{{ $selectedSchoolId }}');
+        @endif
+
+        try {
+            const res = await fetch('{{ route('users.import.preview') }}', {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' },
+                body: formData
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                this.importError = data.message || Object.values(data.errors || {})[0]?.[0] || 'Gagal memproses berkas.';
+            } else {
+                this.importPreview = data;
+            }
+        } catch (err) {
+            this.importError = 'Terjadi kesalahan jaringan saat mengunggah berkas.';
+        } finally {
+            this.importLoading = false;
+        }
+    },
+
+    async submitImport() {
+        if (!this.importPreview || !this.importPreview.rows) return;
+        const validRows = this.importPreview.rows.filter(r => r.is_valid);
+        if (validRows.length === 0) return;
+
+        this.uploadProgress = true;
+        try {
+            const res = await fetch('{{ route('users.import.execute') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    rows: validRows,
+                    default_role: 'guru',
+                    @if($selectedSchoolId)
+                    school_id: '{{ $selectedSchoolId }}'
+                    @endif
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                window.notifyAfterReload?.('success', data.message || `Berhasil mengimpor ${validRows.length} data guru.`);
+                window.location.reload();
+            } else {
+                this.importError = data.message || 'Gagal mengeksekusi impor data.';
+                this.uploadProgress = false;
+            }
+        } catch (err) {
+            this.importError = 'Terjadi kesalahan sistem saat mengeksekusi impor.';
+            this.uploadProgress = false;
+        }
+    },
     departmentsList: {{ Js::from($departments->map(fn($d) => ['id' => (int) $d->id, 'name' => $d->name, 'code' => $d->code])) }},
     classroomsList: {{ Js::from($classrooms->map(fn($c) => ['id' => (int) $c->id, 'name' => $c->name, 'department_id' => $c->department_id ? (int) $c->department_id : null, 'homeroom_teacher_id' => $c->homeroom_teacher_id])) }},
     createDepartmentId: '',
@@ -17,7 +93,8 @@
         department_id: '',
         department: '',
         specialization: '',
-        classroom_id: ''
+        classroom_id: '',
+        is_active: true
     },
 
     openCreate() {
@@ -59,7 +136,8 @@
             department_id: deptId,
             department: p ? (p.department || '') : '',
             specialization: p ? (p.specialization || '') : '',
-            classroom_id: activeClassroomId
+            classroom_id: activeClassroomId,
+            is_active: !!t.is_active
         };
         this.showEditModal = true;
     },
@@ -162,6 +240,15 @@
 
             <button
                 type="button"
+                @click="showImportModal = true"
+                class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs cursor-pointer"
+            >
+                <i data-lucide="upload" class="w-4 h-4 text-slate-500"></i>
+                <span>Impor Guru</span>
+            </button>
+
+            <button
+                type="button"
                 @click="openCreate()"
                 class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs flex items-center gap-2 transition-colors shadow-2xs cursor-pointer"
             >
@@ -174,83 +261,118 @@
     <x-validation-errors />
 
     <!-- Summary Metrics Strip -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-500">Total Guru</span>
-                <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center shrink-0">
+                <i data-lucide="users" class="w-5 h-5 text-emerald-700"></i>
             </div>
-            <span class="font-tabular font-bold text-lg text-slate-900 mt-1 block">{{ $stats['total'] }}</span>
+            <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Guru</p>
+                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['total'] }} <span class="text-xs font-normal text-slate-400">Guru</span></p>
+            </div>
         </div>
-        <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-500">Status Aktif</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                <i data-lucide="user-check" class="w-5 h-5 text-blue-600"></i>
             </div>
-            <span class="font-tabular font-bold text-lg text-emerald-700 mt-1 block">{{ $stats['active'] }}</span>
+            <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Status Aktif</p>
+                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['active'] }} <span class="text-xs font-normal text-slate-400">Aktif</span></p>
+            </div>
         </div>
-        <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-500">Wali Kelas</span>
-                <i data-lucide="graduation-cap" class="w-4 h-4 text-indigo-500"></i>
+
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                <i data-lucide="graduation-cap" class="w-5 h-5 text-indigo-600"></i>
             </div>
-            <span class="font-tabular font-bold text-lg text-indigo-700 mt-1 block">{{ $stats['homeroom'] }}</span>
+            <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Wali Kelas</p>
+                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['homeroom'] }} <span class="text-xs font-normal text-slate-400">Guru</span></p>
+            </div>
         </div>
-        <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-500">Nonaktif</span>
-                <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+
+        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                <i data-lucide="user-x" class="w-5 h-5 text-slate-500"></i>
             </div>
-            <span class="font-tabular font-bold text-lg text-slate-500 mt-1 block">{{ $stats['inactive'] }}</span>
+            <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Nonaktif</p>
+                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['inactive'] }} <span class="text-xs font-normal text-slate-400">Guru</span></p>
+            </div>
         </div>
     </div>
 
     <!-- Filter & Search Toolbar -->
-    <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <!-- Status Tabs -->
-        <div class="flex items-center gap-1.5 flex-wrap">
-            <a
-                href="{{ route('master.teachers.index', array_filter(['q' => $search, 'school_id' => $selectedSchoolId])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ empty($currentStatus) ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+    <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div
+            x-data="{
+                search: @js($search ?? ''),
+                status: @js($currentStatus ?? ''),
+                isTableLoading: false
+            }"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'teachers-filter-form') isTableLoading = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'teachers-filter-form') isTableLoading = false"
+        >
+            <form
+                id="teachers-filter-form"
+                method="GET"
+                action="{{ route('master.teachers.index') }}"
+                data-turbo-frame="teachers_table"
+                data-turbo-action="advance"
+                class="flex flex-col sm:flex-row gap-3"
             >
-                Semua Status
-            </a>
-            <a
-                href="{{ route('master.teachers.index', array_filter(['status' => 'active', 'q' => $search, 'school_id' => $selectedSchoolId])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ $currentStatus === 'active' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
-            >
-                Aktif ({{ $stats['active'] }})
-            </a>
-            <a
-                href="{{ route('master.teachers.index', array_filter(['status' => 'inactive', 'q' => $search, 'school_id' => $selectedSchoolId])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ $currentStatus === 'inactive' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
-            >
-                Nonaktif ({{ $stats['inactive'] }})
-            </a>
-        </div>
+                @if(!empty($selectedSchoolId))
+                    <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+                @endif
 
-        <!-- Search Input -->
-        <form method="GET" action="{{ route('master.teachers.index') }}" class="relative min-w-[260px]">
-            @if($currentStatus)<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
-            @if($selectedSchoolId)<input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">@endif
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input
-                type="text"
-                name="q"
-                value="{{ $search }}"
-                placeholder="Cari guru berdasarkan nama, NIP, spesialisasi..."
-                class="w-full pl-9 pr-8 py-1.5 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:bg-white transition-all shadow-2xs"
-            >
-            @if($search !== '')
-                <a
-                    href="{{ route('master.teachers.index', array_filter(['status' => $currentStatus, 'school_id' => $selectedSchoolId])) }}"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-                    title="Hapus pencarian"
-                >
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                </a>
-            @endif
-        </form>
+                <div class="relative flex-1">
+                    <template x-if="!isTableLoading">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </template>
+                    <template x-if="isTableLoading">
+                        <svg class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </template>
+                    <input
+                        type="text"
+                        name="q"
+                        x-model="search"
+                        @input.debounce.450ms="$el.form.requestSubmit()"
+                        placeholder="Cari nama guru, NIP, email..."
+                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        aria-label="Cari guru"
+                    >
+                    <button
+                        type="button"
+                        x-show="search.length > 0"
+                        x-cloak
+                        @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                        title="Bersihkan pencarian"
+                        aria-label="Bersihkan pencarian"
+                    >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <div class="sm:w-44">
+                    <select
+                        name="status"
+                        x-model="status"
+                        @change="$el.form.requestSubmit()"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        aria-label="Filter status guru"
+                    >
+                        <option value="">Semua Status</option>
+                        <option value="active">Aktif</option>
+                        <option value="inactive">Nonaktif</option>
+                    </select>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- Data Table Container -->
@@ -262,7 +384,6 @@
                     <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                         <th class="py-3 px-4">Nama &amp; Kredensial</th>
                         <th class="py-3 px-4">NIP / Identitas</th>
-                        <th class="py-3 px-4">Spesialisasi Agronomi</th>
                         <th class="py-3 px-4">Wali Kelas</th>
                         <th class="py-3 px-4">Kontak (WA)</th>
                         <th class="py-3 px-4">Status</th>
@@ -296,18 +417,6 @@
                             <!-- NIP -->
                             <td class="py-3 px-4 font-mono text-slate-700">
                                 {{ $profile?->identifier_number ?: '—' }}
-                            </td>
-
-                            <!-- Spesialisasi -->
-                            <td class="py-3 px-4">
-                                @if($profile?->specialization)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                        <i data-lucide="sprout" class="w-3 h-3 text-emerald-600"></i>
-                                        {{ $profile->specialization }}
-                                    </span>
-                                @else
-                                    <span class="text-slate-400 italic text-[11px]">{{ $profile?->department ?: 'Agribisnis Pertanian' }}</span>
-                                @endif
                             </td>
 
                             <!-- Wali Kelas -->
@@ -356,19 +465,6 @@
                                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                     </button>
 
-                                    <!-- Toggle Active Status -->
-                                    <form method="POST" action="{{ route('master.teachers.toggle-status', $teacher->id) }}" class="inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button
-                                            type="submit"
-                                            class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                                            title="{{ $teacher->is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
-                                        >
-                                            <i data-lucide="{{ $teacher->is_active ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                    </form>
-
                                     <!-- Delete Button with 5s Safety Countdown -->
                                     <button
                                         type="button"
@@ -384,7 +480,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-12 text-center text-slate-400 text-xs">
+                            <td colspan="6" class="py-12 text-center text-slate-400 text-xs">
                                 <i data-lucide="users" class="w-8 h-8 text-slate-300 mx-auto mb-2"></i>
                                 <p class="font-medium">Tidak ada data guru yang ditemukan.</p>
                                 <p class="text-[11px] text-slate-400 mt-0.5">Klik tombol "+ Tambah Guru" untuk mendaftarkan pengajar baru.</p>
@@ -478,11 +574,6 @@
                         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kompetensi &amp; Penugasan Wali Kelas</span>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Bidang Spesialisasi &amp; Keahlian Agronomi</label>
-                        <input type="text" name="specialization" placeholder="Contoh: Hidroponik NFT, Pemupukan Presisi, IoT Pertanian" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
-                    </div>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Program Keahlian (Opsional)</label>
@@ -517,11 +608,6 @@
                         <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
                         <span>Belum ada kelas yang terdaftar pada jurusan ini. Guru tetap dapat didaftarkan tanpa penugasan wali kelas.</span>
                     </div>
-                </div>
-
-                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/60 text-[11px] text-emerald-900 flex items-center gap-2.5">
-                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                    <span>Akun guru akan otomatis aktif dan dapat langsung melakukan evaluasi praktikum serta memandu sesi laboratorium.</span>
                 </div>
 
                 <!-- Footer Actions -->
@@ -604,11 +690,6 @@
                         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kompetensi &amp; Penugasan Wali Kelas</span>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Bidang Spesialisasi &amp; Keahlian Agronomi</label>
-                        <input type="text" name="specialization" x-model="editTeacherData.specialization" placeholder="Contoh: Hidroponik NFT, Pemupukan Presisi" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all">
-                    </div>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Program Keahlian (Opsional)</label>
@@ -645,9 +726,28 @@
                     </div>
                 </div>
 
-                <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/60 text-[11px] text-indigo-900 flex items-center gap-2.5">
-                    <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-                    <span>Penugasan wali kelas juga dapat dikelola secara terpusat pada menu <strong>Manajemen Kelas</strong>.</span>
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-slate-700">Status Akun</p>
+                            <p class="text-[11px] text-slate-500" x-text="editTeacherData.is_active ? 'Akun aktif dan dapat login.' : 'Akun nonaktif dan tidak dapat login.'"></p>
+                        </div>
+                        <input type="hidden" name="is_active" :value="editTeacherData.is_active ? 1 : 0">
+                        <button
+                            type="button"
+                            role="switch"
+                            @click="editTeacherData.is_active = !Boolean(editTeacherData.is_active)"
+                            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20"
+                            :class="Boolean(editTeacherData.is_active) ? 'bg-emerald-500' : 'bg-slate-300'"
+                            :aria-checked="Boolean(editTeacherData.is_active).toString()"
+                            aria-label="Ubah status aktif akun guru"
+                        >
+                            <span
+                                class="inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform"
+                                :style="Boolean(editTeacherData.is_active) ? 'transform: translateX(1.5rem)' : 'transform: translateX(0.25rem)'"
+                            ></span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Footer Actions -->
@@ -661,6 +761,107 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Impor Data Guru Massal -->
+    <div
+        x-show="showImportModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+        <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showImportModal = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="font-bold text-slate-900 text-base">Impor Data Guru Massal</h3>
+                    <p class="text-xs text-slate-500">Unggah berkas Excel untuk mendaftarkan akun tenaga pendidik sekaligus</p>
+                </div>
+                <button type="button" @click="showImportModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="font-semibold text-slate-800">Unduh Format Berkas Standar</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Format kolom: Nama Lengkap, Email, NIP/NUPTK, Nomor Telepon</p>
+                    </div>
+                    <a
+                        href="{{ route('users.import.template', ['type' => 'guru']) }}"
+                        class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[#0c3c26] font-semibold text-xs hover:bg-slate-50 transition-colors shrink-0 shadow-2xs flex items-center gap-1.5"
+                    >
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-[#0c3c26]"></i>
+                        <span>Unduh Template Excel (.xlsx)</span>
+                    </a>
+                </div>
+
+                <div class="border-2 border-dashed border-slate-200 hover:border-[#0c3c26]/50 rounded-xl p-6 text-center cursor-pointer transition-colors relative">
+                    <input
+                        type="file"
+                        accept=".xlsx,.csv,.txt"
+                        @change="handleFileSelect($event)"
+                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    >
+                    <i data-lucide="file-up" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+                    <p class="text-xs font-semibold text-slate-700">Pilih atau Seret berkas Excel (.xlsx) untuk diunggah</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Format .xlsx didukung penuh (Maks. 5MB)</p>
+                </div>
+
+                <!-- Loading State -->
+                <div x-show="importLoading" class="p-3 text-center text-xs text-slate-500">
+                    <i data-lucide="loader" class="w-4 h-4 animate-spin inline mr-1 text-[#0c3c26]"></i>
+                    Menganalisis dan memvalidasi berkas...
+                </div>
+
+                <!-- Error Box -->
+                <div x-show="importError" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700" x-text="importError"></div>
+
+                <!-- Preview Area -->
+                <template x-if="importPreview">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-700">Ringkasan Pratinjau:</span>
+                            <span class="text-slate-500" x-text="`${importPreview.valid_count ?? importPreview.summary?.valid_count ?? 0} baris valid dari total ${importPreview.total_rows ?? importPreview.summary?.total_rows ?? 0} data`"></span>
+                        </div>
+
+                        <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl text-xs divide-y divide-slate-100">
+                            <template x-for="(row, idx) in importPreview.rows" :key="idx">
+                                <div class="p-2.5 flex items-center justify-between gap-3" :class="row.is_valid ? 'bg-white' : 'bg-rose-50/50'">
+                                    <div class="min-w-0">
+                                        <p class="font-medium text-slate-800 truncate" x-text="row.name || '-'"></p>
+                                        <div class="flex items-center gap-2 text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                                            <span x-text="row.email"></span>
+                                            <span x-show="row.identifier_number" class="text-slate-500">• NIP: <span x-text="row.identifier_number"></span></span>
+                                            <span x-show="row.phone" class="text-slate-500">• Telp: <span x-text="row.phone"></span></span>
+                                        </div>
+                                    </div>
+                                    <div class="shrink-0">
+                                        <span x-show="row.is_valid" class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Siap Impor</span>
+                                        <span x-show="!row.is_valid" class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-200" x-text="(row.errors || []).join(', ')"></span>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" @click="showImportModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        @click="submitImport()"
+                        :disabled="!importPreview || (importPreview.valid_count ?? importPreview.summary?.valid_count ?? 0) === 0 || uploadProgress"
+                        class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 text-white font-semibold text-xs transition-colors shadow-2xs flex items-center gap-2 cursor-pointer"
+                    >
+                        <i x-show="uploadProgress" data-lucide="loader" class="w-4 h-4 animate-spin"></i>
+                        <i x-show="!uploadProgress" data-lucide="check" class="w-4 h-4"></i>
+                        <span x-text="uploadProgress ? 'Menyimpan...' : 'Impor Data Guru'"></span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

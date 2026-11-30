@@ -51,7 +51,6 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertDontSee('href="'.url('/telemetry/history').'"', false);
         $response->assertDontSee('href="'.url('/media').'"', false);
         $response->assertDontSee('href="'.url('/trainer-kits').'"', false);
-        $response->assertDontSee('href="'.url('/raw-logs').'"', false);
         $response->assertDontSee('href="'.url('/users-data').'"', false);
         $response->assertDontSee('href="'.url('/settings').'"', false);
         $response->assertDontSee('Inventaris Trainer Kit');
@@ -81,7 +80,6 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Laporan Praktikum');
         $response->assertDontSee('Rapor Kompetensi');
         $response->assertSee('Trainer Kit');
-        $response->assertSee('Debugger Serial');
         $response->assertSee('Master Data');
 
         // Superuser-only macro items absent
@@ -130,7 +128,6 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Peta &amp; Sebaran', false);
         $response->assertSee('Armada IoT &amp; Diagnostik', false);
         $response->assertSee('Inventaris Trainer Kit');
-        $response->assertSee('Debugger Serial');
         $response->assertSee('Standar Agronomi');
         $response->assertSee('Jenis Tanaman');
         $response->assertSee('Jenis Tanah');

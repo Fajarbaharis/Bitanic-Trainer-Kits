@@ -103,12 +103,7 @@ def run_tests():
             assert resp_malformed.status == 404, f"Expected 404 for malformed school, got {resp_malformed.status}"
             print("  ✓ Superuser hostile malformed school query fail-closed (HTTP 404)")
 
-            # 1.7 Platform-Only Debugger Access
-            resp_dbg = page.goto(f"{BASE_URL}/raw-logs")
-            assert resp_dbg.status == 200, f"Expected 200 for raw-logs, got {resp_dbg.status}"
-            print("  ✓ Superuser accessed platform-only Raw Modbus Debugger")
-
-            # 1.8 Logout
+            # 1.7 Logout
             logout_btn = page.locator("form[action*='logout'] button")
             if logout_btn.count() > 0:
                 logout_btn.first.click()
@@ -381,12 +376,7 @@ def run_tests():
             assert resp_reboot.status == 403, f"Expected 403 Forbidden for foreign device reboot, got {resp_reboot.status}"
             print("  ✓ Foreign device mutation (/trainer-kits/reboot) rejected with HTTP 403")
 
-            # 6.4 Attempt Platform Raw-Logs Inject (POST /raw-logs/inject)
-            resp_inject = context.request.post(f"{BASE_URL}/raw-logs/inject", headers=headers)
-            assert resp_inject.status == 403, f"Expected 403 Forbidden for raw-logs inject, got {resp_inject.status}"
-            print("  ✓ Platform-only raw-logs inject rejected with HTTP 403")
-
-            # 6.5 Logout
+            # 6.4 Logout
             logout_btn = page.locator("form[action*='logout'] button")
             if logout_btn.count() > 0:
                 logout_btn.first.click()
@@ -701,9 +691,6 @@ def run_tests():
             dev_id_siswa = get_own_device_id()
             post_rotate = context.request.post(f"{BASE_URL}/trainer-kits/{dev_id_siswa}/api-key/rotate", headers=headers)
             assert post_rotate.status == 403, f"Expected 403 for siswa on POST rotate key, got {post_rotate.status}"
-
-            post_inject = context.request.post(f"{BASE_URL}/raw-logs/inject", data={"hex": "01030000"}, headers=headers)
-            assert post_inject.status == 403, f"Expected 403 for siswa on POST inject logs, got {post_inject.status}"
             print("  ✓ All direct unauthorized mutation attempts strictly rejected with HTTP 403")
 
             logout_btn = page.locator("form[action*='logout'] button")

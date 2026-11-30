@@ -239,7 +239,18 @@ class AcademicMasterAndAllocationTest extends TestCase
 
         $response2->assertSessionHasErrors('leader_id');
 
-        // Valid assignment of deviceA and siswaA
+        // Leader must be in the same class
+        $responseLeaderNotInClass = $this->actingAs($this->guruA)
+            ->post(route('classes.groups.store', $classroomA->id), [
+                'name' => 'Kelompok A3',
+                'leader_id' => $this->siswaA->id,
+            ]);
+
+        $responseLeaderNotInClass->assertSessionHasErrors('leader_id');
+
+        $this->siswaA->profile()->update(['classroom_id' => $classroomA->id]);
+
+        // Valid assignment of deviceA and siswaA (class member)
         $response3 = $this->actingAs($this->guruA)
             ->post(route('classes.groups.store', $classroomA->id), [
                 'name' => 'Kelompok A Valid',
@@ -316,5 +327,73 @@ class AcademicMasterAndAllocationTest extends TestCase
         $this->assertNotNull($setting);
         $this->assertEquals('2027/2028', $setting->academic_year);
         $this->assertEquals('Genap', $setting->semester);
+    }
+
+    public function test_group_device_change_syncs_member_assigned_kit(): void
+    {
+        $classroomA = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XII ATPH Sync',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $deviceA2 = Device::create([
+            'school_id' => $this->schoolA->id,
+            'code' => 'TK-02',
+            'name' => 'Trainer Kit 02',
+            'is_active' => true,
+        ]);
+
+        $this->siswaA->profile()->update(['classroom_id' => $classroomA->id]);
+
+        $group = StudentGroup::create([
+            'school_id' => $this->schoolA->id,
+            'classroom_id' => $classroomA->id,
+            'device_id' => $this->deviceA->id,
+            'name' => 'Kelompok Sync',
+        ]);
+
+        $this->actingAs($this->guruA)->post(route('students.allocate', $this->siswaA->id), [
+            'classroom_id' => $classroomA->id,
+            'student_group_id' => $group->id,
+        ])->assertRedirect();
+
+        $this->assertEquals($this->deviceA->code, $this->siswaA->refresh()->profile->assigned_kit_id);
+
+        $this->actingAs($this->guruA)->put(route('groups.update', $group->id), [
+            'name' => 'Kelompok Sync',
+            'device_id' => $deviceA2->id,
+        ])->assertRedirect();
+
+        $this->assertEquals($deviceA2->code, $this->siswaA->refresh()->profile->assigned_kit_id);
+    }
+
+    public function test_group_leader_cleared_when_member_leaves_group(): void
+    {
+        $classroomA = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XII ATPH Leader',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $this->siswaA->profile()->update(['classroom_id' => $classroomA->id]);
+
+        $group = StudentGroup::create([
+            'school_id' => $this->schoolA->id,
+            'classroom_id' => $classroomA->id,
+            'name' => 'Kelompok Leader',
+            'leader_id' => $this->siswaA->id,
+        ]);
+
+        $this->siswaA->profile()->update([
+            'student_group_id' => $group->id,
+            'group_name' => $group->name,
+        ]);
+
+        $this->actingAs($this->guruA)->post(route('students.unassign-group', $this->siswaA->id))
+            ->assertRedirect();
+
+        $this->assertNull($group->fresh()->leader_id);
+        $this->assertNull($this->siswaA->refresh()->profile->student_group_id);
     }
 }

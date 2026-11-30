@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -150,6 +151,7 @@ class CropTypeMasterController extends Controller
             'name' => ['required', 'string', 'max:255', $nameRule],
             'scientific_name' => ['nullable', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp,jpg', 'max:2048'],
             'description' => ['nullable', 'string', 'max:1000'],
             'growing_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'optimal_ph_min' => ['required', 'numeric', 'min:0', 'max:14'],
@@ -168,12 +170,18 @@ class CropTypeMasterController extends Controller
             'optimal_k_max' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $photoPath = null;
+        if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
+            $photoPath = $request->file('photo')->store('master-data/crop-types', 'public');
+        }
+
         $cropType = CropType::create([
             'school_id' => $schoolId,
             'is_global' => $isGlobal,
             'name' => trim($validated['name']),
             'scientific_name' => ! empty($validated['scientific_name']) ? trim($validated['scientific_name']) : null,
             'category' => trim($validated['category']),
+            'photo_path' => $photoPath,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'growing_days' => ! empty($validated['growing_days']) ? (int) $validated['growing_days'] : null,
             'optimal_ph_min' => $validated['optimal_ph_min'],
@@ -227,6 +235,8 @@ class CropTypeMasterController extends Controller
             'name' => ['required', 'string', 'max:255', $nameRule],
             'scientific_name' => ['nullable', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp,jpg', 'max:2048'],
+            'remove_photo' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:1000'],
             'growing_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'optimal_ph_min' => ['required', 'numeric', 'min:0', 'max:14'],
@@ -245,10 +255,27 @@ class CropTypeMasterController extends Controller
             'optimal_k_max' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $photoPath = $cropType->photo_path;
+
+        if ($request->boolean('remove_photo')) {
+            if ($cropType->photo_path && Storage::disk('public')->exists($cropType->photo_path)) {
+                Storage::disk('public')->delete($cropType->photo_path);
+            }
+            $photoPath = null;
+        }
+
+        if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
+            if ($cropType->photo_path && Storage::disk('public')->exists($cropType->photo_path)) {
+                Storage::disk('public')->delete($cropType->photo_path);
+            }
+            $photoPath = $request->file('photo')->store('master-data/crop-types', 'public');
+        }
+
         $cropType->update([
             'name' => trim($validated['name']),
             'scientific_name' => ! empty($validated['scientific_name']) ? trim($validated['scientific_name']) : null,
             'category' => trim($validated['category']),
+            'photo_path' => $photoPath,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'growing_days' => ! empty($validated['growing_days']) ? (int) $validated['growing_days'] : null,
             'optimal_ph_min' => $validated['optimal_ph_min'],
@@ -279,6 +306,10 @@ class CropTypeMasterController extends Controller
     public function destroy(CropType $cropType): RedirectResponse
     {
         $this->authorize('delete', $cropType);
+
+        if ($cropType->photo_path && Storage::disk('public')->exists($cropType->photo_path)) {
+            Storage::disk('public')->delete($cropType->photo_path);
+        }
 
         $tab = ($cropType->is_global || empty($cropType->school_id)) ? 'national' : 'school';
         $name = $cropType->name;

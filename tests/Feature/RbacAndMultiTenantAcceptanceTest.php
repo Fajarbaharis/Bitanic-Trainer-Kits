@@ -164,7 +164,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
     public function test_full_role_authorization_matrix_across_all_five_roles(): void
     {
         // A. Guest Access Matrix
-        $publicRoutes = ['/', '/iot-monitoring', '/analytics', '/telemetry/history', '/modules', '/schedules', '/trainer-kits', '/raw-logs'];
+        $publicRoutes = ['/', '/iot-monitoring', '/analytics', '/telemetry/history', '/modules', '/schedules', '/trainer-kits'];
         foreach ($publicRoutes as $uri) {
             $this->get($uri)->assertOk("Guest should access public route: {$uri}");
         }
@@ -190,7 +190,6 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         $this->actingAs($this->studentA)->post("/trainer-kits/{$this->deviceA->id}/calibration", [])->assertForbidden();
         $this->actingAs($this->studentA)->post("/trainer-kits/{$this->deviceA->id}/api-key/rotate")->assertForbidden();
         $this->actingAs($this->studentA)->post('/settings/school', [])->assertForbidden();
-        $this->actingAs($this->studentA)->post('/raw-logs/inject', [])->assertForbidden();
 
         // C. Guru (Teacher) Access Matrix
         $this->actingAs($this->teacherA)->get('/classes')->assertOk();
@@ -205,7 +204,6 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         // Teachers are forbidden from superuser-level mutations
         $this->actingAs($this->teacherA)->get('/settings')->assertForbidden();
         $this->actingAs($this->teacherA)->post('/settings/school', [])->assertForbidden();
-        $this->actingAs($this->teacherA)->post('/raw-logs/inject', [])->assertForbidden();
         $this->actingAs($this->teacherA)->post("/trainer-kits/{$this->deviceA->id}/api-key/rotate")->assertForbidden();
 
         // D. Legacy Admin Access Matrix

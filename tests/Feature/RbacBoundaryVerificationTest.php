@@ -271,22 +271,11 @@ class RbacBoundaryVerificationTest extends TestCase
      */
     public function test_ensure_user_has_role_rejects_admin_on_platform_superuser_routes(): void
     {
-        // 1. Raw logs manual frame injection (platform-only operation)
-        $this->actingAs($this->adminA)->post(route('rawlogs.inject'), [
-            'kit_code' => $this->deviceA->code,
-            'packet_hex' => '010300000002C40B',
-            'level' => 'INFO',
-        ])->assertForbidden();
-
-        // 2. Hardware API key rotation (platform-only operation)
+        // 1. Hardware API key rotation (platform-only operation)
         $this->actingAs($this->adminA)->post(route('kits.api-key.rotate', $this->deviceA))->assertForbidden();
 
-        // 3. Superuser CAN access platform-only operations
-        $this->actingAs($this->superuser)->post(route('rawlogs.inject'), [
-            'kit_code' => $this->deviceA->code,
-            'packet_hex' => '010300000002C40B',
-            'level' => 'INFO',
-        ])->assertRedirect(route('rawlogs.index'));
+        // 2. Superuser CAN access platform-only operations
+        $this->actingAs($this->superuser)->post(route('kits.api-key.rotate', $this->deviceA))->assertRedirect();
     }
 
     /**
@@ -568,7 +557,6 @@ class RbacBoundaryVerificationTest extends TestCase
         $this->get('/telemetry/history')->assertOk();
         $this->get('/modules')->assertOk();
         $this->get('/trainer-kits')->assertOk();
-        $this->get('/raw-logs')->assertOk();
 
         // Sensitive metadata stripped in trainer-kits
         $kitsRes = $this->get('/trainer-kits');

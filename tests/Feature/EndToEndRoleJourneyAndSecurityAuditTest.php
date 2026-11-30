@@ -107,27 +107,14 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
         ]);
         $this->assertDatabaseHas('school_licenses', ['id' => $license->id, 'status' => 'active']);
 
-        // 5. Superuser accesses raw logs debugger and injects a simulated Modbus frame
+        // 5. Superuser manages device fleet
         $device = Device::create([
             'school_id' => $school->id,
             'code' => 'BITANIC-TK-01',
             'name' => 'Meja IoT Praktikum 01',
             'is_active' => true,
         ]);
-
-        $injectFrameResponse = $this->post(route('rawlogs.inject'), [
-            'kit_code' => $device->code,
-            'packet_hex' => '01 03 0E 01 02 03 04 05 06 07 08 09 0A 0B 0C 74 9B',
-            'level' => 'INFO',
-        ]);
-        $injectFrameResponse->assertRedirect();
-
-        // Injected frame MUST be recorded in raw_data_logs
-        $this->assertDatabaseHas('raw_data_logs', [
-            'device_id' => $device->id,
-            'kit_code' => $device->code,
-            'level' => 'INFO',
-        ]);
+        $this->assertDatabaseHas('devices', ['id' => $device->id, 'code' => 'BITANIC-TK-01']);
     }
 
     /**
@@ -448,12 +435,6 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
             'academic_year' => '2026/2027',
         ]);
         $this->assertContains($illegalClassCreation->status(), [403, 404]);
-
-        $illegalInject = $this->post(route('rawlogs.inject'), [
-            'device_code' => $device->code,
-            'raw_payload' => '01 03 00 00',
-        ]);
-        $this->assertContains($illegalInject->status(), [403, 404]);
 
         $illegalReboot = $this->post(route('kits.reboot', $device->id));
         $this->assertContains($illegalReboot->status(), [403, 404]);

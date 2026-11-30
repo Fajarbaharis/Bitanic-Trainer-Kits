@@ -15,7 +15,6 @@
     $canViewTelemetry = ! $isSuperuser && ! $isSiswa;
     $canViewModules = true; // Vocational curriculum & national 12-module standard
     $canViewTrainerKits = ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
-    $canViewRawLogs = ! $isSiswa; // Debugger tool for tech/admin actors
     $canViewSchoolLicense = $isSchoolAdmin; // Status Lisensi Sekolah (Admin Sekolah)
 
     $canViewSchedules = $user !== null && ! $isSuperuser; // School lab schedules
@@ -317,19 +316,6 @@
                     <i data-lucide="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Inventaris Trainer Kit</span>
                 </a>
-
-                <!-- Debugger Serial -->
-                <a
-                    href="{{ url('/raw-logs') }}"
-                    title="Debugger Serial &amp; Log Sensor"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                    class="flex items-center rounded-xl transition-colors group
-                        {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                    aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
-                >
-                    <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
-                </a>
             </div>
 
             <!-- Section 4: Kurikulum Vokasi -->
@@ -436,6 +422,19 @@
                     </p>
                     <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
+                    <!-- Manajemen Kelas -->
+                    <a
+                        href="{{ url('/classes') }}"
+                        title="Manajemen Kelas"
+                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                        class="flex items-center rounded-xl transition-colors group
+                            {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                        aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
+                    >
+                        <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Manajemen Kelas</span>
+                    </a>
+
                     <!-- Data Guru -->
                     <a
                         href="{{ route('master.teachers.index') }}"
@@ -461,23 +460,10 @@
                         <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master-data/siswa*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Siswa</span>
                     </a>
-
-                    <!-- Manajemen Kelas -->
-                    <a
-                        href="{{ url('/classes') }}"
-                        title="Manajemen Kelas"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Manajemen Kelas</span>
-                    </a>
                 </div>
 
                 <!-- Section 3: Sarpras Lab & IoT (Admin Sekolah: Aset Laboratorium & Perangkat) -->
-                @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry || $canViewRawLogs)
+                @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry)
                     <div class="space-y-1" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                             Sarpras Lab &amp; IoT
@@ -541,21 +527,6 @@
                             >
                                 <i data-lucide="database" class="w-4.5 h-4.5 shrink-0 {{ Request::is('telemetry/history*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                                 <span x-show="!sidebarCollapsed" class="text-sm truncate">Riwayat Telemetri</span>
-                            </a>
-                        @endif
-
-                        @if($canViewRawLogs)
-                            <!-- Debugger Serial & Log Sensor -->
-                            <a
-                                href="{{ url('/raw-logs') }}"
-                                title="Debugger Serial &amp; Log Sensor"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                                class="flex items-center rounded-xl transition-colors group
-                                    {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                                aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
-                            >
-                                <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
                             </a>
                         @endif
                     </div>
@@ -698,7 +669,7 @@
                 </div>
 
                 <!-- Section 3: Laboratorium & IoT (Guru, Siswa, Guest) -->
-                @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry || $canViewRawLogs)
+                @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry)
                     <div class="space-y-1" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                             Laboratorium &amp; IoT
@@ -762,21 +733,6 @@
                             >
                                 <i data-lucide="database" class="w-4.5 h-4.5 shrink-0 {{ Request::is('telemetry/history*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                                 <span x-show="!sidebarCollapsed" class="text-sm truncate">Riwayat Telemetri</span>
-                            </a>
-                        @endif
-
-                        @if($canViewRawLogs)
-                            <!-- Debugger Serial & Log Sensor -->
-                            <a
-                                href="{{ url('/raw-logs') }}"
-                                title="Debugger Serial &amp; Log Sensor"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                                class="flex items-center rounded-xl transition-colors group
-                                    {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                                aria-current="{{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'page' : 'false' }}"
-                            >
-                                <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('raw-logs*') || Request::is('rawlogs*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
                             </a>
                         @endif
                     </div>

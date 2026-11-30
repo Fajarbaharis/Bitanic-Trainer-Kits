@@ -512,20 +512,21 @@ class BulkUserImportTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_and_superuser_can_download_csv_import_template(): void
+    public function test_admin_and_superuser_can_download_xlsx_import_template(): void
     {
         $admin = User::factory()->create(['role' => 'admin_sekolah']);
         $superuser = User::factory()->create(['role' => 'superuser']);
         $guru = User::factory()->create(['role' => 'guru']);
 
-        // Admin Sekolah can download
-        $responseAdmin = $this->actingAs($admin)->get(route('users.import.template'));
+        // Admin Sekolah can download student template
+        $responseAdmin = $this->actingAs($admin)->get(route('users.import.template', ['type' => 'siswa']));
         $responseAdmin->assertOk();
-        $responseAdmin->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $responseAdmin->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-        // Superuser can download
-        $responseSuper = $this->actingAs($superuser)->get(route('users.import.template'));
+        // Superuser can download teacher template
+        $responseSuper = $this->actingAs($superuser)->get(route('users.import.template', ['type' => 'guru']));
         $responseSuper->assertOk();
+        $responseSuper->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         // Guru is rejected
         $responseGuru = $this->actingAs($guru)->get(route('users.import.template'));

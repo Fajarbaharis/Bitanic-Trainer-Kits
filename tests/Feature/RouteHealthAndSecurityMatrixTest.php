@@ -70,7 +70,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
             '/modules',
             '/schedules',
             '/trainer-kits',
-            '/raw-logs',
             '/login',
         ];
 
@@ -118,7 +117,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
         $this->assertNotNull($kitId, 'The student authorization fixture must include a trainer kit.');
         $this->actingAs($this->student)->post("/trainer-kits/{$kitId}/reboot")->assertForbidden();
         $this->actingAs($this->student)->post('/settings/school', [])->assertForbidden();
-        $this->actingAs($this->student)->post('/raw-logs/inject', [])->assertForbidden();
         $this->actingAs($this->student)->post("/trainer-kits/{$kitId}/api-key/rotate")->assertForbidden();
     }
 
@@ -135,7 +133,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
         // Teachers are blocked from superuser-only mutation endpoints
         $this->actingAs($this->teacher)->get('/settings')->assertForbidden();
         $this->actingAs($this->teacher)->post('/settings/school', [])->assertForbidden();
-        $this->actingAs($this->teacher)->post('/raw-logs/inject', [])->assertForbidden();
         $kitId = Device::query()->where('school_id', $this->teacher->school_id)->value('id');
         $this->assertNotNull($kitId, 'The teacher authorization fixture must include a trainer kit.');
         $this->actingAs($this->teacher)->post("/trainer-kits/{$kitId}/api-key/rotate")->assertForbidden();

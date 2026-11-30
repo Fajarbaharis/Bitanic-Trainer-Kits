@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class SoilType extends Model
 {
@@ -16,6 +17,7 @@ class SoilType extends Model
         'is_global',
         'name',
         'code',
+        'photo_path',
         'description',
         'characteristics',
         'ideal_ph_min',
@@ -24,7 +26,10 @@ class SoilType extends Model
         'ideal_ec_max',
         'ideal_moisture_min',
         'ideal_moisture_max',
-        'recommended_crops',
+    ];
+
+    protected $appends = [
+        'photo_url',
     ];
 
     protected function casts(): array
@@ -38,8 +43,12 @@ class SoilType extends Model
             'ideal_ec_max' => 'decimal:2',
             'ideal_moisture_min' => 'decimal:2',
             'ideal_moisture_max' => 'decimal:2',
-            'recommended_crops' => 'array',
         ];
+    }
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
     }
 
     public function school(): BelongsTo

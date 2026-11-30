@@ -4,6 +4,11 @@
 <div class="space-y-6" x-data="{
     createModalOpen: false,
     editModalOpen: false,
+    previewModalOpen: false,
+    previewItem: {},
+    createPhotoPreview: null,
+    editPhotoPreview: null,
+    removePhoto: false,
     activeItem: {},
     formItem: {
         name: '',
@@ -17,10 +22,13 @@
         ideal_ec_min: 1000,
         ideal_ec_max: 2200,
         ideal_moisture_min: 50,
-        ideal_moisture_max: 70,
-        recommended_crops: ''
+        ideal_moisture_max: 70
     },
     resetForm(scope = '{{ $tab === 'school' ? 'school' : 'national' }}') {
+        this.createPhotoPreview = null;
+        if (this.$refs.createPhotoInput) {
+            this.$refs.createPhotoInput.value = '';
+        }
         this.formItem = {
             name: '',
             code: '',
@@ -33,8 +41,7 @@
             ideal_ec_min: 1000,
             ideal_ec_max: 2200,
             ideal_moisture_min: 50,
-            ideal_moisture_max: 70,
-            recommended_crops: ''
+            ideal_moisture_max: 70
         };
     }
 }">
@@ -191,7 +198,6 @@
                         <th class="py-3 px-4">Rentang pH Ideal</th>
                         <th class="py-3 px-4">Rentang EC (µS/cm)</th>
                         <th class="py-3 px-4">Kelembapan Ideal (%)</th>
-                        <th class="py-3 px-4">Rekomendasi Tanaman</th>
                         @if(Auth::user()->isSuperuser() || $tab === 'school')
                             <th class="py-3 px-4 text-right">Aksi</th>
                         @endif
@@ -201,18 +207,39 @@
                     @forelse($soilTypes as $soil)
                         <tr class="hover:bg-slate-50/70 transition-colors">
                             <td class="py-3.5 px-4">
-                                <div class="font-semibold text-slate-900 text-sm">{{ $soil->name }}</div>
-                                <div class="font-mono text-[11px] text-slate-400 mt-0.5">{{ $soil->code ?? '—' }}</div>
-                                <div class="mt-1">
-                                    @if($tab === 'national')
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-                                            <i data-lucide="shield-check" class="w-3 h-3 text-emerald-600"></i> Standar Nasional
-                                        </span>
+                                <div class="flex items-center gap-3">
+                                    @if($soil->photo_url)
+                                        <button
+                                            type="button"
+                                            @click="previewItem = {{ json_encode($soil) }}; previewModalOpen = true"
+                                            class="relative group w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex-shrink-0 cursor-pointer shadow-2xs hover:ring-2 hover:ring-emerald-500 transition-all"
+                                            title="Klik untuk memperbesar foto spesimen"
+                                        >
+                                            <img src="{{ $soil->photo_url }}" alt="{{ $soil->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" loading="lazy" />
+                                            <div class="absolute inset-0 bg-slate-900/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                                                <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                                            </div>
+                                        </button>
                                     @else
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200/80">
-                                            <i data-lucide="building-2" class="w-3 h-3 text-indigo-600"></i> {{ $soil->school?->name ?? 'Racikan Sekolah' }}
-                                        </span>
+                                        <div class="w-12 h-12 rounded-xl border border-amber-200/70 bg-amber-50/60 flex items-center justify-center flex-shrink-0 text-amber-700/80" title="Belum ada foto spesimen">
+                                            <i data-lucide="layers" class="w-5 h-5"></i>
+                                        </div>
                                     @endif
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-900 text-sm leading-snug">{{ $soil->name }}</div>
+                                        <div class="font-mono text-[11px] text-slate-400 mt-0.5">{{ $soil->code ?? '—' }}</div>
+                                        <div class="mt-1">
+                                            @if($tab === 'national')
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                                                    <i data-lucide="shield-check" class="w-3 h-3 text-emerald-600"></i> Standar Nasional
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200/80">
+                                                    <i data-lucide="building-2" class="w-3 h-3 text-indigo-600"></i> {{ $soil->school?->name ?? 'Racikan Sekolah' }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
                             <td class="py-3.5 px-4 text-slate-600 max-w-xs leading-relaxed">
@@ -227,24 +254,13 @@
                             <td class="py-3.5 px-4 font-tabular font-medium text-slate-800">
                                 {{ number_format($soil->ideal_moisture_min, 0) }}% – {{ number_format($soil->ideal_moisture_max, 0) }}%
                             </td>
-                            <td class="py-3.5 px-4">
-                                <div class="flex flex-wrap gap-1 max-w-xs">
-                                    @forelse($soil->recommended_crops ?? [] as $crop)
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-100">
-                                            {{ $crop }}
-                                        </span>
-                                    @empty
-                                        <span class="text-slate-400 italic text-[11px]">Umum</span>
-                                    @endforelse
-                                </div>
-                            </td>
                             @if(Auth::user()->isSuperuser() || $tab === 'school')
                                 <td class="py-3.5 px-4 text-right">
                                     <div class="flex items-center justify-end gap-1.5">
                                         @can('update', $soil)
                                             <button
                                                 type="button"
-                                                @click="activeItem = {{ json_encode($soil) }}; activeItem.recommended_crops_str = ({{ json_encode($soil->recommended_crops ?? []) }}).join(', '); editModalOpen = true"
+                                                @click="activeItem = {{ json_encode($soil) }}; editPhotoPreview = null; removePhoto = false; if($refs.editPhotoInput) $refs.editPhotoInput.value = ''; editModalOpen = true"
                                                 class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                                 title="Ubah"
                                             >
@@ -279,7 +295,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ (Auth::user()->isSuperuser() || $tab === 'school') ? 7 : 6 }}" class="py-12 px-4 text-center">
+                            <td colspan="{{ (Auth::user()->isSuperuser() || $tab === 'school') ? 6 : 5 }}" class="py-12 px-4 text-center">
 
                                 @if($tab === 'school')
                                     <div class="max-w-md mx-auto space-y-3">
@@ -333,7 +349,7 @@
                 </div>
                 <button type="button" @click="createModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
-            <form method="POST" action="{{ route('master.soil-types.store') }}" class="p-5 space-y-3.5 text-xs">
+            <form method="POST" action="{{ route('master.soil-types.store') }}" enctype="multipart/form-data" class="p-5 space-y-3.5 text-xs">
                 @csrf
                 <input type="hidden" name="target_scope" x-model="formItem.target_scope" />
                 <input type="hidden" name="tab" value="{{ $tab }}" />
@@ -352,8 +368,8 @@
                     </template>
                 @endif
 
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="col-span-2 space-y-1">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2 space-y-1">
                         <label class="font-semibold text-slate-700">Nama Jenis Tanah / Formula Media <span class="text-rose-500">*</span></label>
                         <input type="text" name="name" x-model="formItem.name" required placeholder="Contoh: Substrat Kompos Daun Gamal + Arang Sekam" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
                     </div>
@@ -361,15 +377,44 @@
                         <label class="font-semibold text-slate-700">Kode Acuan</label>
                         <input type="text" name="code" x-model="formItem.code" placeholder="SOIL-KUS-01" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 font-mono" />
                     </div>
-                    <div class="space-y-1">
-                        <label class="font-semibold text-slate-700">Rekomendasi Tanaman</label>
-                        <input type="text" name="recommended_crops" x-model="formItem.recommended_crops" placeholder="Cabai, Tomat, Melon" list="availableCropsList" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
-                        <datalist id="availableCropsList">
-                            @foreach($availableCrops as $cropName)
-                                <option value="{{ $cropName }}">
-                            @endforeach
-                        </datalist>
-                        <p class="text-[10px] text-slate-400 mt-0.5">Pisahkan dengan koma</p>
+                </div>
+
+                <!-- Foto Spesimen (Opsional) -->
+                <div class="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <label class="font-semibold text-slate-700 flex items-center justify-between">
+                        <span>Foto Spesimen Tanah / Media Tanam</span>
+                        <span class="text-[10px] text-slate-400 font-normal">Opsional (Maks. 2MB, JPG/PNG/WebP)</span>
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <template x-if="createPhotoPreview">
+                            <div class="relative w-14 h-14 rounded-xl overflow-hidden border border-emerald-300 shadow-2xs flex-shrink-0">
+                                <img :src="createPhotoPreview" class="w-full h-full object-cover" />
+                                <button
+                                    type="button"
+                                    @click="createPhotoPreview = null; if($refs.createPhotoInput) $refs.createPhotoInput.value = ''"
+                                    class="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white hover:bg-rose-600 transition-colors"
+                                    title="Batal pilih foto"
+                                >
+                                    <i data-lucide="x" class="w-3 h-3"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="!createPhotoPreview">
+                            <div class="w-14 h-14 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center flex-shrink-0 text-slate-400">
+                                <i data-lucide="image-plus" class="w-5 h-5"></i>
+                            </div>
+                        </template>
+                        <div class="flex-1">
+                            <input
+                                type="file"
+                                name="photo"
+                                x-ref="createPhotoInput"
+                                accept="image/png,image/jpeg,image/webp,image/jpg"
+                                @change="const file = $event.target.files[0]; if(file) { createPhotoPreview = URL.createObjectURL(file); }"
+                                class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                            />
+                            <p class="text-[10px] text-slate-400 mt-1">Dokumentasi fisik visual tekstur tanah atau racikan media tanam</p>
+                        </div>
                     </div>
                 </div>
 
@@ -423,13 +468,13 @@
                 <h3 class="text-sm font-bold text-slate-900">Ubah Master Jenis Tanah</h3>
                 <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
             </div>
-            <form method="POST" :action="'/master/soil-types/' + activeItem.id" class="p-5 space-y-3.5 text-xs">
+            <form method="POST" :action="'/master/soil-types/' + activeItem.id" enctype="multipart/form-data" class="p-5 space-y-3.5 text-xs">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="tab" value="{{ $tab }}" />
 
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="col-span-2 space-y-1">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2 space-y-1">
                         <label class="font-semibold text-slate-700">Nama Jenis Tanah <span class="text-rose-500">*</span></label>
                         <input type="text" name="name" x-model="activeItem.name" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
                     </div>
@@ -437,9 +482,54 @@
                         <label class="font-semibold text-slate-700">Kode Acuan</label>
                         <input type="text" name="code" x-model="activeItem.code" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 font-mono" />
                     </div>
-                    <div class="space-y-1">
-                        <label class="font-semibold text-slate-700">Rekomendasi Tanaman (Koma)</label>
-                        <input type="text" name="recommended_crops" x-model="activeItem.recommended_crops_str" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
+                </div>
+
+                <!-- Foto Spesimen (Edit & Remove) -->
+                <div class="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <label class="font-semibold text-slate-700 flex items-center justify-between">
+                        <span>Foto Spesimen Tanah / Media Tanam</span>
+                        <span class="text-[10px] text-slate-400 font-normal">Opsional (Maks. 2MB)</span>
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <template x-if="editPhotoPreview">
+                            <div class="relative w-14 h-14 rounded-xl overflow-hidden border border-emerald-300 shadow-2xs flex-shrink-0">
+                                <img :src="editPhotoPreview" class="w-full h-full object-cover" />
+                                <button
+                                    type="button"
+                                    @click="editPhotoPreview = null; if($refs.editPhotoInput) $refs.editPhotoInput.value = ''"
+                                    class="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white hover:bg-rose-600 transition-colors"
+                                    title="Batal pilih foto baru"
+                                >
+                                    <i data-lucide="x" class="w-3 h-3"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="!editPhotoPreview && activeItem.photo_url && !removePhoto">
+                            <div class="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-200 shadow-2xs flex-shrink-0">
+                                <img :src="activeItem.photo_url" class="w-full h-full object-cover" />
+                            </div>
+                        </template>
+                        <template x-if="!editPhotoPreview && (!activeItem.photo_url || removePhoto)">
+                            <div class="w-14 h-14 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center flex-shrink-0 text-slate-400">
+                                <i data-lucide="image-plus" class="w-5 h-5"></i>
+                            </div>
+                        </template>
+                        <div class="flex-1 space-y-1.5">
+                            <input
+                                type="file"
+                                name="photo"
+                                x-ref="editPhotoInput"
+                                accept="image/png,image/jpeg,image/webp,image/jpg"
+                                @change="const file = $event.target.files[0]; if(file) { editPhotoPreview = URL.createObjectURL(file); removePhoto = false; }"
+                                class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                            />
+                            <template x-if="activeItem.photo_url">
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-rose-600 font-medium cursor-pointer">
+                                    <input type="checkbox" name="remove_photo" value="1" x-model="removePhoto" class="rounded text-rose-600 focus:ring-rose-500" />
+                                    <span>Hapus foto saat ini</span>
+                                </label>
+                            </template>
+                        </div>
                     </div>
                 </div>
 
@@ -480,6 +570,25 @@
                     <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer">Simpan Perubahan</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Lightbox / Pratinjau Foto Resolusi Penuh -->
+    <div x-cloak x-show="previewModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+        <div @click.away="previewModalOpen = false" class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900" x-text="previewItem.name"></h3>
+                    <p class="text-[11px] font-mono text-slate-500" x-text="previewItem.code || 'Tanpa Kode Acuan'"></p>
+                </div>
+                <button type="button" @click="previewModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer text-base">✕</button>
+            </div>
+            <div class="p-4 bg-slate-950 flex items-center justify-center min-h-64 max-h-[70vh]">
+                <img :src="previewItem.photo_url" :alt="previewItem.name" class="max-h-[60vh] w-auto max-w-full object-contain rounded-lg shadow" />
+            </div>
+            <div class="p-4 text-xs text-slate-600 border-t border-slate-100 bg-white">
+                <p class="font-medium text-slate-800" x-text="previewItem.characteristics || previewItem.description || 'Spesimen acuan media tanam Bitanic'"></p>
+            </div>
         </div>
     </div>
 </div>

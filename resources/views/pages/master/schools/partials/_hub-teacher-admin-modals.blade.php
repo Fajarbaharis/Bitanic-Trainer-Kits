@@ -217,6 +217,11 @@
             </div>
 
             <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">No. Kontak / WhatsApp</label>
+                <input type="text" name="phone" placeholder="Contoh: 08123456789" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+            </div>
+
+            <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Awal <span class="text-rose-500">*</span></label>
                 <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
                 <p class="text-[11px] text-slate-400 mt-1">Admin wajib mengganti kata sandi ini pada saat login perdana.</p>
@@ -277,6 +282,36 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">No. Kontak / WhatsApp</label>
                 <input type="text" name="phone" x-model="editAdminData.phone" placeholder="Contoh: 08123456789" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Baru (Opsional)</label>
+                <input type="password" name="password" id="edit_admin_password" minlength="8" placeholder="Kosongkan jika tidak ingin mengubah" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                <p class="text-[11px] text-slate-400 mt-1">Isi minimal 8 karakter hanya jika ingin mengganti kata sandi admin.</p>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-slate-700">Status Akun</p>
+                        <p class="text-[11px] text-slate-500" x-text="editAdminData.is_active ? 'Akun aktif dan dapat login.' : 'Akun nonaktif dan tidak dapat login.'"></p>
+                    </div>
+                    <input type="hidden" name="is_active" :value="editAdminData.is_active ? 1 : 0">
+                    <button
+                        type="button"
+                        role="switch"
+                        @click="editAdminData.is_active = !Boolean(editAdminData.is_active)"
+                        class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                        :class="Boolean(editAdminData.is_active) ? 'bg-emerald-500' : 'bg-slate-300'"
+                        :aria-checked="Boolean(editAdminData.is_active).toString()"
+                        aria-label="Ubah status aktif akun admin"
+                    >
+                        <span
+                            class="inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform"
+                            :style="Boolean(editAdminData.is_active) ? 'transform: translateX(1.5rem)' : 'transform: translateX(0.25rem)'"
+                        ></span>
+                    </button>
+                </div>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">

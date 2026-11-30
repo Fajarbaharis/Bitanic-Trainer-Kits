@@ -257,14 +257,30 @@ class UserDirectoryController extends Controller
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        if (array_key_exists('is_active', $validated) && ! $validated['is_active'] && $currentUser->id === $user->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
         DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
-            $user->update([
+            $userData = [
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
                 'role' => $validated['role'],
-            ]);
+            ];
+
+            if (array_key_exists('is_active', $validated)) {
+                $userData['is_active'] = (bool) $validated['is_active'];
+            }
+
+            if (! empty($validated['password'])) {
+                $userData['password'] = Hash::make($validated['password']);
+            }
+
+            $user->update($userData);
 
             $classroom = ! empty($validated['classroom_id']) ? Classroom::find($validated['classroom_id']) : null;
             $group = ! empty($validated['student_group_id']) ? StudentGroup::find($validated['student_group_id']) : null;

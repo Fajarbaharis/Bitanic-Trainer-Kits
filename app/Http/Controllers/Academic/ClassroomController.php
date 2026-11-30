@@ -125,7 +125,9 @@ class ClassroomController extends Controller
             $classIds = Classroom::where('school_id', $schoolId)
                 ->where('department_id', $dept->id)
                 ->pluck('id');
-            $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)->count();
+            $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)
+                ->where('type', 'siswa')
+                ->count();
 
             return $dept;
         });
@@ -359,6 +361,7 @@ class ClassroomController extends Controller
             ->get();
 
         $allStudentsInClass = $classroom->profiles()
+            ->whereHas('user', fn ($uq) => $uq->where('role', 'siswa'))
             ->with(['user', 'studentGroup'])
             ->get()
             ->map(function ($p) {

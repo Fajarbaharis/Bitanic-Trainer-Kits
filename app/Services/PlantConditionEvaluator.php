@@ -48,7 +48,7 @@ class PlantConditionEvaluator
                 continue;
             }
 
-            $crop = $cropMap[mb_strtolower($plantName, 'UTF-8')] ?? null;
+            $crop = $this->matchCrop($plantName, $cropMap);
             $thresholds = $this->resolveThresholds($crop, $soilType);
             $sourceLabel = $this->resolveSourceLabel($crop, $soilType);
 
@@ -166,6 +166,56 @@ class PlantConditionEvaluator
     }
 
     /**
+     * Intelligently match a specific plant/plot name (e.g., 'Cabai Merah Keriting', 'Tomat', 'Selada')
+     * to a registered CropType (macro commodity group or school custom cultivar).
+     *
+     * @param  array<string, CropType>  $cropMap
+     */
+    private function matchCrop(string $plantName, array $cropMap): ?CropType
+    {
+        $normalized = mb_strtolower(trim($plantName), 'UTF-8');
+
+        // 1. Direct exact match
+        if (isset($cropMap[$normalized])) {
+            return $cropMap[$normalized];
+        }
+
+        // 2. Keyword heuristic mapping to vocational macro commodity groups
+        $keywordPatterns = [
+            'sayuran buah' => ['cabai', 'cabe', 'tomat', 'terung', 'terong', 'mentimun', 'timun', 'paprika', 'pare', 'buncis', 'kacang panjang'],
+            'sayuran daun' => ['selada', 'bayam', 'pakcoy', 'pak choy', 'kangkung', 'sawi', 'caisim', 'kubis', 'kol', 'seledri', 'bawang daun', 'prei', 'kailan'],
+            'buah semusim' => ['melon', 'semangka', 'stroberi', 'strawberry', 'blewah'],
+            'umbi-umbian' => ['kentang', 'wortel', 'singkong', 'ubi', 'talas', 'bawang merah', 'bawang putih', 'umbi'],
+            'serealia & biji' => ['padi', 'jagung', 'kedelai', 'sorgum', 'kacang tanah', 'kacang hijau', 'gandum', 'serealia'],
+            'biofarmaka' => ['jahe', 'kunyit', 'temulawak', 'lengkuas', 'kencur', 'serai', 'biofarmaka', 'obat', 'rempah', 'kapulaga', 'temu'],
+            'tanaman hias' => ['anggrek', 'aglonema', 'monstera', 'mawar', 'melati', 'krisan', 'sansevieria', 'florikultura'],
+            'perkebunan' => ['kopi', 'kakao', 'coklat', 'teh', 'tebu', 'tembakau', 'karet', 'sawit', 'kelapa', 'vanili', 'nilam'],
+        ];
+
+        foreach ($keywordPatterns as $pattern => $keywords) {
+            foreach ($keywords as $kw) {
+                if (str_contains($normalized, $kw)) {
+                    foreach ($cropMap as $crop) {
+                        $cropNameLower = mb_strtolower($crop->name, 'UTF-8');
+                        if (str_contains($cropNameLower, $pattern) || str_contains(mb_strtolower($crop->category, 'UTF-8'), $pattern)) {
+                            return $crop;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback partial substring matching against registered crop names or categories
+        foreach ($cropMap as $nameKey => $crop) {
+            if (str_contains($normalized, $nameKey) || str_contains($nameKey, $normalized)) {
+                return $crop;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Resolve effective agronomic thresholds from CropType, SoilType, or safe defaults.
      *
      * @return array{ph_min: float, ph_max: float, moisture_min: float, moisture_max: float, temp_min: float, temp_max: float, ec_min: float, ec_max: float}
@@ -187,7 +237,7 @@ class PlantConditionEvaluator
     private function resolveSourceLabel(?CropType $crop, ?SoilType $soilType): string
     {
         if ($crop) {
-            return $crop->is_global ? 'Standar Nasional Tanaman' : 'Kustom Sekolah';
+            return $crop->is_global ? "Standar {$crop->name}" : "Kustom Sekolah ({$crop->name})";
         }
 
         if ($soilType) {

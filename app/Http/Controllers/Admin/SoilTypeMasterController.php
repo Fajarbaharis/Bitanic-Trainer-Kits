@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\CropType;
 use App\Models\SoilType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -85,13 +85,6 @@ class SoilTypeMasterController extends Controller
 
         $soilTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
-        // Available crops for recommendation dropdown
-        $availableCropsQuery = CropType::query();
-        if (! $user->isSuperuser()) {
-            $availableCropsQuery->forSchool($user->school_id);
-        }
-        $availableCrops = $availableCropsQuery->orderBy('name')->pluck('name')->unique()->values();
-
         $schools = $user->isSuperuser()
             ? \App\Models\School::orderBy('name')->get(['id', 'name'])
             : collect();
@@ -104,7 +97,6 @@ class SoilTypeMasterController extends Controller
             'schoolCount' => $schoolCount,
             'schoolFilter' => $schoolFilter,
             'schools' => $schools,
-            'availableCrops' => $availableCrops,
             'user' => $user,
         ]);
     }
@@ -134,6 +126,7 @@ class SoilTypeMasterController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:50', $codeRule],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp,jpg', 'max:2048'],
             'description' => ['nullable', 'string', 'max:1000'],
             'characteristics' => ['nullable', 'string', 'max:1000'],
             'ideal_ph_min' => ['required', 'numeric', 'min:0', 'max:14'],
@@ -142,16 +135,11 @@ class SoilTypeMasterController extends Controller
             'ideal_ec_max' => ['required', 'numeric', 'min:0', 'gte:ideal_ec_min'],
             'ideal_moisture_min' => ['required', 'numeric', 'min:0', 'max:100'],
             'ideal_moisture_max' => ['required', 'numeric', 'min:0', 'max:100', 'gte:ideal_moisture_min'],
-            'recommended_crops' => ['nullable'],
         ]);
 
-        $cropsArray = null;
-        if (! empty($validated['recommended_crops'])) {
-            if (is_array($validated['recommended_crops'])) {
-                $cropsArray = array_values(array_filter(array_map('trim', $validated['recommended_crops'])));
-            } else {
-                $cropsArray = array_values(array_filter(array_map('trim', explode(',', (string) $validated['recommended_crops']))));
-            }
+        $photoPath = null;
+        if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
+            $photoPath = $request->file('photo')->store('master-data/soil-types', 'public');
         }
 
         $soilType = SoilType::create([
@@ -159,6 +147,7 @@ class SoilTypeMasterController extends Controller
             'is_global' => $isGlobal,
             'name' => trim($validated['name']),
             'code' => ! empty($validated['code']) ? trim($validated['code']) : null,
+            'photo_path' => $photoPath,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'characteristics' => ! empty($validated['characteristics']) ? trim($validated['characteristics']) : null,
             'ideal_ph_min' => $validated['ideal_ph_min'],
@@ -167,7 +156,6 @@ class SoilTypeMasterController extends Controller
             'ideal_ec_max' => $validated['ideal_ec_max'],
             'ideal_moisture_min' => $validated['ideal_moisture_min'],
             'ideal_moisture_max' => $validated['ideal_moisture_max'],
-            'recommended_crops' => $cropsArray,
         ]);
 
         AuditLog::create([
@@ -204,6 +192,8 @@ class SoilTypeMasterController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:50', $codeRule],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp,jpg', 'max:2048'],
+            'remove_photo' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:1000'],
             'characteristics' => ['nullable', 'string', 'max:1000'],
             'ideal_ph_min' => ['required', 'numeric', 'min:0', 'max:14'],
@@ -212,21 +202,28 @@ class SoilTypeMasterController extends Controller
             'ideal_ec_max' => ['required', 'numeric', 'min:0', 'gte:ideal_ec_min'],
             'ideal_moisture_min' => ['required', 'numeric', 'min:0', 'max:100'],
             'ideal_moisture_max' => ['required', 'numeric', 'min:0', 'max:100', 'gte:ideal_moisture_min'],
-            'recommended_crops' => ['nullable'],
         ]);
 
-        $cropsArray = null;
-        if (! empty($validated['recommended_crops'])) {
-            if (is_array($validated['recommended_crops'])) {
-                $cropsArray = array_values(array_filter(array_map('trim', $validated['recommended_crops'])));
-            } else {
-                $cropsArray = array_values(array_filter(array_map('trim', explode(',', (string) $validated['recommended_crops']))));
+        $photoPath = $soilType->photo_path;
+
+        if ($request->boolean('remove_photo')) {
+            if ($soilType->photo_path && Storage::disk('public')->exists($soilType->photo_path)) {
+                Storage::disk('public')->delete($soilType->photo_path);
             }
+            $photoPath = null;
+        }
+
+        if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
+            if ($soilType->photo_path && Storage::disk('public')->exists($soilType->photo_path)) {
+                Storage::disk('public')->delete($soilType->photo_path);
+            }
+            $photoPath = $request->file('photo')->store('master-data/soil-types', 'public');
         }
 
         $soilType->update([
             'name' => trim($validated['name']),
             'code' => ! empty($validated['code']) ? trim($validated['code']) : null,
+            'photo_path' => $photoPath,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'characteristics' => ! empty($validated['characteristics']) ? trim($validated['characteristics']) : null,
             'ideal_ph_min' => $validated['ideal_ph_min'],
@@ -235,7 +232,6 @@ class SoilTypeMasterController extends Controller
             'ideal_ec_max' => $validated['ideal_ec_max'],
             'ideal_moisture_min' => $validated['ideal_moisture_min'],
             'ideal_moisture_max' => $validated['ideal_moisture_max'],
-            'recommended_crops' => $cropsArray,
         ]);
 
         $tab = ($soilType->is_global || empty($soilType->school_id)) ? 'national' : 'school';
@@ -250,6 +246,10 @@ class SoilTypeMasterController extends Controller
     public function destroy(SoilType $soilType): RedirectResponse
     {
         $this->authorize('delete', $soilType);
+
+        if ($soilType->photo_path && Storage::disk('public')->exists($soilType->photo_path)) {
+            Storage::disk('public')->delete($soilType->photo_path);
+        }
 
         $tab = ($soilType->is_global || empty($soilType->school_id)) ? 'national' : 'school';
         $name = $soilType->name;

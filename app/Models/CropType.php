@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class CropType extends Model
 {
@@ -17,6 +18,7 @@ class CropType extends Model
         'name',
         'scientific_name',
         'category',
+        'photo_path',
         'description',
         'growing_days',
         'optimal_ph_min',
@@ -33,6 +35,10 @@ class CropType extends Model
         'optimal_p_max',
         'optimal_k_min',
         'optimal_k_max',
+    ];
+
+    protected $appends = [
+        'photo_url',
     ];
 
     protected function casts(): array
@@ -56,6 +62,11 @@ class CropType extends Model
             'optimal_k_min' => 'decimal:2',
             'optimal_k_max' => 'decimal:2',
         ];
+    }
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
     }
 
     public function school(): BelongsTo

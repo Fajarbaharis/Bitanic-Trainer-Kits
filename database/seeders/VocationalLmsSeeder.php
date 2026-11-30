@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\AuditLog;
 use App\Models\Device;
-use App\Models\RawDataLog;
 use App\Models\SchoolLicense;
 use App\Models\SchoolLicenseTerm;
 use App\Models\SchoolSetting;
@@ -19,7 +18,7 @@ use Illuminate\Support\Facades\Hash;
 class VocationalLmsSeeder extends Seeder
 {
     /**
-     * Seed vocational LMS master data: School settings, Trainer Kits, Teachers, Students, Raw logs, Audit logs.
+     * Seed vocational LMS master data: School settings, Trainer Kits, Teachers, Students, Audit logs.
      */
     public function run(): void
     {
@@ -630,93 +629,7 @@ class VocationalLmsSeeder extends Seeder
             ]
         );
 
-        // 4. Raw Data Logs (Modbus RS485 Hex Stream)
-        $tk1 = $deviceModels['TK-01'] ?? null;
-        $tk2 = $deviceModels['TK-02'] ?? null;
-
-        $rawLogs = [
-            [
-                'device_id' => $tk1?->id,
-                'kit_code' => 'TK-01',
-                'packet_hex' => '01 03 0E 01 A9 01 0C 05 8C 02 85 00 44 00 22 00 91 A4 F1',
-                'protocol' => 'Modbus RS485 RTU',
-                'level' => 'INFO',
-                'parsed_payload' => [
-                    'soilMoisture' => 42.5,
-                    'soilTemp' => 26.8,
-                    'soilEC' => 1420,
-                    'soilPH' => 6.45,
-                    'nitrogen' => 68,
-                    'phosphorus' => 34,
-                    'potassium' => 145,
-                ],
-                'recorded_at' => now()->subSeconds(3),
-            ],
-            [
-                'device_id' => $tk1?->id,
-                'kit_code' => 'TK-01',
-                'packet_hex' => '01 05 00 00 FF 00 8C 3A',
-                'protocol' => 'Modbus RS485 RTU',
-                'level' => 'INFO',
-                'parsed_payload' => [
-                    'command' => 'WRITE_SINGLE_COIL',
-                    'coil' => 0,
-                    'state' => 'ON',
-                    'description' => 'Aktuasi Pompa Irigasi Tetes',
-                ],
-                'recorded_at' => now()->subSeconds(15),
-            ],
-            [
-                'device_id' => $tk2?->id,
-                'kit_code' => 'TK-02',
-                'packet_hex' => '02 03 0E 00 B6 01 1D 03 7A 01 E5 00 18 00 12 00 5C B2 11',
-                'protocol' => 'Modbus RS485 RTU',
-                'level' => 'WARN',
-                'parsed_payload' => [
-                    'soilMoisture' => 18.2,
-                    'soilTemp' => 28.5,
-                    'soilEC' => 890,
-                    'soilPH' => 4.85,
-                    'nitrogen' => 24,
-                    'warning' => 'ANOMALY_PH_ACID_DETECTED',
-                ],
-                'recorded_at' => now()->subSeconds(25),
-            ],
-            [
-                'device_id' => $tk2?->id,
-                'kit_code' => 'TK-02',
-                'packet_hex' => '02 83 02 61 30',
-                'protocol' => 'Modbus RS485 RTU',
-                'level' => 'ERROR',
-                'parsed_payload' => [
-                    'exception_code' => '0x02',
-                    'meaning' => 'ILLEGAL_DATA_ADDRESS',
-                    'description' => 'Percobaan pembacaan register di luar jangkauan probe.',
-                ],
-                'recorded_at' => now()->subMinutes(2),
-            ],
-            [
-                'device_id' => $tk1?->id,
-                'kit_code' => 'TK-01',
-                'packet_hex' => '01 03 00 00 00 07 04 08',
-                'protocol' => 'Modbus RS485 RTU',
-                'level' => 'DEBUG',
-                'parsed_payload' => [
-                    'type' => 'POLL_REQUEST',
-                    'slave_id' => 1,
-                    'function_code' => 3,
-                    'start_reg' => '0x0000',
-                    'num_reg' => 7,
-                ],
-                'recorded_at' => now()->subMinutes(5),
-            ],
-        ];
-
-        foreach ($rawLogs as $log) {
-            RawDataLog::create($log);
-        }
-
-        // 5. Audit Logs
+        // 4. Audit Logs
         $auditLogs = [
             [
                 'user_id' => $admin->id,
