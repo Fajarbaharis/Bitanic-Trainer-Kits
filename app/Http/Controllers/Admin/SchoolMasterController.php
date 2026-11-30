@@ -318,17 +318,57 @@ class SchoolMasterController extends Controller
             ->get();
 
         // Teachers & School Admins
-        $teachers = User::where('school_id', $school->id)
+        $adminsQ = trim((string) $request->query('admins_q', ''));
+        $teachersQ = trim((string) $request->query('teachers_q', ''));
+
+        $teachersQuery = User::where('school_id', $school->id)
             ->where('role', 'guru')
-            ->with(['profile', 'homeroomClassrooms'])
-            ->orderBy('name')
+            ->with(['profile', 'homeroomClassrooms']);
+
+        if ($teachersQ !== '') {
+            $tokens = array_filter(preg_split('/\s+/', $teachersQ));
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $teachersQuery->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($pq) use ($like) {
+                            $pq->whereRaw("LOWER(COALESCE(identifier_number, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(specialization, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(department, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like]);
+                        });
+                });
+            }
+        }
+
+        $teachers = $teachersQuery->orderBy('name')
             ->paginate($this->resolvePerPage($request, 10, 'teachers_per_page'), ['*'], 'teachers_page')
             ->withQueryString();
 
-        $schoolAdmins = User::where('school_id', $school->id)
+        $schoolAdminsQuery = User::where('school_id', $school->id)
             ->whereIn('role', ['admin', 'admin_sekolah'])
-            ->with('profile')
-            ->orderBy('name')
+            ->with('profile');
+
+        if ($adminsQ !== '') {
+            $tokens = array_filter(preg_split('/\s+/', $adminsQ));
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $schoolAdminsQuery->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($pq) use ($like) {
+                            $pq->whereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like]);
+                        });
+                });
+            }
+        }
+
+        $schoolAdmins = $schoolAdminsQuery->orderBy('name')
             ->paginate($this->resolvePerPage($request, 10, 'admins_per_page'), ['*'], 'admins_page')
             ->withQueryString();
 
@@ -418,6 +458,9 @@ class SchoolMasterController extends Controller
         $allClassStudents = collect();
         $deptViewMode = $request->query('view', 'card');
         $academicYearFilter = $request->query('academic_year');
+        $studentQ = trim((string) $request->query('student_q', ''));
+        $studentStatus = $request->query('student_status');
+        $studentGroupFilter = $request->query('student_group_id');
 
         if (! empty($classroomId)) {
             $selectedClassroom = Classroom::where('school_id', $school->id)
@@ -425,9 +468,7 @@ class SchoolMasterController extends Controller
                 ->with([
                     'departmentProgram',
                     'homeroomTeacher',
-                    'groups.device',
-                    'groups.leader',
-                    'groups.profiles.user',
+                    'groups' => fn ($q) => $q->withCount('schedules')->with(['device', 'leader', 'profiles.user']),
                     'profiles.user',
                     'profiles.studentGroup',
                 ])
@@ -435,15 +476,61 @@ class SchoolMasterController extends Controller
 
             if ($selectedClassroom) {
                 $selectedDepartment = $selectedClassroom->departmentProgram;
-                $classroomStudents = $selectedClassroom->profiles()
+
+                $profilesQuery = $selectedClassroom->profiles()
                     ->with(['user.profile.studentGroup'])
-                    ->paginate($this->resolvePerPage($request, 10))
+                    ->whereHas('user', function ($uq) use ($studentStatus) {
+                        $uq->where('role', 'siswa');
+
+                        if ($studentStatus === 'active') {
+                            $uq->where('is_active', true);
+                        } elseif ($studentStatus === 'inactive') {
+                            $uq->where('is_active', false);
+                        }
+                    });
+
+                if ($studentQ !== '') {
+                    $profilesQuery->where(function ($pq) use ($studentQ) {
+                        $like = '%'.mb_strtolower($studentQ, 'UTF-8').'%';
+                        $pq->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$like])
+                            ->orWhereHas('user', function ($uq) use ($like) {
+                                $uq->whereRaw('LOWER(name) LIKE ?', [$like])
+                                    ->orWhereRaw('LOWER(email) LIKE ?', [$like]);
+                            })
+                            ->orWhereHas('studentGroup', function ($gq) use ($like) {
+                                $gq->whereRaw('LOWER(name) LIKE ?', [$like]);
+                            });
+                    });
+                }
+
+                if ($studentGroupFilter === 'unassigned') {
+                    $profilesQuery->whereNull('student_group_id');
+                } elseif ($studentGroupFilter) {
+                    $profilesQuery->where('student_group_id', (int) $studentGroupFilter);
+                }
+
+                $classroomStudents = $profilesQuery
+                    ->join('users', 'users.id', '=', 'user_profiles.user_id')
+                    ->orderBy('users.name')
+                    ->select('user_profiles.*')
+                    ->paginate($this->resolvePerPage($request, 10, 'classroom_students_per_page'))
                     ->withQueryString();
 
                 $allClassStudents = $selectedClassroom->profiles()
                     ->with(['user', 'studentGroup'])
                     ->get()
-                    ->map(fn ($p) => $p->user)
+                    ->map(function ($p) {
+                        if (! $p->user) {
+                            return null;
+                        }
+                        $user = $p->user;
+                        $user->student_group_id = $p->student_group_id;
+                        $user->group_name = $p->group_name ?? $p->studentGroup?->name;
+                        $user->identifier_number = $p->identifier_number;
+
+                        return $user;
+                    })
                     ->filter()
                     ->values();
             }
@@ -493,6 +580,8 @@ class SchoolMasterController extends Controller
             'students',
             'teachers',
             'schoolAdmins',
+            'adminsQ',
+            'teachersQ',
             'devices',
             'devicesTotal',
             'devicesOnlineCount',
@@ -513,7 +602,10 @@ class SchoolMasterController extends Controller
             'classroomStudents',
             'allClassStudents',
             'deptViewMode',
-            'academicYearFilter'
+            'academicYearFilter',
+            'studentQ',
+            'studentStatus',
+            'studentGroupFilter'
         ));
     }
 
@@ -527,6 +619,7 @@ class SchoolMasterController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:50'],
             'password' => ['required', 'string', 'min:8'],
         ]);
 
@@ -545,6 +638,7 @@ class SchoolMasterController extends Controller
                 'user_id' => $admin->id,
                 'type' => 'guru',
                 'specialization' => 'Administrator Institusi',
+                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             ]);
 
             AuditLog::create([

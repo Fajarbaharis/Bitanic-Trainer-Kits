@@ -9,7 +9,7 @@
     editTeacherData: { id: null, name: '', email: '', identifier_number: '', department: '', specialization: '', classroom_id: '', phone: '', action_url: '' },
     showCreateAdminModal: false,
     showEditAdminModal: false,
-    editAdminData: { id: null, name: '', email: '', phone: '', action_url: '' },
+    editAdminData: { id: null, name: '', email: '', phone: '', is_active: true, action_url: '' },
     showDepartmentModal: false,
     showEditDepartmentModal: false,
     showClassModal: false,
@@ -20,7 +20,14 @@
     showEditGroupModal: false,
     showAllocateStudentModal: false,
     deptViewMode: '{{ $deptViewMode ?? 'card' }}',
-    classWorkspaceTab: 'students',
+    classWorkspaceTab: '{{ request('class_tab', 'students') }}',
+    targetGroup: { id: null, name: '' },
+    selectedStudentIds: [],
+    modalSearch: '',
+    modalFilter: 'unassigned',
+    studentsPool: @js($allClassStudents ?? []),
+    tableSelectedStudentIds: [],
+    tableTargetGroupId: '',
     editDepartmentData: { id: null, code: '', name: '', description: '', is_active: true },
     editClassData: { id: null, name: '', department_id: '{{ $selectedDepartment?->id ?? '' }}', academic_year: '', homeroom_teacher_id: '', description: '' },
     editGroupData: { id: null, name: '', device_id: '', leader_id: '', notes: '' },
@@ -37,9 +44,30 @@
             window.history.replaceState({}, '', url);
         });
 
+        this.$watch('teacherSubTab', (subtab) => {
+            const url = new URL(window.location);
+            if (subtab && subtab !== 'admins') {
+                url.searchParams.set('subtab', subtab);
+            } else {
+                url.searchParams.delete('subtab');
+            }
+            window.history.replaceState({}, '', url);
+        });
+
+        this.$watch('classWorkspaceTab', (tab) => {
+            const url = new URL(window.location);
+            if (tab && tab !== 'students') {
+                url.searchParams.set('class_tab', tab);
+            } else {
+                url.searchParams.delete('class_tab');
+            }
+            window.history.replaceState({}, '', url);
+        });
+
         window.addEventListener('popstate', () => {
             const params = new URLSearchParams(window.location.search);
             this.activeTab = params.get('tab') || 'profile';
+            this.teacherSubTab = params.get('subtab') || ((params.get('teachers_page') || params.get('teachers_per_page') || params.get('teachers_q')) ? 'teachers' : 'admins');
         });
     },
 
@@ -64,8 +92,11 @@
             name: admin.name,
             email: admin.email,
             phone: profile ? (profile.phone || '') : '',
+            is_active: !!admin.is_active,
             action_url: '/users/' + admin.id
         };
+        const passwordInput = document.getElementById('edit_admin_password');
+        if (passwordInput) passwordInput.value = '';
         this.showEditAdminModal = true;
     },
 
@@ -104,8 +135,45 @@
     },
 
     openAllocateModal(groupId, groupName) {
-        this.allocateStudentData.student_group_id = groupId;
+        this.targetGroup = { id: groupId, name: groupName };
+        this.selectedStudentIds = [];
+        this.modalSearch = '';
+        this.modalFilter = 'unassigned';
         this.showAllocateStudentModal = true;
+    },
+
+    toggleTableSelectAll(pageIds) {
+        const allSelected = pageIds.length > 0 && pageIds.every(id => this.tableSelectedStudentIds.includes(id));
+        if (allSelected) {
+            this.tableSelectedStudentIds = this.tableSelectedStudentIds.filter(id => !pageIds.includes(id));
+        } else {
+            this.tableSelectedStudentIds = Array.from(new Set([...this.tableSelectedStudentIds, ...pageIds]));
+        }
+    },
+
+    get filteredPoolStudents() {
+        const q = (this.modalSearch || '').toLowerCase().trim();
+        return this.studentsPool.filter(s => {
+            const matchesSearch = !q || (s.name && s.name.toLowerCase().includes(q)) || (s.identifier_number && s.identifier_number.toLowerCase().includes(q)) || (s.email && s.email.toLowerCase().includes(q));
+            if (!matchesSearch) return false;
+
+            if (this.modalFilter === 'unassigned') {
+                return !s.student_group_id;
+            }
+            return true;
+        });
+    },
+
+    toggleSelectAll() {
+        const visible = this.filteredPoolStudents;
+        const allSelected = visible.every(s => this.selectedStudentIds.includes(s.id));
+        if (allSelected) {
+            const visibleIds = visible.map(s => s.id);
+            this.selectedStudentIds = this.selectedStudentIds.filter(id => !visibleIds.includes(id));
+        } else {
+            const newIds = new Set([...this.selectedStudentIds, ...visible.map(s => s.id)]);
+            this.selectedStudentIds = Array.from(newIds);
+        }
     }
 }" class="max-w-7xl mx-auto space-y-6">
 
@@ -671,262 +739,372 @@
         <!-- Sub-panel 1: Akun Perwakilan Admin Sekolah (Default Active Sub-tab) -->
         <div x-show="teacherSubTab === 'admins'" class="space-y-4">
             <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <!-- Table Admin Sekolah -->
-                <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
-                                <tr>
-                                    <th class="py-3 px-4">Nama Admin &amp; Email</th>
-                                    <th class="py-3 px-4">Role Institusi</th>
-                                    <th class="py-3 px-4">Kontak (WA)</th>
-                                    <th class="py-3 px-4">Tanggal Dibuat</th>
-                                    <th class="py-3 px-4">Status</th>
-                                    <th class="py-3 px-4 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 text-slate-700">
-                                @forelse($schoolAdmins as $adminUser)
-                                    @php
-                                        $adminProfile = $adminUser->profile;
-                                    @endphp
-                                    <tr class="hover:bg-slate-50/70 transition-colors">
-                                        <td class="py-3 px-4">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs shrink-0">
-                                                    {{ strtoupper(substr($adminUser->name, 0, 2)) }}
-                                                </div>
-                                                <div class="min-w-0">
-                                                    <p class="font-semibold text-slate-900 truncate">{{ $adminUser->name }}</p>
-                                                    <p class="text-[11px] text-slate-500 font-mono truncate">{{ $adminUser->email }}</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-3 px-4">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                                <i data-lucide="shield-check" class="w-3 h-3"></i>
-                                                Admin Sekolah
-                                            </span>
-                                        </td>
-                                        <td class="py-3 px-4 font-mono text-slate-600">
-                                            {{ $adminProfile?->phone ?: '—' }}
-                                        </td>
-                                        <td class="py-3 px-4 font-tabular text-slate-500">
-                                            {{ $adminUser->created_at->format('d/m/Y') }}
-                                        </td>
-                                        <td class="py-3 px-4">
-                                            @if($adminUser->is_active)
-                                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                                    Aktif
-                                                </span>
-                                            @else
-                                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                                                    Nonaktif
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td class="py-3 px-4 text-right">
-                                            <div class="flex items-center justify-end gap-1">
-                                                <button
-                                                    type="button"
-                                                    @click="openEditAdmin({{ json_encode($adminUser) }}, {{ json_encode($adminProfile) }})"
-                                                    class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                                                    title="Edit Data Admin"
-                                                >
-                                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                                </button>
+                <form
+                    method="GET"
+                    action="{{ route('master.schools.show', $school) }}"
+                    data-turbo-frame="school_admins_table"
+                    data-turbo-action="advance"
+                    x-data="{ search: @js($adminsQ), isSearching: false }"
+                    @submit="
+                        const params = new URLSearchParams(window.location.search);
+                        ['teachers_q','teachers_page','teachers_per_page'].forEach((k) => {
+                            const input = $el.querySelector(`[data-cross-param='${k}']`);
+                            if (!input) return;
+                            const v = params.get(k);
+                            input.value = v || '';
+                            input.disabled = !v;
+                        });
+                    "
+                    @turbo:submit-start.window="if ($event.detail?.form?.dataset?.turboFrame === 'school_admins_table') isSearching = true"
+                    @turbo:submit-end.window="if ($event.detail?.form?.dataset?.turboFrame === 'school_admins_table') isSearching = false"
+                    class="flex flex-col sm:flex-row sm:items-center gap-3"
+                >
+                    <input type="hidden" name="tab" value="teachers">
+                    <input type="hidden" name="subtab" value="admins">
+                    <input type="hidden" name="teachers_q" value="{{ $teachersQ }}" data-cross-param="teachers_q" @disabled($teachersQ === '')>
+                    <input type="hidden" name="teachers_page" value="{{ request('teachers_page') }}" data-cross-param="teachers_page" @disabled(!request('teachers_page'))>
+                    <input type="hidden" name="teachers_per_page" value="{{ request('teachers_per_page') }}" data-cross-param="teachers_per_page" @disabled(!request('teachers_per_page'))>
 
-                                                <form method="POST" action="{{ route('users.toggle-status', $adminUser->id) }}" class="inline">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                                                        title="{{ $adminUser->is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
-                                                    >
-                                                        <i data-lucide="{{ $adminUser->is_active ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
-
-                                                <button
-                                                    type="button"
-                                                    @click="$dispatch('open-confirm-modal', {
-                                                        actionUrl: '{{ route('users.destroy', $adminUser->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins'], false)) }}',
-                                                        method: 'DELETE',
-                                                        theme: 'danger',
-                                                        countdown: 5,
-                                                        title: 'Hapus Akun Admin Sekolah',
-                                                        badge: 'Tindakan Kritis & Permanen',
-                                                        itemName: '{{ $adminUser->name }} ({{ $adminUser->email }})',
-                                                        itemDetails: 'Menghapus akun administrator sekolah ini akan mencabut seluruh akses kelola sekolah. Tindakan ini permanen.',
-                                                        confirmText: 'Ya, Hapus Permanen Sekarang'
-                                                    })"
-                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                    title="Hapus Akun"
-                                                    aria-label="Hapus {{ $adminUser->name }}"
-                                                >
-                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="6" class="py-8 text-center text-slate-400 italic">
-                                            <div class="space-y-2">
-                                                <i data-lucide="shield-alert" class="w-6 h-6 text-slate-300 mx-auto"></i>
-                                                <p>Belum ada perwakilan admin sekolah yang terdaftar.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+                    <div class="relative w-full sm:w-72">
+                        <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-indigo-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <input
+                            type="text"
+                            name="admins_q"
+                            x-model="search"
+                            @input.debounce.300ms="$el.form.requestSubmit()"
+                            placeholder="Cari admin sekolah..."
+                            class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white transition-all"
+                            aria-label="Cari admin sekolah"
+                        >
+                        <button
+                            type="button"
+                            x-show="search.length > 0"
+                            x-cloak
+                            @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                            title="Bersihkan pencarian"
+                            aria-label="Bersihkan pencarian admin"
+                        >
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
                     </div>
-                    <x-table-pagination :paginator="$schoolAdmins" page-name="admins_page" per-page-name="admins_per_page" :options="[10, 25, 50, 100]" />
-                </div>
+                </form>
+
+                <turbo-frame id="school_admins_table" target="_top" class="block">
+                    <!-- Table Admin Sekolah -->
+                    <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
+                                    <tr>
+                                        <th class="py-3 px-4">Nama Admin &amp; Email</th>
+                                        <th class="py-3 px-4">Role Institusi</th>
+                                        <th class="py-3 px-4">Kontak (WA)</th>
+                                        <th class="py-3 px-4">Tanggal Dibuat</th>
+                                        <th class="py-3 px-4">Status</th>
+                                        <th class="py-3 px-4 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-slate-700">
+                                    @forelse($schoolAdmins as $adminUser)
+                                        @php
+                                            $adminProfile = $adminUser->profile;
+                                        @endphp
+                                        <tr class="hover:bg-slate-50/70 transition-colors">
+                                            <td class="py-3 px-4">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs shrink-0">
+                                                        {{ strtoupper(substr($adminUser->name, 0, 2)) }}
+                                                    </div>
+                                                    <div class="min-w-0">
+                                                        <p class="font-semibold text-slate-900 truncate">{{ $adminUser->name }}</p>
+                                                        <p class="text-[11px] text-slate-500 font-mono truncate">{{ $adminUser->email }}</p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                                                    <i data-lucide="shield-check" class="w-3 h-3"></i>
+                                                    Admin Sekolah
+                                                </span>
+                                            </td>
+                                            <td class="py-3 px-4 font-mono text-slate-600">
+                                                {{ $adminProfile?->phone ?: '—' }}
+                                            </td>
+                                            <td class="py-3 px-4 font-tabular text-slate-500">
+                                                {{ $adminUser->created_at->format('d/m/Y') }}
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                @if($adminUser->is_active)
+                                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                        Aktif
+                                                    </span>
+                                                @else
+                                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                                        Nonaktif
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td class="py-3 px-4 text-right">
+                                                <div class="flex items-center justify-end gap-1">
+                                                    <button
+                                                        type="button"
+                                                        @click="openEditAdmin({{ json_encode($adminUser) }}, {{ json_encode($adminProfile) }})"
+                                                        class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                                                        title="Edit Data Admin"
+                                                    >
+                                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        @click="$dispatch('open-confirm-modal', {
+                                                            actionUrl: '{{ route('users.destroy', $adminUser->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins'], false)) }}',
+                                                            method: 'DELETE',
+                                                            theme: 'danger',
+                                                            countdown: 5,
+                                                            title: 'Hapus Akun Admin Sekolah',
+                                                            badge: 'Tindakan Kritis & Permanen',
+                                                            itemName: '{{ $adminUser->name }} ({{ $adminUser->email }})',
+                                                            itemDetails: 'Menghapus akun administrator sekolah ini akan mencabut seluruh akses kelola sekolah. Tindakan ini permanen.',
+                                                            confirmText: 'Ya, Hapus Permanen Sekarang'
+                                                        })"
+                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                        title="Hapus Akun"
+                                                        aria-label="Hapus {{ $adminUser->name }}"
+                                                    >
+                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="6" class="py-8 text-center text-slate-400 italic">
+                                                <div class="space-y-2">
+                                                    <i data-lucide="{{ $adminsQ !== '' ? 'search-x' : 'shield-alert' }}" class="w-6 h-6 text-slate-300 mx-auto"></i>
+                                                    @if($adminsQ !== '')
+                                                        <p>Tidak ada admin sekolah yang cocok dengan "<span class="font-semibold text-slate-600 not-italic">{{ $adminsQ }}</span>".</p>
+                                                    @else
+                                                        <p>Belum ada perwakilan admin sekolah yang terdaftar.</p>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                        <x-table-pagination :paginator="$schoolAdmins" page-name="admins_page" per-page-name="admins_per_page" :options="[10, 25, 50, 100]" />
+                    </div>
+                </turbo-frame>
             </div>
         </div>
 
         <!-- Sub-panel 2: Guru Pembimbing Praktikum -->
         <div x-show="teacherSubTab === 'teachers'" class="space-y-4">
             <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <!-- Table Guru -->
-                <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
-                                <tr>
-                                    <th class="py-3 px-4">Nama Guru &amp; Kredensial</th>
-                                    <th class="py-3 px-4">NIP / Identitas</th>
-                                    <th class="py-3 px-4">Jurusan &amp; Spesialisasi</th>
-                                    <th class="py-3 px-4">Wali Kelas</th>
-                                    <th class="py-3 px-4">Kontak (WA)</th>
-                                    <th class="py-3 px-4">Status</th>
-                                    <th class="py-3 px-4 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 text-slate-700">
-                                @forelse($teachers as $teacher)
-                                    @php
-                                        $tProfile = $teacher->profile;
-                                        $homeroomClass = $teacher->homeroomClassrooms->first();
-                                    @endphp
-                                    <tr class="hover:bg-slate-50/70 transition-colors">
-                                        <td class="py-3 px-4">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-8 h-8 rounded-full bg-emerald-100 text-[#0c3c26] font-bold flex items-center justify-center text-xs shrink-0">
-                                                    {{ strtoupper(substr($teacher->name, 0, 2)) }}
+                <form
+                    method="GET"
+                    action="{{ route('master.schools.show', $school) }}"
+                    data-turbo-frame="school_teachers_table"
+                    data-turbo-action="advance"
+                    x-data="{ search: @js($teachersQ), isSearching: false }"
+                    @submit="
+                        const params = new URLSearchParams(window.location.search);
+                        ['admins_q','admins_page','admins_per_page'].forEach((k) => {
+                            const input = $el.querySelector(`[data-cross-param='${k}']`);
+                            if (!input) return;
+                            const v = params.get(k);
+                            input.value = v || '';
+                            input.disabled = !v;
+                        });
+                    "
+                    @turbo:submit-start.window="if ($event.detail?.form?.dataset?.turboFrame === 'school_teachers_table') isSearching = true"
+                    @turbo:submit-end.window="if ($event.detail?.form?.dataset?.turboFrame === 'school_teachers_table') isSearching = false"
+                    class="flex flex-col sm:flex-row sm:items-center gap-3"
+                >
+                    <input type="hidden" name="tab" value="teachers">
+                    <input type="hidden" name="subtab" value="teachers">
+                    <input type="hidden" name="admins_q" value="{{ $adminsQ }}" data-cross-param="admins_q" @disabled($adminsQ === '')>
+                    <input type="hidden" name="admins_page" value="{{ request('admins_page') }}" data-cross-param="admins_page" @disabled(!request('admins_page'))>
+                    <input type="hidden" name="admins_per_page" value="{{ request('admins_per_page') }}" data-cross-param="admins_per_page" @disabled(!request('admins_per_page'))>
+
+                    <div class="relative w-full sm:w-72">
+                        <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-emerald-700 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <input
+                            type="text"
+                            name="teachers_q"
+                            x-model="search"
+                            @input.debounce.300ms="$el.form.requestSubmit()"
+                            placeholder="Cari guru pembimbing..."
+                            class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:bg-white transition-all"
+                            aria-label="Cari guru pembimbing"
+                        >
+                        <button
+                            type="button"
+                            x-show="search.length > 0"
+                            x-cloak
+                            @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                            title="Bersihkan pencarian"
+                            aria-label="Bersihkan pencarian guru"
+                        >
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <turbo-frame id="school_teachers_table" target="_top" class="block">
+                    <!-- Table Guru -->
+                    <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
+                                    <tr>
+                                        <th class="py-3 px-4">Nama Guru &amp; Kredensial</th>
+                                        <th class="py-3 px-4">NIP / Identitas</th>
+                                        <th class="py-3 px-4">Jurusan &amp; Spesialisasi</th>
+                                        <th class="py-3 px-4">Wali Kelas</th>
+                                        <th class="py-3 px-4">Kontak (WA)</th>
+                                        <th class="py-3 px-4">Status</th>
+                                        <th class="py-3 px-4 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-slate-700">
+                                    @forelse($teachers as $teacher)
+                                        @php
+                                            $tProfile = $teacher->profile;
+                                            $homeroomClass = $teacher->homeroomClassrooms->first();
+                                        @endphp
+                                        <tr class="hover:bg-slate-50/70 transition-colors">
+                                            <td class="py-3 px-4">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="w-8 h-8 rounded-full bg-emerald-100 text-[#0c3c26] font-bold flex items-center justify-center text-xs shrink-0">
+                                                        {{ strtoupper(substr($teacher->name, 0, 2)) }}
+                                                    </div>
+                                                    <div class="min-w-0">
+                                                        <p class="font-semibold text-slate-900 truncate">{{ $teacher->name }}</p>
+                                                        <p class="text-[11px] text-slate-500 font-mono truncate">{{ $teacher->email }}</p>
+                                                    </div>
                                                 </div>
-                                                <div class="min-w-0">
-                                                    <p class="font-semibold text-slate-900 truncate">{{ $teacher->name }}</p>
-                                                    <p class="text-[11px] text-slate-500 font-mono truncate">{{ $teacher->email }}</p>
+                                            </td>
+                                            <td class="py-3 px-4 font-mono text-slate-700">
+                                                {{ $tProfile?->identifier_number ?: '—' }}
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <div class="space-y-0.5">
+                                                    @if($tProfile?->department)
+                                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                                                            {{ $tProfile->department }}
+                                                        </span>
+                                                    @endif
+                                                    <div class="text-[11px] text-slate-600">
+                                                        {{ $tProfile?->specialization ?: 'Agronomi & IoT Pertanian' }}
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-3 px-4 font-mono text-slate-700">
-                                            {{ $tProfile?->identifier_number ?: '—' }}
-                                        </td>
-                                        <td class="py-3 px-4">
-                                            <div class="space-y-0.5">
-                                                @if($tProfile?->department)
-                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                                        {{ $tProfile->department }}
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                @if($homeroomClass)
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                                                        <i data-lucide="graduation-cap" class="w-3 h-3 text-indigo-500"></i>
+                                                        {{ $homeroomClass->name }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-slate-400 text-[11px] italic">Bukan Wali Kelas</span>
+                                                @endif
+                                            </td>
+                                            <td class="py-3 px-4 font-mono text-slate-600">
+                                                {{ $tProfile?->phone ?: '—' }}
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                @if($teacher->is_active)
+                                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                        Aktif
+                                                    </span>
+                                                @else
+                                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                                        Nonaktif
                                                     </span>
                                                 @endif
-                                                <div class="text-[11px] text-slate-600">
-                                                    {{ $tProfile?->specialization ?: 'Agronomi & IoT Pertanian' }}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-3 px-4">
-                                            @if($homeroomClass)
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                                    <i data-lucide="graduation-cap" class="w-3 h-3 text-indigo-500"></i>
-                                                    {{ $homeroomClass->name }}
-                                                </span>
-                                            @else
-                                                <span class="text-slate-400 text-[11px] italic">Bukan Wali Kelas</span>
-                                            @endif
-                                        </td>
-                                        <td class="py-3 px-4 font-mono text-slate-600">
-                                            {{ $tProfile?->phone ?: '—' }}
-                                        </td>
-                                        <td class="py-3 px-4">
-                                            @if($teacher->is_active)
-                                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                                    Aktif
-                                                </span>
-                                            @else
-                                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                                                    Nonaktif
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td class="py-3 px-4 text-right">
-                                            <div class="flex items-center justify-end gap-1">
-                                                <button
-                                                    type="button"
-                                                    @click="openEditTeacher({{ json_encode($teacher) }}, {{ json_encode($tProfile) }})"
-                                                    class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                                                    title="Edit Data Guru"
-                                                >
-                                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                                </button>
-
-                                                <form method="POST" action="{{ route('master.teachers.toggle-status', $teacher->id) }}" class="inline">
-                                                    @csrf
-                                                    @method('PATCH')
+                                            </td>
+                                            <td class="py-3 px-4 text-right">
+                                                <div class="flex items-center justify-end gap-1">
                                                     <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                                                        title="{{ $teacher->is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
+                                                        type="button"
+                                                        @click="openEditTeacher({{ json_encode($teacher) }}, {{ json_encode($tProfile) }})"
+                                                        class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                                                        title="Edit Data Guru"
                                                     >
-                                                        <i data-lucide="{{ $teacher->is_active ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
+                                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                                     </button>
-                                                </form>
 
-                                                <button
-                                                    type="button"
-                                                    @click="$dispatch('open-confirm-modal', {
-                                                        actionUrl: '{{ route('master.teachers.destroy', $teacher->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false)) }}',
-                                                        method: 'DELETE',
-                                                        theme: 'danger',
-                                                        countdown: 5,
-                                                        title: 'Hapus Akun Guru',
-                                                        badge: 'Tindakan Kritis & Permanen',
-                                                        itemName: '{{ $teacher->name }} ({{ $teacher->email }})',
-                                                        itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan wali kelas akan dikosongkan. Tindakan ini permanen.',
-                                                        confirmText: 'Ya, Hapus Permanen Sekarang'
-                                                    })"
-                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                    title="Hapus Akun"
-                                                    aria-label="Hapus {{ $teacher->name }}"
-                                                >
-                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="py-8 text-center text-slate-400 italic">
-                                            <div class="space-y-2">
-                                                <i data-lucide="graduation-cap" class="w-6 h-6 text-slate-300 mx-auto"></i>
-                                                <p>Belum ada guru pembimbing yang terdaftar di sekolah ini.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+                                                    <form method="POST" action="{{ route('master.teachers.toggle-status', $teacher->id) }}" class="inline">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <button
+                                                            type="submit"
+                                                            class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                                                            title="{{ $teacher->is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
+                                                        >
+                                                            <i data-lucide="{{ $teacher->is_active ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
+                                                        </button>
+                                                    </form>
+
+                                                    <button
+                                                        type="button"
+                                                        @click="$dispatch('open-confirm-modal', {
+                                                            actionUrl: '{{ route('master.teachers.destroy', $teacher->id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false)) }}',
+                                                            method: 'DELETE',
+                                                            theme: 'danger',
+                                                            countdown: 5,
+                                                            title: 'Hapus Akun Guru',
+                                                            badge: 'Tindakan Kritis & Permanen',
+                                                            itemName: '{{ $teacher->name }} ({{ $teacher->email }})',
+                                                            itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan wali kelas akan dikosongkan. Tindakan ini permanen.',
+                                                            confirmText: 'Ya, Hapus Permanen Sekarang'
+                                                        })"
+                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                        title="Hapus Akun"
+                                                        aria-label="Hapus {{ $teacher->name }}"
+                                                    >
+                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="7" class="py-8 text-center text-slate-400 italic">
+                                                <div class="space-y-2">
+                                                    <i data-lucide="{{ $teachersQ !== '' ? 'search-x' : 'graduation-cap' }}" class="w-6 h-6 text-slate-300 mx-auto"></i>
+                                                    @if($teachersQ !== '')
+                                                        <p>Tidak ada guru pembimbing yang cocok dengan "<span class="font-semibold text-slate-600 not-italic">{{ $teachersQ }}</span>".</p>
+                                                    @else
+                                                        <p>Belum ada guru pembimbing yang terdaftar di sekolah ini.</p>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                        <x-table-pagination :paginator="$teachers" page-name="teachers_page" per-page-name="teachers_per_page" :options="[10, 25, 50, 100]" />
                     </div>
-                    <x-table-pagination :paginator="$teachers" page-name="teachers_page" per-page-name="teachers_per_page" :options="[10, 25, 50, 100]" />
-                </div>
+                </turbo-frame>
             </div>
         </div>
     </div>

@@ -110,11 +110,138 @@
             </button>
         </div>
 
+        <!-- Filter & Pencarian Siswa di Kelas -->
+        <div class="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+            <form method="GET" action="{{ route('master.schools.show', $school->id) }}" class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <input type="hidden" name="tab" value="classes">
+                <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
+                <input type="hidden" name="class_tab" value="students">
+
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input
+                        type="text"
+                        name="student_q"
+                        value="{{ $studentQ ?? '' }}"
+                        placeholder="Cari nama siswa, NIS, atau email..."
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    >
+                </div>
+
+                <div class="sm:w-44">
+                    <select
+                        name="student_status"
+                        onchange="this.form.submit()"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                    >
+                        <option value="">Semua Status</option>
+                        <option value="active" {{ ($studentStatus ?? '') === 'active' ? 'selected' : '' }}>Aktif</option>
+                        <option value="inactive" {{ ($studentStatus ?? '') === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
+                    </select>
+                </div>
+
+                <div class="sm:w-52">
+                    <select
+                        name="student_group_id"
+                        onchange="this.form.submit()"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                    >
+                        <option value="">Semua Kelompok</option>
+                        <option value="unassigned" {{ ($studentGroupFilter ?? '') === 'unassigned' ? 'selected' : '' }}>Belum Masuk Kelompok</option>
+                        @foreach($selectedClassroom->groups as $grp)
+                            <option value="{{ $grp->id }}" {{ (string) ($studentGroupFilter ?? '') === (string) $grp->id ? 'selected' : '' }}>{{ $grp->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <button
+                    type="submit"
+                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                    Cari
+                </button>
+
+                @if(!empty($studentQ) || !empty($studentStatus) || !empty($studentGroupFilter))
+                    <a
+                        href="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'students']) }}"
+                        class="px-2.5 py-2 rounded-xl text-xs text-slate-500 hover:text-slate-800 text-center"
+                    >
+                        Reset
+                    </a>
+                @endif
+            </form>
+        </div>
+
+        <!-- Floating / Sticky Action Bar saat Siswa Dipilih via Checkbox -->
+        <div
+            x-show="tableSelectedStudentIds.length > 0"
+            x-cloak
+            class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+        >
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-[#0c3c26] text-white text-xs font-bold font-tabular" x-text="tableSelectedStudentIds.length"></span>
+                <span class="text-xs font-semibold text-slate-800">Siswa dipilih dari tabel</span>
+            </div>
+
+            <form
+                :action="'{{ url('/classes/' . $selectedClassroom->id . '/groups') }}/' + tableTargetGroupId + '/bulk-allocate'"
+                method="POST"
+                class="flex items-center gap-2 flex-wrap"
+            >
+                @csrf
+                <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'students']) }}">
+                <template x-for="id in tableSelectedStudentIds" :key="id">
+                    <input type="hidden" name="student_ids[]" :value="id">
+                </template>
+
+                <div class="flex items-center gap-1.5">
+                    <label for="hubTargetGroupSelect" class="text-xs font-medium text-slate-600 shrink-0">Pindahkan ke:</label>
+                    <select
+                        id="hubTargetGroupSelect"
+                        x-model="tableTargetGroupId"
+                        required
+                        class="text-xs bg-white border border-emerald-300 rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 cursor-pointer font-medium"
+                    >
+                        <option value="">-- Pilih Kelompok Tujuan --</option>
+                        @foreach($selectedClassroom->groups as $grp)
+                            <option value="{{ $grp->id }}">{{ $grp->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="!tableTargetGroupId"
+                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+                >
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    <span>Terapkan</span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="tableSelectedStudentIds = []"
+                    class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                >
+                    Batal
+                </button>
+            </form>
+        </div>
+
         <div class="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                         <tr>
+                            <th class="py-3 px-3 w-10 text-center">
+                                <input
+                                    type="checkbox"
+                                    @click="toggleTableSelectAll({{ json_encode($classroomStudents ? $classroomStudents->pluck('user_id')->all() : []) }})"
+                                    :checked="{{ json_encode($classroomStudents ? $classroomStudents->pluck('user_id')->all() : []) }}.length > 0 && {{ json_encode($classroomStudents ? $classroomStudents->pluck('user_id')->all() : []) }}.every(id => tableSelectedStudentIds.includes(id))"
+                                    class="w-4 h-4 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]/20 cursor-pointer align-middle"
+                                    title="Pilih semua siswa di halaman ini"
+                                >
+                            </th>
                             <th class="py-3 px-4">Nama Siswa</th>
                             <th class="py-3 px-4">NIS / Identitas</th>
                             <th class="py-3 px-4">Email Login</th>
@@ -130,6 +257,16 @@
                                 $group = $profile->studentGroup;
                             @endphp
                             <tr class="hover:bg-slate-50/80 transition-colors">
+                                <td class="py-3 px-3 text-center">
+                                    @if($studentUser)
+                                        <input
+                                            type="checkbox"
+                                            :value="{{ $studentUser->id }}"
+                                            x-model="tableSelectedStudentIds"
+                                            class="w-4 h-4 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]/20 cursor-pointer align-middle"
+                                        >
+                                    @endif
+                                </td>
                                 <td class="py-3 px-4 font-semibold text-slate-900">
                                     {{ $studentUser?->name ?? '—' }}
                                 </td>
@@ -195,7 +332,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-slate-400 italic">
+                                <td colspan="7" class="py-8 text-center text-slate-400 italic">
                                     Belum ada siswa praktikan yang terdaftar di kelas ini.
                                 </td>
                             </tr>
@@ -269,7 +406,7 @@
                                         title: 'Hapus Kelompok Praktikum',
                                         badge: 'Pembubaran Kelompok',
                                         itemName: '{{ $group->name }}',
-                                        itemDetails: 'Kelompok praktikum ini akan dihapus. Seluruh siswa anggota kelompok akan otomatis dilepaskan dan tetap berada di dalam kelas ini.',
+                                        itemDetails: '{{ $group->schedules_count > 0 ? "Kelompok ini terhubung ke {$group->schedules_count} jadwal; jadwal akan dilepaskan dari kelompok. " : "" }}Seluruh siswa anggota kelompok akan otomatis dilepaskan dan tetap berada di dalam kelas ini.',
                                         confirmText: 'Ya, Hapus Kelompok'
                                     })"
                                     class="p-1 rounded-md text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -329,10 +466,10 @@
                         <button
                             type="button"
                             @click="openAllocateModal('{{ $group->id }}', '{{ $group->name }}')"
-                            class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                            class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-[#0c3c26] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-colors text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                         >
-                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-                            <span>+ Alokasikan Siswa</span>
+                            <i data-lucide="check-square" class="w-4 h-4 text-emerald-700"></i>
+                            <span>+ Tambah Anggota (Pilih Massal Checkbox)</span>
                         </button>
                     </div>
                 </div>
