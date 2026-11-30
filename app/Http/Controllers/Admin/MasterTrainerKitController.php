@@ -11,6 +11,7 @@ use App\Actions\Hardware\RecordTrainerKitHandoverAction;
 use App\Actions\Hardware\RecordTrainerKitSaleAction;
 use App\Actions\Hardware\RegisterBatchTrainerKitInventoryAction;
 use App\Actions\Hardware\RegisterTrainerKitInventoryAction;
+use App\Actions\Hardware\UpdateTrainerKitConfigAction;
 use App\Actions\Hardware\UpdateTrainerKitMetadataAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
@@ -18,6 +19,7 @@ use App\Models\Device;
 use App\Models\School;
 use App\Models\TrainerKitInventory;
 use App\Services\Hardware\TrainerKitBastNumberGenerator;
+use App\Services\Hardware\TrainerKitConfigService;
 use App\Services\Hardware\TrainerKitSaleReferenceGenerator;
 use App\Services\License\SchoolLicenseResolver;
 use Illuminate\Http\RedirectResponse;
@@ -144,17 +146,9 @@ class MasterTrainerKitController extends Controller
             ->orderBy('batch_number')
             ->pluck('batch_number');
 
-        $latestV2Serial = TrainerKitInventory::where('serial_number', 'LIKE', 'Bitanic Trainer Kit V2 - %')
-            ->orderByDesc('id')
-            ->value('serial_number');
-
-        $nextSeq = 1;
-        if ($latestV2Serial && preg_match('/Bitanic Trainer Kit V2 - (\d+)/', $latestV2Serial, $matches)) {
-            $nextSeq = (int) $matches[1] + 1;
-        } else {
-            $nextSeq = TrainerKitInventory::count() + 1;
-        }
-        $suggestedSerialNumber = sprintf('Bitanic Trainer Kit V2 - %03d', $nextSeq);
+        $configService = app(TrainerKitConfigService::class);
+        $trainerKitConfig = $configService->get();
+        $suggestedSerialNumber = $configService->suggestNextSerialNumber();
 
         $currentYear = now()->year;
         $currentQuarter = (int) ceil(now()->month / 3);
@@ -180,6 +174,7 @@ class MasterTrainerKitController extends Controller
             'lifecycleDistribution',
             'schools',
             'batches',
+            'trainerKitConfig',
             'suggestedSerialNumber',
             'suggestedBatchNumber',
             'suggestedBastNumber',
@@ -195,18 +190,9 @@ class MasterTrainerKitController extends Controller
         Gate::authorize('create', TrainerKitInventory::class);
 
         if (empty($request->input('serial_number'))) {
-            $latestV2Serial = TrainerKitInventory::where('serial_number', 'LIKE', 'Bitanic Trainer Kit V2 - %')
-                ->orderByDesc('id')
-                ->value('serial_number');
-
-            $nextSeq = 1;
-            if ($latestV2Serial && preg_match('/Bitanic Trainer Kit V2 - (\d+)/', $latestV2Serial, $matches)) {
-                $nextSeq = (int) $matches[1] + 1;
-            } else {
-                $nextSeq = TrainerKitInventory::count() + 1;
-            }
+            $configService = app(TrainerKitConfigService::class);
             $request->merge([
-                'serial_number' => sprintf('Bitanic Trainer Kit V2 - %03d', $nextSeq),
+                'serial_number' => $configService->suggestNextSerialNumber(),
             ]);
         }
 
@@ -619,5 +605,30 @@ class MasterTrainerKitController extends Controller
 
         return redirect()->route('master.trainer-kits.index')
             ->with('status', "Unit nomor seri '{$serial}' berhasil dihapus dari inventaris.");
+    }
+
+    /**
+     * Update the default hardware model, revision, and serial number prefix configuration.
+     */
+    public function updateConfig(Request $request, UpdateTrainerKitConfigAction $action): RedirectResponse
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'model_name' => ['nullable', 'string', 'max:100'],
+            'hardware_revision' => ['nullable', 'string', 'max:50'],
+            'serial_prefix' => ['nullable', 'string', 'max:100'],
+            'serial_digits' => ['nullable', 'integer', 'min:2', 'max:6'],
+            'reset_to_default' => ['nullable', 'boolean'],
+        ]);
+
+        $action->execute($validated, Auth::user(), $request->ip());
+
+        $message = ! empty($validated['reset_to_default'])
+            ? 'Pengaturan format dan model Trainer Kit berhasil direset ke standar pabrik.'
+            : 'Pengaturan format penomoran seri dan model default Trainer Kit berhasil diperbarui.';
+
+        return redirect()->route('master.trainer-kits.index')
+            ->with('status', $message);
     }
 }

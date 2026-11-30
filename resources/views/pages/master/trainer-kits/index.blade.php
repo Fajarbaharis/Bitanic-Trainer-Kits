@@ -3,6 +3,7 @@
 @section('content')
 <div class="space-y-6" x-data="{
     registerModalOpen: false,
+    settingsModalOpen: false,
     registerTab: 'single',
     batchQuantity: 5,
     batchSaleModalOpen: false,
@@ -12,10 +13,14 @@
     selectedUnitsData: [],
     activeSchoolId: null,
     activeSchoolName: '',
+    defaultModelName: '{{ addslashes($trainerKitConfig['model_name']) }}',
+    defaultHardwareRevision: '{{ addslashes($trainerKitConfig['hardware_revision']) }}',
+    serialPrefix: '{{ addslashes($trainerKitConfig['serial_prefix']) }}',
+    serialDigits: {{ $trainerKitConfig['serial_digits'] }},
     serialNumber: '{{ old('serial_number', $suggestedSerialNumber) }}',
     batchNumber: '{{ old('batch_number', $suggestedBatchNumber) }}',
-    modelName: 'Bitanic Trainer Kit V2',
-    hardwareRevision: 'rev2.0',
+    modelName: '{{ old('model_name', $trainerKitConfig['model_name']) }}',
+    hardwareRevision: '{{ old('hardware_revision', $trainerKitConfig['hardware_revision']) }}',
     notes: '',
     toggleUnit(unit) {
         const idx = this.selectedUnits.indexOf(unit.id);
@@ -74,8 +79,8 @@
         this.batchQuantity = 5;
         this.resetSerial();
         this.batchNumber = '{{ $suggestedBatchNumber }}';
-        this.modelName = 'Bitanic Trainer Kit V2';
-        this.hardwareRevision = 'rev2.0';
+        this.modelName = this.defaultModelName;
+        this.hardwareRevision = this.defaultHardwareRevision;
         this.notes = '';
     }
 }">
@@ -97,6 +102,16 @@
 
         <!-- Action Buttons -->
         <div class="flex items-center gap-2 shrink-0">
+            <button
+                type="button"
+                @click="settingsModalOpen = true"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors cursor-pointer"
+                title="Atur Format Nomor Seri, Nama Model, dan Revisi Hardware Bawaan"
+            >
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-500"></i>
+                <span>Pengaturan Format</span>
+            </button>
+
             <button
                 type="button"
                 @click="registerModalOpen = true"
@@ -791,6 +806,152 @@
                             <i data-lucide="layers" class="w-3.5 h-3.5"></i>
                             <span>Daftarkan <span x-text="batchQuantity || 1"></span> Unit ke Stok Pabrik</span>
                         </button>
+                    </div>
+    <!-- Modal Registrasi Unit Fisik Baru ends -->
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan Format & Model Bawaan Trainer Kit -->
+    <div
+        x-show="settingsModalOpen"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        x-data="{
+            cfgModel: '{{ addslashes($trainerKitConfig['model_name']) }}',
+            cfgRevision: '{{ addslashes($trainerKitConfig['hardware_revision']) }}',
+            cfgPrefix: '{{ addslashes($trainerKitConfig['serial_prefix']) }}',
+            cfgDigits: {{ $trainerKitConfig['serial_digits'] }},
+            get sampleSerial() {
+                const num = '1'.padStart(this.cfgDigits, '0');
+                return (this.cfgPrefix || '') + num;
+            }
+        }"
+    >
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="settingsModalOpen = false"></div>
+
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="sliders-horizontal" class="w-5 h-5 text-[#0c3c26]"></i>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Pengaturan Format &amp; Model Unit</h3>
+                            <p class="text-[11px] text-slate-500">Konfigurasi nilai bawaan pendaftaran nomor seri dan tipe perangkat.</p>
+                        </div>
+                    </div>
+                    <button type="button" @click="settingsModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form method="POST" action="{{ route('master.trainer-kits.settings.update') }}" class="space-y-4">
+                    @csrf
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Nama Model Bawaan <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            name="model_name"
+                            x-model="cfgModel"
+                            required
+                            placeholder="Contoh: Bitanic Trainer Kit V2"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                        <p class="text-[11px] text-slate-400 mt-1">Otomatis mengisi kolom 'Nama Model' saat mendaftarkan unit baru.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Revisi Hardware Bawaan <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            name="hardware_revision"
+                            x-model="cfgRevision"
+                            required
+                            placeholder="Contoh: rev2.0"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                        <p class="text-[11px] text-slate-400 mt-1">Otomatis mengisi kolom 'Revisi Hardware' saat pendaftaran.</p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Awalan (Prefix) Nomor Seri <span class="text-rose-500">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                name="serial_prefix"
+                                x-model="cfgPrefix"
+                                required
+                                placeholder="Contoh: Bitanic Trainer Kit V2 - "
+                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                            >
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Digit Angka
+                            </label>
+                            <select
+                                name="serial_digits"
+                                x-model.number="cfgDigits"
+                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                            >
+                                <option value="2">2 (01)</option>
+                                <option value="3">3 (001)</option>
+                                <option value="4">4 (0001)</option>
+                                <option value="5">5 (00001)</option>
+                                <option value="6">6 (000001)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Live Preview Box -->
+                    <div class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-xs space-y-1">
+                        <div class="flex items-center gap-1.5 font-bold text-emerald-950">
+                            <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>Pratinjau Format Penomoran Baru:</span>
+                        </div>
+                        <div class="font-mono font-bold text-emerald-800 bg-white/80 px-2.5 py-1.5 rounded-lg border border-emerald-200 inline-block text-xs" x-text="sampleSerial"></div>
+                        <p class="text-[11px] text-emerald-700 mt-1">
+                            Sistem akan otomatis menghitung nomor urut selanjutnya setelah nomor seri tertinggi yang cocok dengan prefiks ini.
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                        <button
+                            type="button"
+                            @click="
+                                cfgModel = '{{ addslashes(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_MODEL_NAME) }}';
+                                cfgRevision = '{{ addslashes(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_HARDWARE_REVISION) }}';
+                                cfgPrefix = '{{ addslashes(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_SERIAL_PREFIX) }}';
+                                cfgDigits = {{ \App\Services\Hardware\TrainerKitConfigService::DEFAULT_SERIAL_DIGITS }};
+                            "
+                            class="text-xs text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                        >
+                            Reset ke Nilai Bawaan
+                        </button>
+
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="settingsModalOpen = false"
+                                class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="submit"
+                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#092d1c] rounded-xl shadow-xs transition-colors cursor-pointer"
+                            >
+                                Simpan Pengaturan
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>

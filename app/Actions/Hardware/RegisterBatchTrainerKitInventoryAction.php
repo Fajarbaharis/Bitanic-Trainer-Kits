@@ -35,20 +35,28 @@ class RegisterBatchTrainerKitInventoryAction
         }
 
         return DB::transaction(function () use ($data, $quantity) {
-            $latestV2Serial = TrainerKitInventory::where('serial_number', 'LIKE', 'Bitanic Trainer Kit V2 - %')
+            $config = app(\App\Services\Hardware\TrainerKitConfigService::class)->get();
+            $prefix = $config['serial_prefix'];
+            $digits = $config['serial_digits'];
+
+            $escapedPrefix = str_replace(['%', '_'], ['\\%', '\\_'], $prefix);
+            $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', $escapedPrefix . '%')
                 ->lockForUpdate()
                 ->orderByDesc('id')
                 ->value('serial_number');
 
             $nextSeq = 1;
-            if ($latestV2Serial && preg_match('/Bitanic Trainer Kit V2 - (\d+)/', $latestV2Serial, $matches)) {
-                $nextSeq = (int) $matches[1] + 1;
+            if ($latestSerial) {
+                $suffix = substr($latestSerial, strlen($prefix));
+                if (preg_match('/^(\d+)/', $suffix, $matches)) {
+                    $nextSeq = (int) $matches[1] + 1;
+                }
             } else {
                 $nextSeq = TrainerKitInventory::count() + 1;
             }
 
-            $modelName = $data['model_name'] ?? 'Bitanic Trainer Kit V2';
-            $hardwareRevision = $data['hardware_revision'] ?? 'rev2.0';
+            $modelName = ! empty($data['model_name']) ? trim($data['model_name']) : $config['model_name'];
+            $hardwareRevision = ! empty($data['hardware_revision']) ? trim($data['hardware_revision']) : $config['hardware_revision'];
             $currentYear = now()->year;
             $currentQuarter = (int) ceil(now()->month / 3);
             $batchNumber = $data['batch_number'] ?? sprintf('BATCH-%d-Q%d', $currentYear, $currentQuarter);
@@ -56,16 +64,17 @@ class RegisterBatchTrainerKitInventoryAction
             $notes = $data['notes'] ?? null;
 
             $createdInventories = collect();
+            $format = sprintf('%%s%%0%dd', $digits);
 
             for ($i = 0; $i < $quantity; $i++) {
                 $candidateSeq = $nextSeq + $i;
-                $serial = sprintf('Bitanic Trainer Kit V2 - %03d', $candidateSeq);
+                $serial = sprintf($format, $prefix, $candidateSeq);
 
                 // Collision prevention
                 while (TrainerKitInventory::where('serial_number', $serial)->exists()) {
                     $nextSeq++;
                     $candidateSeq = $nextSeq + $i;
-                    $serial = sprintf('Bitanic Trainer Kit V2 - %03d', $candidateSeq);
+                    $serial = sprintf($format, $prefix, $candidateSeq);
                 }
 
                 $inventory = TrainerKitInventory::create([

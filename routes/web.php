@@ -23,7 +23,6 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\FirstPasswordChangeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IoT\IotMonitoringController;
-use App\Http\Controllers\IoT\RawLogsDebuggerController;
 use App\Http\Controllers\IoT\TelemetryHistoryController;
 use App\Http\Controllers\IoT\TrainerKitManagerController;
 // LEGACY-01: SubscriptionCheckoutController import disabled — routes retired (BR-504)
@@ -44,7 +43,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // 1. Pusat Kendali Laboratorium Vokasi IoT (Dashboard Utama)
-Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/', [DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
 
 // 2. Monitoring Stasiun Meja Praktik 7-in-1 Modbus & Kontrol Relai
 Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])->name('iot.index');
@@ -193,14 +192,7 @@ Route::post('/trainer-kits/{device}/api-key/rotate', [TrainerKitManagerControlle
     ->middleware(['auth', 'role:superuser'])
     ->name('kits.api-key.rotate');
 
-// 11. Raw Modbus RS485 Hex Stream Debugger
-Route::get('/raw-logs', [RawLogsDebuggerController::class, 'index'])->name('rawlogs.index');
-Route::get('/rawlogs', [RawLogsDebuggerController::class, 'index'])->name('raw-logs.index');
-Route::post('/raw-logs/inject', [RawLogsDebuggerController::class, 'inject'])
-    ->middleware(['auth', 'role:superuser'])
-    ->name('rawlogs.inject');
-
-// 12. Pengaturan Laboratorium & Log Aktivitas (Audit Trail)
+// 11. Pengaturan Laboratorium & Log Aktivitas (Audit Trail)
 Route::get('/settings', [SettingsAuditController::class, 'index'])
     ->middleware(['auth', 'role:superuser,admin'])
     ->name('settings.index');
@@ -238,6 +230,7 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     // Master Trainer Kit Inventory & Activation (DEVICE-04-01 & DEVICE-04-02)
     Route::get('/trainer-kits', [MasterTrainerKitController::class, 'index'])->name('trainer-kits.index');
     Route::post('/trainer-kits', [MasterTrainerKitController::class, 'store'])->name('trainer-kits.store');
+    Route::post('/trainer-kits/settings', [MasterTrainerKitController::class, 'updateConfig'])->name('trainer-kits.settings.update');
     Route::post('/trainer-kits/batch-register', [MasterTrainerKitController::class, 'storeBatch'])->name('trainer-kits.batch-register');
     Route::get('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'show'])->name('trainer-kits.show');
     Route::put('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'update'])->name('trainer-kits.update');
