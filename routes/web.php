@@ -23,6 +23,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\FirstPasswordChangeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IoT\IotMonitoringController;
+use App\Http\Controllers\IoT\SerialDebuggerController;
 use App\Http\Controllers\IoT\TelemetryHistoryController;
 use App\Http\Controllers\IoT\TrainerKitManagerController;
 // LEGACY-01: SubscriptionCheckoutController import disabled — routes retired (BR-504)
@@ -56,6 +57,14 @@ Route::redirect('/telemetry/charts', '/analytics')->name('telemetry.charts');
 // 4. Riwayat Log Telemetri & Anomaly Alert Hub
 Route::get('/telemetry/history', [TelemetryHistoryController::class, 'index'])->name('telemetry.history');
 Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exportCsv'])->name('telemetry.history.export');
+
+// 4b. Debugger Serial Modbus RS485 RTU (Simulator & Register Inspector)
+Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->prefix('serial-debugger')->name('serial-debugger.')->group(function () {
+    Route::get('/', [SerialDebuggerController::class, 'index'])->name('index');
+    Route::post('/simulate', [SerialDebuggerController::class, 'simulate'])->name('simulate');
+    Route::post('/decode', [SerialDebuggerController::class, 'decode'])->name('decode');
+    Route::delete('/clear', [SerialDebuggerController::class, 'clear'])->name('clear');
+});
 
 // 5. Kurikulum 12 Modul Praktikum Kurikulum Merdeka & Penilaian LKS
 Route::get('/modules', [ModulePracticumController::class, 'index'])->name('modules.index');

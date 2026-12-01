@@ -13,6 +13,7 @@
     $canViewIoT = ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
     $canViewAnalytics = ! $isSuperuser && ! $isSiswa;
     $canViewTelemetry = ! $isSuperuser && ! $isSiswa;
+    $canViewSerialDebugger = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
     $canViewModules = true; // Vocational curriculum & national 12-module standard
     $canViewTrainerKits = ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
     $canViewSchoolLicense = $isSchoolAdmin; // Status Lisensi Sekolah (Admin Sekolah)
@@ -316,6 +317,19 @@
                     <i data-lucide="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Inventaris Trainer Kit</span>
                 </a>
+
+                <!-- Debugger Serial -->
+                <a
+                    href="{{ route('serial-debugger.index') }}"
+                    title="Debugger Serial"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('serial-debugger*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('serial-debugger*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ Request::is('serial-debugger*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
+                </a>
             </div>
 
             <!-- Section 4: Kurikulum Vokasi -->
@@ -529,6 +543,21 @@
                                 <span x-show="!sidebarCollapsed" class="text-sm truncate">Riwayat Telemetri</span>
                             </a>
                         @endif
+
+                        @if($canViewSerialDebugger)
+                            <!-- Debugger Serial -->
+                            <a
+                                href="{{ route('serial-debugger.index') }}"
+                                title="Debugger Serial"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('serial-debugger*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('serial-debugger*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ Request::is('serial-debugger*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
+                            </a>
+                        @endif
                     </div>
                 @endif
 
@@ -733,6 +762,21 @@
                             >
                                 <i data-lucide="database" class="w-4.5 h-4.5 shrink-0 {{ Request::is('telemetry/history*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                                 <span x-show="!sidebarCollapsed" class="text-sm truncate">Riwayat Telemetri</span>
+                            </a>
+                        @endif
+
+                        @if($canViewSerialDebugger)
+                            <!-- Debugger Serial -->
+                            <a
+                                href="{{ route('serial-debugger.index') }}"
+                                title="Debugger Serial"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('serial-debugger*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('serial-debugger*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="terminal" class="w-4.5 h-4.5 shrink-0 {{ Request::is('serial-debugger*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Debugger Serial</span>
                             </a>
                         @endif
                     </div>
