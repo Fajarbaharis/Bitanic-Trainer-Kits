@@ -12,7 +12,7 @@
     $canViewDashboard = true; // public
     $canViewIoT = ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
     $canViewAnalytics = ! $isSuperuser && ! $isSiswa;
-    $canViewTelemetry = ! $isSuperuser && ! $isSiswa;
+    $canViewTelemetry = ! $isSuperuser;
     $canViewSerialDebugger = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
     $canViewModules = true; // Vocational curriculum & national 12-module standard
     $canViewTrainerKits = ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
@@ -237,24 +237,24 @@
                 </p>
                 <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
-                <!-- Dashboard Pusat -->
+                <!-- Dashboard -->
                 <a
                     href="{{ url('/') }}"
-                    title="Dashboard Pusat"
+                    title="Dashboard"
                     :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('/') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('/') ? 'page' : 'false' }}"
                 >
                     <i data-lucide="layout-dashboard" class="w-4.5 h-4.5 shrink-0 {{ Request::is('/') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Dashboard Pusat</span>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Dashboard</span>
                 </a>
             </div>
 
-            <!-- Section 2: Kemitraan & Lisensi -->
+            <!-- Section 2: Kemitraan & Wilayah -->
             <div class="space-y-1" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                    Kemitraan &amp; Lisensi
+                    Kemitraan &amp; Wilayah
                 </p>
                 <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
@@ -285,10 +285,10 @@
                 </a>
             </div>
 
-            <!-- Section 3: Armada IoT & Diagnostik -->
+            <!-- Section 3: Lisensi & Aset Kit -->
             <div class="space-y-1" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                    Armada IoT &amp; Diagnostik
+                    Lisensi &amp; Aset Kit
                 </p>
                 <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
@@ -316,6 +316,53 @@
                 >
                     <i data-lucide="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Inventaris Trainer Kit</span>
+                </a>
+            </div>
+
+            <!-- Section 4: Pemantauan & Diagnostik IoT -->
+            <div class="space-y-1" role="listitem">
+                <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
+                    Pemantauan &amp; Diagnostik IoT
+                </p>
+                <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
+
+                <!-- Monitoring IoT -->
+                <a
+                    href="{{ url('/iot-monitoring') }}"
+                    title="Monitoring IoT"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('iot*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('iot*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="gauge" class="w-4.5 h-4.5 shrink-0 {{ Request::is('iot*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Monitoring IoT</span>
+                </a>
+
+                <!-- Analitik Agronomi -->
+                <a
+                    href="{{ url('/analytics') }}"
+                    title="Analitik Agronomi"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('analytics*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('analytics*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="line-chart" class="w-4.5 h-4.5 shrink-0 {{ Request::is('analytics*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Analitik Agronomi</span>
+                </a>
+
+                <!-- Riwayat Telemetri -->
+                <a
+                    href="{{ url('/telemetry/history') }}"
+                    title="Riwayat Telemetri"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('telemetry/history*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('telemetry/history*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="database" class="w-4.5 h-4.5 shrink-0 {{ Request::is('telemetry/history*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Riwayat Telemetri</span>
                 </a>
 
                 <!-- Debugger Serial -->
