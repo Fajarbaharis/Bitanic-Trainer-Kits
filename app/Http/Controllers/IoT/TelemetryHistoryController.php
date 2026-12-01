@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\IoT;
 
 use App\Actions\Telemetry\ExportTelemetryCsvAction;
+use App\Actions\Telemetry\SimulateBatchTelemetryAction;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\School;
@@ -13,6 +14,7 @@ use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
@@ -109,6 +111,28 @@ class TelemetryHistoryController extends Controller
         $onlineDevicesCount = $devices->filter(fn ($d) => $availabilityResolver->isOnline($d))->count();
         $schoolTotalReadings = TelemetryReading::whereIn('device_id', $devices->pluck('id'))->count();
 
+        $filteredStats = null;
+        if ($totalLogsCount > 0) {
+            $agg = (clone $query)
+                ->reorder()
+                ->selectRaw('
+                    AVG(ph) as avg_ph, MIN(ph) as min_ph, MAX(ph) as max_ph,
+                    AVG(ec) as avg_ec, MIN(ec) as min_ec, MAX(ec) as max_ec,
+                    AVG(humidity) as avg_humidity, MIN(humidity) as min_humidity, MAX(humidity) as max_humidity,
+                    AVG(temperature) as avg_temp, MIN(temperature) as min_temp, MAX(temperature) as max_temp
+                ')
+                ->first();
+
+            if ($agg) {
+                $filteredStats = [
+                    'ph' => ['avg' => $agg->avg_ph, 'min' => $agg->min_ph, 'max' => $agg->max_ph],
+                    'ec' => ['avg' => $agg->avg_ec, 'min' => $agg->min_ec, 'max' => $agg->max_ec],
+                    'humidity' => ['avg' => $agg->avg_humidity, 'min' => $agg->min_humidity, 'max' => $agg->max_humidity],
+                    'temperature' => ['avg' => $agg->avg_temp, 'min' => $agg->min_temp, 'max' => $agg->max_temp],
+                ];
+            }
+        }
+
         // Selected period label with safe parsing guard
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
@@ -129,6 +153,8 @@ class TelemetryHistoryController extends Controller
         }
 
         $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
+        $thresholds = $thresholdResolver->resolveForSchool($targetSchoolId);
+        $canSimulate = $user !== null && in_array($user->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
 
         return view('pages.telemetry.history', [
             'readings' => $readings,
@@ -137,6 +163,10 @@ class TelemetryHistoryController extends Controller
             'selectedSchoolId' => $targetSchoolId,
             'isSuperuser' => $isSuperuser,
             'alertEvaluator' => $evaluator,
+            'thresholdResolver' => $thresholdResolver,
+            'thresholds' => $thresholds,
+            'filteredStats' => $filteredStats,
+            'canSimulate' => $canSimulate,
             'activeAlerts' => $activeAlerts,
             'alertDevice' => $alertDevice,
             'isFreshAlert' => $isFreshAlert,
@@ -152,6 +182,57 @@ class TelemetryHistoryController extends Controller
             'selectedProvenance' => $request->query('provenance', 'all'),
             'validationError' => $validationError,
         ]);
+    }
+
+    /**
+     * Generate realistic simulation telemetry readings from the UI without modifying device heartbeat.
+     */
+    public function simulate(
+        Request $request,
+        SchoolContextResolver $contextResolver,
+        SimulateBatchTelemetryAction $action
+    ): RedirectResponse {
+        $user = $request->user();
+        $context = $contextResolver->resolve($request, $user);
+        $targetSchoolId = $context->targetSchoolId;
+
+        $devicesQuery = Device::query()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId));
+
+        if ($request->filled('device_id')) {
+            $requestedDeviceId = $request->input('device_id');
+            $device = Device::where('id', $requestedDeviceId)->orWhere('code', $requestedDeviceId)->first();
+
+            if (! $device) {
+                abort(404, 'Unit Trainer Kit tidak ditemukan.');
+            }
+
+            if ($targetSchoolId !== null && (int) $device->school_id !== (int) $targetSchoolId) {
+                abort(403, 'Akses ditolak: Anda tidak berwenang mensimulasikan perangkat milik sekolah lain.');
+            }
+
+            $targetDevices = collect([$device]);
+        } else {
+            $targetDevices = (clone $devicesQuery)->where('is_active', true)->get();
+            if ($targetDevices->isEmpty()) {
+                $targetDevices = $devicesQuery->get();
+            }
+        }
+
+        if ($targetDevices->isEmpty()) {
+            return redirect()
+                ->route('telemetry.history', array_filter(['school_id' => $context->isSuperuser ? $context->selectedSchoolId : null]))
+                ->with('error', 'Belum ada unit Trainer Kit terdaftar untuk dijalankan simulasi.');
+        }
+
+        $createdCount = $action->execute($targetDevices, 10);
+
+        return redirect()
+            ->route('telemetry.history', array_filter([
+                'school_id' => $context->isSuperuser ? $context->selectedSchoolId : null,
+                'device_id' => $request->input('device_id') ?: null,
+            ]))
+            ->with('success', "{$createdCount} rekaman telemetri berhasil disimulasikan (Asal Data: Simulasi).");
     }
 
     /**

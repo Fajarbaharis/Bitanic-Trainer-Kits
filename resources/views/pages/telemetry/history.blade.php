@@ -60,6 +60,26 @@
                 </a>
             @endif
 
+            @if(!empty($canSimulate) && $devices->isNotEmpty())
+                <form method="POST" action="{{ route('telemetry.history.simulate') }}" class="inline-flex">
+                    @csrf
+                    @if(!empty($isSuperuser) && $selectedSchoolId)
+                        <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+                    @endif
+                    @if(!empty($selectedDevice))
+                        <input type="hidden" name="device_id" value="{{ $selectedDevice }}">
+                    @endif
+                    <button
+                        type="submit"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        title="Tambahkan 10 rekaman sensor simulasi untuk pengujian filter dan ekspor CSV"
+                    >
+                        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+                        <span>Simulasi 10 Data</span>
+                    </button>
+                </form>
+            @endif
+
             <a
                 href="{{ route('telemetry.history.export', request()->query()) }}"
                 class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
@@ -105,6 +125,64 @@
             <div class="text-[10px] text-slate-400 mt-0.5">Zona Waktu WIB (UTC+7)</div>
         </div>
     </div>
+
+    @if(!empty($filteredStats))
+        <!-- Filtered Aggregate Statistics (Avg & Min-Max) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Rata-rata pH</div>
+                    <div class="text-sm font-bold text-slate-900 font-tabular mt-0.5">
+                        {{ $filteredStats['ph']['avg'] !== null ? number_format((float) $filteredStats['ph']['avg'], 2, ',', '.') : '—' }}
+                    </div>
+                </div>
+                <div class="text-right text-[10px] text-slate-500 font-tabular">
+                    <span>Min {{ $filteredStats['ph']['min'] !== null ? number_format((float) $filteredStats['ph']['min'], 1, ',', '.') : '—' }}</span>
+                    <span class="block">Maks {{ $filteredStats['ph']['max'] !== null ? number_format((float) $filteredStats['ph']['max'], 1, ',', '.') : '—' }}</span>
+                </div>
+            </div>
+
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Rata-rata EC</div>
+                    <div class="text-sm font-bold text-slate-900 font-tabular mt-0.5">
+                        {{ $filteredStats['ec']['avg'] !== null ? number_format((float) $filteredStats['ec']['avg'], 0, ',', '.') : '—' }}
+                        <span class="text-[10px] font-normal text-slate-500">µS/cm</span>
+                    </div>
+                </div>
+                <div class="text-right text-[10px] text-slate-500 font-tabular">
+                    <span>Min {{ $filteredStats['ec']['min'] !== null ? number_format((float) $filteredStats['ec']['min'], 0, ',', '.') : '—' }}</span>
+                    <span class="block">Maks {{ $filteredStats['ec']['max'] !== null ? number_format((float) $filteredStats['ec']['max'], 0, ',', '.') : '—' }}</span>
+                </div>
+            </div>
+
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Rata-rata Kelembapan</div>
+                    <div class="text-sm font-bold text-slate-900 font-tabular mt-0.5">
+                        {{ $filteredStats['humidity']['avg'] !== null ? number_format((float) $filteredStats['humidity']['avg'], 1, ',', '.') . '%' : '—' }}
+                    </div>
+                </div>
+                <div class="text-right text-[10px] text-slate-500 font-tabular">
+                    <span>Min {{ $filteredStats['humidity']['min'] !== null ? number_format((float) $filteredStats['humidity']['min'], 1, ',', '.') . '%' : '—' }}</span>
+                    <span class="block">Maks {{ $filteredStats['humidity']['max'] !== null ? number_format((float) $filteredStats['humidity']['max'], 1, ',', '.') . '%' : '—' }}</span>
+                </div>
+            </div>
+
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Rata-rata Suhu</div>
+                    <div class="text-sm font-bold text-slate-900 font-tabular mt-0.5">
+                        {{ $filteredStats['temperature']['avg'] !== null ? number_format((float) $filteredStats['temperature']['avg'], 1, ',', '.') . '°C' : '—' }}
+                    </div>
+                </div>
+                <div class="text-right text-[10px] text-slate-500 font-tabular">
+                    <span>Min {{ $filteredStats['temperature']['min'] !== null ? number_format((float) $filteredStats['temperature']['min'], 1, ',', '.') . '°C' : '—' }}</span>
+                    <span class="block">Maks {{ $filteredStats['temperature']['max'] !== null ? number_format((float) $filteredStats['temperature']['max'], 1, ',', '.') . '°C' : '—' }}</span>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Active Actionable Alert Hub (Only shown if fresh actionable alert exists) -->
     @if(!empty($isFreshAlert) && $activeAlerts->isNotEmpty())
@@ -306,9 +384,17 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 font-sans text-xs">
+                    @php
+                        $thresholdCache = [];
+                    @endphp
                     @forelse($readings as $row)
                         @php
-                            $classification = $alertEvaluator->classify($row, $selectedSchoolId);
+                            $rowSchoolId = $row->device?->school_id ?? $selectedSchoolId;
+                            if ($rowSchoolId && ! isset($thresholdCache[$rowSchoolId])) {
+                                $thresholdCache[$rowSchoolId] = $thresholdResolver->resolveForSchool((int) $rowSchoolId);
+                            }
+                            $rowThresholds = $rowSchoolId ? $thresholdCache[$rowSchoolId] : ($thresholds ?? []);
+                            $classification = $alertEvaluator->classify($row, $rowSchoolId);
                             $isAnomaly = $classification['code'] === 'anomaly';
                             $ph = $row->ph !== null ? (float) $row->ph : null;
                             $ec = $row->ec !== null ? (float) $row->ec : null;
@@ -317,6 +403,11 @@
                             $n = $row->nitrogen !== null ? (float) $row->nitrogen : null;
                             $p = $row->phosphorus !== null ? (float) $row->phosphorus : null;
                             $k = $row->potassium !== null ? (float) $row->potassium : null;
+
+                            $phOut = $ph !== null && ($ph < ($rowThresholds['ph']['ideal_min'] ?? 6.0) || $ph > ($rowThresholds['ph']['ideal_max'] ?? 7.2));
+                            $ecOut = $ec !== null && ($ec < ($rowThresholds['ec']['ideal_min'] ?? 1000) || $ec > ($rowThresholds['ec']['ideal_max'] ?? 2200));
+                            $humOut = $hum !== null && ($hum < ($rowThresholds['moisture']['ideal_min'] ?? 45) || $hum > ($rowThresholds['moisture']['ideal_max'] ?? 65));
+                            $tempOut = $temp !== null && ($temp < ($rowThresholds['temperature']['ideal_min'] ?? 22) || $temp > ($rowThresholds['temperature']['ideal_max'] ?? 29));
                         @endphp
                         <tr class="hover:bg-slate-50/60 transition-colors {{ $isAnomaly ? 'bg-amber-50/25' : '' }}">
                             <!-- Waktu (WIB) -->
@@ -335,7 +426,7 @@
                             <!-- pH -->
                             <td class="py-3 px-3 text-right whitespace-nowrap">
                                 @if($ph !== null)
-                                    <span class="font-tabular font-bold {{ $ph < 6.0 || $ph > 7.2 ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
+                                    <span class="font-tabular font-bold {{ $phOut ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
                                         {{ number_format($ph, 1, ',', '.') }}
                                     </span>
                                 @else
@@ -346,7 +437,7 @@
                             <!-- EC -->
                             <td class="py-3 px-3 text-right whitespace-nowrap">
                                 @if($ec !== null)
-                                    <span class="font-tabular font-bold {{ $ec < 1000 || $ec > 2200 ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
+                                    <span class="font-tabular font-bold {{ $ecOut ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
                                         {{ number_format($ec, 0, ',', '.') }}
                                     </span>
                                 @else
@@ -357,7 +448,7 @@
                             <!-- Kelembapan Tanah -->
                             <td class="py-3 px-3 text-right whitespace-nowrap">
                                 @if($hum !== null)
-                                    <span class="font-tabular font-bold {{ $hum < 45 || $hum > 65 ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
+                                    <span class="font-tabular font-bold {{ $humOut ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
                                         {{ number_format($hum, 1, ',', '.') }}%
                                     </span>
                                 @else
@@ -368,7 +459,7 @@
                             <!-- Suhu -->
                             <td class="py-3 px-3 text-right whitespace-nowrap">
                                 @if($temp !== null)
-                                    <span class="font-tabular font-bold {{ $temp < 22 || $temp > 29 ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
+                                    <span class="font-tabular font-bold {{ $tempOut ? 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/60' : 'text-slate-800' }}">
                                         {{ number_format($temp, 1, ',', '.') }}°C
                                     </span>
                                 @else
@@ -420,7 +511,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="py-12 text-center text-slate-400">
+                            <td colspan="10" class="py-12 text-center text-slate-400">
                                 <i data-lucide="database" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
                                 @if($schoolTotalReadings === 0)
                                     <p class="text-xs font-semibold text-slate-700">Belum ada rekaman data telemetri.</p>

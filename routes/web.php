@@ -57,6 +57,9 @@ Route::redirect('/telemetry/charts', '/analytics')->name('telemetry.charts');
 // 4. Riwayat Log Telemetri & Anomaly Alert Hub
 Route::get('/telemetry/history', [TelemetryHistoryController::class, 'index'])->name('telemetry.history');
 Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exportCsv'])->name('telemetry.history.export');
+Route::post('/telemetry/history/simulate', [TelemetryHistoryController::class, 'simulate'])
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
+    ->name('telemetry.history.simulate');
 
 // 4b. Debugger Serial Modbus RS485 RTU (Simulator & Register Inspector)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->prefix('serial-debugger')->name('serial-debugger.')->group(function () {
