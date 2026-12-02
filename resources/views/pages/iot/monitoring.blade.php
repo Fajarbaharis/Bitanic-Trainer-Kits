@@ -224,6 +224,9 @@
         :totalPlots="$deviceMediasCount ?? 0"
         context="monitoring"
         :schoolId="$selectedSchoolId ?? null"
+        :resolutionMode="$mediaResolutionMode ?? null"
+        :selectedSlot="$selectedMediaSlot ?? null"
+        :slotContexts="$mediaSlotContexts ?? []"
     />
 
     <!-- Section: Parameter Sensor (School-Scoped Thresholds) -->

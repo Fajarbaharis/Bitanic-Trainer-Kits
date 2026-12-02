@@ -32,6 +32,7 @@
             classroom_id: '',
             student_group_id: '',
             device_id: '',
+            media_slot: '',
             module_practicum_id: '',
             agenda: ''
         },
@@ -302,6 +303,7 @@
                 classroom_id: clsId,
                 student_group_id: '',
                 device_id: presetDeviceId ? String(presetDeviceId) : '',
+                media_slot: '',
                 module_practicum_id: '',
                 agenda: ''
             };
@@ -327,6 +329,7 @@
                 classroom_id: clsId,
                 student_group_id: sched.student_group_id ? String(sched.student_group_id) : '',
                 device_id: sched.device_id ? String(sched.device_id) : '',
+                media_slot: sched.media_slot ? String(sched.media_slot) : '',
                 module_practicum_id: sched.module_practicum_id ? String(sched.module_practicum_id) : '',
                 agenda: sched.agenda || ''
             };
@@ -688,6 +691,19 @@
                                                         x-text="formatDeviceLabel(dev)"
                                                     ></option>
                                                 </template>
+                                            </select>
+                                        </div>
+                                        <div class="sm:col-span-2" x-show="form.device_id !== ''" x-cloak>
+                                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Target Laci Media (Opsional)</label>
+                                            <select
+                                                name="media_slot"
+                                                x-model="form.media_slot"
+                                                class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer"
+                                            >
+                                                <option value="">— Semua / Default Alat —</option>
+                                                <option value="1">Media 1 (Laci Kiri)</option>
+                                                <option value="2">Media 2 (Laci Tengah)</option>
+                                                <option value="3">Media 3 (Laci Kanan)</option>
                                             </select>
                                         </div>
                                     </div>

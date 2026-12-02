@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\ActivitySchedule;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
 use App\Models\SoilType;
 use App\Models\TelemetryReading;
+use App\Services\Academic\ScheduleContextResolver;
 
 class PlantConditionEvaluator
 {
@@ -248,18 +250,122 @@ class PlantConditionEvaluator
     }
 
     /**
-     * Resolve the latest planting media plot for a device and evaluate its crop suitability live.
+     * Resolve the active planting media plot for a device using 2-layer priority,
+     * optionally scoped to a specific physical drawer slot (Media 1 / 2 / 3):
+     * 1. Active practicum session override (media linked to the currently running schedule on this device).
+     * 2. Permanent device cycle plot (latest media on this device without schedule binding).
+     * 3. Legacy fallback (latest media on this device).
      *
-     * @return array{media: Media|null, total_plots: int, evaluations: array<int, array{tanaman: string, kondisi: string, status?: string, sumber_acuan?: string}>}
+     * @return array{media: Media|null, total_plots: int, resolution_mode: string|null}
      */
-    public function resolveForDevice(Device $device, ?TelemetryReading $latestReading = null): array
-    {
-        $mediaQuery = Media::with('soilType')
-            ->where('device_id', $device->id)
+    public function resolveActiveMediaForDevice(
+        Device $device,
+        ?ActivitySchedule $activeSchedule = null,
+        ?int $slot = null
+    ): array {
+        $validSlot = ($slot !== null && in_array($slot, [1, 2, 3], true)) ? $slot : null;
+
+        $baseQuery = Media::with('soilType')
             ->when($device->school_id, fn ($q) => $q->where('school_id', $device->school_id));
 
-        $totalPlots = (clone $mediaQuery)->count();
-        $media = (clone $mediaQuery)->latest()->first();
+        $totalPlots = (clone $baseQuery)
+            ->where('device_id', $device->id)
+            ->when($validSlot !== null, fn ($q) => $q->where('media_slot', $validSlot))
+            ->count();
+
+        $resolvedSchedule = $activeSchedule
+            ?? app(ScheduleContextResolver::class)->findActiveNowForDevice($device->id, $device->school_id);
+
+        if ($resolvedSchedule) {
+            $sessionMedia = (clone $baseQuery)
+                ->where('activity_schedule_id', $resolvedSchedule->id)
+                ->where(fn ($q) => $q->where('device_id', $device->id)->orWhereNull('device_id'))
+                ->when($validSlot !== null, function ($q) use ($validSlot): void {
+                    $q->where(fn ($sq) => $sq->where('media_slot', $validSlot)->orWhereNull('media_slot'));
+                })
+                ->latest()
+                ->first();
+
+            if ($sessionMedia) {
+                return [
+                    'media' => $sessionMedia,
+                    'total_plots' => $totalPlots,
+                    'resolution_mode' => 'session',
+                ];
+            }
+        }
+
+        $cycleQuery = (clone $baseQuery)
+            ->where('device_id', $device->id)
+            ->whereNull('activity_schedule_id');
+
+        if ($validSlot !== null) {
+            $cycleQuery->where('media_slot', $validSlot);
+        } else {
+            $cycleQuery->orderByRaw('COALESCE(media_slot, 99) ASC');
+        }
+
+        $cycleMedia = $cycleQuery->latest()->first();
+
+        if ($cycleMedia) {
+            return [
+                'media' => $cycleMedia,
+                'total_plots' => $totalPlots,
+                'resolution_mode' => 'device_cycle',
+            ];
+        }
+
+        $legacyMedia = (clone $baseQuery)
+            ->where('device_id', $device->id)
+            ->when($validSlot !== null, fn ($q) => $q->where('media_slot', $validSlot))
+            ->latest()
+            ->first();
+
+        return [
+            'media' => $legacyMedia,
+            'total_plots' => $totalPlots,
+            'resolution_mode' => $legacyMedia ? 'device_latest' : null,
+        ];
+    }
+
+    /**
+     * Resolve active media summaries for all 3 physical drawer slots (Media 1, 2, 3) of a device.
+     *
+     * @return array<int, array{slot: int, label: string, media: Media|null, resolution_mode: string|null, total_plots: int}>
+     */
+    public function resolveSlotContextsForDevice(Device $device, ?ActivitySchedule $activeSchedule = null): array
+    {
+        $resolvedSchedule = $activeSchedule
+            ?? app(ScheduleContextResolver::class)->findActiveNowForDevice($device->id, $device->school_id);
+
+        $slots = [];
+        foreach ([1, 2, 3] as $slotNum) {
+            $resolved = $this->resolveActiveMediaForDevice($device, $resolvedSchedule, $slotNum);
+            $slots[$slotNum] = [
+                'slot' => $slotNum,
+                'label' => "Media {$slotNum}",
+                'media' => $resolved['media'],
+                'resolution_mode' => $resolved['resolution_mode'],
+                'total_plots' => $resolved['total_plots'],
+            ];
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Resolve the active planting media plot for a device and evaluate its crop suitability live.
+     *
+     * @return array{media: Media|null, total_plots: int, evaluations: array<int, array{tanaman: string, kondisi: string, status?: string, sumber_acuan?: string}>, resolution_mode: string|null}
+     */
+    public function resolveForDevice(
+        Device $device,
+        ?TelemetryReading $latestReading = null,
+        ?ActivitySchedule $activeSchedule = null,
+        ?int $slot = null
+    ): array {
+        $resolved = $this->resolveActiveMediaForDevice($device, $activeSchedule, $slot);
+        $media = $resolved['media'];
 
         $evaluations = ($media && ! empty($media->plants))
             ? $this->evaluate($media->plants, $latestReading, $media->soilType, $device->school_id)
@@ -267,8 +373,9 @@ class PlantConditionEvaluator
 
         return [
             'media' => $media,
-            'total_plots' => $totalPlots,
+            'total_plots' => $resolved['total_plots'],
             'evaluations' => $evaluations,
+            'resolution_mode' => $resolved['resolution_mode'],
         ];
     }
 }

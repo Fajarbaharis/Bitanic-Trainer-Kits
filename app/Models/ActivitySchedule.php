@@ -16,6 +16,7 @@ class ActivitySchedule extends Model
         'classroom_id',
         'student_group_id',
         'device_id',
+        'media_slot',
         'module_practicum_id',
         'title',
         'activity_date',
@@ -28,6 +29,7 @@ class ActivitySchedule extends Model
     {
         return [
             'activity_date' => 'date',
+            'media_slot' => 'integer',
         ];
     }
 

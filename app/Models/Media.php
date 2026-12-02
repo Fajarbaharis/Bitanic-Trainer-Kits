@@ -16,6 +16,7 @@ class Media extends Model
         'school_id',
         'name',
         'device_id',
+        'media_slot',
         'soil_type_id',
         'activity_schedule_id',
         'plants',
@@ -31,11 +32,17 @@ class Media extends Model
     protected function casts(): array
     {
         return [
+            'media_slot' => 'integer',
             'soil_type_id' => 'integer',
             'plants' => 'array',
             'plants_condition' => 'array',
             'file_size' => 'integer',
         ];
+    }
+
+    public function getSlotLabelAttribute(): ?string
+    {
+        return $this->media_slot ? "Media {$this->media_slot}" : null;
     }
 
     public function school(): BelongsTo

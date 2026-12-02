@@ -367,6 +367,7 @@ class ActivityScheduleController extends Controller
                     }
                 },
             ],
+            'media_slot' => 'nullable|integer|in:1,2,3',
             'classroom_id' => [
                 'nullable',
                 'integer',

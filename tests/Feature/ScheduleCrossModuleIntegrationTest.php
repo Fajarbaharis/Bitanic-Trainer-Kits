@@ -6,6 +6,7 @@ use App\Actions\Practicum\SubmitStudentReportAction;
 use App\Models\ActivitySchedule;
 use App\Models\Classroom;
 use App\Models\Device;
+use App\Models\Media;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentGroup;
@@ -14,6 +15,7 @@ use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\Academic\ScheduleContextResolver;
+use App\Services\PlantConditionEvaluator;
 use Carbon\Carbon;
 use Database\Seeders\ModulePracticumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -287,5 +289,158 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         $classRes->assertSee('Jadwal Pekan Ini');
         $classRes->assertSee('Praktikum Kelas Target');
         $classRes->assertSee('Bu Sari');
+    }
+
+    public function test_dual_mode_planting_media_prioritizes_active_session_and_falls_back_to_permanent_device_plot(): void
+    {
+        $school = School::create(['npsn' => '30300501', 'name' => 'SMK Media Dual', 'slug' => 'smk-media-dual', 'status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $device = Device::create(['school_id' => $school->id, 'code' => 'TK-DUAL-01', 'name' => 'Meja Dual', 'is_active' => true]);
+
+        // Permanent device cycle plot (no schedule attached)
+        $permanentPlot = Media::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'activity_schedule_id' => null,
+            'name' => 'Bedengan Permanen Cabai',
+            'plants' => ['Cabai Merah Keriting'],
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        // Future/other session sample plot (created later, so higher ID!)
+        $futureDate = Carbon::now('Asia/Jakarta')->addDay()->toDateString();
+        $futureSchedule = ActivitySchedule::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi Uji Sampel Besok',
+            'activity_date' => $futureDate,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+        $futurePlot = Media::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'activity_schedule_id' => $futureSchedule->id,
+            'name' => 'Tray Uji Sawi Besok',
+            'plants' => ['Sawi Pakcoy'],
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        // Active session right now
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(9, 30);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
+
+        $activeSchedule = ActivitySchedule::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi Uji Sampel Sekarang',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+        ]);
+        $sessionPlot = Media::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'activity_schedule_id' => $activeSchedule->id,
+            'name' => 'Tray Uji Tomat Sesi Aktif',
+            'plants' => ['Tomat'],
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        $evaluator = app(PlantConditionEvaluator::class);
+
+        // 1. Inside active session -> session plot overrides permanent plot
+        $duringSession = $evaluator->resolveForDevice($device, null, $activeSchedule);
+        $this->assertEquals($sessionPlot->id, $duringSession['media']?->id);
+        $this->assertEquals('session', $duringSession['resolution_mode']);
+
+        // Monitoring IoT shows session plot badge
+        $monRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
+        $monRes->assertOk();
+        $monRes->assertSee('Plot Khusus Sesi Aktif');
+        $monRes->assertSee('Tray Uji Tomat Sesi Aktif');
+
+        // /media index marks sessionPlot as active in monitoring
+        $mediaRes = $this->actingAs($teacher)->get(route('media.index'));
+        $mediaRes->assertOk();
+        $mediaRes->assertViewHas('activeMonitoringMediaIds', fn ($ids) => in_array($sessionPlot->id, $ids, true) && ! in_array($futurePlot->id, $ids, true));
+
+        // 2. Outside active session (13:00 WIB) -> falls back to permanent plot, NOT futurePlot
+        $afterWib = Carbon::now('Asia/Jakarta')->setTime(13, 0);
+        $this->travelTo($afterWib->copy()->setTimezone('UTC'));
+
+        $outsideSession = $evaluator->resolveForDevice($device);
+        $this->assertEquals($permanentPlot->id, $outsideSession['media']?->id);
+        $this->assertEquals('device_cycle', $outsideSession['resolution_mode']);
+
+        $monAfterRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
+        $monAfterRes->assertOk();
+        $monAfterRes->assertSee('Plot Siklus Alat');
+        $monAfterRes->assertSee('Bedengan Permanen Cabai');
+    }
+
+    public function test_three_drawer_media_slots_work_simultaneously_without_overwriting_each_other(): void
+    {
+        $school = School::create(['npsn' => '30300601', 'name' => 'SMK 3 Laci', 'slug' => 'smk-3-laci', 'status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $device = Device::create(['school_id' => $school->id, 'code' => 'TK-3SLOT-01', 'name' => 'Meja 3 Laci', 'is_active' => true]);
+
+        $plot1 = Media::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'media_slot' => 1,
+            'name' => 'Laci 1 Tanah Kebun',
+            'plants' => ['Cabai Merah Keriting'],
+            'uploaded_by' => $teacher->id,
+        ]);
+        $plot2 = Media::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'media_slot' => 2,
+            'name' => 'Laci 2 Cocopeat',
+            'plants' => ['Sawi Pakcoy'],
+            'uploaded_by' => $teacher->id,
+        ]);
+        $plot3 = Media::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'media_slot' => 3,
+            'name' => 'Laci 3 Sekam Bakar',
+            'plants' => ['Tomat'],
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        // All 3 drawer plots must be marked active in /media simultaneously
+        $mediaRes = $this->actingAs($teacher)->get(route('media.index'));
+        $mediaRes->assertOk();
+        $mediaRes->assertViewHas('activeMonitoringMediaIds', function ($ids) use ($plot1, $plot2, $plot3) {
+            return in_array($plot1->id, $ids, true)
+                && in_array($plot2->id, $ids, true)
+                && in_array($plot3->id, $ids, true);
+        });
+
+        // Explicit ?media_slot=2 switches Monitoring IoT to Laci 2
+        $monSlot2 = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id.'&media_slot=2');
+        $monSlot2->assertOk();
+        $monSlot2->assertSee('Laci 2 Cocopeat');
+        $monSlot2->assertSee('Media 2');
+
+        // Active schedule targeting media_slot = 3 auto-focuses Laci 3 when ?media_slot omitted
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(9, 30);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
+        ActivitySchedule::create([
+            'school_id' => $school->id,
+            'device_id' => $device->id,
+            'media_slot' => 3,
+            'title' => 'Praktikum Uji Laci 3',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+        ]);
+
+        $monAutoSlot3 = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
+        $monAutoSlot3->assertOk();
+        $monAutoSlot3->assertSee('Laci 3 Sekam Bakar');
+        $monAutoSlot3->assertViewHas('selectedMediaSlot', 3);
     }
 }

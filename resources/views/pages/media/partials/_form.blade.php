@@ -1,13 +1,20 @@
 @php
     $isEdit = ($mode ?? 'create') === 'edit';
-    $initialPlants = old('plants', $isEdit ? ($media->plants ?? []) : ['Cabai Merah Keriting']);
-    $initialDeviceId = (string) old('device_id', $isEdit ? ($media->device_id ?? '') : ($preselectedDeviceId ?? ''));
-    $initialScheduleId = (string) old('activity_schedule_id', $isEdit ? ($media->activity_schedule_id ?? '') : ($preselectedScheduleId ?? ''));
-    $initialSoilId = (string) old('soil_type_id', $isEdit ? ($media->soil_type_id ?? '') : '');
+    $inModal = (bool) ($inModal ?? false);
+    $initialMode = old('_form_mode', $isEdit ? 'edit' : 'create');
+    $initialAction = old('_form_action', $action);
+    $initialName = (string) old('name', $isEdit ? $media->name : '');
 
-    $scheduleDeviceMap = ($schedules ?? collect())->mapWithKeys(function ($s) {
-        return [(string) $s->id => $s->device_id ? (string) $s->device_id : ''];
-    })->all();
+    $oldPlants = old('plants');
+    if (is_array($oldPlants) && ! empty($oldPlants)) {
+        $initialPlant = (string) reset($oldPlants);
+    } elseif ($isEdit && ! empty($media->plants)) {
+        $initialPlant = (string) $media->plants[0];
+    } else {
+        $initialPlant = 'Cabai Merah Keriting';
+    }
+
+    $initialSoilId = (string) old('soil_type_id', $isEdit ? ($media->soil_type_id ?? '') : '');
 
     $soilBoundsMap = ($soilTypes ?? collect())->mapWithKeys(function ($soil) {
         return [(string) $soil->id => [
@@ -30,79 +37,118 @@
         ->values()
         ->all();
 
+    $cropCatalogItems = ($cropTypes ?? collect())
+        ->map(fn ($c) => [
+            'name' => (string) $c->name,
+            'scientific_name' => (string) ($c->scientific_name ?? ''),
+            'category' => (string) ($c->category ?: 'Komoditas Lainnya'),
+        ])
+        ->values()
+        ->all();
+
     $globalSoils = ($soilTypes ?? collect())->where('is_global', true);
     $schoolSoils = ($soilTypes ?? collect())->where('is_global', false);
-    $groupedCrops = ($cropTypes ?? collect())->groupBy(fn ($c) => $c->category ?: 'Komoditas Lainnya');
 @endphp
 
 <form
-    action="{{ $action }}"
+    action="{{ $initialAction }}"
+    :action="formAction"
     method="POST"
     class="space-y-6"
+    @media-form-reset.window="applyFormPayload($event.detail)"
     x-data="{
-        selectedPlants: @js(array_values($initialPlants)),
-        selectedFromDropdown: '',
+        formMode: @js($initialMode),
+        formAction: @js($initialAction),
+        plotName: @js($initialName),
+        selectedPlant: @js($initialPlant),
         customPlant: '',
-        selectedScheduleId: @js($initialScheduleId),
-        selectedDeviceId: @js($initialDeviceId),
+        cropSearch: '',
+        cropDropdownOpen: false,
+        cropCatalog: @js($cropCatalogItems),
         selectedSoilId: @js($initialSoilId),
-        autoSyncedDevice: false,
-        scheduleDeviceMap: @js($scheduleDeviceMap),
         soilBoundsMap: @js($soilBoundsMap),
         catalogNames: @js($catalogCropNames),
 
-        onScheduleChange() {
-            const devId = this.scheduleDeviceMap[String(this.selectedScheduleId)] || '';
-            if (devId && !this.selectedDeviceId) {
-                this.selectedDeviceId = devId;
-                this.autoSyncedDevice = true;
-            } else if (!this.selectedScheduleId) {
-                this.autoSyncedDevice = false;
+        applyFormPayload(payload) {
+            if (!payload) return;
+            this.formMode = payload.mode || 'create';
+            this.formAction = payload.action || @js($action);
+            this.plotName = payload.name || '';
+            this.selectedSoilId = payload.soil_type_id ? String(payload.soil_type_id) : '';
+            if (payload.plant) {
+                this.selectedPlant = String(payload.plant);
+            } else if (Array.isArray(payload.plants) && payload.plants.length > 0) {
+                this.selectedPlant = String(payload.plants[0]);
+            } else {
+                this.selectedPlant = this.formMode === 'create' ? 'Cabai Merah Keriting' : '';
             }
+            this.customPlant = '';
+            this.cropSearch = '';
+            this.cropDropdownOpen = false;
         },
         get activeSoilPreview() {
             if (!this.selectedSoilId) return null;
             return this.soilBoundsMap[String(this.selectedSoilId)] || null;
         },
+        get filteredCropGroups() {
+            const q = (this.cropSearch || '').trim().toLowerCase();
+            const groups = {};
+            for (const item of this.cropCatalog) {
+                if (q) {
+                    const haystack = (item.name + ' ' + item.scientific_name + ' ' + item.category).toLowerCase();
+                    if (!haystack.includes(q)) continue;
+                }
+                if (!groups[item.category]) {
+                    groups[item.category] = [];
+                }
+                groups[item.category].push(item);
+            }
+            return Object.entries(groups).map(([category, items]) => ({ category, items }));
+        },
         isCatalogPlant(name) {
             return this.catalogNames.includes((name || '').trim().toLowerCase());
         },
-        addPlant(name) {
+        selectPlant(name) {
             const trimmed = (name || '').trim();
-            if (trimmed && !this.selectedPlants.includes(trimmed)) {
-                this.selectedPlants.push(trimmed);
+            if (trimmed) {
+                this.selectedPlant = trimmed;
+                this.cropDropdownOpen = false;
             }
         },
-        addCustomPlant() {
-            this.addPlant(this.customPlant);
-            this.customPlant = '';
-        },
-        removePlant(index) {
-            this.selectedPlants.splice(index, 1);
+        applyCustomPlant() {
+            const trimmed = (this.customPlant || '').trim();
+            if (trimmed) {
+                this.selectedPlant = trimmed;
+                this.customPlant = '';
+            }
         }
     }"
 >
     @csrf
-    @if($isEdit)
-        @method('PUT')
-    @endif
+    <input type="hidden" name="_form_mode" :value="formMode">
+    <input type="hidden" name="_form_action" :value="formAction">
+    <input type="hidden" name="_redirect_tab" value="catalog">
+    <input type="hidden" name="preserve_placement" value="1">
+    <template x-if="formMode === 'edit'">
+        <input type="hidden" name="_method" value="PUT">
+    </template>
 
     @if(! $isEdit && !empty($isSuperuser))
-        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div x-show="formMode === 'create'" class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="space-y-0.5">
                 <label for="school_id" class="block text-xs font-bold text-indigo-900">
-                    Sekolah Pemilik Plot <span class="text-rose-500">*</span>
+                    Sekolah Pemilik Media Tanam <span class="text-rose-500">*</span>
                 </label>
                 <p class="text-[11px] text-indigo-700">
-                    Mengganti sekolah akan menyinkronkan daftar Trainer Kit, jadwal, dan racikan tanah sekolah terkait.
+                    Mengganti sekolah akan menyinkronkan katalog tanaman dan racikan tanah sekolah terkait.
                 </p>
             </div>
             <div class="w-full sm:w-80 shrink-0">
                 <select
                     name="school_id"
                     id="school_id"
-                    required
-                    onchange="window.location.href = '{{ route('media.create') }}?school_id=' + this.value"
+                    :required="formMode === 'create'"
+                    onchange="window.location.href = '{{ $inModal ? route('media.index', ['tab' => 'catalog', 'create' => 1]) . '&school_id=' : route('media.create') . '?school_id=' }}' + this.value"
                     class="w-full px-3.5 py-2 rounded-xl border border-indigo-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-colors cursor-pointer"
                 >
                     <option value="">-- Pilih Sekolah --</option>
@@ -120,94 +166,31 @@
     @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- PANEL KIRI: Identitas Plot, Relasi Jadwal, Trainer Kit & Substrat -->
+        <!-- PANEL KIRI: Identitas Media & Substrat Tanah -->
         <div class="lg:col-span-6 space-y-4 lg:pr-6 lg:border-r lg:border-slate-100">
             <div class="flex items-center gap-2 pb-2 border-b border-slate-100">
                 <span class="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center text-xs font-bold">1</span>
                 <div>
-                    <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Identitas &amp; Relasi Perangkat</h2>
-                    <p class="text-[11px] text-slate-500">Hubungkan plot dengan jadwal, stasiun IoT, dan substrat tanah.</p>
+                    <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Identitas &amp; Substrat Media</h2>
+                    <p class="text-[11px] text-slate-500">Tentukan nama racikan media dan jenis tanah/substratnya.</p>
                 </div>
             </div>
 
-            <!-- Plot Name -->
+            <!-- Media Name -->
             <div class="space-y-1.5">
                 <label for="name" class="block text-xs font-semibold text-slate-700">
-                    Nama Plot / Media Tanam <span class="text-rose-500">*</span>
+                    Nama Media Tanam <span class="text-rose-500">*</span>
                 </label>
                 <input
                     type="text"
                     name="name"
                     id="name"
-                    value="{{ old('name', $isEdit ? $media->name : '') }}"
+                    x-model="plotName"
                     required
-                    placeholder="Contoh: Bedengan Hidroponik A1 Substrat Cocopeat"
+                    placeholder="Contoh: Racikan Cocopeat + Sekam Cabai A1"
                     class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('name') border-rose-300 bg-rose-50/50 @enderror"
                 >
                 @error('name')
-                    <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <!-- Activity Schedule Selection -->
-            <div class="space-y-1.5">
-                <label for="activity_schedule_id" class="block text-xs font-semibold text-slate-700">
-                    Jadwal Praktikum Terkait (Opsional)
-                </label>
-                <select
-                    name="activity_schedule_id"
-                    id="activity_schedule_id"
-                    x-model="selectedScheduleId"
-                    @change="onScheduleChange()"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('activity_schedule_id') border-rose-300 bg-rose-50/50 @enderror cursor-pointer"
-                >
-                    <option value="">-- Tidak Ditautkan ke Jadwal Khusus --</option>
-                    @foreach($schedules ?? collect() as $sched)
-                        <option value="{{ $sched->id }}" {{ $initialScheduleId === (string) $sched->id ? 'selected' : '' }}>
-                            {{ $sched->activity_date ? $sched->activity_date->format('d/m/Y') : '—' }} · {{ substr((string) $sched->start_time, 0, 5) }} · {{ $sched->title }}{{ $sched->classroom ? ' ('.$sched->classroom->name.')' : '' }}
-                        </option>
-                    @endforeach
-                </select>
-                <p class="text-[11px] text-slate-500">
-                    Memilih jadwal yang memiliki unit Trainer Kit akan otomatis menyarankan stasiun IoT di bawah.
-                </p>
-                @error('activity_schedule_id')
-                    <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <!-- Associated Trainer Kit Device -->
-            <div class="space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                    <label for="device_id" class="block text-xs font-semibold text-slate-700">
-                        Stasiun Trainer Kit IoT (Opsional)
-                    </label>
-                    <span
-                        x-show="autoSyncedDevice"
-                        x-cloak
-                        class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md"
-                    >
-                        Sinkron dari jadwal
-                    </span>
-                </div>
-                <select
-                    name="device_id"
-                    id="device_id"
-                    x-model="selectedDeviceId"
-                    @change="autoSyncedDevice = false"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors @error('device_id') border-rose-300 bg-rose-50/50 @enderror cursor-pointer"
-                >
-                    <option value="">-- Tanpa Unit Trainer Kit (Gunakan Estimasi Standar) --</option>
-                    @foreach($devices as $device)
-                        <option value="{{ $device->id }}" {{ $initialDeviceId === (string) $device->id ? 'selected' : '' }}>
-                            {{ $device->code }} — {{ $device->name }}{{ $device->bench_location ? ' (' . $device->bench_location . ')' : '' }}
-                        </option>
-                    @endforeach
-                </select>
-                <p class="text-[11px] text-slate-500">
-                    Plot terbaru pada stasiun IoT ini otomatis menjadi acuan aktif di halaman Monitoring &amp; Analitik.
-                </p>
-                @error('device_id')
                     <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                 @enderror
             </div>
@@ -264,51 +247,117 @@
                     <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                 @enderror
             </div>
+
+            <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-[11px] text-emerald-900 leading-relaxed">
+                Media tanam yang dibuat di sini bisa langsung dipasangkan ke laci <strong>Media 1, 2, atau 3</strong> pada tab <strong>Penempatan Trainer Kit</strong>.
+            </div>
         </div>
 
-        <!-- PANEL KANAN: Pemilihan Komoditas Tanaman -->
+        <!-- PANEL KANAN: Pemilihan 1 Komoditas Tanaman Utama -->
         <div class="lg:col-span-6 space-y-4">
             <div class="flex items-center gap-2 pb-2 border-b border-slate-100">
                 <span class="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center text-xs font-bold">2</span>
                 <div>
-                    <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Komoditas Tanaman <span class="text-rose-500">*</span></h2>
-                    <p class="text-[11px] text-slate-500">Pilih dari katalog baku untuk evaluasi ambang batas spesifik, atau tambah custom.</p>
+                    <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">1 Komoditas Tanaman Utama <span class="text-rose-500">*</span></h2>
+                    <p class="text-[11px] text-slate-500">Pilih 1 tanaman per media agar ambang batas evaluasi sensor per laci tetap fokus dan akurat.</p>
                 </div>
             </div>
 
-            <!-- Categorized Dropdown Selector -->
-            <div class="space-y-1.5">
+            <!-- Searchable Commodity Combobox -->
+            <div
+                class="space-y-1.5 relative"
+                @click.outside="cropDropdownOpen = false"
+                @keydown.escape.stop="cropDropdownOpen = false"
+            >
                 <label class="block text-xs font-semibold text-slate-700">Katalog Komoditas Master</label>
-                <select
-                    x-model="selectedFromDropdown"
-                    @change="if(selectedFromDropdown) { addPlant(selectedFromDropdown); selectedFromDropdown = ''; }"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors cursor-pointer"
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input
+                        type="text"
+                        x-model="cropSearch"
+                        @focus="cropDropdownOpen = true"
+                        @input="cropDropdownOpen = true"
+                        placeholder="Cari komoditas (mis. Cabai, Tomat, Melon, Selada)..."
+                        class="w-full pl-9 pr-16 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors"
+                    >
+                    <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        <button
+                            type="button"
+                            x-show="cropSearch !== ''"
+                            @click="cropSearch = ''; cropDropdownOpen = true"
+                            class="px-1.5 py-0.5 rounded text-[10px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                            title="Bersihkan pencarian"
+                        >
+                            Reset
+                        </button>
+                        <button
+                            type="button"
+                            @click="cropDropdownOpen = !cropDropdownOpen"
+                            class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            title="Buka/Tutup Katalog"
+                        >
+                            <i data-lucide="chevron-down" class="w-4 h-4 transition-transform" :class="cropDropdownOpen ? 'rotate-180' : ''"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dropdown Panel -->
+                <div
+                    x-show="cropDropdownOpen"
+                    x-cloak
+                    x-transition.opacity.duration.150ms
+                    class="absolute z-30 left-0 right-0 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden"
                 >
-                    <option value="">-- Pilih Komoditas Tanaman (Standar Nasional &amp; Varietas Lokal) --</option>
-                    @foreach($groupedCrops as $catName => $crops)
-                        <optgroup label="{{ $catName }}">
-                            @foreach($crops as $crop)
-                                <option value="{{ $crop->name }}">
-                                    {{ $crop->name }} {{ $crop->scientific_name ? '('.$crop->scientific_name.')' : '' }}
-                                </option>
-                            @endforeach
-                        </optgroup>
-                    @endforeach
-                </select>
+                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                        <template x-if="filteredCropGroups.length === 0">
+                            <div class="px-3.5 py-4 text-center text-xs text-slate-500">
+                                Tidak ada komoditas yang cocok dengan "<span class="font-semibold text-slate-700" x-text="cropSearch"></span>". Anda bisa mengetiknya di kolom varietas custom di bawah.
+                            </div>
+                        </template>
+
+                        <template x-for="group in filteredCropGroups" :key="group.category">
+                            <div class="py-1">
+                                <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/90 sticky top-0" x-text="group.category"></div>
+                                <template x-for="crop in group.items" :key="crop.name">
+                                    <button
+                                        type="button"
+                                        @click="selectPlant(crop.name)"
+                                        class="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 hover:bg-emerald-50/60 transition-colors cursor-pointer"
+                                        :class="selectedPlant === crop.name ? 'bg-emerald-50/80' : ''"
+                                    >
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-semibold text-slate-800 truncate" x-text="crop.name"></div>
+                                            <template x-if="crop.scientific_name">
+                                                <div class="text-[10px] text-slate-500 italic truncate" x-text="crop.scientific_name"></div>
+                                            </template>
+                                        </div>
+                                        <span
+                                            class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-md border"
+                                            :class="selectedPlant === crop.name
+                                                ? 'bg-[#0c3c26] text-white border-[#0c3c26]'
+                                                : 'bg-white text-slate-600 border-slate-200'"
+                                            x-text="selectedPlant === crop.name ? 'Aktif ✓' : 'Pilih'"
+                                        ></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                </div>
             </div>
 
-            <!-- Popular Quick Pills -->
+            <!-- Popular Quick Pills (Single-Select) -->
             <div class="space-y-1.5">
                 <span class="text-[11px] font-medium text-slate-600 block">Pilihan Cepat Komoditas Vokasi:</span>
                 <div class="flex flex-wrap gap-1.5">
                     @foreach(['Cabai Merah Keriting', 'Tomat Cherry', 'Bawang Merah', 'Pakcoy Hidroponik', 'Melon Golden', 'Selada Keriting'] as $popCrop)
                         <button
                             type="button"
-                            @click="addPlant('{{ $popCrop }}')"
-                            :class="selectedPlants.includes('{{ $popCrop }}') ? 'bg-[#0c3c26] text-white border-[#0c3c26]' : 'bg-slate-50 text-slate-700 border-slate-200/80 hover:bg-slate-100'"
+                            @click="selectPlant('{{ $popCrop }}')"
+                            :class="selectedPlant === '{{ $popCrop }}' ? 'bg-[#0c3c26] text-white border-[#0c3c26]' : 'bg-slate-50 text-slate-700 border-slate-200/80 hover:bg-slate-100'"
                             class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer"
                         >
-                            + {{ $popCrop }}
+                            {{ $popCrop }}
                         </button>
                     @endforeach
                 </div>
@@ -316,60 +365,58 @@
 
             <!-- Custom plant input -->
             <div class="space-y-1.5">
-                <span class="text-[11px] font-medium text-slate-600 block">Atau Tambahkan Varietas Lainnya:</span>
+                <span class="text-[11px] font-medium text-slate-600 block">Atau Ketik Varietas Custom:</span>
                 <div class="flex gap-2">
                     <input
                         type="text"
                         x-model="customPlant"
-                        @keydown.enter.prevent="addCustomPlant()"
-                        placeholder="Ketik nama varietas lalu tekan Tambah..."
+                        @keydown.enter.prevent="applyCustomPlant()"
+                        placeholder="Ketik nama varietas lalu tekan Gunakan..."
                         class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors"
                     >
                     <button
                         type="button"
-                        @click="addCustomPlant()"
+                        @click="applyCustomPlant()"
                         class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
                     >
-                        Tambah
+                        Gunakan
                     </button>
                 </div>
             </div>
 
-            <!-- Selected plants tags -->
-            <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
+            <!-- Selected Single Plant Summary -->
+            <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold text-slate-700">Komoditas Terpilih (<span class="font-tabular" x-text="selectedPlants.length"></span>/20)</span>
+                    <span class="text-[11px] font-semibold text-slate-700">Tanaman Utama Terpilih</span>
                     <span class="text-[10px] text-slate-500">Hijau = Terkalibrasi Katalog</span>
                 </div>
-                <div class="flex flex-wrap gap-1.5">
-                    <template x-for="(plant, index) in selectedPlants" :key="index">
+
+                <template x-if="selectedPlant">
+                    <div
+                        :class="isCatalogPlant(selectedPlant)
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-white border-slate-200 text-slate-800'"
+                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold"
+                    >
                         <span
-                            :class="isCatalogPlant(plant)
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                : 'bg-white border-slate-200 text-slate-700'"
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium"
+                            :class="isCatalogPlant(selectedPlant) ? 'bg-emerald-500' : 'bg-slate-400'"
+                            class="w-2 h-2 rounded-full shrink-0"
+                        ></span>
+                        <span x-text="selectedPlant"></span>
+                        <input type="hidden" name="plants[]" :value="selectedPlant">
+                        <button
+                            type="button"
+                            @click="selectedPlant = ''"
+                            class="text-slate-400 hover:text-rose-600 font-bold ml-1 text-xs cursor-pointer"
+                            title="Ganti pilihan tanaman"
                         >
-                            <span
-                                :class="isCatalogPlant(plant) ? 'bg-emerald-500' : 'bg-slate-400'"
-                                class="w-1.5 h-1.5 rounded-full shrink-0"
-                                :title="isCatalogPlant(plant) ? 'Memiliki acuan baku di Katalog Tanaman' : 'Varietas custom (menggunakan acuan tanah/standar)'"
-                            ></span>
-                            <span x-text="plant"></span>
-                            <input type="hidden" name="plants[]" :value="plant">
-                            <button
-                                type="button"
-                                @click="removePlant(index)"
-                                class="text-slate-400 hover:text-rose-600 font-bold ml-0.5 text-xs cursor-pointer"
-                                title="Hapus tanaman"
-                            >
-                                &times;
-                            </button>
-                        </span>
-                    </template>
-                    <template x-if="selectedPlants.length === 0">
-                        <span class="text-xs text-slate-400 italic">Belum ada tanaman yang dipilih. Pilih dari katalog atau ketik nama tanaman di atas.</span>
-                    </template>
-                </div>
+                            &times;
+                        </button>
+                    </div>
+                </template>
+                <template x-if="!selectedPlant">
+                    <p class="text-xs text-rose-600 italic">Belum ada tanaman dipilih. Pilih 1 tanaman dari katalog atau pilihan cepat di atas.</p>
+                </template>
             </div>
 
             @error('plants')
@@ -383,18 +430,33 @@
 
     <!-- Action Buttons -->
     <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
-        <a
-            href="{{ route('media.index') }}"
-            class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer shadow-xs"
-        >
-            Batal
-        </a>
+        @if($inModal)
+            <button
+                type="button"
+                @click="closeCreateModal()"
+                class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer shadow-xs"
+            >
+                Batal
+            </button>
+        @else
+            <a
+                href="{{ route('media.index') }}"
+                class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer shadow-xs"
+            >
+                Batal
+            </a>
+        @endif
         <button
             type="submit"
-            class="px-5 py-2.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
+            :disabled="!selectedPlant"
+            class="px-5 py-2.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
         >
             <i data-lucide="check" class="w-4 h-4"></i>
-            <span>{{ $submitLabel ?? 'Simpan Media Tanam' }}</span>
+            @if($inModal)
+                <span x-text="formMode === 'edit' ? 'Simpan Perubahan' : 'Simpan Media Tanam'">Simpan Media Tanam</span>
+            @else
+                <span>{{ $submitLabel ?? 'Simpan Media Tanam' }}</span>
+            @endif
         </button>
     </div>
 </form>

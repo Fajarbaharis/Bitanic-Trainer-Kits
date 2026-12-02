@@ -5,6 +5,9 @@
     'totalPlots' => 0,
     'context' => 'monitoring',
     'schoolId' => null,
+    'resolutionMode' => null,
+    'selectedSlot' => null,
+    'slotContexts' => [],
 ])
 
 @if($device)
@@ -13,24 +16,65 @@
         $isSiswa = Auth::check() && Auth::user()->isSiswa();
         $mediaFilterParams = array_filter([
             'device_id' => $device->id,
+            'media_slot' => $selectedSlot,
             'school_id' => $schoolId,
         ]);
         $sensorQueryParams = array_filter([
             'device_id' => $device->id,
+            'media_slot' => $selectedSlot,
             'school_id' => $schoolId,
         ]);
+        $targetRouteName = $context === 'analytics' ? 'analytics.index' : 'iot.index';
+        $hasAnySlottedMedia = collect($slotContexts)->contains(fn ($s) => ! empty($s['media']));
     @endphp
 
     <div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3">
+        @if(!empty($slotContexts))
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    Laci Media Trainer Kit:
+                </span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    @foreach($slotContexts as $slotNum => $slotInfo)
+                        @php
+                            $isSlotActive = (int) ($selectedSlot ?? 0) === (int) $slotNum;
+                            $slotHasMedia = ! empty($slotInfo['media']);
+                            $slotUrl = route($targetRouteName, array_filter([
+                                'device_id' => $device->id,
+                                'media_slot' => $slotNum,
+                                'school_id' => $schoolId,
+                            ]));
+                        @endphp
+                        <a
+                            href="{{ $slotUrl }}"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors {{ $isSlotActive ? 'bg-[#0c3c26] text-white border-[#0c3c26] shadow-2xs' : ($slotHasMedia ? 'bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border-slate-200' : 'bg-white text-slate-400 border-slate-200/80 hover:text-slate-600') }}"
+                            title="{{ $slotHasMedia ? $slotInfo['media']->name : 'Belum ada plot terdaftar di laci ini' }}"
+                        >
+                            <span class="w-1.5 h-1.5 rounded-full {{ $isSlotActive ? 'bg-emerald-300' : ($slotHasMedia ? 'bg-emerald-500' : 'bg-slate-300') }}"></span>
+                            <span>{{ $slotInfo['label'] }}</span>
+                            @if($slotHasMedia && ! $isSlotActive)
+                                <span class="text-[10px] font-normal text-slate-500 max-w-[90px] truncate hidden md:inline">· {{ $slotInfo['media']->name }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         @if($media)
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <!-- Left: Plot Name, Soil Type & Target Bounds -->
                 <div class="space-y-1.5 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                            <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600"></i>
-                            <span>Plot Media Aktif</span>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider {{ $resolutionMode === 'session' ? 'text-indigo-700' : 'text-slate-500' }}">
+                            <i data-lucide="sprout" class="w-3.5 h-3.5 {{ $resolutionMode === 'session' ? 'text-indigo-600' : 'text-emerald-600' }}"></i>
+                            <span>{{ $resolutionMode === 'session' ? 'Plot Khusus Sesi Aktif' : ($resolutionMode === 'device_cycle' ? 'Plot Siklus Alat' : 'Plot Media Aktif') }}</span>
                         </span>
+                        @if($media->media_slot)
+                            <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-bold uppercase">
+                                Media {{ $media->media_slot }}
+                            </span>
+                        @endif
                         <span class="text-slate-300">·</span>
                         <span class="text-xs font-bold text-slate-900">{{ $media->name }}</span>
 

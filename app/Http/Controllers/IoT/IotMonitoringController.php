@@ -224,9 +224,19 @@ class IotMonitoringController extends Controller
             ],
         ];
 
+        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+        $selectedMediaSlot = $requestedSlot ?? $activeDeviceSchedule?->media_slot;
+
         $mediaContext = $activeDevice
-            ? $plantEvaluator->resolveForDevice($activeDevice, $latest)
-            : ['media' => null, 'total_plots' => 0, 'evaluations' => []];
+            ? $plantEvaluator->resolveForDevice($activeDevice, $latest, $activeDeviceSchedule, $selectedMediaSlot)
+            : ['media' => null, 'total_plots' => 0, 'evaluations' => [], 'resolution_mode' => null];
+
+        $mediaSlotContexts = $activeDevice
+            ? $plantEvaluator->resolveSlotContextsForDevice($activeDevice, $activeDeviceSchedule)
+            : [];
+
+        $effectiveMediaSlot = $selectedMediaSlot ?? $mediaContext['media']?->media_slot;
 
         return view('pages.iot.monitoring', [
             'activeDevice' => $activeDevice,
@@ -245,6 +255,9 @@ class IotMonitoringController extends Controller
             'activeMedia' => $mediaContext['media'],
             'deviceMediasCount' => $mediaContext['total_plots'],
             'mediaEvaluations' => $mediaContext['evaluations'],
+            'mediaResolutionMode' => $mediaContext['resolution_mode'] ?? null,
+            'selectedMediaSlot' => $effectiveMediaSlot,
+            'mediaSlotContexts' => $mediaSlotContexts,
             'selectedSchoolId' => $context->selectedSchoolId,
             'activeDeviceSchedule' => $activeDeviceSchedule,
             'activeSchedulesByDeviceId' => $activeSchedulesByDeviceId,

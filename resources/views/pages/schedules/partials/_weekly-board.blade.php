@@ -292,6 +292,7 @@
                                             'classroom_id' => $sessionItem->classroom_id,
                                             'student_group_id' => $sessionItem->student_group_id,
                                             'device_id' => $sessionItem->device_id,
+                                            'media_slot' => $sessionItem->media_slot,
                                             'module_practicum_id' => $sessionItem->module_practicum_id,
                                             'agenda' => $sessionItem->agenda,
                                         ];
@@ -304,6 +305,11 @@
                                             @if($sessionItem->device)
                                                 <span class="font-mono text-[10px] text-slate-600 shrink-0">
                                                     {{ $sessionItem->device->code }}
+                                                </span>
+                                            @endif
+                                            @if($sessionItem->media_slot)
+                                                <span class="px-1 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[9px] font-bold uppercase shrink-0">
+                                                    Media {{ $sessionItem->media_slot }}
                                                 </span>
                                             @endif
                                         </div>

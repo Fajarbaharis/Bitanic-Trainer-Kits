@@ -113,6 +113,9 @@
         :totalPlots="$deviceMediasCount ?? 0"
         context="analytics"
         :schoolId="$selectedSchoolId ?? null"
+        :resolutionMode="$mediaResolutionMode ?? null"
+        :selectedSlot="$selectedMediaSlot ?? null"
+        :slotContexts="$mediaSlotContexts ?? []"
     />
 
     <!-- Section 1: Tren Parameter -->

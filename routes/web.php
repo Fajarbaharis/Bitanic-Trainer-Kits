@@ -225,6 +225,8 @@ Route::post('/settings/branding', [SettingsAuditController::class, 'updateBrandi
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
+    Route::post('/media/slots/assign', [PlantingMediaController::class, 'assignSlot'])->name('media.slots.assign');
+    Route::post('/media/slots/unassign', [PlantingMediaController::class, 'unassignSlot'])->name('media.slots.unassign');
     Route::resource('media', PlantingMediaController::class)->except(['show']);
 });
 

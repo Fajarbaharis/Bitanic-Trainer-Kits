@@ -817,10 +817,10 @@
                                     <td class="py-3 px-3 whitespace-nowrap">
                                         @if($sched->device)
                                             <a
-                                                href="{{ url('/iot-monitoring?device_id=' . $sched->device->id) }}"
+                                                href="{{ route('iot.index', array_filter(['device_id' => $sched->device->id, 'media_slot' => $sched->media_slot])) }}"
                                                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 font-mono text-[11px] font-semibold transition-colors"
                                             >
-                                                <span>{{ $sched->device->code }}</span>
+                                                <span>{{ $sched->device->code }}@if($sched->media_slot) · M{{ $sched->media_slot }}@endif</span>
                                                 <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
                                             </a>
                                         @else

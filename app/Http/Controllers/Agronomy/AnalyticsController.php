@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
+use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\PlantConditionEvaluator;
 use App\Services\Tenancy\SchoolContextResolver;
@@ -21,7 +22,8 @@ class AnalyticsController extends Controller
         Request $request,
         AgronomicThresholdResolver $thresholdResolver,
         SchoolContextResolver $contextResolver,
-        PlantConditionEvaluator $plantEvaluator
+        PlantConditionEvaluator $plantEvaluator,
+        ScheduleContextResolver $scheduleResolver
     ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -546,9 +548,22 @@ class AnalyticsController extends Controller
         $latestOverallReading = $selectedDevice
             ? TelemetryReading::where('device_id', $selectedDevice->id)->latest('recorded_at')->first()
             : null;
+        $activeSchedule = $selectedDevice
+            ? $scheduleResolver->findActiveNowForDevice($selectedDevice->id, $selectedDevice->school_id)
+            : null;
+        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+        $selectedMediaSlot = $requestedSlot ?? $activeSchedule?->media_slot;
+
         $mediaContext = $selectedDevice
-            ? $plantEvaluator->resolveForDevice($selectedDevice, $latestOverallReading)
-            : ['media' => null, 'total_plots' => 0, 'evaluations' => []];
+            ? $plantEvaluator->resolveForDevice($selectedDevice, $latestOverallReading, $activeSchedule, $selectedMediaSlot)
+            : ['media' => null, 'total_plots' => 0, 'evaluations' => [], 'resolution_mode' => null];
+
+        $mediaSlotContexts = $selectedDevice
+            ? $plantEvaluator->resolveSlotContextsForDevice($selectedDevice, $activeSchedule)
+            : [];
+
+        $effectiveMediaSlot = $selectedMediaSlot ?? $mediaContext['media']?->media_slot;
 
         return view('pages.analytics.agronomy-analytics', [
             'devices' => $devices,
@@ -571,6 +586,9 @@ class AnalyticsController extends Controller
             'activeMedia' => $mediaContext['media'],
             'deviceMediasCount' => $mediaContext['total_plots'],
             'mediaEvaluations' => $mediaContext['evaluations'],
+            'mediaResolutionMode' => $mediaContext['resolution_mode'] ?? null,
+            'selectedMediaSlot' => $effectiveMediaSlot,
+            'mediaSlotContexts' => $mediaSlotContexts,
         ]);
     }
 }

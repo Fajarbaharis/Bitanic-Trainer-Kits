@@ -486,4 +486,133 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
         $this->assertStringContainsString('Tanah Andosol', $condition['kondisi']);
         $this->assertStringContainsString('ideal 5.2–6.2', $condition['kondisi']);
     }
+
+    public function test_teacher_can_assign_swap_move_and_unassign_media_slots_exclusively(): void
+    {
+        $mediaOne = Media::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'Racikan Pakcoy Laci 1',
+            'plants' => ['Pakcoy Hidroponik'],
+            'uploaded_by' => $this->teacherA->id,
+        ]);
+
+        $mediaTwo = Media::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'Racikan Cabai Laci 2',
+            'plants' => ['Cabai Merah Keriting'],
+            'uploaded_by' => $this->teacherA->id,
+        ]);
+
+        // 1. Mount $mediaOne to slot 1
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'assign_mode' => 'existing',
+                'media_id' => $mediaOne->id,
+            ])
+            ->assertRedirect('/media');
+
+        $mediaOne->refresh();
+        $this->assertSame($this->deviceA->id, $mediaOne->device_id);
+        $this->assertSame(1, $mediaOne->media_slot);
+
+        // 2. Swap slot 1 occupant to $mediaTwo -> $mediaOne is automatically detached (not deleted)
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'assign_mode' => 'existing',
+                'media_id' => $mediaTwo->id,
+            ])
+            ->assertRedirect('/media');
+
+        $mediaOne->refresh();
+        $mediaTwo->refresh();
+        $this->assertNull($mediaOne->device_id);
+        $this->assertNull($mediaOne->media_slot);
+        $this->assertSame($this->deviceA->id, $mediaTwo->device_id);
+        $this->assertSame(1, $mediaTwo->media_slot);
+
+        // 3. Edit $mediaTwo composition with preserve_placement=1 -> keeps slot 1 placement intact
+        $this->actingAs($this->teacherA)
+            ->put("/media/{$mediaTwo->id}", [
+                'name' => 'Racikan Cabai Updated',
+                'plants' => ['Cabai Merah Keriting'],
+                'preserve_placement' => '1',
+            ])
+            ->assertRedirect('/media');
+
+        $mediaTwo->refresh();
+        $this->assertSame('Racikan Cabai Updated', $mediaTwo->name);
+        $this->assertSame($this->deviceA->id, $mediaTwo->device_id);
+        $this->assertSame(1, $mediaTwo->media_slot);
+
+        // 4. Quick-create a new media directly into slot 3
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 3,
+                'assign_mode' => 'quick_create',
+                'name' => 'Melon Slot Kanan',
+                'plant' => 'Melon Golden',
+            ])
+            ->assertRedirect('/media');
+
+        $melon = Media::where('name', 'Melon Slot Kanan')->firstOrFail();
+        $this->assertSame($this->deviceA->id, $melon->device_id);
+        $this->assertSame(3, $melon->media_slot);
+        $this->assertSame(['Melon Golden'], $melon->plants);
+
+        // 5. Unassign slot 1 -> $mediaTwo stays in catalog with null device/slot
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/unassign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+            ])
+            ->assertRedirect('/media');
+
+        $mediaTwo->refresh();
+        $this->assertNull($mediaTwo->device_id);
+        $this->assertNull($mediaTwo->media_slot);
+    }
+
+    public function test_slot_endpoints_enforce_role_and_school_tenancy(): void
+    {
+        $mediaB = Media::create([
+            'school_id' => $this->schoolB->id,
+            'name' => 'Media Sekolah B',
+            'plants' => ['Tomat Cherry'],
+            'uploaded_by' => $this->teacherB->id,
+        ]);
+
+        // Student cannot access slot assignment endpoints
+        $this->actingAs($this->studentA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'assign_mode' => 'quick_create',
+                'name' => 'Hack',
+                'plant' => 'Tomat Cherry',
+            ])
+            ->assertForbidden();
+
+        // Teacher A cannot mount School B's media onto Device A
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'assign_mode' => 'existing',
+                'media_id' => $mediaB->id,
+            ])
+            ->assertSessionHasErrors('media_id');
+
+        // Teacher A cannot unassign Device B's slots
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/unassign', [
+                'device_id' => $this->deviceB->id,
+                'media_slot' => 1,
+            ])
+            ->assertSessionHasErrors('device_id');
+    }
 }
