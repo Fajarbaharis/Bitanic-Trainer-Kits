@@ -38,14 +38,11 @@
     }"
 >
     {{-- Breadcrumb & Navigation --}}
-    <div class="flex items-center gap-2 text-xs text-slate-500">
-        <a href="{{ route('master.licenses.index') }}" class="hover:text-slate-800 transition-colors flex items-center gap-1">
-            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-            <span>Kembali ke Master Lisensi</span>
-        </a>
-        <span>/</span>
-        <span class="font-mono text-slate-700 font-semibold">{{ $license->license_number }}</span>
-    </div>
+    <x-breadcrumb :items="[
+        ['label' => \App\Support\BreadcrumbGroup::for('licenses')],
+        ['label' => 'Lisensi LMS', 'url' => route('master.licenses.index')],
+        ['label' => $license->license_number],
+    ]" />
 
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -497,7 +494,6 @@
         @keydown.escape.window="showActivateModal = false"
     >
         <div
-            @click.outside="showActivateModal = false"
             class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4"
         >
             <div class="flex items-start justify-between">
@@ -572,7 +568,6 @@
         @keydown.escape.window="showRenewModal = false"
     >
         <div
-            @click.outside="showRenewModal = false"
             class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4"
         >
             <div class="flex items-start justify-between">
@@ -646,7 +641,6 @@
         @keydown.escape.window="showCorrectModal = false"
     >
         <div
-            @click.outside="showCorrectModal = false"
             class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4"
         >
             <div class="flex items-start justify-between">
@@ -726,7 +720,6 @@
         <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="showBatchBastModal = false"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div
-                @click.outside="showBatchBastModal = false"
                 class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4"
             >
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">

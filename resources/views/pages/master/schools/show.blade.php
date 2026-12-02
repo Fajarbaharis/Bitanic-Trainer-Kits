@@ -166,13 +166,14 @@
 
     toggleSelectAll() {
         const visible = this.filteredPoolStudents;
-        const allSelected = visible.every(s => this.selectedStudentIds.includes(s.id));
+        const visibleIds = visible.map(s => Number(s.id));
+        const selectedIds = this.selectedStudentIds.map(id => Number(id));
+        const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
+
         if (allSelected) {
-            const visibleIds = visible.map(s => s.id);
-            this.selectedStudentIds = this.selectedStudentIds.filter(id => !visibleIds.includes(id));
+            this.selectedStudentIds = selectedIds.filter(id => !visibleIds.includes(id));
         } else {
-            const newIds = new Set([...this.selectedStudentIds, ...visible.map(s => s.id)]);
-            this.selectedStudentIds = Array.from(newIds);
+            this.selectedStudentIds = Array.from(new Set([...selectedIds, ...visibleIds]));
         }
     }
 }" class="max-w-7xl mx-auto space-y-6">
@@ -180,13 +181,11 @@
     <!-- Breadcrumb & Hub Header -->
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <a href="{{ route('master.schools.index') }}" class="hover:text-slate-800 transition-colors">Master Direktori Sekolah</a>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">{{ $school->name }}</span>
-                <span>/</span>
-                <span class="text-emerald-700 font-semibold">School Workspace Hub</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                ['label' => 'Sekolah Mitra', 'url' => route('master.schools.index')],
+                ['label' => $school->name],
+            ]" />
 
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
@@ -802,7 +801,6 @@
                                 <thead class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
                                     <tr>
                                         <th class="py-3 px-4">Nama Admin &amp; Email</th>
-                                        <th class="py-3 px-4">Role Institusi</th>
                                         <th class="py-3 px-4">Kontak (WA)</th>
                                         <th class="py-3 px-4">Tanggal Dibuat</th>
                                         <th class="py-3 px-4">Status</th>
@@ -825,12 +823,6 @@
                                                         <p class="text-[11px] text-slate-500 font-mono truncate">{{ $adminUser->email }}</p>
                                                     </div>
                                                 </div>
-                                            </td>
-                                            <td class="py-3 px-4">
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                                    <i data-lucide="shield-check" class="w-3 h-3"></i>
-                                                    Admin Sekolah
-                                                </span>
                                             </td>
                                             <td class="py-3 px-4 font-mono text-slate-600">
                                                 {{ $adminProfile?->phone ?: '—' }}
@@ -886,7 +878,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="6" class="py-8 text-center text-slate-400 italic">
+                                            <td colspan="5" class="py-8 text-center text-slate-400 italic">
                                                 <div class="space-y-2">
                                                     <i data-lucide="{{ $adminsQ !== '' ? 'search-x' : 'shield-alert' }}" class="w-6 h-6 text-slate-300 mx-auto"></i>
                                                     @if($adminsQ !== '')
@@ -972,9 +964,8 @@
                             <table class="w-full text-left text-xs">
                                 <thead class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
                                     <tr>
-                                        <th class="py-3 px-4">Nama Guru &amp; Kredensial</th>
+                                        <th class="py-3 px-4">Nama &amp; Kredensial</th>
                                         <th class="py-3 px-4">NIP / Identitas</th>
-                                        <th class="py-3 px-4">Jurusan &amp; Spesialisasi</th>
                                         <th class="py-3 px-4">Wali Kelas</th>
                                         <th class="py-3 px-4">Kontak (WA)</th>
                                         <th class="py-3 px-4">Status</th>
@@ -1001,18 +992,6 @@
                                             </td>
                                             <td class="py-3 px-4 font-mono text-slate-700">
                                                 {{ $tProfile?->identifier_number ?: '—' }}
-                                            </td>
-                                            <td class="py-3 px-4">
-                                                <div class="space-y-0.5">
-                                                    @if($tProfile?->department)
-                                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                                            {{ $tProfile->department }}
-                                                        </span>
-                                                    @endif
-                                                    <div class="text-[11px] text-slate-600">
-                                                        {{ $tProfile?->specialization ?: 'Agronomi & IoT Pertanian' }}
-                                                    </div>
-                                                </div>
                                             </td>
                                             <td class="py-3 px-4">
                                                 @if($homeroomClass)
@@ -1184,59 +1163,29 @@
         </div>
     </div>
 
-    <!-- TAB 5: JADWAL PRAKTIKUM -->
-    <div x-show="activeTab === 'schedules'" class="space-y-6">
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <i data-lucide="calendar" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Agenda Jadwal Praktikum Laboratorium</span>
-                    </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Jadwal penggunaan laboratorium oleh kelas-kelas di sekolah ini.</p>
-                </div>
-                <a href="{{ url('/schedules') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
-                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                    <span>Kelola Jadwal Lengkap</span>
-                </a>
+    <!-- TAB 5: JADWAL PRAKTIKUM (Papan Jadwal Mingguan 7 Hari) -->
+    <div x-show="activeTab === 'schedules'" class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="calendar" class="w-4 h-4 text-emerald-700"></i>
+                    <span>Jadwal Praktikum Laboratorium</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Papan jadwal mingguan (Senin–Minggu) dan status pemakaian kelas serta Unit Trainer Kit.</p>
             </div>
-
-            <div class="border border-slate-200 rounded-xl overflow-hidden">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase border-b border-slate-200">
-                        <tr>
-                            <th class="py-2.5 px-3">Agenda / Praktikum</th>
-                            <th class="py-2.5 px-3">Tanggal &amp; Waktu</th>
-                            <th class="py-2.5 px-3">Kelas</th>
-                            <th class="py-2.5 px-3">Unit Kit</th>
-                            <th class="py-2.5 px-3">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse($schedules as $sch)
-                            <tr class="hover:bg-slate-50/60">
-                                <td class="py-2.5 px-3 font-semibold text-slate-900">{{ $sch->title }}</td>
-                                <td class="py-2.5 px-3 font-mono text-slate-600">
-                                    {{ $sch->activity_date?->format('d/m/Y') }} ({{ substr($sch->start_time ?? '', 0, 5) }}–{{ substr($sch->end_time ?? '', 0, 5) }} WIB)
-                                </td>
-                                <td class="py-2.5 px-3 text-slate-700">{{ $sch->classroom?->name ?? '—' }}</td>
-                                <td class="py-2.5 px-3 font-mono text-slate-700">{{ $sch->device?->code ?? '—' }}</td>
-                                <td class="py-2.5 px-3">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
-                                        {{ ucfirst($sch->status ?? 'terjadwal') }}
-                                    </span>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="py-6 text-center text-slate-400 italic">Belum ada agenda jadwal praktikum untuk sekolah ini.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-                <x-table-pagination :paginator="$schedules" page-name="schedules_page" per-page-name="schedules_per_page" />
-            </div>
+            <a href="{{ route('schedules.index', ['school_id' => $school->id, 'week' => $weekStart->toDateString()]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-semibold shadow-2xs transition-colors shrink-0">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span>Kelola Jadwal Lengkap</span>
+            </a>
         </div>
+
+        @include('pages.schedules.partials._weekly-board', [
+            'boardRoute' => route('master.schools.show', $school->id),
+            'boardBaseParams' => ['tab' => 'schedules'],
+            'boardDevices' => $scheduleDevices,
+            'boardClassrooms' => $classrooms,
+            'canManageSchedules' => false,
+        ])
     </div>
 
     <!-- TAB 6: LAPORAN PRAKTIKUM -->
@@ -1399,7 +1348,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showDepartmentModal = false">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-slate-900 text-base">Tambah Program Keahlian</h3>
                 <button type="button" @click="showDepartmentModal = false" class="text-slate-400 hover:text-slate-600">
@@ -1440,7 +1389,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditDepartmentModal = false">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-slate-900 text-base">Edit Program Keahlian</h3>
                 <button type="button" @click="showEditDepartmentModal = false" class="text-slate-400 hover:text-slate-600">

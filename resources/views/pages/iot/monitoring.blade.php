@@ -6,6 +6,10 @@
     <div class="space-y-3">
         <!-- Top Title -->
         <div class="space-y-0.5">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('iot')],
+                ['label' => 'Monitoring IoT'],
+            ]" />
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Monitoring IoT<span class="sr-only"> — Monitoring Telemetri Lahan & Trainer Kit Vokasi</span>
             </h1>
@@ -28,8 +32,14 @@
                         @if($devices->isEmpty()) disabled aria-describedby="device-selector-empty" @endif
                     >
                         @forelse($devices as $dev)
+                            @php
+                                $devActiveSchedule = ($activeSchedulesByDeviceId ?? collect())->get($dev->id);
+                                $devSessionSuffix = $devActiveSchedule
+                                    ? (Auth::check() ? ' · Sesi Aktif (' . ($devActiveSchedule->classroom?->name ?? $devActiveSchedule->title) . ')' : ' · Sesi Aktif')
+                                    : '';
+                            @endphp
                             <option value="{{ $dev->id }}" {{ ($activeDevice->id ?? null) == $dev->id ? 'selected' : '' }}>
-                                {{ $dev->code }} — {{ $dev->bench_location ?? $dev->name }}
+                                {{ $dev->code }} — {{ $dev->bench_location ?? $dev->name }}{{ $devSessionSuffix }}
                             </option>
                         @empty
                             <option value="">Tidak ada Trainer Kit terdaftar</option>
@@ -102,7 +112,6 @@
 
                     <div
                         x-show="open"
-                        @click.outside="open = false"
                         x-cloak
                         class="absolute left-0 mt-2 w-72 p-3.5 bg-white border border-slate-200 rounded-xl shadow-lg z-30 font-mono text-[11px] space-y-1.5"
                     >
@@ -136,6 +145,75 @@
                 @endif
             </div>
         </div>
+
+        @if(!empty($activeDeviceSchedule))
+            <div class="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                        Sesi Praktikum Aktif
+                    </span>
+
+                    @if(Auth::check())
+                        <span class="font-semibold text-slate-800">{{ $activeDeviceSchedule->title }}</span>
+                        @if($activeDeviceSchedule->classroom)
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                                {{ $activeDeviceSchedule->classroom->name }}
+                                @if($activeDeviceSchedule->studentGroup)
+                                    · {{ $activeDeviceSchedule->studentGroup->name }}
+                                @else
+                                    · Seluruh Kelas
+                                @endif
+                            </span>
+                        @endif
+                        @if($activeDeviceSchedule->lead_teacher)
+                            <span class="text-slate-500 text-[11px]">
+                                Pengampu: <strong class="font-medium text-slate-700">{{ $activeDeviceSchedule->lead_teacher->name }}</strong>
+                            </span>
+                        @endif
+                    @else
+                        <span class="font-medium text-slate-700">Unit sedang dialokasikan untuk sesi praktikum terjadwal</span>
+                    @endif
+                </div>
+
+                <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+                    <span class="font-tabular text-[11px] font-semibold text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                        {{ substr($activeDeviceSchedule->start_time ?? '', 0, 5) }}–{{ substr($activeDeviceSchedule->end_time ?? '', 0, 5) }} WIB
+                    </span>
+                    @if(Auth::check() && $activeDeviceSchedule->modulePracticum)
+                        <a
+                            href="{{ route('modules.show', $activeDeviceSchedule->modulePracticum->id) }}"
+                            class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
+                        >
+                            <span>Buka Modul #{{ $activeDeviceSchedule->modulePracticum->meeting_number }}</span>
+                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                        </a>
+                    @endif
+                </div>
+            </div>
+        @elseif(Auth::check() && Auth::user()->isSiswa() && !empty($studentRecommendedSchedule) && ($activeDevice?->id === $studentRecommendedSchedule->device_id))
+            <div class="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
+                        <i data-lucide="calendar-clock" class="w-3 h-3 text-emerald-700"></i>
+                        Unit Jadwal Anda Hari Ini
+                    </span>
+                    <span class="font-medium text-slate-700">{{ $studentRecommendedSchedule->title }}</span>
+                    <span class="font-tabular text-[11px] text-slate-500">
+                        ({{ substr($studentRecommendedSchedule->start_time ?? '', 0, 5) }}–{{ substr($studentRecommendedSchedule->end_time ?? '', 0, 5) }} WIB)
+                    </span>
+                </div>
+                @if($studentRecommendedSchedule->modulePracticum)
+                    <a
+                        href="{{ route('modules.show', $studentRecommendedSchedule->modulePracticum->id) }}"
+                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 shrink-0"
+                    >
+                        <span>Buka Modul #{{ $studentRecommendedSchedule->modulePracticum->meeting_number }}</span>
+                        <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                    </a>
+                @endif
+            </div>
+        @endif
     </div>
 
     <!-- Konteks Plot Media Tanam & Evaluasi Komoditas Aktif -->

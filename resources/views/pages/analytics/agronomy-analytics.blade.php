@@ -5,6 +5,10 @@
     <!-- Header & Context Toolbar -->
     <div class="space-y-3">
         <div class="space-y-0.5">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('iot')],
+                ['label' => 'Analitik Agronomi'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
                 Analitik agronomi
             </h1>

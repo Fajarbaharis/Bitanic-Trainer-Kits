@@ -125,17 +125,23 @@ class CreateScheduleAction
                 }
             }
 
-            // 2. Cek tabrakan jadwal guru pembimbing jika ada
+            // 2. Cek tabrakan jadwal guru pembimbing (kecuali jika menjadwalkan kelas berbeda pada alat berbeda)
             if ($creator && in_array($creator->role, ['guru', 'superuser'])) {
-                $hasTeacherConflict = ActivitySchedule::whereDate('activity_date', $date)
+                $teacherConflictQuery = ActivitySchedule::whereDate('activity_date', $date)
                     ->whereHas('participants', function ($query) use ($creator) {
                         $query->where('user_id', $creator->id)
                             ->where('role', 'guru');
                     })
-                    ->where($timeOverlap)
-                    ->exists();
+                    ->where($timeOverlap);
 
-                if ($hasTeacherConflict) {
+                if ($classroomId && $deviceId) {
+                    $teacherConflictQuery->where(function ($q) use ($classroomId) {
+                        $q->whereNull('classroom_id')
+                            ->orWhere('classroom_id', $classroomId);
+                    });
+                }
+
+                if ($teacherConflictQuery->exists()) {
                     throw ValidationException::withMessages([
                         'start_time' => 'Guru pembimbing telah memiliki jadwal sesi praktikum lain pada rentang jam tersebut.',
                     ]);

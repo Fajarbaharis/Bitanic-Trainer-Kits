@@ -48,6 +48,10 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('agronomy')],
+                ['label' => 'Jenis Tanah'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Master Data Jenis Tanah & Media Tanam
             </h1>
@@ -337,7 +341,7 @@
 
     <!-- Modal Tambah Jenis Tanah / Racikan -->
     <div x-cloak x-show="createModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-        <div @click.away="createModalOpen = false" class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">
@@ -463,7 +467,7 @@
 
     <!-- Modal Ubah Jenis Tanah -->
     <div x-cloak x-show="editModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-        <div @click.away="editModalOpen = false" class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-900">Ubah Master Jenis Tanah</h3>
                 <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
@@ -575,7 +579,7 @@
 
     <!-- Modal Lightbox / Pratinjau Foto Resolusi Penuh -->
     <div x-cloak x-show="previewModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
-        <div @click.away="previewModalOpen = false" class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900" x-text="previewItem.name"></h3>

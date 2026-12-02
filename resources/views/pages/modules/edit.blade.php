@@ -5,13 +5,12 @@
     <!-- Breadcrumb & Header -->
     <div class="flex items-center justify-between">
         <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <a href="{{ route('modules.index') }}" class="hover:text-slate-800 transition-colors">Modul Praktikum</a>
-                <span>/</span>
-                <a href="{{ route('modules.show', $module->id) }}" class="hover:text-slate-800 transition-colors">Modul #{{ $module->meeting_number }}</a>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Edit Modul</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('modules')],
+                ['label' => 'Modul Praktikum', 'url' => route('modules.index')],
+                ['label' => 'Modul #' . $module->meeting_number, 'url' => route('modules.show', $module->id)],
+                ['label' => 'Edit Modul'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Edit Modul Praktikum #{{ $module->meeting_number }}
             </h1>
@@ -145,7 +144,10 @@
                     />
                 </div>
 
-                <div class="space-y-1 sm:col-span-2 md:col-span-4 p-3 rounded-xl bg-slate-50/80 border border-slate-200">
+                <div
+                    x-data="{ pdfError: '' }"
+                    class="space-y-1 sm:col-span-2 md:col-span-4 p-3 rounded-xl bg-slate-50/80 border border-slate-200"
+                >
                     <label for="pdf_file" class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-600"></i>
                         <span>Berkas Panduan Praktikum (PDF Viewer)</span>
@@ -155,8 +157,18 @@
                         id="pdf_file"
                         name="pdf_file"
                         accept=".pdf,application/pdf"
+                        @change="
+                            pdfError = '';
+                            const f = $event.target.files[0];
+                            if (f && f.size > 20 * 1024 * 1024) {
+                                const mb = (f.size / (1024 * 1024)).toFixed(1);
+                                pdfError = `Ukuran berkas (${mb} MB) melebihi batas maksimal 20 MB. Silakan kompres PDF terlebih dahulu.`;
+                                $event.target.value = '';
+                            }
+                        "
                         class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
                     />
+                    <p x-show="pdfError" x-text="pdfError" x-cloak class="text-[11px] font-medium text-rose-600 mt-1"></p>
                     @if($module->pdf_path)
                         <p class="text-[11px] text-emerald-700 mt-1 flex items-center gap-1">
                             <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>

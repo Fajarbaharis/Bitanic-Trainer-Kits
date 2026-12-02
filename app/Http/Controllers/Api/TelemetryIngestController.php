@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Hardware\IngestManualHexFrameAction;
 use App\Actions\Telemetry\IngestTelemetryAction;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\SerialDebugLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TelemetryIngestController extends Controller
 {
-    public function store(Request $request, IngestTelemetryAction $action): JsonResponse
+    public function store(Request $request, IngestTelemetryAction $action, IngestManualHexFrameAction $serialAction): JsonResponse
     {
         $request->validate([
             'soilrs485' => 'required|array',
@@ -29,6 +31,7 @@ class TelemetryIngestController extends Controller
             'flow_rate' => 'nullable|numeric',
             'FlowRate' => 'nullable|numeric',
             'debit' => 'nullable|numeric',
+            'raw_frame_hex' => 'nullable|string|max:512',
         ]);
 
         /** @var Device $device */
@@ -58,6 +61,16 @@ class TelemetryIngestController extends Controller
         }
 
         $reading = $action->execute($device, $request->all(), provenance: 'hardware');
+
+        if ($request->filled('raw_frame_hex')) {
+            $serialAction->execute(
+                $device,
+                (string) $request->input('raw_frame_hex'),
+                null,
+                SerialDebugLog::PROVENANCE_HARDWARE,
+                'hardware_ingest'
+            );
+        }
 
         $formatReading = static fn ($val): ?float => $val !== null ? (float) $val : null;
 

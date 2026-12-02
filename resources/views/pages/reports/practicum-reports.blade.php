@@ -5,6 +5,10 @@
     <!-- Unboxed Header & Action Bar matching approved Monitoring IoT & Analytics -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('academic')],
+                ['label' => 'Laporan Praktikum'],
+            ]" />
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Laporan Praktikum
             </h1>
@@ -242,8 +246,8 @@
                                             </span>
                                         @endif
                                         @if($r->schedule)
-                                            <span class="text-[10px] text-slate-500">
-                                                · Sesi {{ $r->schedule->activity_date?->format('d/m') }}
+                                            <span class="text-[10px] text-slate-500 font-tabular">
+                                                · Sesi {{ $r->schedule->activity_date?->format('d/m') }}@if($r->schedule->start_time && $r->schedule->end_time) ({{ substr($r->schedule->start_time, 0, 5) }}–{{ substr($r->schedule->end_time, 0, 5) }})@endif
                                             </span>
                                         @endif
                                     </div>
@@ -288,13 +292,36 @@
                                     @endif
                                 </td>
                                 <td class="py-3 px-3 text-right whitespace-nowrap">
-                                    <a
-                                        href="{{ $actionUrl }}"
-                                        class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
-                                    >
-                                        <span>{{ $actionLabel }}</span>
-                                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                                    </a>
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        @php
+                                            $sessionDeviceId = $r->schedule?->device_id ?? $r->device_id;
+                                            $sessionDate = $r->schedule?->activity_date?->format('Y-m-d');
+                                        @endphp
+                                        @if($r->schedule && $sessionDeviceId && $sessionDate)
+                                            <a
+                                                href="{{ route('telemetry.history', array_filter([
+                                                    'school_id' => !empty($isSuperuser) && !empty($selectedSchoolId) ? $selectedSchoolId : null,
+                                                    'device_id' => $sessionDeviceId,
+                                                    'start_date' => $sessionDate,
+                                                    'end_date' => $sessionDate,
+                                                    'start_time' => $r->schedule->start_time ? substr($r->schedule->start_time, 0, 5) : null,
+                                                    'end_time' => $r->schedule->end_time ? substr($r->schedule->end_time, 0, 5) : null,
+                                                ])) }}"
+                                                class="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-emerald-700 border border-slate-200 font-medium text-xs transition-colors inline-flex items-center gap-1"
+                                                title="Lihat data sensor selama sesi praktikum ini"
+                                            >
+                                                <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                                <span>Telemetri</span>
+                                            </a>
+                                        @endif
+                                        <a
+                                            href="{{ $actionUrl }}"
+                                            class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 font-semibold text-xs transition-colors inline-flex items-center gap-1.5"
+                                        >
+                                            <span>{{ $actionLabel }}</span>
+                                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

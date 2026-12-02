@@ -7,7 +7,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showClassModal = false">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
             <div>
                 <h3 class="font-bold text-slate-900 text-base">Tambah Kelas Baru</h3>
@@ -39,7 +39,9 @@
                 <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                     <option value="">-- Tetapkan Nanti di Ruang Kelas --</option>
                     @foreach ($teachers as $teacher)
-                        <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                        @php($isAssigned = $teacher->relationLoaded('homeroomClassrooms') && $teacher->homeroomClassrooms->isNotEmpty())
+                        @continue($isAssigned)
+                        <option value="{{ $teacher->id }}">{{ $teacher->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -64,7 +66,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditClassModal = false">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-900 text-base">Edit Kelas</h3>
             <button type="button" @click="showEditClassModal = false" class="text-slate-400 hover:text-slate-600">
@@ -93,7 +95,12 @@
                 <select name="homeroom_teacher_id" x-model="editClassData.homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                     <option value="">-- Belum Ditentukan --</option>
                     @foreach ($teachers as $teacher)
-                        <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                        @php($assignedClassId = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->first()?->id : null)
+                        <option value="{{ $teacher->id }}"
+                            x-show="!{{ $assignedClassId ?: 'null' }} || String(editClassData.homeroom_teacher_id) === '{{ $teacher->id }}'"
+                            :disabled="{{ $assignedClassId ? 'true' : 'false' }} && String(editClassData.homeroom_teacher_id) !== '{{ $teacher->id }}'">
+                            {{ $teacher->name }}@if ($assignedClassId) — Wali Kelas Saat Ini @endif
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -118,7 +125,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showHomeroomModal = false">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-900 text-base">Tetapkan Wali Kelas</h3>
             <button type="button" @click="showHomeroomModal = false" class="text-slate-400 hover:text-slate-600">
@@ -135,8 +142,10 @@
                 <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                     <option value="">-- Kosongkan (Belum Ada Wali Kelas) --</option>
                     @foreach($teachers as $tch)
-                        <option value="{{ $tch->id }}" {{ $selectedClassroom->homeroom_teacher_id === $tch->id ? 'selected' : '' }}>
-                            {{ $tch->name }} ({{ $tch->email }})
+                        @php($assignedClass = $tch->relationLoaded('homeroomClassrooms') ? $tch->homeroomClassrooms->first() : null)
+                        @continue($assignedClass && (int) $assignedClass->id !== (int) $selectedClassroom->id)
+                        <option value="{{ $tch->id }}" {{ (string) $selectedClassroom->homeroom_teacher_id === (string) $tch->id ? 'selected' : '' }}>
+                            {{ $tch->name }}@if ($assignedClass) — Wali Kelas Saat Ini @endif
                         </option>
                     @endforeach
                 </select>
@@ -157,7 +166,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showAddStudentModal = false">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
             <div>
                 <h3 class="font-bold text-slate-900 text-base">Tambah Siswa ke Kelas</h3>
@@ -209,7 +218,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showGroupModal = false">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-900 text-base">Buat Kelompok Praktikum Baru</h3>
             <button type="button" @click="showGroupModal = false" class="text-slate-400 hover:text-slate-600">
@@ -224,16 +233,6 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelompok *</label>
                 <input type="text" name="name" required placeholder="Contoh: Kelompok 1 - Hidroponik NFT" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit RS485</label>
-                <select name="device_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                    <option value="">-- Tetapkan Unit Nanti --</option>
-                    @foreach($devices as $dev)
-                        <option value="{{ $dev->id }}">[{{ $dev->code }}] {{ $dev->name }}</option>
-                    @endforeach
-                </select>
             </div>
 
             <div>
@@ -265,7 +264,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditGroupModal = false">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-900 text-base">Edit Kelompok Praktikum</h3>
             <button type="button" @click="showEditGroupModal = false" class="text-slate-400 hover:text-slate-600">
@@ -281,17 +280,6 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelompok *</label>
                 <input type="text" name="name" x-model="editGroupData.name" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit RS485</label>
-                <select name="device_id" x-model="editGroupData.device_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                    <option value="">-- Lepas Penugasan Unit Kit --</option>
-                    @foreach($devices as $dev)
-                        <option value="{{ $dev->id }}">[{{ $dev->code }}] {{ $dev->name }}</option>
-                    @endforeach
-                </select>
-                <p class="text-[11px] text-slate-400 mt-1">Perubahan unit kit akan disinkronkan ke seluruh anggota kelompok.</p>
             </div>
 
             <div>
@@ -323,7 +311,7 @@
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
 >
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showAllocateStudentModal = false">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-start justify-between gap-3">
             <div>
                 <h3 class="font-bold text-slate-900 text-base">Alokasikan Siswa ke Kelompok</h3>
@@ -376,7 +364,7 @@
                     class="text-[#0c3c26] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                 >
                     <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
-                    <span x-text="filteredPoolStudents.length > 0 && filteredPoolStudents.every(s => selectedStudentIds.includes(s.id)) ? 'Batalkan Semua' : 'Pilih Semua (' + filteredPoolStudents.length + ')'"></span>
+                    <span x-text="filteredPoolStudents.length > 0 && filteredPoolStudents.every(s => selectedStudentIds.map(Number).includes(Number(s.id))) ? 'Batalkan Semua' : 'Pilih Semua (' + filteredPoolStudents.length + ')'"></span>
                 </button>
                 <span class="text-slate-400">
                     <strong class="text-slate-800" x-text="selectedStudentIds.length"></strong> siswa dipilih
@@ -396,7 +384,7 @@
                             type="checkbox"
                             name="student_ids[]"
                             :value="stu.id"
-                            x-model="selectedStudentIds"
+                            x-model.number="selectedStudentIds"
                             class="w-4 h-4 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]/20 cursor-pointer"
                         >
                         <div class="flex-1 min-w-0">
@@ -415,7 +403,7 @@
                                     </span>
                                 </template>
                             </div>
-                            <div class="text-[11px] text-slate-400 mt-0.5 truncate" x-text="stu.identifier_number ? 'NIS: ' + stu.identifier_number + ' • ' + stu.email : stu.email"></div>
+                            <div class="text-[11px] text-slate-400 mt-0.5 truncate" x-text="stu.identifier_number ? 'NIS: ' + stu.identifier_number : 'NIS belum tercatat'"></div>
                         </div>
                     </label>
                 </template>

@@ -2,15 +2,20 @@
 
 namespace App\Http\Controllers\Academic;
 
+use App\Actions\Schedule\CreateBatchScheduleAction;
 use App\Actions\Schedule\CreateScheduleAction;
+use App\Actions\Schedule\UpdateScheduleAction;
 use App\Http\Controllers\Controller;
 use App\Models\ActivitySchedule;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\StudentGroup;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\Tenancy\SchoolContextResolver;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +24,44 @@ use Illuminate\View\View;
 class ActivityScheduleController extends Controller
 {
     /**
-     * Display practicum schedules timeline and trainer kit bench allocations.
+     * Return existing schedule slots for a given date (school-scoped) for realtime modal conflict checks.
+     */
+    public function availability(Request $request, SchoolContextResolver $contextResolver): JsonResponse
+    {
+        $user = $request->user();
+        $context = $contextResolver->resolve($request, $user);
+        $targetSchoolId = $context->targetSchoolId;
+
+        $date = (string) $request->query('date', '');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return response()->json(['slots' => []]);
+        }
+
+        $slots = ActivitySchedule::with(['classroom:id,name', 'studentGroup:id,name', 'device:id,code,name'])
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->whereDate('activity_date', $date)
+            ->orderBy('start_time', 'asc')
+            ->get()
+            ->map(fn (ActivitySchedule $s) => [
+                'id' => $s->id,
+                'date' => $s->activity_date ? $s->activity_date->format('Y-m-d') : $date,
+                'start' => substr((string) $s->start_time, 0, 5),
+                'end' => substr((string) $s->end_time, 0, 5),
+                'title' => $s->title,
+                'device_id' => $s->device_id,
+                'device_code' => $s->device?->code,
+                'classroom_id' => $s->classroom_id,
+                'classroom_name' => $s->classroom?->name,
+                'student_group_id' => $s->student_group_id,
+                'student_group_name' => $s->studentGroup?->name,
+            ])
+            ->values();
+
+        return response()->json(['slots' => $slots]);
+    }
+
+    /**
+     * Display the 7-day weekly practicum schedule board and lab resource availability.
      */
     public function index(Request $request, DeviceAvailabilityResolver $availabilityResolver, SchoolContextResolver $contextResolver): View
     {
@@ -31,16 +73,61 @@ class ActivityScheduleController extends Controller
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
-        $schedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum', 'media:id,activity_schedule_id,name'])
+        // Resolve target week (Monday - Sunday WIB)
+        $rawWeek = $request->query('week') ?: $request->query('date');
+        $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
+        if (is_string($rawWeek) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawWeek)) {
+            try {
+                $anchor = Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
+            } catch (\Throwable) {
+                $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
+            }
+        }
+
+        $weekStart = $anchor->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+        $prevWeek = $weekStart->copy()->subWeek()->toDateString();
+        $nextWeek = $weekStart->copy()->addWeek()->toDateString();
+        $currentWeekStart = Carbon::now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY)->toDateString();
+
+        $filterClassroomId = $request->query('classroom_id');
+        $filterDeviceId = $request->query('device_id');
+
+        $weekSchedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum', 'media:id,activity_schedule_id,name'])
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->whereBetween('activity_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
             ->orderBy('activity_date', 'asc')
             ->orderBy('start_time', 'asc')
-            ->paginate($this->resolvePerPage($request, 10))
-            ->withQueryString();
+            ->get();
+
+        $filteredWeekSchedules = $weekSchedules
+            ->when($filterClassroomId, fn ($col) => $col->where('classroom_id', (int) $filterClassroomId))
+            ->when($filterDeviceId, fn ($col) => $col->where('device_id', (int) $filterDeviceId));
+
+        $schedulesByDate = $filteredWeekSchedules->groupBy(fn (ActivitySchedule $s): string => $s->activity_date ? $s->activity_date->format('Y-m-d') : '');
+
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
+        $weekDays = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $weekStart->copy()->addDays($i);
+            $dateStr = $day->toDateString();
+            $weekDays[] = [
+                'date' => $dateStr,
+                'day_name' => $day->locale('id')->isoFormat('dddd'),
+                'short_date' => $day->locale('id')->isoFormat('D MMM'),
+                'full_label' => $day->locale('id')->isoFormat('dddd, D MMM Y'),
+                'is_today' => $dateStr === $todayWib,
+                'is_past' => $dateStr < $todayWib,
+                'schedules' => $schedulesByDate->get($dateStr, collect())->values(),
+            ];
+        }
 
         $devices = Device::where('is_active', true)
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('code')
+            ->get();
+        $departments = Department::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->orderBy('name')
             ->get();
         $classrooms = Classroom::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('name')
@@ -50,8 +137,7 @@ class ActivityScheduleController extends Controller
             ->get();
         $modules = ModulePracticum::forSchool($targetSchoolId)->orderBy('meeting_number')->get();
 
-        // Status kit ketersediaan hari ini
-        $today = now()->toDateString();
+        $today = $todayWib;
         $bookedDevicesToday = ActivitySchedule::where('activity_date', $today)
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->pluck('device_id')
@@ -61,24 +147,93 @@ class ActivityScheduleController extends Controller
 
         $onlineDevicesCount = 0;
         $deviceStatuses = [];
+        $deviceSummary = [];
         foreach ($devices as $kit) {
             $isOnline = $availabilityResolver->isOnline($kit);
             if ($isOnline) {
                 $onlineDevicesCount++;
             }
+            $weekCount = $weekSchedules->where('device_id', $kit->id)->count();
             $deviceStatuses[$kit->id] = [
                 'is_online' => $isOnline,
                 'is_booked_today' => in_array($kit->id, $bookedDevicesToday, true),
+                'week_sessions_count' => $weekCount,
+            ];
+            $deviceSummary[] = [
+                'id' => $kit->id,
+                'code' => $kit->code,
+                'name' => $kit->name,
+                'is_online' => $isOnline,
+                'is_booked_today' => in_array($kit->id, $bookedDevicesToday, true),
+                'week_sessions_count' => $weekCount,
             ];
         }
+
+        $classSummary = $classrooms->map(function (Classroom $cls) use ($weekSchedules): array {
+            $count = $weekSchedules->where('classroom_id', $cls->id)->count();
+
+            return [
+                'id' => $cls->id,
+                'name' => $cls->name,
+                'week_sessions_count' => $count,
+                'is_scheduled' => $count > 0,
+            ];
+        })->values();
+
+        $classesByDepartment = $classrooms->groupBy(fn (Classroom $c): string => $c->department_id ? (string) $c->department_id : 'unassigned')
+            ->map(fn ($items) => $items->map(fn (Classroom $c): array => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'department_id' => $c->department_id,
+            ])->values());
+
+        $classroomDepartmentMap = $classrooms->mapWithKeys(fn (Classroom $c): array => [
+            (string) $c->id => $c->department_id ? (string) $c->department_id : 'unassigned',
+        ]);
+
+        $groupsByClassroom = $studentGroups->groupBy('classroom_id')->map(function ($groups) {
+            return $groups->map(fn (StudentGroup $g): array => [
+                'id' => $g->id,
+                'name' => $g->name,
+                'device_id' => $g->device_id,
+            ])->values();
+        });
+
+        $weekSlotsPayload = $weekSchedules->map(fn (ActivitySchedule $s): array => [
+            'id' => $s->id,
+            'date' => $s->activity_date?->format('Y-m-d'),
+            'start' => substr((string) $s->start_time, 0, 5),
+            'end' => substr((string) $s->end_time, 0, 5),
+            'title' => $s->title,
+            'device_id' => $s->device_id,
+            'device_code' => $s->device?->code,
+            'classroom_id' => $s->classroom_id,
+            'classroom_name' => $s->classroom?->name,
+            'student_group_id' => $s->student_group_id,
+            'student_group_name' => $s->studentGroup?->name,
+        ])->values();
 
         $canManageSchedules = (bool) ($user && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin()));
 
         return view('pages.schedules.activity-schedules', [
-            'schedules' => $schedules,
+            'weekDays' => $weekDays,
+            'weekStart' => $weekStart,
+            'weekEnd' => $weekEnd,
+            'prevWeek' => $prevWeek,
+            'nextWeek' => $nextWeek,
+            'currentWeekStart' => $currentWeekStart,
+            'isCurrentWeek' => $weekStart->toDateString() === $currentWeekStart,
+            'weekSchedules' => $weekSchedules,
             'devices' => $devices,
+            'departments' => $departments,
             'classrooms' => $classrooms,
+            'classesByDepartment' => $classesByDepartment,
+            'classroomDepartmentMap' => $classroomDepartmentMap,
             'studentGroups' => $studentGroups,
+            'groupsByClassroom' => $groupsByClassroom,
+            'weekSlotsPayload' => $weekSlotsPayload,
+            'classSummary' => $classSummary,
+            'deviceSummary' => $deviceSummary,
             'modules' => $modules,
             'bookedDevicesToday' => $bookedDevicesToday,
             'deviceStatuses' => $deviceStatuses,
@@ -87,14 +242,16 @@ class ActivityScheduleController extends Controller
             'isSuperuser' => $isSuperuser,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
+            'filterClassroomId' => $filterClassroomId,
+            'filterDeviceId' => $filterDeviceId,
             'canManageSchedules' => $canManageSchedules,
         ]);
     }
 
     /**
-     * Store a newly created practicum schedule.
+     * Store a newly created practicum schedule (single or parallel multi-group/kit batch).
      */
-    public function store(Request $request, CreateScheduleAction $action): RedirectResponse
+    public function store(Request $request, CreateScheduleAction $action, CreateBatchScheduleAction $batchAction): RedirectResponse
     {
         $schoolId = $request->user()?->school_id;
         $isSuperuser = (bool) $request->user()?->isSuperuser();
@@ -103,76 +260,61 @@ class ActivityScheduleController extends Controller
             abort(403, 'Pembuatan jadwal memerlukan asosiasi sekolah yang valid.');
         }
 
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'device_id' => [
-                'nullable',
-                'integer',
-                'exists:devices,id',
-                function ($attribute, $value, $fail) use ($schoolId, $isSuperuser) {
-                    if ($value && ! $isSuperuser) {
-                        if (! $schoolId) {
-                            $fail('Unit Trainer Kit tersebut bukan milik sekolah Anda.');
-
-                            return;
-                        }
-                        $device = Device::find($value);
-                        if ($device && (int) $device->school_id !== (int) $schoolId) {
-                            $fail('Unit Trainer Kit tersebut bukan milik sekolah Anda.');
-                        }
-                    }
-                },
-            ],
-            'classroom_id' => [
-                'nullable',
-                'integer',
-                'exists:classrooms,id',
-                function ($attribute, $value, $fail) use ($schoolId, $isSuperuser) {
-                    if ($value && ! $isSuperuser) {
-                        $classroom = Classroom::find($value);
-                        if (! $schoolId || ! $classroom || (int) $classroom->school_id !== (int) $schoolId) {
-                            $fail('Kelas tersebut bukan milik sekolah Anda.');
-                        }
-                    }
-                },
-            ],
-            'student_group_id' => [
-                'nullable',
-                'integer',
-                'exists:student_groups,id',
-                function ($attribute, $value, $fail) use ($schoolId, $isSuperuser) {
-                    if ($value && ! $isSuperuser) {
-                        $group = StudentGroup::find($value);
-                        if (! $schoolId || ! $group || (int) $group->school_id !== (int) $schoolId) {
-                            $fail('Kelompok siswa tersebut bukan milik sekolah Anda.');
-                        }
-                    }
-                },
-            ],
-            'module_practicum_id' => 'nullable|integer|exists:module_practicums,id',
-            'activity_date' => 'required|date',
-            'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i',
-            'agenda' => 'nullable|string',
-        ], [
-            'title.required' => 'Judul atau nama kelas praktikum wajib diisi.',
-            'activity_date.required' => 'Tanggal pelaksanaan praktikum wajib dipilih.',
-            'start_time.required' => 'Jam mulai wajib diisi (format JJ:MM).',
-            'end_time.required' => 'Jam selesai wajib diisi (format JJ:MM).',
-        ]);
+        $validated = $this->validateScheduleRequest($request, $schoolId, $isSuperuser, true);
 
         $creator = $request->user();
-
         if (! $creator) {
             abort(403, 'Akses ditolak: sesi login diperlukan.');
         }
 
         $this->authorize('manage', ActivitySchedule::class);
 
-        $action->execute($validated, $creator);
+        $payload = $validated;
+        if ($isSuperuser && $request->filled('school_id')) {
+            $payload['school_id'] = (int) $request->input('school_id');
+        }
 
-        return redirect()->route('schedules.index')
-            ->with('success', 'Jadwal praktikum & alokasi Unit Trainer Kit berhasil disimpan.');
+        $allocations = $request->input('allocations');
+        if (is_array($allocations) && count($allocations) > 0) {
+            $created = $batchAction->execute($payload, $allocations, $creator);
+            $count = $created->count();
+            $message = "{$count} alokasi jadwal paralel praktikum berhasil disimpan.";
+        } else {
+            $action->execute($payload, $creator);
+            $message = 'Jadwal praktikum & alokasi Unit Trainer Kit berhasil disimpan.';
+        }
+
+        return redirect()
+            ->route('schedules.index', $this->buildRedirectParams($request, $isSuperuser))
+            ->with('success', $message);
+    }
+
+    /**
+     * Update an existing practicum schedule.
+     */
+    public function update(Request $request, int $id, UpdateScheduleAction $action): RedirectResponse
+    {
+        $user = $request->user();
+        $isSuperuser = (bool) $user?->isSuperuser();
+        $schoolId = $user?->school_id;
+
+        if ($user && ! $isSuperuser && ! $schoolId) {
+            abort(403, 'Pembaruan jadwal memerlukan asosiasi sekolah yang valid.');
+        }
+
+        $schedule = ActivitySchedule::query()
+            ->when(! $isSuperuser, fn ($query) => $query->where('school_id', $schoolId ?: -1))
+            ->findOrFail($id);
+
+        $this->authorize('manage', $schedule);
+
+        $validated = $this->validateScheduleRequest($request, $schoolId, $isSuperuser, false);
+
+        $action->execute($schedule, $validated, $user);
+
+        return redirect()
+            ->route('schedules.index', $this->buildRedirectParams($request, $isSuperuser))
+            ->with('success', 'Jadwal praktikum berhasil diperbarui.');
     }
 
     /**
@@ -195,7 +337,91 @@ class ActivityScheduleController extends Controller
             $schedule->delete();
         });
 
-        return redirect()->route('schedules.index')
+        return redirect()
+            ->route('schedules.index', $this->buildRedirectParams($request, $isSuperuser))
             ->with('success', 'Jadwal praktikum berhasil dihapus.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateScheduleRequest(Request $request, ?int $schoolId, bool $isSuperuser, bool $allowAllocations): array
+    {
+        $rules = [
+            'title' => 'required|string|max:255',
+            'device_id' => [
+                'nullable',
+                'integer',
+                'exists:devices,id',
+                function ($attribute, $value, $fail) use ($schoolId, $isSuperuser): void {
+                    if ($value && ! $isSuperuser) {
+                        if (! $schoolId) {
+                            $fail('Unit Trainer Kit tersebut bukan milik sekolah Anda.');
+
+                            return;
+                        }
+                        $device = Device::find($value);
+                        if ($device && (int) $device->school_id !== (int) $schoolId) {
+                            $fail('Unit Trainer Kit tersebut bukan milik sekolah Anda.');
+                        }
+                    }
+                },
+            ],
+            'classroom_id' => [
+                'nullable',
+                'integer',
+                'exists:classrooms,id',
+                function ($attribute, $value, $fail) use ($schoolId, $isSuperuser): void {
+                    if ($value && ! $isSuperuser) {
+                        $classroom = Classroom::find($value);
+                        if (! $schoolId || ! $classroom || (int) $classroom->school_id !== (int) $schoolId) {
+                            $fail('Kelas tersebut bukan milik sekolah Anda.');
+                        }
+                    }
+                },
+            ],
+            'student_group_id' => [
+                'nullable',
+                'integer',
+                'exists:student_groups,id',
+                function ($attribute, $value, $fail) use ($schoolId, $isSuperuser): void {
+                    if ($value && ! $isSuperuser) {
+                        $group = StudentGroup::find($value);
+                        if (! $schoolId || ! $group || (int) $group->school_id !== (int) $schoolId) {
+                            $fail('Kelompok siswa tersebut bukan milik sekolah Anda.');
+                        }
+                    }
+                },
+            ],
+            'module_practicum_id' => 'nullable|integer|exists:module_practicums,id',
+            'activity_date' => 'required|date',
+            'start_time' => 'required|date_format:H:i',
+            'end_time' => 'required|date_format:H:i',
+            'agenda' => 'nullable|string',
+        ];
+
+        if ($allowAllocations) {
+            $rules['allocations'] = 'nullable|array';
+            $rules['allocations.*.device_id'] = 'nullable|integer|exists:devices,id';
+            $rules['allocations.*.student_group_id'] = 'nullable|integer|exists:student_groups,id';
+        }
+
+        return $request->validate($rules, [
+            'title.required' => 'Judul atau nama kelas praktikum wajib diisi.',
+            'activity_date.required' => 'Tanggal pelaksanaan praktikum wajib dipilih.',
+            'start_time.required' => 'Jam mulai wajib diisi (format JJ:MM).',
+            'end_time.required' => 'Jam selesai wajib diisi (format JJ:MM).',
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildRedirectParams(Request $request, bool $isSuperuser): array
+    {
+        return array_filter([
+            'week' => $request->input('week') ?: null,
+            'school_id' => $isSuperuser && $request->filled('school_id') ? $request->input('school_id') : null,
+        ], static fn ($val): bool => $val !== null && $val !== '');
     }
 }

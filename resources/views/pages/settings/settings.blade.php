@@ -7,6 +7,10 @@
     <!-- Page Header (Unboxed, Bitanic Standard) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('settings')],
+                ['label' => 'Pengaturan'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Pengaturan
             </h1>

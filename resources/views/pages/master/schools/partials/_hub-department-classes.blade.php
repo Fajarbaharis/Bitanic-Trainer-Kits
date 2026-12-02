@@ -3,12 +3,9 @@
     <!-- Department Overview Banner -->
     <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="space-y-1">
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                    {{ $selectedDepartment->code }}
-                </span>
+            <div class="flex items-center gap-2.5">
                 <h2 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight font-sans">
-                    Kelas: {{ $selectedDepartment->name }}
+                    {{ $selectedDepartment->name }} <span class="text-slate-400 font-semibold">({{ $selectedDepartment->code }})</span>
                 </h2>
             </div>
             <p class="text-xs text-slate-500 max-w-2xl">

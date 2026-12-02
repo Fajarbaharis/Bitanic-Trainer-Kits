@@ -5,13 +5,11 @@
     <!-- Breadcrumb & Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <span>Data Master</span>
-                <span>/</span>
-                <a href="{{ route('master.regions.index') }}" class="hover:text-slate-800 transition-colors">Wilayah Indonesia</a>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Referensi Administratif</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                ['label' => 'Master Wilayah', 'url' => route('master.regions.index')],
+                ['label' => 'Referensi Administratif'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Master Wilayah Indonesia
             </h1>

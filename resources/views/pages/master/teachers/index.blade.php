@@ -182,23 +182,17 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             @if(!empty($isSuperuser) && !empty($selectedSchoolId))
-                <nav class="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1.5 flex-wrap">
-                    <a href="{{ route('master.schools.index') }}" class="hover:text-slate-800 transition-colors">Direktori Sekolah</a>
-                    <span>/</span>
-                    <a href="{{ route('master.schools.show', $selectedSchoolId) }}" class="hover:text-slate-900 font-semibold text-slate-800 transition-colors">
-                        {{ $schoolName ?: 'Sekolah Mitra' }}
-                    </a>
-                    <span>/</span>
-                    <span class="text-slate-700 font-semibold">Data Guru</span>
-                </nav>
+                <x-breadcrumb :items="[
+                    ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                    ['label' => 'Sekolah Mitra', 'url' => route('master.schools.index')],
+                    ['label' => $schoolName ?: 'Sekolah Mitra', 'url' => route('master.schools.show', $selectedSchoolId)],
+                    ['label' => 'Data Guru'],
+                ]" />
             @else
-                <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60">
-                        Master Data
-                    </span>
-                    <span class="text-xs text-slate-400">/</span>
-                    <span class="text-xs font-medium text-slate-700">Data Guru</span>
-                </div>
+                <x-breadcrumb :items="[
+                    ['label' => \App\Support\BreadcrumbGroup::for('users')],
+                    ['label' => 'Data Guru'],
+                ]" />
             @endif
 
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
@@ -503,7 +497,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
     >
-        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all" @click.outside="showCreateModal = false">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all">
             <!-- Modal Header -->
             <div class="px-6 py-4.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -632,7 +626,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
     >
-        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all" @click.outside="showEditModal = false">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all">
             <!-- Modal Header -->
             <div class="px-6 py-4.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -770,7 +764,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showImportModal = false">
+        <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <h3 class="font-bold text-slate-900 text-base">Impor Data Guru Massal</h3>

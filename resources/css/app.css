@@ -138,3 +138,8 @@ turbo-frame[busy] {
     transition: opacity 0.15s ease-in-out;
 }
 
+/* Prevent parent space-y-* utilities from shifting fixed modal overlays */
+.fixed.inset-0 {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}

@@ -5,6 +5,10 @@
     <!-- Unboxed Header & Action Bar matching approved Monitoring IoT & Analytics -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('academic')],
+                ['label' => 'Rapor Kompetensi'],
+            ]" />
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Rapor Kompetensi
             </h1>

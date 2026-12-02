@@ -60,28 +60,22 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             @if(!empty($isSuperuser) && !empty($selectedSchoolId))
-                <nav class="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1.5 flex-wrap">
-                    <a href="{{ route('master.schools.index') }}" class="hover:text-slate-800 transition-colors">Direktori Sekolah</a>
-                    <span>/</span>
-                    <a href="{{ route('master.schools.show', $selectedSchoolId) }}" class="hover:text-slate-900 font-semibold text-slate-800 transition-colors">
-                        {{ $schoolName ?: 'Sekolah Mitra' }}
-                    </a>
-                    <span>/</span>
-                    <span class="text-slate-700 font-semibold">Program Keahlian / Jurusan</span>
-                </nav>
+                <x-breadcrumb :items="[
+                    ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                    ['label' => 'Sekolah Mitra', 'url' => route('master.schools.index')],
+                    ['label' => $schoolName ?: 'Sekolah Mitra', 'url' => route('master.schools.show', $selectedSchoolId)],
+                    ['label' => 'Jurusan'],
+                ]" />
             @else
-                <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60">
-                        Manajemen Kelas
-                    </span>
-                    <span class="text-xs text-slate-400">/</span>
-                    <span class="text-xs font-medium text-slate-700">Program Keahlian (Jurusan)</span>
-                </div>
+                <x-breadcrumb :items="[
+                    ['label' => \App\Support\BreadcrumbGroup::for('classes')],
+                    ['label' => 'Jurusan'],
+                ]" />
             @endif
 
             <div class="flex items-center gap-2">
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                    Program Keahlian / Jurusan
+                    Manajemen Kelas
                 </h1>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
@@ -201,11 +195,8 @@
                     <div class="p-5 space-y-4">
                         <div class="flex items-start justify-between gap-3">
                             <div class="space-y-1">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                    {{ $dept->code }}
-                                </span>
                                 <h2 class="text-base font-bold text-slate-900 group-hover:text-[#0c3c26] transition-colors leading-snug">
-                                    {{ $dept->name }}
+                                    {{ $dept->name }} <span class="text-slate-400 font-semibold">({{ $dept->code }})</span>
                                 </h2>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
@@ -295,7 +286,6 @@
                     <thead>
                         <tr class="border-b border-slate-200/80 bg-slate-50/80 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
                             <th class="py-3 px-4 w-12 text-center">No</th>
-                            <th class="py-3 px-4 w-28">Kode</th>
                             <th class="py-3 px-4">Program Keahlian / Jurusan</th>
                             <th class="py-3 px-4">Deskripsi / Ruang Lingkup</th>
                             <th class="py-3 px-4 text-center">Total Kelas</th>
@@ -309,13 +299,8 @@
                                 <td class="py-3 px-4 text-center text-slate-400 font-tabular">
                                     {{ $departments->firstItem() + $idx }}
                                 </td>
-                                <td class="py-3 px-4">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                        {{ $dept->code }}
-                                    </span>
-                                </td>
                                 <td class="py-3 px-4 font-semibold text-slate-900">
-                                    {{ $dept->name }}
+                                    {{ $dept->name }} <span class="text-slate-400 font-semibold">({{ $dept->code }})</span>
                                 </td>
                                 <td class="py-3 px-4 text-slate-500 max-w-xs truncate">
                                     {{ $dept->description ?: '—' }}
@@ -358,7 +343,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-12 text-center text-slate-400">
+                                <td colspan="6" class="py-12 text-center text-slate-400">
                                     <i data-lucide="book-open" class="w-8 h-8 mx-auto text-slate-300 mb-2"></i>
                                     <p class="font-medium text-slate-600">Belum ada Program Keahlian / Jurusan</p>
                                     <p class="text-[11px] text-slate-400 mt-0.5">Mulai dengan menambahkan program keahlian pertama sekolah Anda.</p>
@@ -409,7 +394,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showDepartmentModal = false">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-slate-900 text-base">Tambah Program Keahlian</h3>
                 <button type="button" @click="showDepartmentModal = false" class="text-slate-400 hover:text-slate-600">
@@ -449,7 +434,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditDepartmentModal = false">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-slate-900 text-base">Edit Program Keahlian</h3>
                 <button type="button" @click="showEditDepartmentModal = false" class="text-slate-400 hover:text-slate-600">

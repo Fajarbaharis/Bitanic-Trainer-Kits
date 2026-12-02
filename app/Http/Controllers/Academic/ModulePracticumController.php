@@ -16,6 +16,7 @@ use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentReport;
+use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -181,7 +182,7 @@ class ModulePracticumController extends Controller
     /**
      * Display comprehensive details of a practicum module.
      */
-    public function show(Request $request, int $id): View
+    public function show(Request $request, int $id, ScheduleContextResolver $scheduleResolver): View
     {
         $module = ModulePracticum::with(['school', 'creator', 'studentReports.user'])->findOrFail($id);
         $user = Auth::user();
@@ -208,15 +209,19 @@ class ModulePracticumController extends Controller
         if ($user && $schoolId) {
             $devices = Device::where('school_id', $schoolId)->where('is_active', true)->orderBy('code')->get();
 
-            $activeSchedules = ActivitySchedule::with(['device', 'classroom', 'studentGroup'])
+            $scheduleQuery = ActivitySchedule::with(['device', 'classroom', 'studentGroup'])
                 ->where('school_id', $schoolId)
                 ->where('module_practicum_id', $module->id)
-                ->latest('activity_date')
-                ->take(10)
-                ->get();
+                ->latest('activity_date');
 
             if ($user->isSiswa()) {
-                $user->loadMissing(['profile.studentGroup.device', 'profile.classroom']);
+                $scheduleResolver->scopeQueryForStudent($scheduleQuery, $user);
+            }
+
+            $activeSchedules = $scheduleQuery->take(10)->get();
+
+            if ($user->isSiswa()) {
+                $user->loadMissing(['profile.studentGroup', 'profile.classroom']);
                 $profile = $user->profile;
                 $assignedKitCode = $profile?->assigned_kit_id;
                 $resolvedDevice = null;
@@ -225,20 +230,8 @@ class ModulePracticumController extends Controller
                         ? Device::where('id', (int) $assignedKitCode)->orWhere('code', (string) $assignedKitCode)->first()
                         : Device::where('code', (string) $assignedKitCode)->first();
                 }
-                if (! $resolvedDevice && $profile?->studentGroup?->device) {
-                    $resolvedDevice = $profile->studentGroup->device;
-                }
 
-                $currentTime = now()->format('H:i:s');
-                $activeScheduleToday = ActivitySchedule::with('device')
-                    ->whereDate('activity_date', today())
-                    ->whereHas('participants', fn ($q) => $q->where('user_id', $user->id))
-                    ->whereNotNull('device_id')
-                    ->where('start_time', '<=', $currentTime)
-                    ->where('end_time', '>=', $currentTime)
-                    ->where('school_id', $schoolId)
-                    ->latest()
-                    ->first();
+                $activeScheduleToday = $scheduleResolver->findActiveNowForStudent($user, $module->id);
 
                 $studentKitInfo = [
                     'device' => $activeScheduleToday?->device ?? $resolvedDevice,

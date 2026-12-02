@@ -93,7 +93,9 @@
             left: calc(var(--u) * -6);
             top: calc(var(--u) * 158);
             width: calc(var(--u) * 290);
-            height: auto;
+            height: calc(var(--u) * 105);
+            object-fit: contain;
+            object-position: left center;
             filter: drop-shadow(0 calc(var(--u) * 4) calc(var(--u) * 8) rgba(0, 0, 0, .25));
         }
 
@@ -157,7 +159,10 @@
             position: absolute;
             left: 50%; top: calc(var(--u) * 28);
             transform: translateX(-50%);
-            width: calc(var(--u) * 210); height: auto;
+            width: calc(var(--u) * 210);
+            height: calc(var(--u) * 96);
+            object-fit: contain;
+            object-position: center center;
         }
 
         .login-card h2 {
@@ -311,7 +316,7 @@
             .card-logo, .login-card h2, .login-card .sub,
             .login-card form, .field, .row, .form-actions, .btn, .login-card-meta { position: static; transform: none; left: auto; top: auto; bottom: auto; }
 
-            .card-logo { width: 180px; margin: 0 auto 8px; }
+            .card-logo { width: 180px; height: 72px; object-fit: contain; object-position: center; margin: 0 auto 8px; }
             .login-card h2 { font-size: 28px; }
             .login-card .sub { font-size: 15px; white-space: normal; }
             .login-card form { display: flex; flex-direction: column; gap: 14px; }
@@ -432,7 +437,7 @@
             {{-- Konten teks --}}
             <div class="hero-content">
                 {{-- Logo (white version for dark hero) --}}
-                <img class="hero-logo" src="{{ $platformBranding['logo_light_url'] ?? asset('logo.png') }}" alt="Bitanic" width="2172" height="724">
+                <img class="hero-logo" src="{{ $platformBranding['logo_light_url'] ?? asset('logo.png') }}" alt="Bitanic">
 
                 <span class="badge">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -458,7 +463,7 @@
 
         {{-- ============ PANEL KANAN (LOGIN) ============ --}}
         <section class="login-card" aria-labelledby="login-title">
-            <img class="card-logo" src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}" alt="Bitanic" width="2172" height="724">
+            <img class="card-logo" src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}" alt="Bitanic">
 
             <h2 id="login-title">Selamat datang kembali</h2>
             <p class="sub">Masuk dengan akun sekolah untuk melanjutkan pembelajaran.</p>

@@ -13,6 +13,7 @@ use App\Models\SchoolSetting;
 use App\Models\StudentGroup;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,7 @@ class ClassroomController extends Controller
             $teachers = User::where('school_id', $schoolId)
                 ->where('role', 'guru')
                 ->where('is_active', true)
+                ->with(['homeroomClassrooms:id,name,homeroom_teacher_id'])
                 ->orderBy('name')
                 ->get();
 
@@ -189,6 +191,8 @@ class ClassroomController extends Controller
             }
         }
 
+        $this->ensureUniqueHomeroomTeacher($schoolId, $data['homeroom_teacher_id'] ?? null);
+
         $classroom = Classroom::create($data + ['school_id' => $schoolId]);
 
         AuditLog::create([
@@ -238,6 +242,8 @@ class ClassroomController extends Controller
                 $data['department'] = $dept->name;
             }
         }
+
+        $this->ensureUniqueHomeroomTeacher($schoolId, $data['homeroom_teacher_id'] ?? null, $classroom->id);
 
         $classroom->update($data);
 
@@ -336,7 +342,7 @@ class ClassroomController extends Controller
      * LEVEL 3: Ruang Kerja Kelas (Class Workspace).
      * Fokus murni pada kelas ini: penetapan wali kelas, daftar siswa, dan pembagian kelompok praktikum.
      */
-    public function show(Request $request, Classroom $classroom): View
+    public function show(Request $request, Classroom $classroom, ScheduleContextResolver $scheduleResolver): View
     {
         $this->authorizeClassroom($request, $classroom);
         $schoolId = $classroom->school_id;
@@ -349,9 +355,15 @@ class ClassroomController extends Controller
             'profiles.studentGroup',
         ]);
 
+        $classroom->setRelation(
+            'groups',
+            $classroom->groups->sortBy(fn ($group) => $group->name, SORT_NATURAL | SORT_FLAG_CASE)->values()
+        );
+
         $teachers = User::where('school_id', $schoolId)
             ->where('role', 'guru')
             ->where('is_active', true)
+            ->with(['homeroomClassrooms:id,name,homeroom_teacher_id'])
             ->orderBy('name')
             ->get();
 
@@ -434,6 +446,8 @@ class ClassroomController extends Controller
             ->orderBy('name')
             ->get();
 
+        $classroomWeekSchedules = $scheduleResolver->getClassroomWeekSchedules($classroom);
+
         return view('pages.classrooms.classroom-workspace', [
             'classroom' => $classroom,
             'department' => $classroom->departmentProgram,
@@ -443,6 +457,7 @@ class ClassroomController extends Controller
             'allClassStudents' => $allStudentsInClass,
             'allStudentsInClass' => $allStudentsInClass,
             'unassignedStudents' => $unassignedStudents,
+            'classroomWeekSchedules' => $classroomWeekSchedules,
             'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
             'isSuperuser' => (bool) $request->user()?->isSuperuser(),
             'search' => $search,
@@ -465,6 +480,8 @@ class ClassroomController extends Controller
         ]);
 
         $teacherId = $validated['homeroom_teacher_id'] ?? null;
+        $this->ensureUniqueHomeroomTeacher($schoolId, $teacherId, $classroom->id);
+
         $classroom->update(['homeroom_teacher_id' => $teacherId]);
 
         $teacherName = $teacherId ? User::find($teacherId)?->name : 'Dikosongkan';
@@ -486,6 +503,27 @@ class ClassroomController extends Controller
 
         return redirect()->route('classes.show', $classroom->id)
             ->with('success', "Wali kelas untuk {$classroom->name} berhasil diperbarui.");
+    }
+
+    /**
+     * Ensure a teacher is only assigned as homeroom teacher to at most one classroom at a time.
+     */
+    private function ensureUniqueHomeroomTeacher(int $schoolId, ?int $teacherId, ?int $ignoreClassroomId = null): void
+    {
+        if (! $teacherId) {
+            return;
+        }
+
+        $conflict = Classroom::where('school_id', $schoolId)
+            ->where('homeroom_teacher_id', $teacherId)
+            ->when($ignoreClassroomId !== null, fn ($q) => $q->where('id', '!=', $ignoreClassroomId))
+            ->first();
+
+        if ($conflict) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'homeroom_teacher_id' => "Guru tersebut sudah bertugas sebagai wali kelas di {$conflict->name}. Harap lepas penugasan wali kelas sebelumnya terlebih dahulu.",
+            ]);
+        }
     }
 
     /**
@@ -592,7 +630,6 @@ class ClassroomController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('student_groups')->where('classroom_id', $classroom->id)],
-            'device_id' => ['nullable', 'integer', Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true)],
             'leader_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'siswa')],
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
@@ -635,6 +672,31 @@ class ClassroomController extends Controller
         return redirect()->route('classes.show', $redirectParams)->with('success', "Kelompok {$group->name} berhasil dibuat.");
     }
 
+    public function updateGroupLeader(Request $request, StudentGroup $group): RedirectResponse
+    {
+        $this->authorizeGroup($request, $group);
+
+        $schoolId = $group->classroom?->school_id ?? $group->school_id;
+
+        $data = $request->validate([
+            'leader_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'siswa')],
+        ]);
+
+        if (! empty($data['leader_id'])) {
+            $isGroupMember = UserProfile::where('user_id', $data['leader_id'])
+                ->where('student_group_id', $group->id)
+                ->exists();
+
+            if (! $isGroupMember) {
+                return back()->withErrors(['leader_id' => 'Ketua kelompok harus merupakan siswa yang sudah tergabung di kelompok ini.']);
+            }
+        }
+
+        $group->update(['leader_id' => $data['leader_id'] ?: null]);
+
+        return back()->with('success', "Ketua kelompok \"{$group->name}\" berhasil diperbarui.");
+    }
+
     public function updateGroup(Request $request, StudentGroup $group): RedirectResponse
     {
         $this->authorizeGroup($request, $group);
@@ -644,38 +706,25 @@ class ClassroomController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('student_groups')->where('classroom_id', $group->classroom_id)->ignore($group->id)],
-            'device_id' => ['nullable', 'integer', Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true)],
             'leader_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'siswa')],
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         if (! empty($data['leader_id'])) {
-            $isClassMember = UserProfile::where('user_id', $data['leader_id'])
-                ->where('classroom_id', $group->classroom_id)
+            $isGroupMember = UserProfile::where('user_id', $data['leader_id'])
+                ->where('student_group_id', $group->id)
                 ->exists();
 
-            if (! $isClassMember) {
-                return back()->withErrors(['leader_id' => 'Ketua kelompok harus merupakan siswa yang terdaftar di kelas ini.'])->withInput();
+            if (! $isGroupMember) {
+                return back()->withErrors(['leader_id' => 'Ketua kelompok harus merupakan siswa yang sudah tergabung di kelompok ini.'])->withInput();
             }
         }
 
-        $oldDeviceId = $group->device_id ? (int) $group->device_id : null;
-        $newDeviceId = ! empty($data['device_id']) ? (int) $data['device_id'] : null;
-
         $group->update($data);
 
-        $profileUpdates = [
+        $group->profiles()->update([
             'group_name' => $data['name'],
-        ];
-
-        if ($oldDeviceId !== $newDeviceId) {
-            $newDeviceCode = $newDeviceId
-                ? Device::whereKey($newDeviceId)->value('code')
-                : null;
-            $profileUpdates['assigned_kit_id'] = $newDeviceCode;
-        }
-
-        $group->profiles()->update($profileUpdates);
+        ]);
 
         $user = $request->user();
         AuditLog::create([

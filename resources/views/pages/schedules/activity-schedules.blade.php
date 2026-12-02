@@ -1,10 +1,373 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="space-y-6" x-data="{ showModal: false }">
-    <!-- Unboxed Header & Action Bar matching approved Monitoring IoT & Analytics -->
+@php
+    $weekQueryBase = array_filter([
+        'school_id' => !empty($isSuperuser) ? $selectedSchoolId : null,
+        'classroom_id' => $filterClassroomId ?: null,
+        'device_id' => $filterDeviceId ?: null,
+    ], static fn ($v) => $v !== null && $v !== '');
+@endphp
+
+<div
+    class="space-y-6"
+    x-data="{
+        showModal: false,
+        modalMode: 'create',
+        editingId: null,
+        bookingType: 'single',
+        classesByDepartment: @js($classesByDepartment),
+        classroomDepartmentMap: @js($classroomDepartmentMap),
+        groupsByClassroom: @js($groupsByClassroom),
+        weekSlots: @js($weekSlotsPayload),
+        devicesList: @js($devices->map(fn($d) => ['id' => $d->id, 'code' => $d->code, 'name' => $d->name])->values()),
+        autoTitleFromModule: '',
+
+        form: {
+            title: '',
+            activity_date: '{{ $todayDate }}',
+            start_time: '08:00',
+            end_time: '10:00',
+            department_id: '',
+            classroom_id: '',
+            student_group_id: '',
+            device_id: '',
+            module_practicum_id: '',
+            agenda: ''
+        },
+        allocations: [
+            { student_group_id: '', device_id: '' }
+        ],
+
+        get filteredClasses() {
+            if (!this.form.department_id) return [];
+            return this.classesByDepartment[String(this.form.department_id)] || [];
+        },
+
+        get filteredGroups() {
+            if (!this.form.department_id || !this.form.classroom_id) return [];
+            return this.groupsByClassroom[String(this.form.classroom_id)] || [];
+        },
+
+        get formAction() {
+            if (this.modalMode === 'edit' && this.editingId) {
+                return '/schedules/' + this.editingId;
+            }
+            return '{{ route('schedules.store') }}';
+        },
+
+        slotsByDate: {},
+        availabilityLoading: false,
+
+        async fetchDateAvailability(dateStr) {
+            if (!dateStr) return;
+            this.availabilityLoading = true;
+            try {
+                const params = new URLSearchParams({ date: dateStr });
+                @if(!empty($isSuperuser) && $selectedSchoolId)
+                    params.set('school_id', '{{ $selectedSchoolId }}');
+                @endif
+                const res = await fetch('{{ route('schedules.availability') }}?' + params.toString(), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    this.slotsByDate = { ...this.slotsByDate, [dateStr]: Array.isArray(data.slots) ? data.slots : [] };
+                }
+            } catch (_) {
+                // Fallback to weekSlots if network request fails
+            } finally {
+                this.availabilityLoading = false;
+            }
+        },
+
+        get activeDateSlots() {
+            const dateStr = this.form.activity_date;
+            if (!dateStr) return [];
+            const source = Object.prototype.hasOwnProperty.call(this.slotsByDate, dateStr)
+                ? this.slotsByDate[dateStr]
+                : this.weekSlots.filter(s => s.date === dateStr);
+            return source.filter(s => !(this.modalMode === 'edit' && Number(s.id) === Number(this.editingId)));
+        },
+
+        get groupedActiveDateSlots() {
+            const map = new Map();
+            for (const slot of this.activeDateSlots) {
+                const key = [slot.start, slot.end, slot.classroom_id || 'none', slot.classroom_name || slot.title || ''].join('|');
+                if (!map.has(key)) {
+                    map.set(key, {
+                        key,
+                        start: slot.start,
+                        end: slot.end,
+                        classroom_name: slot.classroom_name || slot.title || 'Sesi terjadwal',
+                        device_codes: [],
+                        hasOverlap: false,
+                    });
+                }
+                const entry = map.get(key);
+                if (slot.device_code && !entry.device_codes.includes(slot.device_code)) {
+                    entry.device_codes.push(slot.device_code);
+                }
+                if (this.hasTimeOverlap(slot)) {
+                    entry.hasOverlap = true;
+                }
+            }
+            return Array.from(map.values());
+        },
+
+        hasTimeOverlap(slot) {
+            if (!this.form.activity_date || !this.form.start_time || !this.form.end_time) return false;
+            if (this.form.start_time >= this.form.end_time) return false;
+            if (this.modalMode === 'edit' && Number(slot.id) === Number(this.editingId)) return false;
+            if (slot.date && slot.date !== this.form.activity_date) return false;
+            return slot.start < this.form.end_time && slot.end > this.form.start_time;
+        },
+
+        getDeviceConflict(deviceId) {
+            if (!deviceId) return null;
+            return this.activeDateSlots.find(s => Number(s.device_id) === Number(deviceId) && this.hasTimeOverlap(s)) || null;
+        },
+
+        isDeviceBusy(deviceId) {
+            return Boolean(this.getDeviceConflict(deviceId));
+        },
+
+        getClassConflict(classroomId) {
+            if (!classroomId) return null;
+            return this.activeDateSlots.find(s => {
+                if (Number(s.classroom_id) !== Number(classroomId)) return false;
+                if (this.modalMode === 'edit' && this.form.student_group_id && s.student_group_id) {
+                    return false;
+                }
+                return true;
+            }) || null;
+        },
+
+        isClassWholeBusy(classroomId) {
+            return Boolean(this.getClassConflict(classroomId));
+        },
+
+        onTimeInput(field, event) {
+            const raw = (event.target.value || '').replace(/[^\d]/g, '').slice(0, 4);
+            const formatted = raw.length >= 3 ? (raw.slice(0, 2) + ':' + raw.slice(2)) : raw;
+            this.form[field] = formatted;
+            event.target.value = formatted;
+        },
+
+        getGroupConflict(groupId) {
+            if (!groupId) return null;
+            return this.activeDateSlots.find(s => Number(s.student_group_id) === Number(groupId) && this.hasTimeOverlap(s)) || null;
+        },
+
+        isGroupBusy(groupId) {
+            return Boolean(this.getGroupConflict(groupId));
+        },
+
+        formatDeviceLabel(dev) {
+            const base = dev.code;
+            const c = this.getDeviceConflict(dev.id);
+            if (!c) return base;
+            const who = c.classroom_name ? ' • ' + c.classroom_name : '';
+            return base + ' (Terpakai ' + c.start + '–' + c.end + who + ')';
+        },
+
+        get modalConflicts() {
+            const errs = [];
+            const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+            if ((this.form.start_time && !timeRe.test(this.form.start_time)) || (this.form.end_time && !timeRe.test(this.form.end_time))) {
+                errs.push('Format jam harus 24 jam (HH:MM), misalnya 08:00 atau 13:30.');
+                return errs;
+            }
+            if (this.form.start_time && this.form.end_time && this.form.start_time >= this.form.end_time) {
+                errs.push('Jam selesai praktikum harus lebih besar daripada jam mulai.');
+                return errs;
+            }
+
+            if (this.bookingType === 'single' || this.modalMode === 'edit') {
+                if (this.form.device_id) {
+                    const dc = this.getDeviceConflict(this.form.device_id);
+                    if (dc) {
+                        const who = dc.classroom_name ? ' oleh ' + dc.classroom_name : '';
+                        errs.push('Unit ' + (dc.device_code || 'Trainer Kit') + ' sudah terpakai' + who + ' pada jam ' + dc.start + '–' + dc.end + '.');
+                    }
+                }
+                if (this.form.classroom_id) {
+                    const cc = this.getClassConflict(this.form.classroom_id);
+                    if (cc) {
+                        errs.push('Kelas ' + (cc.classroom_name || 'terpilih') + ' sudah memiliki jadwal di tanggal ini (' + cc.start + '–' + cc.end + ').');
+                    }
+                }
+                if (this.form.student_group_id) {
+                    const gc = this.getGroupConflict(this.form.student_group_id);
+                    if (gc) {
+                        errs.push('Kelompok ' + (gc.student_group_name || 'terpilih') + ' sudah terjadwal pada jam ' + gc.start + '–' + gc.end + '.');
+                    }
+                }
+            } else if (this.bookingType === 'parallel') {
+                const seenDevices = new Set();
+                for (const row of this.allocations) {
+                    if (row.device_id) {
+                        if (seenDevices.has(String(row.device_id))) {
+                            errs.push('Ada unit Trainer Kit yang dipilih lebih dari satu kali pada baris paralel.');
+                            break;
+                        }
+                        seenDevices.add(String(row.device_id));
+                        const dc = this.getDeviceConflict(row.device_id);
+                        if (dc) {
+                            const who = dc.classroom_name ? ' oleh ' + dc.classroom_name : '';
+                            errs.push('Unit ' + (dc.device_code || 'Trainer Kit') + ' sudah terpakai' + who + ' pada jam ' + dc.start + '–' + dc.end + '.');
+                            break;
+                        }
+                    }
+                    if (row.student_group_id) {
+                        const gc = this.getGroupConflict(row.student_group_id);
+                        if (gc) {
+                            errs.push('Kelompok ' + (gc.student_group_name || 'terpilih') + ' sudah terjadwal pada jam ' + gc.start + '–' + gc.end + '.');
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return errs;
+        },
+
+        onDepartmentChange() {
+            const validClassIds = this.filteredClasses.map(c => String(c.id));
+            if (this.form.classroom_id && !validClassIds.includes(String(this.form.classroom_id))) {
+                this.form.classroom_id = '';
+            }
+            this.form.student_group_id = '';
+            if (this.bookingType === 'parallel') {
+                this.prefillParallelFromGroups();
+            }
+        },
+
+        onClassroomChange() {
+            const validIds = this.filteredGroups.map(g => String(g.id));
+            if (this.form.student_group_id && !validIds.includes(String(this.form.student_group_id))) {
+                this.form.student_group_id = '';
+            }
+            if (this.bookingType === 'parallel') {
+                this.prefillParallelFromGroups();
+            }
+        },
+
+        onSingleGroupChange() {
+            const grp = this.filteredGroups.find(g => String(g.id) === String(this.form.student_group_id));
+            if (grp && grp.device_id && !this.form.device_id) {
+                this.form.device_id = String(grp.device_id);
+            }
+        },
+
+        onModuleChange() {
+            // Judul sesi diisi manual oleh pengguna tanpa ditimpa otomatis oleh modul.
+        },
+
+        prefillParallelFromGroups() {
+            const groups = this.filteredGroups;
+            if (groups.length > 0) {
+                this.allocations = groups.map(g => ({
+                    student_group_id: String(g.id),
+                    device_id: g.device_id ? String(g.device_id) : ''
+                }));
+            } else {
+                this.allocations = [{ student_group_id: '', device_id: '' }];
+            }
+        },
+
+        addAllocationRow() {
+            this.allocations.push({ student_group_id: '', device_id: '' });
+        },
+
+        removeAllocationRow(idx) {
+            if (this.allocations.length > 1) {
+                this.allocations.splice(idx, 1);
+            }
+        },
+
+        openCreateModal(date = '{{ $todayDate }}', presetClassroomId = '', presetDeviceId = '') {
+            this.modalMode = 'create';
+            this.editingId = null;
+            this.bookingType = 'single';
+            this.autoTitleFromModule = '';
+            const clsId = presetClassroomId ? String(presetClassroomId) : '';
+            const deptId = clsId ? String(this.classroomDepartmentMap[clsId] || '') : '';
+            this.form = {
+                title: '',
+                activity_date: date || '{{ $todayDate }}',
+                start_time: '08:00',
+                end_time: '10:00',
+                department_id: deptId,
+                classroom_id: clsId,
+                student_group_id: '',
+                device_id: presetDeviceId ? String(presetDeviceId) : '',
+                module_practicum_id: '',
+                agenda: ''
+            };
+            this.allocations = [{ student_group_id: '', device_id: '' }];
+            this.showModal = true;
+            this.fetchDateAvailability(this.form.activity_date);
+            this.$nextTick(() => this.syncPickers());
+        },
+
+        openEditModal(sched) {
+            this.modalMode = 'edit';
+            this.editingId = sched.id;
+            this.bookingType = 'single';
+            this.autoTitleFromModule = '';
+            const clsId = sched.classroom_id ? String(sched.classroom_id) : '';
+            const deptId = clsId ? String(this.classroomDepartmentMap[clsId] || '') : '';
+            this.form = {
+                title: sched.title || '',
+                activity_date: sched.activity_date || '{{ $todayDate }}',
+                start_time: sched.start_time || '08:00',
+                end_time: sched.end_time || '10:00',
+                department_id: deptId,
+                classroom_id: clsId,
+                student_group_id: sched.student_group_id ? String(sched.student_group_id) : '',
+                device_id: sched.device_id ? String(sched.device_id) : '',
+                module_practicum_id: sched.module_practicum_id ? String(sched.module_practicum_id) : '',
+                agenda: sched.agenda || ''
+            };
+            this.showModal = true;
+            this.fetchDateAvailability(this.form.activity_date);
+            this.$nextTick(() => this.syncPickers());
+        },
+
+        pickers: { date: null, start: null, end: null },
+
+        syncPickers() {
+            if (!window.flatpickr) return;
+            const locale = window.flatpickrIdLocale || 'default';
+
+            if (this.$refs.activityDateInput) {
+                if (!this.pickers.date) {
+                    this.pickers.date = window.flatpickr(this.$refs.activityDateInput, {
+                        locale,
+                        dateFormat: 'Y-m-d',
+                        altInput: true,
+                        altFormat: 'd/m/Y',
+                        altInputClass: 'w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-pointer',
+                        allowInput: false,
+                        onChange: (_, dateStr) => {
+                            this.form.activity_date = dateStr;
+                            this.fetchDateAvailability(dateStr);
+                        }
+                    });
+                }
+                this.pickers.date.setDate(this.form.activity_date || '{{ $todayDate }}', false);
+            }
+        }
+    }"
+>
+    <!-- Header & School Switcher -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('academic')],
+                ['label' => 'Jadwal Praktikum'],
+            ]" />
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Jadwal Praktikum
             </h1>
@@ -16,6 +379,7 @@
         <div class="flex items-center gap-3 shrink-0 flex-wrap">
             @if(!empty($isSuperuser) && $schools->isNotEmpty())
                 <form method="GET" action="{{ route('schedules.index') }}" class="flex items-center gap-2">
+                    <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
                     <label for="school_id" class="text-xs font-semibold text-slate-600">Sekolah:</label>
                     <select
                         id="school_id"
@@ -36,8 +400,8 @@
             @if($canManageSchedules)
                 <button
                     type="button"
-                    @click="showModal = true"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
+                    @click="openCreateModal('{{ $isCurrentWeek ? $todayDate : $weekStart->toDateString() }}')"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                 >
                     <i data-lucide="plus" class="w-4 h-4"></i>
                     <span>Tambah Jadwal</span>
@@ -48,514 +412,403 @@
 
     <x-validation-errors title="Gagal Menyimpan Jadwal:" />
 
-    <!-- Contextual Summary Strip -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Sesi Hari Ini</div>
-            <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ $schedules->filter(fn($s) => $s->activity_date && $s->activity_date->isToday())->count() }} <span class="text-xs font-normal text-slate-500">Sesi</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">{{ \Carbon\Carbon::parse($todayDate)->locale('id')->isoFormat('dddd, D MMMM Y') }}</div>
-        </div>
+    @include('pages.schedules.partials._weekly-board', [
+        'boardRoute' => route('schedules.index'),
+        'boardBaseParams' => array_filter([
+            'school_id' => !empty($isSuperuser) && !empty($selectedSchoolId) ? $selectedSchoolId : null,
+        ]),
+    ])
 
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Unit Kit Terjadwal Hari Ini</div>
-            <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ count($bookedDevicesToday) }} <span class="text-xs font-normal text-slate-500">/ {{ $devices->count() }} Unit</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">{{ $devices->count() - count($bookedDevicesToday) }} unit tanpa jadwal hari ini</div>
-        </div>
 
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Total Sesi Terdaftar</div>
-            <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ $schedules->count() }} <span class="text-xs font-normal text-slate-500">Sesi Praktikum</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">Semua jadwal aktif di laboratorium</div>
-        </div>
-    </div>
-
-    <!-- Station Availability Section -->
-    <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <div>
-                <h2 class="text-sm font-semibold text-slate-900">Ketersediaan Stasiun Trainer Kit</h2>
-                <p class="text-xs text-slate-500">Status koneksi sensor dan alokasi sesi hari ini</p>
-            </div>
-            <div class="flex items-center gap-3 text-xs text-slate-500">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sensor Online</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-300"></span> Sensor Offline</span>
-            </div>
-        </div>
-
-        @if($devices->isEmpty())
-            <div class="py-6 text-center text-slate-400">
-                <p class="text-xs font-medium">Belum ada stasiun Trainer Kit yang terdaftar di sekolah ini.</p>
-            </div>
-        @else
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                @foreach($devices as $kit)
-                    @php
-                        $st = $deviceStatuses[$kit->id] ?? ['is_online' => false, 'is_booked_today' => false];
-                        $isOnline = $st['is_online'];
-                        $isBookedToday = $st['is_booked_today'];
-                    @endphp
-                    <div class="p-3 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50/60 transition-colors flex flex-col justify-between gap-2">
-                        <div class="flex items-center justify-between gap-1">
-                            <span class="text-xs font-semibold text-slate-900 font-mono">{{ $kit->code }}</span>
-                            <span class="inline-flex items-center gap-1 text-[11px] {{ $isOnline ? 'text-emerald-700' : 'text-slate-400' }}" title="{{ $isOnline ? 'Sensor online (heartbeat aktif)' : 'Sensor offline (tidak ada transmisi segar)' }}">
-                                <span class="w-1.5 h-1.5 rounded-full {{ $isOnline ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                                <span>{{ $isOnline ? 'Online' : 'Offline' }}</span>
-                            </span>
-                        </div>
-                        <div class="text-xs text-slate-600 line-clamp-2 leading-snug" title="{{ $kit->bench_location ?: $kit->name }}">
-                            {{ $kit->bench_location ?: $kit->name }}
-                        </div>
-                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                            <span class="text-slate-400">Hari ini:</span>
-                            @if($isBookedToday)
-                                <span class="font-medium text-amber-700">Terjadwal</span>
-                            @elseif($isOnline)
-                                <span class="font-medium text-slate-700">Tersedia</span>
-                            @else
-                                <span class="text-slate-400 italic">Offline</span>
-                            @endif
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        @endif
-    </div>
-
-    <!-- Practicum Schedules Table (Primary Content) -->
-    <turbo-frame id="schedules_table" target="_top" class="block">
-    <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-                <h2 class="text-sm font-bold text-slate-900">Daftar Sesi Praktikum Laboratorium</h2>
-                <p class="text-[11px] text-slate-500">Jadwal pemakaian stasiun kerja dan modul ajar praktikum ATPH</p>
-            </div>
-            <div class="text-[11px] text-slate-500 font-medium">
-                Total: <span class="font-semibold text-slate-800 tabular-nums">{{ $schedules->count() }}</span> sesi
-            </div>
-        </div>
-
-        <div class="overflow-x-auto -mx-4 sm:mx-0">
-            <table class="w-full text-left text-xs">
-                <thead>
-                    <tr class="border-b border-slate-200 bg-slate-50/70 text-slate-600 text-[11px] font-semibold">
-                        <th class="py-2.5 px-3">Tanggal</th>
-                        <th class="py-2.5 px-3">Waktu (WIB)</th>
-                        <th class="py-2.5 px-3">Modul Praktikum</th>
-                        <th class="py-2.5 px-3">Kelas &amp; Kelompok</th>
-                        <th class="py-2.5 px-3">Alokasi Unit Kit</th>
-                        <th class="py-2.5 px-3">Status Sesi</th>
-                        @if($canManageSchedules)
-                            <th class="py-2.5 px-3 text-center">Aksi</th>
-                        @endif
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse($schedules as $sched)
-                        @php
-                            $isToday = $sched->activity_date && $sched->activity_date->isToday();
-                            $dateStr = $sched->activity_date ? $sched->activity_date->format('Y-m-d') : null;
-                            $now = now();
-                            $sessionStatus = 'upcoming'; // upcoming, ongoing, completed
-                            if ($dateStr) {
-                                try {
-                                    $sessionStart = \Carbon\Carbon::parse($dateStr . ' ' . $sched->start_time);
-                                    $sessionEnd = \Carbon\Carbon::parse($dateStr . ' ' . $sched->end_time);
-                                    if ($now->greaterThan($sessionEnd)) {
-                                        $sessionStatus = 'completed';
-                                    } elseif ($now->greaterThanOrEqualTo($sessionStart) && $now->lessThanOrEqualTo($sessionEnd)) {
-                                        $sessionStatus = 'ongoing';
-                                    } else {
-                                        $sessionStatus = 'upcoming';
-                                    }
-                                } catch (\Throwable $e) {
-                                    $sessionStatus = 'upcoming';
-                                }
-                            }
-                        @endphp
-                        <tr class="hover:bg-slate-50/80 transition-colors {{ $isToday ? 'bg-emerald-50/20' : '' }}">
-                            <!-- Tanggal -->
-                            <td class="py-3 px-3 whitespace-nowrap">
-                                <span class="font-semibold {{ $isToday ? 'text-emerald-800' : 'text-slate-800' }}">
-                                    {{ $sched->activity_date ? $sched->activity_date->locale('id')->isoFormat('ddd, D MMM Y') : '—' }}
-                                </span>
-                                @if($isToday)
-                                    <span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-100 text-emerald-800">
-                                        Hari Ini
-                                    </span>
-                                @endif
-                            </td>
-
-                            <!-- Waktu -->
-                            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-slate-700 font-medium">
-                                {{ substr($sched->start_time, 0, 5) }} – {{ substr($sched->end_time, 0, 5) }} WIB
-                            </td>
-
-                            <!-- Modul Praktikum -->
-                            <td class="py-3 px-3">
-                                @if($sched->modulePracticum)
-                                    <a
-                                        href="{{ route('modules.show', $sched->modulePracticum->id) }}"
-                                        class="group/mod inline-flex items-center gap-1 font-medium text-emerald-700 hover:text-emerald-900 hover:underline line-clamp-1 transition-colors"
-                                        title="Buka Modul {{ $sched->modulePracticum->meeting_number }}"
-                                    >
-                                        <span>Modul {{ $sched->modulePracticum->meeting_number }}: {{ $sched->modulePracticum->title }}</span>
-                                        <i data-lucide="arrow-up-right" class="w-3 h-3 opacity-60 group-hover/mod:opacity-100 shrink-0"></i>
-                                    </a>
-                                    <div class="text-[10px] text-slate-500">{{ $sched->title }}</div>
-                                @else
-                                    <div class="font-medium text-slate-900 line-clamp-1">{{ $sched->title }}</div>
-                                    <div class="text-[10px] text-slate-400 italic">Praktikum Mandiri (Tanpa Modul)</div>
-                                @endif
-                                @if($sched->media->isNotEmpty())
-                                    <div class="mt-1">
-                                        @can('manage', \App\Models\Media::class)
-                                            <a
-                                                href="{{ route('media.index', array_filter(['activity_schedule_id' => $sched->id, 'school_id' => !empty($isSuperuser) ? $sched->school_id : null])) }}"
-                                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-medium transition-colors"
-                                                title="Lihat plot media tanam untuk jadwal ini"
-                                            >
-                                                <i data-lucide="sprout" class="w-3 h-3 shrink-0"></i>
-                                                <span>{{ $sched->media->count() }} Plot: {{ $sched->media->pluck('name')->take(2)->implode(', ') }}{{ $sched->media->count() > 2 ? '…' : '' }}</span>
-                                            </a>
-                                        @else
-                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-medium">
-                                                <i data-lucide="sprout" class="w-3 h-3 text-emerald-600 shrink-0"></i>
-                                                <span>{{ $sched->media->count() }} Plot: {{ $sched->media->pluck('name')->take(2)->implode(', ') }}{{ $sched->media->count() > 2 ? '…' : '' }}</span>
-                                            </span>
-                                        @endcan
-                                    </div>
-                                @endif
-                            </td>
-
-                            <!-- Kelas & Kelompok -->
-                            <td class="py-3 px-3 whitespace-nowrap">
-                                @if($sched->classroom)
-                                    <div class="font-medium text-slate-900">{{ $sched->classroom->name }}</div>
-                                    @if($sched->studentGroup)
-                                        <div class="text-[10px] text-slate-500">{{ $sched->studentGroup->name }}</div>
-                                    @endif
-                                @else
-                                    <span class="text-slate-400 italic text-[11px]">Umum / Belum Ditentukan</span>
-                                @endif
-                            </td>
-
-                            <!-- Alokasi Trainer Kit -->
-                            <td class="py-3 px-3 whitespace-nowrap">
-                                @if($sched->device)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
-                                        <span class="font-mono font-bold">{{ $sched->device->code }}</span>
-                                        <span class="text-slate-400">·</span>
-                                        <span class="truncate max-w-[120px]">{{ $sched->device->name }}</span>
-                                    </span>
-                                @else
-                                    <span class="text-slate-400 italic text-[11px]">Belum Dialokasikan</span>
-                                @endif
-                            </td>
-
-                            <!-- Status Sesi -->
-                            <td class="py-3 px-3 whitespace-nowrap">
-                                @if($sessionStatus === 'ongoing')
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 animate-pulse">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Sedang Berlangsung
-                                    </span>
-                                @elseif($sessionStatus === 'completed')
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                                        Selesai
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Mendatang
-                                    </span>
-                                @endif
-                            </td>
-
-                            <!-- Aksi -->
-                            @if($canManageSchedules)
-                                <td class="py-3 px-3 text-center whitespace-nowrap">
-                                    <button
-                                        type="button"
-                                        @click="$dispatch('open-confirm-modal', {
-                                            actionUrl: '{{ route('schedules.destroy', $sched->id) }}',
-                                            method: 'DELETE',
-                                            theme: 'danger',
-                                            countdown: 5,
-                                            title: 'Hapus Sesi Jadwal Praktikum',
-                                            badge: 'Tindakan Kritis & Permanen',
-                                            itemName: '{{ $sched->title }} ({{ $sched->activity_date }})',
-                                            itemDetails: 'Sesi jadwal praktikum laboratorium ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.',
-                                            confirmText: 'Ya, Hapus Permanen Sekarang'
-                                        })"
-                                        class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                        title="Hapus Jadwal"
-                                        aria-label="Hapus {{ $sched->title }}"
-                                    >
-                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                    </button>
-                                </td>
-                            @endif
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ $canManageSchedules ? 7 : 6 }}" class="py-12 text-center text-slate-400">
-                                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                                    <i data-lucide="calendar" class="w-6 h-6"></i>
-                                </div>
-                                <h3 class="text-sm font-semibold text-slate-700">Belum ada jadwal praktikum</h3>
-                                <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                                    Belum ada sesi praktikum laboratorium yang dijadwalkan untuk sekolah ini.
-                                </p>
-                                @if($canManageSchedules)
-                                    <button
-                                        type="button"
-                                        @click="showModal = true"
-                                        class="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
-                                    >
-                                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                                        <span>Tambah Jadwal</span>
-                                    </button>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        <x-table-pagination :paginator="$schedules" class="-mx-4 sm:-mx-5 -mb-4 sm:-mb-5 rounded-b-2xl border-t border-slate-100" />
-    </div>
-    </turbo-frame>
-
-    <!-- Modal Form Tambah Jadwal Praktikum (Alpine.js) -->
-    <div
-        x-cloak
-        x-show="showModal"
-        class="fixed inset-0 z-50 overflow-y-auto"
-        aria-labelledby="modal-title"
-        role="dialog"
-        aria-modal="true"
-    >
-        <div class="flex items-center justify-center min-h-screen p-4 text-center sm:p-0">
-            <!-- Backdrop -->
+    <!-- Modal: Tambah / Edit Jadwal Praktikum -->
+    @if($canManageSchedules)
+        <div
+            x-show="showModal"
+            x-cloak
+            class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/50 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+        >
             <div
-                x-show="showModal"
-                x-transition:enter="ease-out duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="ease-in duration-200"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-                @click="showModal = false"
-                class="fixed inset-0 bg-slate-900/40 transition-opacity"
-            ></div>
-
-            <!-- Modal Panel -->
-            <div
-                x-show="showModal"
-                x-transition:enter="ease-out duration-300"
-                x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                x-transition:leave="ease-in duration-200"
-                x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                class="relative bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:max-w-lg sm:w-full border border-slate-200 p-6 space-y-5"
+                class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-4xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden"
             >
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                            <i data-lucide="calendar" class="w-4 h-4"></i>
-                        </div>
-                        <h3 class="text-sm font-bold text-slate-900" id="modal-title">
-                            Tambah Sesi Praktikum &amp; Alokasi Unit Kit
-                        </h3>
+                <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900" x-text="modalMode === 'edit' ? 'Edit Jadwal Praktikum' : 'Tambah Jadwal Praktikum'"></h3>
+                        <p class="text-[11px] text-slate-500">Atur waktu sesi di panel kiri, lalu lengkapi peserta, materi, dan Unit Trainer Kit di panel kanan.</p>
                     </div>
-                    <button
-                        type="button"
-                        @click="showModal = false"
-                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-                    >
+                    <button type="button" @click="showModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 </div>
 
-                <form method="POST" action="{{ route('schedules.store') }}" class="space-y-4">
+                <form method="POST" :action="formAction" class="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
                     @csrf
+                    <template x-if="modalMode === 'edit'">
+                        <input type="hidden" name="_method" value="PUT">
+                    </template>
+                    <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+                    @if(!empty($isSuperuser) && $selectedSchoolId)
+                        <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+                    @endif
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            Judul Sesi / Kelas Praktikum <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            name="title"
-                            required
-                            placeholder="Contoh: Praktikum Sensor pH — Kelas XII ATPH 1"
-                            class="w-full text-xs p-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none"
-                        />
-                    </div>
+                    <!-- Split-Screen Body: Kiri (Waktu & Slot Terisi) | Kanan (Peserta, Materi & Alat) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                        <!-- PANEL KIRI: Tanggal, Jam, & Daftar Slot Terisi -->
+                        <div class="lg:col-span-5 space-y-3.5 lg:pr-4 lg:border-r lg:border-slate-100">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                                <input
+                                    type="text"
+                                    name="activity_date"
+                                    x-ref="activityDateInput"
+                                    x-model="form.activity_date"
+                                    placeholder="dd/mm/yyyy"
+                                    required
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-pointer"
+                                />
+                            </div>
 
-                    <div
-                        class="grid grid-cols-1 sm:grid-cols-2 gap-3"
-                        x-data="{
-                            selectedClassroomId: '{{ old('classroom_id', '') }}',
-                            selectedGroupId: '{{ old('student_group_id', '') }}',
-                            groups: @js(($studentGroups ?? collect())->map(fn($g) => [
-                                'id' => (string) $g->id,
-                                'name' => $g->name,
-                                'classroom_id' => $g->classroom_id ? (string) $g->classroom_id : '',
-                            ])->values()),
-                            get filteredGroups() {
-                                if (!this.selectedClassroomId) return this.groups;
-                                return this.groups.filter(g => !g.classroom_id || g.classroom_id === this.selectedClassroomId);
-                            }
-                        }"
-                        x-effect="if (selectedGroupId && !filteredGroups.some(g => g.id === selectedGroupId)) { selectedGroupId = ''; }"
-                    >
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Kelas Praktikum
-                            </label>
-                            <select
-                                name="classroom_id"
-                                x-model="selectedClassroomId"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 outline-none"
-                            >
-                                <option value="">-- Pilih Kelas (Opsional) --</option>
-                                @foreach($classrooms ?? [] as $cls)
-                                    <option value="{{ $cls->id }}">{{ $cls->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Mulai (WIB) <span class="text-rose-500">*</span></label>
+                                    <input
+                                        type="text"
+                                        name="start_time"
+                                        x-model="form.start_time"
+                                        @input="onTimeInput('start_time', $event)"
+                                        maxlength="5"
+                                        inputmode="numeric"
+                                        pattern="([01]\d|2[0-3]):[0-5]\d"
+                                        placeholder="08:00"
+                                        required
+                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-text"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Selesai (WIB) <span class="text-rose-500">*</span></label>
+                                    <input
+                                        type="text"
+                                        name="end_time"
+                                        x-model="form.end_time"
+                                        @input="onTimeInput('end_time', $event)"
+                                        maxlength="5"
+                                        inputmode="numeric"
+                                        pattern="([01]\d|2[0-3]):[0-5]\d"
+                                        placeholder="10:00"
+                                        required
+                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-text"
+                                    />
+                                </div>
+                            </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Kelompok Praktikum
-                            </label>
-                            <select
-                                name="student_group_id"
-                                x-model="selectedGroupId"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 outline-none"
-                            >
-                                <option value="">-- Pilih Kelompok (Opsional) --</option>
-                                <template x-for="grp in filteredGroups" :key="grp.id">
-                                    <option :value="grp.id" x-text="grp.name"></option>
+                            <!-- Panel Daftar Slot Terisi di Tanggal Terpilih (Per Kelas) -->
+                            <div class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold text-slate-700">Jadwal Terisi</span>
+                                    <span class="text-[10px] text-slate-400">Merah = bentrok</span>
+                                </div>
+
+                                <template x-if="availabilityLoading">
+                                    <p class="text-[11px] text-slate-400 italic py-2">Memeriksa jadwal...</p>
                                 </template>
-                            </select>
+
+                                <template x-if="!availabilityLoading && groupedActiveDateSlots.length === 0">
+                                    <p class="text-[11px] text-slate-500 py-1">
+                                        Belum ada sesi di tanggal ini. Semua kelas dan unit Trainer Kit tersedia.
+                                    </p>
+                                </template>
+
+                                <template x-if="!availabilityLoading && groupedActiveDateSlots.length > 0">
+                                    <div class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                                        <template x-for="entry in groupedActiveDateSlots" :key="entry.key">
+                                            <div
+                                                :class="entry.hasOverlap ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-white border-slate-200/80 text-slate-700'"
+                                                class="px-2.5 py-2 rounded-lg border text-[11px] space-y-1.5"
+                                            >
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="font-bold font-tabular" x-text="entry.start + ' – ' + entry.end"></span>
+                                                    <span class="text-[11px] font-semibold truncate" x-text="entry.classroom_name"></span>
+                                                </div>
+                                                <template x-if="entry.device_codes.length > 0">
+                                                    <div class="flex items-center flex-wrap gap-1">
+                                                        <template x-for="code in entry.device_codes" :key="code">
+                                                            <span
+                                                                :class="entry.hasOverlap ? 'text-rose-700' : 'text-slate-500'"
+                                                                class="font-mono font-semibold text-[10px] leading-none"
+                                                                x-text="code"
+                                                            ></span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- PANEL KANAN: Peserta, Materi, Alat, & Catatan -->
+                        <div class="lg:col-span-7 space-y-3.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Jurusan / Program Keahlian @if($departments->isNotEmpty())<span class="text-rose-500">*</span>@endif
+                                    </label>
+                                    <select
+                                        x-model="form.department_id"
+                                        @change="onDepartmentChange()"
+                                        @if($departments->isNotEmpty()) required @endif
+                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer"
+                                    >
+                                        <option value="">— Pilih Jurusan Terlebih Dahulu —</option>
+                                        @foreach($departments as $dept)
+                                            <option value="{{ $dept->id }}">{{ $dept->name }}</option>
+                                        @endforeach
+                                        @if(!empty($classesByDepartment['unassigned']) && $classesByDepartment['unassigned']->isNotEmpty())
+                                            <option value="unassigned">Kelas Umum (Tanpa Jurusan)</option>
+                                        @endif
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas <span class="text-rose-500">*</span></label>
+                                    <select
+                                        name="classroom_id"
+                                        x-model="form.classroom_id"
+                                        @change="onClassroomChange()"
+                                        :disabled="!form.department_id"
+                                        required
+                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                    >
+                                        <option value="" x-text="form.department_id ? '— Pilih Kelas —' : '— Pilih Jurusan Terlebih Dahulu —'"></option>
+                                        <template x-for="cls in filteredClasses" :key="cls.id">
+                                            <option
+                                                :value="cls.id"
+                                                :selected="String(cls.id) === String(form.classroom_id)"
+                                                :disabled="isClassWholeBusy(cls.id) && String(cls.id) !== String(form.classroom_id)"
+                                                x-text="(() => { const cc = getClassConflict(cls.id); return cls.name + (cc ? ' (Terjadwal ' + cc.start + '–' + cc.end + ')' : ''); })()"
+                                            ></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Sesi Praktikum <span class="text-rose-500">*</span></label>
+                                <input
+                                    type="text"
+                                    name="title"
+                                    x-model="form.title"
+                                    required
+                                    placeholder="Misal: Praktikum 1 — Pengamatan Sensor pH"
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Modul Praktikum <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                <select
+                                    name="module_practicum_id"
+                                    x-model="form.module_practicum_id"
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer"
+                                >
+                                    <option value="">— Tanpa Modul Khusus —</option>
+                                    @foreach($modules as $mod)
+                                        <option value="{{ $mod->id }}">
+                                            Modul {{ $mod->meeting_number }}: {{ $mod->title }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <!-- Mode Switcher & Alokasi Alat -->
+                            <div class="space-y-2.5 pt-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold text-slate-700">Alokasi Kelompok &amp; Trainer Kit</span>
+
+                                    <template x-if="modalMode === 'create'">
+                                        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+                                            <button
+                                                type="button"
+                                                @click="bookingType = 'single'"
+                                                :class="bookingType === 'single' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-600 font-medium'"
+                                                class="px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer"
+                                            >
+                                                1 Sesi (1 Alat)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="bookingType = 'parallel'; prefillParallelFromGroups()"
+                                                :class="bookingType === 'parallel' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-600 font-medium'"
+                                                class="px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer"
+                                            >
+                                                Paralel (Multi-Alat)
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <!-- Mode 1: Sesi Tunggal (atau Edit) -->
+                                <template x-if="bookingType === 'single' || modalMode === 'edit'">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Kelompok Siswa (Opsional)</label>
+                                            <select
+                                                name="student_group_id"
+                                                x-model="form.student_group_id"
+                                                @change="onSingleGroupChange()"
+                                                :disabled="!form.department_id || !form.classroom_id"
+                                                class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                            >
+                                                <option value="" x-text="(!form.department_id || !form.classroom_id) ? '— Pilih Jurusan & Kelas dulu —' : '— Seluruh Kelas —'"></option>
+                                                <template x-for="grp in filteredGroups" :key="grp.id">
+                                                    <option
+                                                        :value="grp.id"
+                                                        :selected="String(grp.id) === String(form.student_group_id)"
+                                                        :disabled="isGroupBusy(grp.id) && String(grp.id) !== String(form.student_group_id)"
+                                                        x-text="(() => { const gc = getGroupConflict(grp.id); return grp.name + (gc ? ' (Terjadwal ' + gc.start + '–' + gc.end + ')' : ''); })()"
+                                                    ></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Unit Trainer Kit</label>
+                                            <select
+                                                name="device_id"
+                                                x-model="form.device_id"
+                                                class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer"
+                                            >
+                                                <option value="">— Tanpa Unit Kit —</option>
+                                                <template x-for="dev in devicesList" :key="dev.id">
+                                                    <option
+                                                        :value="dev.id"
+                                                        :selected="String(dev.id) === String(form.device_id)"
+                                                        :disabled="isDeviceBusy(dev.id) && String(dev.id) !== String(form.device_id)"
+                                                        x-text="formatDeviceLabel(dev)"
+                                                    ></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- Mode 2: Alokasi Paralel Multi-Kelompok / Multi-Alat -->
+                                <template x-if="bookingType === 'parallel' && modalMode === 'create'">
+                                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <p class="text-[11px] text-slate-500">Setiap baris tersimpan sebagai slot paralel di jam yang sama dengan alat berbeda.</p>
+                                            <button
+                                                type="button"
+                                                @click="addAllocationRow()"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer shrink-0"
+                                            >
+                                                <i data-lucide="plus" class="w-3 h-3"></i>
+                                                <span>Tambah Baris</span>
+                                            </button>
+                                        </div>
+
+                                        <div class="space-y-2 max-h-44 overflow-y-auto pr-0.5">
+                                            <template x-for="(row, idx) in allocations" :key="idx">
+                                                <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-center">
+                                                    <select
+                                                        :name="'allocations[' + idx + '][student_group_id]'"
+                                                        x-model="row.student_group_id"
+                                                        :disabled="!form.department_id || !form.classroom_id"
+                                                        class="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                                    >
+                                                        <option value="" x-text="(!form.department_id || !form.classroom_id) ? 'Pilih Jurusan & Kelas dulu' : 'Seluruh Kelas / Bebas'"></option>
+                                                        <template x-for="grp in filteredGroups" :key="grp.id">
+                                                            <option
+                                                                :value="grp.id"
+                                                                :selected="String(grp.id) === String(row.student_group_id)"
+                                                                :disabled="isGroupBusy(grp.id) && String(grp.id) !== String(row.student_group_id)"
+                                                                x-text="(() => { const gc = getGroupConflict(grp.id); return grp.name + (gc ? ' (Terjadwal ' + gc.start + '–' + gc.end + ')' : ''); })()"
+                                                            ></option>
+                                                        </template>
+                                                    </select>
+
+                                                    <select
+                                                        :name="'allocations[' + idx + '][device_id]'"
+                                                        x-model="row.device_id"
+                                                        required
+                                                        class="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none"
+                                                    >
+                                                        <option value="">Pilih Unit Trainer Kit...</option>
+                                                        <template x-for="dev in devicesList" :key="dev.id">
+                                                            <option
+                                                                :value="dev.id"
+                                                                :selected="String(dev.id) === String(row.device_id)"
+                                                                :disabled="isDeviceBusy(dev.id) && String(dev.id) !== String(row.device_id)"
+                                                                x-text="formatDeviceLabel(dev)"
+                                                            ></option>
+                                                        </template>
+                                                    </select>
+
+                                                    <button
+                                                        type="button"
+                                                        @click="removeAllocationRow(idx)"
+                                                        x-show="allocations.length > 1"
+                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer justify-self-end"
+                                                        title="Hapus baris"
+                                                    >
+                                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Agenda / Catatan Praktikum <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                <textarea
+                                    name="agenda"
+                                    x-model="form.agenda"
+                                    rows="2"
+                                    placeholder="Catatan teknis persiapan alat, bahan tanam, atau pembagian tugas..."
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none"
+                                ></textarea>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Modul Praktikum
-                            </label>
-                            <select
-                                name="module_practicum_id"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 outline-none"
-                            >
-                                <option value="">-- Pilih Modul (Opsional) --</option>
-                                @foreach($modules ?? [] as $mod)
-                                    <option value="{{ $mod->id }}">Modul {{ $mod->meeting_number }}: {{ $mod->title }}</option>
-                                @endforeach
-                            </select>
+                    <!-- Real-Time Conflict Warning Banner -->
+                    <div
+                        x-show="modalConflicts.length > 0"
+                        x-cloak
+                        class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1"
+                    >
+                        <div class="font-bold flex items-center gap-1.5">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
+                            <span>Jadwal Bentrok — Tidak Dapat Disimpan</span>
                         </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Alokasi Unit Trainer Kit
-                            </label>
-                            <select
-                                name="device_id"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 outline-none"
-                            >
-                                <option value="">-- Pilih Stasiun Trainer Kit (Opsional) --</option>
-                                @foreach($devices as $kit)
-                                    <option value="{{ $kit->id }}">
-                                        {{ $kit->code }} — {{ $kit->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
+                        <ul class="list-disc pl-5 space-y-0.5 text-[11px] text-rose-700">
+                            <template x-for="(msg, i) in modalConflicts" :key="i">
+                                <li x-text="msg"></li>
+                            </template>
+                        </ul>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Tanggal <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="date"
-                                name="activity_date"
-                                required
-                                value="{{ date('Y-m-d') }}"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none font-mono"
-                            />
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Jam Mulai <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                name="start_time"
-                                required
-                                placeholder="08:00"
-                                value="08:00"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none font-mono"
-                            />
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Jam Selesai <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                name="end_time"
-                                required
-                                placeholder="10:30"
-                                value="10:30"
-                                class="w-full text-xs p-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none font-mono"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            Agenda Pembelajaran &amp; Instruksi Guru
-                        </label>
-                        <textarea
-                            name="agenda"
-                            rows="2"
-                            placeholder="Materi kalibrasi elektroda kaca, pencatatan buffer, dan tugas laporan praktikum pertemuan 4..."
-                            class="w-full text-xs p-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none"
-                        ></textarea>
-                    </div>
-
-                    <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                         <button
                             type="button"
                             @click="showModal = false"
-                            class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                            class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
-                            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
-                        >
-                            Simpan Jadwal Sesi
-                        </button>
+                            :disabled="modalConflicts.length > 0"
+                            class="px-5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-semibold shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            x-text="modalMode === 'edit' ? 'Simpan Perubahan' : 'Simpan Jadwal'"
+                        ></button>
                     </div>
                 </form>
             </div>
         </div>
-    </div>
+    @endif
 </div>
 @endsection
