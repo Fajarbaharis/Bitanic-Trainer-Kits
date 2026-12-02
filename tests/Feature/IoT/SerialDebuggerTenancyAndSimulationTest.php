@@ -62,22 +62,29 @@ class SerialDebuggerTenancyAndSimulationTest extends TestCase
         $this->actingAs($siswa)->get('/serial-debugger')->assertForbidden();
 
         $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->schoolA->id]);
-        $this->actingAs($guru)->get('/serial-debugger')->assertOk()->assertSee('Mode Simulasi Web');
+        $this->actingAs($guru)->get('/serial-debugger')->assertForbidden();
+        $this->actingAs($guru)->post('/serial-debugger/simulate', [
+            'device_id' => $this->deviceA->id,
+            'scenario' => 'normal',
+        ])->assertForbidden();
 
-        $admin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $this->schoolA->id]);
-        $this->actingAs($admin)->get('/serial-debugger')->assertOk();
+        $adminSekolah = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $this->schoolA->id]);
+        $this->actingAs($adminSekolah)->get('/serial-debugger')->assertForbidden();
+
+        $admin = User::factory()->create(['role' => 'admin', 'school_id' => $this->schoolA->id]);
+        $this->actingAs($admin)->get('/serial-debugger')->assertForbidden();
 
         $superuser = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
-        $this->actingAs($superuser)->get('/serial-debugger')->assertOk();
+        $this->actingAs($superuser)->get('/serial-debugger')->assertOk()->assertSee('Mode Simulasi Web');
     }
 
     public function test_simulation_logs_tx_and_rx_without_updating_device_last_seen_at(): void
     {
-        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->schoolA->id]);
+        $superuser = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
 
         $this->assertNull($this->deviceA->fresh()->last_seen_at);
 
-        $response = $this->actingAs($guru)->post('/serial-debugger/simulate', [
+        $response = $this->actingAs($superuser)->post('/serial-debugger/simulate', [
             'device_id' => $this->deviceA->id,
             'scenario' => 'normal',
         ]);
@@ -101,19 +108,25 @@ class SerialDebuggerTenancyAndSimulationTest extends TestCase
     {
         $guruA = User::factory()->create(['role' => 'guru', 'school_id' => $this->schoolA->id]);
 
-        // Cross-school device simulation attempt must fail closed (403)
+        // Non-superuser roles must fail closed (403)
         $this->actingAs($guruA)->post('/serial-debugger/simulate', [
             'device_id' => $this->deviceB->id,
             'scenario' => 'normal',
         ])->assertForbidden();
 
-        // Cross-school query parameter must fail closed (403)
         $this->actingAs($guruA)->get('/serial-debugger?school_id='.$this->schoolB->id)->assertForbidden();
+
+        // Superuser scoped to schoolA cannot simulate device belonging to schoolB
+        $superuser = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
+        $this->actingAs($superuser)->post('/serial-debugger/simulate?school_id='.$this->schoolA->id, [
+            'device_id' => $this->deviceB->id,
+            'scenario' => 'normal',
+        ])->assertForbidden();
     }
 
     public function test_clear_simulation_logs_preserves_hardware_logs(): void
     {
-        $guruA = User::factory()->create(['role' => 'guru', 'school_id' => $this->schoolA->id]);
+        $superuser = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
 
         SerialDebugLog::create([
             'school_id' => $this->schoolA->id,
@@ -126,12 +139,12 @@ class SerialDebuggerTenancyAndSimulationTest extends TestCase
             'recorded_at' => now(),
         ]);
 
-        $this->actingAs($guruA)->post('/serial-debugger/simulate', [
+        $this->actingAs($superuser)->post('/serial-debugger/simulate', [
             'device_id' => $this->deviceA->id,
             'scenario' => 'crc_error',
         ])->assertRedirect();
 
-        $this->actingAs($guruA)->delete('/serial-debugger/clear')->assertRedirect();
+        $this->actingAs($superuser)->delete('/serial-debugger/clear?school_id='.$this->schoolA->id)->assertRedirect();
 
         $this->assertSame(0, SerialDebugLog::where('school_id', $this->schoolA->id)->where('provenance', SerialDebugLog::PROVENANCE_SIMULATION)->count());
         $this->assertSame(1, SerialDebugLog::where('school_id', $this->schoolA->id)->where('provenance', SerialDebugLog::PROVENANCE_HARDWARE)->count());

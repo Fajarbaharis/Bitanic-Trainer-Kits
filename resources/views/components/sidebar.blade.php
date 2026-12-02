@@ -13,7 +13,7 @@
     $canViewIoT = ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
     $canViewAnalytics = ! $isSuperuser && ! $isSiswa;
     $canViewTelemetry = ! $isSuperuser;
-    $canViewSerialDebugger = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
+    $canViewSerialDebugger = $user && $isSuperuser;
     $canViewModules = true; // Vocational curriculum & national 12-module standard
     $canViewTrainerKits = ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
     $canViewSchoolLicense = $isSchoolAdmin; // Status Lisensi Sekolah (Admin Sekolah)
@@ -523,7 +523,113 @@
                     </a>
                 </div>
 
-                <!-- Section 3: Sarpras Lab & IoT (Admin Sekolah: Aset Laboratorium & Perangkat) -->
+                <!-- Section 3: Akademik & Pembelajaran (Admin Sekolah: Supervisi Pembelajaran) -->
+                <div class="space-y-1" role="listitem">
+                    <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
+                        Akademik
+                    </p>
+                    <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
+
+                    @if($canViewSchedules)
+                        <!-- Jadwal Praktikum -->
+                        <a
+                            href="{{ url('/schedules') }}"
+                            title="Jadwal Praktikum"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            class="flex items-center rounded-xl transition-colors group
+                                {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
+                        >
+                            <i data-lucide="calendar-clock" class="w-4.5 h-4.5 shrink-0 {{ Request::is('schedules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Jadwal Praktikum</span>
+                        </a>
+                    @endif
+
+                    @if($canViewModules)
+                        <!-- Modul Praktikum -->
+                        <a
+                            href="{{ url('/modules') }}"
+                            title="Modul Praktikum"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            class="flex items-center rounded-xl transition-colors group
+                                {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
+                        >
+                            <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Modul Praktikum</span>
+                        </a>
+                    @endif
+
+                    @if($canViewReports)
+                        <!-- Laporan Praktikum -->
+                        <a
+                            href="{{ url('/reports') }}"
+                            title="Laporan Praktikum"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            class="flex items-center rounded-xl transition-colors group
+                                {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
+                        >
+                            <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Laporan Praktikum</span>
+                        </a>
+                    @endif
+                </div>
+
+                <!-- Section 4: Standar Agronomi (Admin Sekolah) -->
+                @if($canViewMedia || $canViewAgronomicStandards)
+                    <div class="space-y-1" role="listitem">
+                        <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
+                            Standar Agronomi
+                        </p>
+                        <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
+
+                        @if($canViewMedia)
+                            <!-- Media Tanam -->
+                            <a
+                                href="{{ url('/media') }}"
+                                title="Media Tanam"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('media*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('media*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="sprout" class="w-4.5 h-4.5 shrink-0 {{ Request::is('media*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Media Tanam</span>
+                            </a>
+                        @endif
+
+                        @if($canViewAgronomicStandards)
+                            <!-- Standar Agronomi: Jenis Tanaman -->
+                            <a
+                                href="{{ route('master.crop-types.index') }}"
+                                title="Standar Jenis Tanaman"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="leaf" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/crop-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanaman</span>
+                            </a>
+
+                            <!-- Standar Agronomi: Jenis Tanah -->
+                            <a
+                                href="{{ route('master.soil-types.index') }}"
+                                title="Standar Jenis Tanah"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="layers" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/soil-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanah</span>
+                            </a>
+                        @endif
+                    </div>
+                @endif
+
+                <!-- Section 5: Sarpras Lab & IoT (Admin Sekolah: Aset Laboratorium & Perangkat) -->
                 @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry)
                     <div class="space-y-1" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
@@ -607,59 +713,6 @@
                         @endif
                     </div>
                 @endif
-
-                <!-- Section 4: Akademik & Pembelajaran (Admin Sekolah: Supervisi Pembelajaran) -->
-                <div class="space-y-1" role="listitem">
-                    <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                        Akademik
-                    </p>
-                    <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
-
-                    @if($canViewSchedules)
-                        <!-- Jadwal Praktikum -->
-                        <a
-                            href="{{ url('/schedules') }}"
-                            title="Jadwal Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="calendar" class="w-4.5 h-4.5 shrink-0 {{ Request::is('schedules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Jadwal Praktikum</span>
-                        </a>
-                    @endif
-
-                    @if($canViewModules)
-                        <!-- Modul Praktikum -->
-                        <a
-                            href="{{ url('/modules') }}"
-                            title="Modul Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Modul Praktikum</span>
-                        </a>
-                    @endif
-
-                    @if($canViewReports)
-                        <!-- Laporan Praktikum -->
-                        <a
-                            href="{{ url('/reports') }}"
-                            title="Laporan Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Laporan Praktikum</span>
-                        </a>
-                    @endif
-                </div>
             @else
                 <!-- Section 2: Akademik (Guru, Siswa, Guest) -->
                 <div class="space-y-1" role="listitem">
@@ -831,7 +884,7 @@
             @endif
 
             <!-- Section 4: Standar Agronomi -->
-            @if($canViewMedia || $canViewAgronomicStandards)
+            @if(! $isSchoolAdmin && ($canViewMedia || $canViewAgronomicStandards))
                 <div class="space-y-1" role="listitem">
                     <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                         Standar Agronomi

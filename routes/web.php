@@ -62,7 +62,7 @@ Route::post('/telemetry/history/simulate', [TelemetryHistoryController::class, '
     ->name('telemetry.history.simulate');
 
 // 4b. Debugger Serial Modbus RS485 RTU (Simulator & Register Inspector)
-Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->prefix('serial-debugger')->name('serial-debugger.')->group(function () {
+Route::middleware(['auth', 'role:superuser'])->prefix('serial-debugger')->name('serial-debugger.')->group(function () {
     Route::get('/', [SerialDebuggerController::class, 'index'])->name('index');
     Route::post('/simulate', [SerialDebuggerController::class, 'simulate'])->name('simulate');
     Route::post('/decode', [SerialDebuggerController::class, 'decode'])->name('decode');
