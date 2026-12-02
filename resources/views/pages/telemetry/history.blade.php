@@ -5,6 +5,10 @@
     <!-- Unboxed Header & Action Bar matching approved Monitoring IoT & Analytics -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('iot')],
+                ['label' => 'Riwayat Telemetri'],
+            ]" />
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Riwayat Telemetri
             </h1>
@@ -33,33 +37,6 @@
                 </form>
             @endif
 
-            @php
-                $historyCrossParams = array_filter([
-                    'device_id' => $selectedDevice ?? null,
-                    'school_id' => !empty($isSuperuser) ? ($selectedSchoolId ?? null) : null,
-                ], fn ($val) => $val !== null && $val !== '');
-            @endphp
-
-            <a
-                href="{{ route('iot.index', $historyCrossParams) }}"
-                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
-                title="Buka dashboard monitoring sensor real-time"
-            >
-                <i data-lucide="gauge" class="w-4 h-4"></i>
-                <span>Monitoring Live</span>
-            </a>
-
-            @if(!auth()->user()?->isSiswa())
-                <a
-                    href="{{ route('analytics.index', $historyCrossParams) }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-emerald-50 hover:border-emerald-200 text-slate-700 hover:text-emerald-800 text-xs font-semibold shadow-2xs transition-colors"
-                    title="Buka Analitik Agronomi untuk evaluasi tren sensor"
-                >
-                    <i data-lucide="line-chart" class="w-4 h-4"></i>
-                    <span>Analitik Agronomi</span>
-                </a>
-            @endif
-
             @if(!empty($canSimulate) && $devices->isNotEmpty())
                 <form method="POST" action="{{ route('telemetry.history.simulate') }}" class="inline-flex">
                     @csrf
@@ -80,14 +57,7 @@
                 </form>
             @endif
 
-            <a
-                href="{{ route('telemetry.history.export', request()->query()) }}"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
-                title="Unduh dataset telemetri terfilter ke format CSV"
-            >
-                <i data-lucide="download" class="w-4 h-4"></i>
-                <span>Ekspor CSV</span>
-            </a>
+
         </div>
     </div>
 
@@ -252,7 +222,11 @@
 
     <!-- Filter Toolbar -->
     <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-        <form method="GET" action="{{ route('telemetry.history') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <form method="GET" action="{{ route('telemetry.history') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            @if(!empty($isSuperuser) && $selectedSchoolId)
+                <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+            @endif
+
             <!-- Stasiun Device Selector -->
             <div>
                 <label for="filter_device_id" class="block text-xs font-semibold text-slate-700 mb-1">
@@ -282,7 +256,21 @@
                     id="filter_start_date"
                     name="start_date"
                     value="{{ $startDate }}"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors"
+                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
+                />
+            </div>
+
+            <!-- Start Time -->
+            <div>
+                <label for="filter_start_time" class="block text-xs font-semibold text-slate-700 mb-1">
+                    Dari Jam (WIB, Opsional)
+                </label>
+                <input
+                    type="time"
+                    id="filter_start_time"
+                    name="start_time"
+                    value="{{ $startTime ?? '' }}"
+                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
                 />
             </div>
 
@@ -296,7 +284,21 @@
                     id="filter_end_date"
                     name="end_date"
                     value="{{ $endDate }}"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors"
+                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
+                />
+            </div>
+
+            <!-- End Time -->
+            <div>
+                <label for="filter_end_time" class="block text-xs font-semibold text-slate-700 mb-1">
+                    Sampai Jam (WIB, Opsional)
+                </label>
+                <input
+                    type="time"
+                    id="filter_end_time"
+                    name="end_time"
+                    value="{{ $endTime ?? '' }}"
+                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
                 />
             </div>
 
@@ -343,7 +345,7 @@
                     <span>Terapkan</span>
                 </button>
                 <a
-                    href="{{ route('telemetry.history') }}"
+                    href="{{ route('telemetry.history', !empty($isSuperuser) && $selectedSchoolId ? ['school_id' => $selectedSchoolId] : []) }}"
                     class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors cursor-pointer text-center"
                     title="Reset Filter"
                 >

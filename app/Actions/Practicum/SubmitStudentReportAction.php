@@ -9,12 +9,19 @@ use App\Models\StudentReport;
 use App\Models\StudentReportAttempt;
 use App\Models\TelemetryReading;
 use App\Models\User;
+use App\Services\Academic\ScheduleContextResolver;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class SubmitStudentReportAction
 {
+    public function __construct(
+        protected ?ScheduleContextResolver $scheduleResolver = null
+    ) {
+        $this->scheduleResolver ??= app(ScheduleContextResolver::class);
+    }
     /**
      * Submit or save student practicum report with telemetry snapshot and academic integrity enforcement.
      * BR-203: Each submission appends an immutable attempt record; prior attempts remain unchanged.
@@ -61,7 +68,7 @@ class SubmitStudentReportAction
         $scheduleId = $data['activity_schedule_id'] ?? null;
         $profile = $user->profile;
 
-        // Resolusi Trainer Kit dari profil: alokasi langsung atau default kit kelompok
+        // Resolusi Trainer Kit dari profil: alokasi langsung (kit kelompok kini diatur melalui Jadwal Praktikum)
         $assignedKitCode = $profile?->assigned_kit_id;
         $profileDevice = null;
         if ($assignedKitCode) {
@@ -69,20 +76,11 @@ class SubmitStudentReportAction
                 ? Device::where('id', (int) $assignedKitCode)->orWhere('code', (string) $assignedKitCode)->first()
                 : Device::where('code', (string) $assignedKitCode)->first();
         }
-        if (! $profileDevice && $profile?->studentGroup?->device) {
-            $profileDevice = $profile->studentGroup->device;
-        }
 
-        // Cek apakah siswa memiliki jadwal praktikum aktif saat ini (pada hari dan jam sesi praktikum)
-        $currentTime = now()->format('H:i:s');
-        $activeScheduleToday = ActivitySchedule::whereDate('activity_date', today())
-            ->whereHas('participants', fn ($q) => $q->where('user_id', $user->id))
-            ->whereNotNull('device_id')
-            ->where('start_time', '<=', $currentTime)
-            ->where('end_time', '>=', $currentTime)
-            ->when($user->school_id, fn ($q) => $q->where('school_id', $user->school_id))
-            ->latest()
-            ->first();
+        // Cek apakah siswa memiliki jadwal praktikum aktif saat ini (WIB)
+        $activeScheduleToday = $user->isSiswa()
+            ? $this->scheduleResolver->findActiveNowForStudent($user, $module->id)
+            : null;
 
         $schedule = null;
         if ($scheduleId) {
@@ -100,21 +98,16 @@ class SubmitStudentReportAction
                 ]);
             }
 
-            if ($user->isSiswa() && ! $schedule->participants->contains('user_id', $user->id)) {
+            if ($user->isSiswa() && ! $this->scheduleResolver->studentMatchesSchedule($user, $schedule)) {
                 throw ValidationException::withMessages([
                     'activity_schedule_id' => 'Anda tidak terdaftar sebagai peserta pada jadwal praktikum ini.',
                 ]);
             }
 
-            if ($user->isSiswa()) {
-                $nowTime = now()->format('H:i:s');
-                $isSameDay = $schedule->activity_date?->isToday() ?? false;
-                $isWithinWindow = $nowTime >= $schedule->start_time && $nowTime <= $schedule->end_time;
-                if (! $isSameDay || ! $isWithinWindow) {
-                    throw ValidationException::withMessages([
-                        'activity_schedule_id' => 'Sesi praktikum pada jadwal ini belum dimulai atau telah berakhir.',
-                    ]);
-                }
+            if ($user->isSiswa() && $this->scheduleResolver->resolveSessionStatus($schedule) !== 'running') {
+                throw ValidationException::withMessages([
+                    'activity_schedule_id' => 'Sesi praktikum pada jadwal ini belum dimulai atau telah berakhir.',
+                ]);
             }
         }
 
@@ -188,15 +181,11 @@ class SubmitStudentReportAction
         $deviceId = $resolvedDevice?->id;
 
         // 3. Bukti Telemetri (Telemetry Evidence & Provenance)
-        // When a schedule is active, evidence must fall within the session window.
-        $sessionWindowStart = null;
-        $sessionWindowEnd = null;
+        // When a schedule is active, evidence must fall within the session window (Asia/Jakarta -> UTC).
         $resolvedSchedule = $schedule ?? ($activeScheduleToday ?? null);
-
-        if ($resolvedSchedule && $resolvedSchedule->activity_date && $resolvedSchedule->start_time && $resolvedSchedule->end_time) {
-            $sessionWindowStart = $resolvedSchedule->activity_date->copy()->setTimeFromTimeString($resolvedSchedule->start_time);
-            $sessionWindowEnd = $resolvedSchedule->activity_date->copy()->setTimeFromTimeString($resolvedSchedule->end_time);
-        }
+        $sessionWindow = $resolvedSchedule ? $this->scheduleResolver->resolveSessionWindowUtc($resolvedSchedule) : null;
+        $sessionWindowStart = $sessionWindow['start'] ?? null;
+        $sessionWindowEnd = $sessionWindow['end'] ?? null;
 
         $latestReading = null;
         $requestedReadingId = $data['evidence_reading_id'] ?? null;

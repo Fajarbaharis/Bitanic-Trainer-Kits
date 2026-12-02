@@ -37,11 +37,10 @@
     {{-- PAGE HEADER --}}
     <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <span>Beranda</span>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Dashboard</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('dashboard')],
+                ['label' => 'Dashboard'],
+            ]" />
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
             <p class="text-sm text-slate-500 mt-1">
                 {{ $isSuperuser && ! $selectedSchoolId ? 'Pusat kendali eksekutif, sebaran geografis sekolah mitra, lisensi institusional, dan armada IoT nasional.' : 'Ringkasan aktivitas akademik dan kondisi laboratorium.' }}
@@ -866,20 +865,55 @@
             <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {{-- 1. Jadwal Terdekat --}}
                 <div class="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between">
-                    <div class="space-y-1">
-                        <dt class="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>Jadwal terdekat</span>
+                    <div class="space-y-1.5">
+                        <dt class="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500">
+                            <span class="inline-flex items-center gap-1.5">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span>{{ $isSiswa ? 'Jadwal Praktikum Anda' : 'Jadwal terdekat' }}</span>
+                            </span>
+                            @if($todaySchedule && $todaySchedule->getAttribute('session_status') === 'running')
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Berlangsung
+                                </span>
+                            @endif
                         </dt>
-                        <dd class="text-sm font-bold text-slate-900 mt-1">
+                        <dd class="text-sm font-bold text-slate-900 mt-1 line-clamp-2">
                             {{ $todaySchedule?->title ?? 'Tidak ada jadwal berikutnya' }}
                         </dd>
+                        @if($todaySchedule && ($todaySchedule->device || ($todaySchedule->classroom && !$isGuest)))
+                            <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                @if($todaySchedule->device)
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">
+                                        {{ $todaySchedule->device->code }}
+                                    </span>
+                                @endif
+                                @if($todaySchedule->classroom && !$isGuest)
+                                    <span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-medium text-emerald-800">
+                                        {{ $todaySchedule->classroom->name }}
+                                    </span>
+                                @endif
+                            </div>
+                        @endif
                     </div>
-                    <dd class="text-xs text-slate-500 mt-3">
+                    <dd class="text-xs text-slate-500 mt-3 space-y-1.5">
                         @if($todaySchedule)
-                            {{ $todaySchedule->activity_date?->format('d/m/Y') }} · {{ substr($todaySchedule->start_time ?? '', 0, 5) }}–{{ substr($todaySchedule->end_time ?? '', 0, 5) }} WIB
-                            @if($todaySchedule->participants->first()?->user)
-                                · {{ $todaySchedule->participants->first()->user->name }}
+                            <div class="font-tabular">
+                                {{ $todaySchedule->activity_date?->format('d/m/Y') }} · {{ substr($todaySchedule->start_time ?? '', 0, 5) }}–{{ substr($todaySchedule->end_time ?? '', 0, 5) }} WIB
+                            </div>
+                            @if(!$isGuest && ($todaySchedule->device_id || $todaySchedule->module_practicum_id))
+                                <div class="flex items-center gap-3 pt-0.5 text-[11px] font-semibold">
+                                    @if($todaySchedule->device_id)
+                                        <a href="{{ url('/iot-monitoring?device_id=' . $todaySchedule->device_id) }}" class="text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
+                                            <span>Monitoring Kit</span>
+                                            <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                                        </a>
+                                    @endif
+                                    @if($todaySchedule->module_practicum_id)
+                                        <a href="{{ route('modules.show', $todaySchedule->module_practicum_id) }}" class="text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
+                                            <span>Buka Modul</span>
+                                        </a>
+                                    @endif
+                                </div>
                             @endif
                         @else
                             Belum ada jadwal terdaftar untuk {{ $totalKitsCount }} unit Trainer Kit
@@ -951,7 +985,7 @@
 
         {{-- 3. MIDDLE ROW (Agenda Praktikum Terdekat + Kesiapan Laboratorium Checklist) --}}
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-labelledby="agenda-heading">
-            {{-- Left: Agenda Praktikum Terdekat (Timetable Grid) --}}
+            {{-- Left: Agenda Praktikum Terdekat (Timetable Grid + Sesi Hari Ini) --}}
             <div class="lg:col-span-8 rounded-2xl bg-white border border-slate-200/90 p-5 space-y-4 shadow-2xs">
                 <div class="flex items-center justify-between">
                     <div>
@@ -959,7 +993,7 @@
                             <i data-lucide="clock" class="w-4 h-4 text-slate-500"></i>
                             <span>Agenda Praktikum Terdekat</span>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Pemakaian Trainer Kit per jam.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Pemakaian Trainer Kit per jam &amp; daftar sesi hari ini.</p>
                     </div>
                     <a href="{{ url('/schedules') }}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 transition-colors">
                         <span>Kalender lengkap</span>
@@ -1007,6 +1041,71 @@
                         </tbody>
                     </table>
                 </div>
+
+                {{-- Daftar Jadwal Praktikum Hari Ini (Role-Scoped) --}}
+                @php
+                    $displaySchedules = ($todaySchedulesList ?? collect())->isNotEmpty()
+                        ? $todaySchedulesList->take(4)
+                        : ($upcomingSchedules ?? collect())->take(3);
+                @endphp
+                @if($displaySchedules->isNotEmpty())
+                    <div class="space-y-2 pt-1">
+                        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                            <span>{{ ($todaySchedulesList ?? collect())->isNotEmpty() ? ($isSiswa ? 'Jadwal Praktikum Anda Hari Ini' : 'Jadwal Praktikum Hari Ini') : 'Agenda Mendatang' }}</span>
+                            <span class="font-tabular normal-case font-medium">{{ $displaySchedules->count() }} sesi</span>
+                        </div>
+                        <div class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden bg-slate-50/40">
+                            @foreach($displaySchedules as $sched)
+                                @php
+                                    $sStatus = $sched->getAttribute('session_status') ?? 'upcoming';
+                                @endphp
+                                <div class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-white/80">
+                                    <div class="min-w-0 space-y-0.5">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-tabular font-semibold text-slate-800">
+                                                {{ $sched->activity_date?->format('d/m') }} · {{ substr($sched->start_time ?? '', 0, 5) }}–{{ substr($sched->end_time ?? '', 0, 5) }}
+                                            </span>
+                                            @if($sStatus === 'running')
+                                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">Berlangsung</span>
+                                            @elseif($sStatus === 'finished')
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-medium">Selesai</span>
+                                            @else
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-medium">Akan Datang</span>
+                                            @endif
+                                            @if($sched->device)
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">
+                                                    {{ $sched->device->code }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <div class="font-medium text-slate-800 truncate">
+                                            {{ $sched->title }}
+                                            @if(!$isGuest && $sched->classroom)
+                                                <span class="text-slate-500 font-normal">
+                                                    — {{ $sched->classroom->name }}@if($sched->studentGroup) ({{ $sched->studentGroup->name }})@endif
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    @if(!$isGuest && ($sched->device_id || $sched->module_practicum_id))
+                                        <div class="flex items-center gap-2 shrink-0 text-[11px] font-semibold">
+                                            @if($sched->device_id)
+                                                <a href="{{ url('/iot-monitoring?device_id=' . $sched->device_id) }}" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors">
+                                                    Monitoring
+                                                </a>
+                                            @endif
+                                            @if($sched->module_practicum_id)
+                                                <a href="{{ route('modules.show', $sched->module_practicum_id) }}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors">
+                                                    Modul #{{ $sched->modulePracticum?->meeting_number ?? '' }}
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 {{-- Schedule Caption (Clock centralized to widget) --}}
                 <div class="space-y-1 text-xs text-slate-500">

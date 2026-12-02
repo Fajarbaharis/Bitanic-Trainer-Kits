@@ -269,13 +269,14 @@ class ImmutableAttemptHistoryTest extends TestCase
 
     public function test_attempt_captures_schedule_binding(): void
     {
-        $this->travelTo(now()->setTime(10, 30));
+        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-SCHED-ATT', 'name' => 'Meja Jadwal', 'is_active' => true]);
         $schedule = ActivitySchedule::create([
             'device_id' => $device->id,
             'title' => 'Praktikum sesi pagi',
-            'activity_date' => today(),
+            'activity_date' => $nowWib->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '11:00:00',
         ]);
@@ -350,14 +351,15 @@ class ImmutableAttemptHistoryTest extends TestCase
 
     public function test_evidence_reading_outside_schedule_session_window_is_rejected(): void
     {
-        $this->travelTo(now()->setTime(10, 30));
+        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-OUT-WINDOW', 'name' => 'Meja Window Test', 'is_active' => true]);
 
         $schedule = ActivitySchedule::create([
             'device_id' => $device->id,
             'title' => 'Praktikum sesi pagi',
-            'activity_date' => today(),
+            'activity_date' => $nowWib->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '11:00:00',
         ]);
@@ -377,7 +379,7 @@ class ImmutableAttemptHistoryTest extends TestCase
             'nitrogen' => 35,
             'phosphorus' => 20,
             'potassium' => 90,
-            'recorded_at' => today()->subDay()->setTime(10, 0),
+            'recorded_at' => $nowWib->copy()->subDay()->setTime(10, 0)->setTimezone('UTC'),
         ]);
 
         $module = ModulePracticum::firstOrFail();
@@ -394,14 +396,15 @@ class ImmutableAttemptHistoryTest extends TestCase
 
     public function test_auto_resolved_reading_ignores_stale_reading_before_session_window(): void
     {
-        $this->travelTo(now()->setTime(10, 30));
+        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-NO-STALE', 'name' => 'Meja Stale Check', 'is_active' => true]);
 
         $schedule = ActivitySchedule::create([
             'device_id' => $device->id,
             'title' => 'Praktikum sesi pagi',
-            'activity_date' => today(),
+            'activity_date' => $nowWib->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '11:00:00',
         ]);
@@ -411,7 +414,7 @@ class ImmutableAttemptHistoryTest extends TestCase
             'role' => 'siswa',
         ]);
 
-        // Reading was recorded at 07:00 (before session started at 09:00)
+        // Reading was recorded at 07:00 WIB (before session started at 09:00 WIB)
         TelemetryReading::create([
             'device_id' => $device->id,
             'ph' => 6.8,
@@ -421,7 +424,7 @@ class ImmutableAttemptHistoryTest extends TestCase
             'nitrogen' => 35,
             'phosphorus' => 20,
             'potassium' => 90,
-            'recorded_at' => today()->setTime(7, 0),
+            'recorded_at' => $nowWib->copy()->setTime(7, 0)->setTimezone('UTC'),
         ]);
 
         $module = ModulePracticum::firstOrFail();

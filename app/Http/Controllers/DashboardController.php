@@ -8,6 +8,7 @@ use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\License\SchoolLicenseResolver;
@@ -26,7 +27,8 @@ class DashboardController extends Controller
         DeviceAvailabilityResolver $availability,
         AgronomicThresholdResolver $thresholdResolver,
         SchoolContextResolver $contextResolver,
-        SchoolLicenseResolver $licenseResolver
+        SchoolLicenseResolver $licenseResolver,
+        ScheduleContextResolver $scheduleResolver
     ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -57,31 +59,33 @@ class DashboardController extends Controller
             : null;
         }
 
-        // 2. Practicum schedule for today & upcoming
-        $upcomingSchedules = ActivitySchedule::with(['device', 'classroom.homeroomTeacher', 'participants.user'])
-            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->where('activity_date', '>=', now()->toDateString())
-            ->orderBy('activity_date')
-            ->orderBy('start_time')
-            ->take(4)
-            ->get();
+        // 2. Practicum schedule for today & upcoming (Asia/Jakarta WIB, role-scoped)
+        $nowWib = $scheduleResolver->nowWib();
+        $todayWibStr = $nowWib->toDateString();
 
-        $todaySchedule = $upcomingSchedules->first(fn ($s) => $s->activity_date && $s->activity_date->toDateString() === now()->toDateString())
+        $upcomingSchedules = $scheduleResolver->getUpcomingSchedulesForUser($user, $targetSchoolId, 6, $nowWib);
+        $todaySchedulesList = $scheduleResolver->getTodaySchedulesForUser($user, $targetSchoolId, $nowWib);
+
+        $todaySchedule = $todaySchedulesList->first(fn (ActivitySchedule $s) => $s->getAttribute('session_status') === 'running')
+            ?? $todaySchedulesList->first(fn (ActivitySchedule $s) => $s->getAttribute('session_status') === 'upcoming')
+            ?? $todaySchedulesList->first()
             ?? $upcomingSchedules->first();
 
         $isScheduleToday = $todaySchedule?->activity_date
-            ? $todaySchedule->activity_date->toDateString() === now()->toDateString()
+            ? $todaySchedule->activity_date->toDateString() === $todayWibStr
             : false;
 
-        $todaySchedules = ActivitySchedule::query()
+        // Lab-wide hourly device occupancy matrix (06:00-17:00 WIB) across the school's Trainer Kits
+        $todayLabSchedules = ActivitySchedule::with(['classroom:id,name', 'studentGroup:id,name'])
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->whereDate('activity_date', now()->toDateString())
-            ->get(['id', 'device_id', 'title', 'start_time', 'end_time']);
+            ->whereDate('activity_date', $todayWibStr)
+            ->orderBy('start_time')
+            ->get(['id', 'device_id', 'classroom_id', 'student_group_id', 'title', 'start_time', 'end_time']);
 
-        $todaySchedulesCount = $todaySchedules->count();
+        $todaySchedulesCount = $todayLabSchedules->count();
 
         $hourlyAllocations = [];
-        foreach ($todaySchedules as $sched) {
+        foreach ($todayLabSchedules as $sched) {
             if (! $sched->device_id || ! $sched->start_time || ! $sched->end_time) {
                 continue;
             }
@@ -90,10 +94,14 @@ class DashboardController extends Controller
             $endMinute = (int) substr($sched->end_time, 3, 2);
             $lastHour = $endMinute > 0 ? $endHour : max($startHour, $endHour - 1);
 
+            $contextSuffix = $sched->classroom?->name
+                ? ' — '.$sched->classroom->name.($sched->studentGroup ? ' ('.$sched->studentGroup->name.')' : '')
+                : '';
+
             for ($h = $startHour; $h <= $lastHour; $h++) {
                 if ($h >= 6 && $h <= 17) {
                     $hourlyAllocations[$sched->device_id][$h] = [
-                        'title' => $sched->title,
+                        'title' => $sched->title.$contextSuffix,
                         'schedule_id' => $sched->id,
                     ];
                 }
@@ -345,6 +353,7 @@ class DashboardController extends Controller
             'todaySchedule' => $todaySchedule,
             'isScheduleToday' => $isScheduleToday,
             'todaySchedulesCount' => $todaySchedulesCount,
+            'todaySchedulesList' => $todaySchedulesList,
             'hourlyAllocations' => $hourlyAllocations,
             'upcomingSchedules' => $upcomingSchedules,
             'pendingReportsCount' => $pendingReportsCount,

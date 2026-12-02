@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
+use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\PlantConditionEvaluator;
@@ -24,7 +25,8 @@ class IotMonitoringController extends Controller
         DeviceAvailabilityResolver $resolver,
         AgronomicThresholdResolver $thresholdResolver,
         SchoolContextResolver $contextResolver,
-        PlantConditionEvaluator $plantEvaluator
+        PlantConditionEvaluator $plantEvaluator,
+        ScheduleContextResolver $scheduleResolver
     ): View {
         $deviceId = $request->query('device_id');
         $user = $request->user();
@@ -38,11 +40,23 @@ class IotMonitoringController extends Controller
 
         $allRawDevices = (clone $query)->orderBy('code')->get();
         $allDevices = $resolver->applyToCollection($allRawDevices);
+        $activeSchedulesByDeviceId = $scheduleResolver->findActiveMapForDevices(
+            $allDevices->pluck('id'),
+            $targetSchoolId
+        );
+
+        $studentRecommendedSchedule = null;
+        if ($user && $user->isSiswa()) {
+            $studentRecommendedSchedule = $scheduleResolver->findBestTodayForStudent($user);
+        }
 
         if ($deviceId) {
             $activeDevice = (clone $query)->where(function ($q) use ($deviceId) {
                 $q->where('id', $deviceId)->orWhere('code', $deviceId);
             })->first();
+        } elseif ($studentRecommendedSchedule?->device_id) {
+            $activeDevice = (clone $query)->where('id', $studentRecommendedSchedule->device_id)->first()
+                ?? (clone $query)->where('is_active', true)->first();
         } else {
             $activeDevice = (clone $query)->where('is_active', true)->first();
         }
@@ -51,6 +65,11 @@ class IotMonitoringController extends Controller
         if (! $activeDevice) {
             $activeDevice = (clone $query)->where('is_active', true)->first() ?? (clone $query)->first();
         }
+
+        $activeDeviceSchedule = $activeDevice
+            ? ($activeSchedulesByDeviceId->get($activeDevice->id)
+                ?? $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id))
+            : null;
 
         if ($activeDevice) {
             $activeDevice = $resolver->applyToDevice($activeDevice);
@@ -227,6 +246,9 @@ class IotMonitoringController extends Controller
             'deviceMediasCount' => $mediaContext['total_plots'],
             'mediaEvaluations' => $mediaContext['evaluations'],
             'selectedSchoolId' => $context->selectedSchoolId,
+            'activeDeviceSchedule' => $activeDeviceSchedule,
+            'activeSchedulesByDeviceId' => $activeSchedulesByDeviceId,
+            'studentRecommendedSchedule' => $studentRecommendedSchedule,
         ]);
     }
 

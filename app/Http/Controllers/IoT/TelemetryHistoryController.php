@@ -136,17 +136,33 @@ class TelemetryHistoryController extends Controller
         // Selected period label with safe parsing guard
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
+        $startTime = is_string($request->query('start_time')) && $request->query('start_time') !== ''
+            ? substr($request->query('start_time'), 0, 5)
+            : null;
+        $endTime = is_string($request->query('end_time')) && $request->query('end_time') !== ''
+            ? substr($request->query('end_time'), 0, 5)
+            : null;
         $periodLabel = 'Semua Riwayat Waktu';
 
         if ($validationError === null) {
             if ($request->filled('start_date') && $request->filled('end_date')) {
-                $periodLabel = Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
-                    .' – '
-                    .Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y').' (WIB)';
+                $startFormatted = Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y');
+                $endFormatted = Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y');
+
+                if ($startDate === $endDate && ($startTime || $endTime)) {
+                    $timeWindow = ($startTime ?? '00:00').'–'.($endTime ?? '23:59');
+                    $periodLabel = "{$startFormatted} · {$timeWindow} (WIB)";
+                } else {
+                    $startPart = $startFormatted.($startTime ? " {$startTime}" : '');
+                    $endPart = $endFormatted.($endTime ? " {$endTime}" : '');
+                    $periodLabel = "{$startPart} – {$endPart} (WIB)";
+                }
             } elseif ($request->filled('start_date')) {
-                $periodLabel = 'Sejak '.Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y').' (WIB)';
+                $periodLabel = 'Sejak '.Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
+                    .($startTime ? " {$startTime}" : '').' (WIB)';
             } elseif ($request->filled('end_date')) {
-                $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y').' (WIB)';
+                $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
+                    .($endTime ? " {$endTime}" : '').' (WIB)';
             }
         } else {
             $periodLabel = 'Filter Tanggal Tidak Valid';
@@ -178,6 +194,8 @@ class TelemetryHistoryController extends Controller
             'selectedDevice' => $request->query('device_id'),
             'startDate' => $startDate,
             'endDate' => $endDate,
+            'startTime' => $startTime,
+            'endTime' => $endTime,
             'selectedStatus' => $request->query('status', 'all'),
             'selectedProvenance' => $request->query('provenance', 'all'),
             'validationError' => $validationError,
@@ -278,6 +296,8 @@ class TelemetryHistoryController extends Controller
             'device_id' => ['nullable', 'string', 'max:50'],
             'start_date' => ['nullable', 'string', 'max:15'],
             'end_date' => ['nullable', 'string', 'max:15'],
+            'start_time' => ['nullable', 'string', 'max:10'],
+            'end_time' => ['nullable', 'string', 'max:10'],
             'status' => ['nullable', 'in:all,normal,anomaly'],
             'provenance' => ['nullable', 'in:all,hardware,simulation,fixture'],
             'school_id' => ['nullable', 'integer'],
@@ -292,6 +312,8 @@ class TelemetryHistoryController extends Controller
 
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
+        $startTime = $request->query('start_time');
+        $endTime = $request->query('end_time');
 
         if ($startDate !== null && $startDate !== '') {
             if (! $this->isValidCalendarDate($startDate)) {
@@ -305,9 +327,33 @@ class TelemetryHistoryController extends Controller
             }
         }
 
+        if ($startTime !== null && $startTime !== '') {
+            if (! $this->isValidTimeString($startTime)) {
+                return 'Format jam mulai tidak valid (harus HH:MM).';
+            }
+            if ($startDate === null || $startDate === '') {
+                return 'Filter jam mulai harus disertai Dari Tanggal (WIB).';
+            }
+        }
+
+        if ($endTime !== null && $endTime !== '') {
+            if (! $this->isValidTimeString($endTime)) {
+                return 'Format jam akhir tidak valid (harus HH:MM).';
+            }
+            if ($endDate === null || $endDate === '') {
+                return 'Filter jam akhir harus disertai Sampai Tanggal (WIB).';
+            }
+        }
+
         if ($startDate !== null && $startDate !== '' && $endDate !== null && $endDate !== '') {
             if ($startDate > $endDate) {
                 return 'Tanggal mulai tidak boleh melebihi tanggal akhir.';
+            }
+
+            if ($startDate === $endDate && $startTime !== null && $startTime !== '' && $endTime !== null && $endTime !== '') {
+                if ($this->normalizeTimeString($startTime) > $this->normalizeTimeString($endTime, true)) {
+                    return 'Jam mulai tidak boleh melebihi jam akhir pada tanggal yang sama.';
+                }
             }
         }
 
@@ -326,6 +372,23 @@ class TelemetryHistoryController extends Controller
         [$year, $month, $day] = explode('-', $date);
 
         return checkdate((int) $month, (int) $day, (int) $year);
+    }
+
+    /**
+     * Validate that a string matches HH:MM or HH:MM:SS in 24-hour format.
+     */
+    protected function isValidTimeString(mixed $time): bool
+    {
+        return is_string($time) && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $time) === 1;
+    }
+
+    protected function normalizeTimeString(string $time, bool $endBoundary = false): string
+    {
+        if (strlen($time) === 8) {
+            return $time;
+        }
+
+        return $endBoundary ? "{$time}:59" : "{$time}:00";
     }
 
     /**
@@ -361,10 +424,13 @@ class TelemetryHistoryController extends Controller
             }
         }
 
-        // 2. Date filtering with Asia/Jakarta (WIB) conversion to UTC
+        // 2. Date & optional time filtering with Asia/Jakarta (WIB) conversion to UTC
         if ($request->filled('start_date')) {
             try {
-                $startUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('start_date').' 00:00:00', 'Asia/Jakarta')->setTimezone('UTC');
+                $startTime = $request->filled('start_time')
+                    ? $this->normalizeTimeString((string) $request->query('start_time'))
+                    : '00:00:00';
+                $startUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('start_date').' '.$startTime, 'Asia/Jakarta')->setTimezone('UTC');
                 $query->where('recorded_at', '>=', $startUtc);
             } catch (\Throwable) {
                 return $query->whereRaw('1 = 0');
@@ -373,7 +439,10 @@ class TelemetryHistoryController extends Controller
 
         if ($request->filled('end_date')) {
             try {
-                $endUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('end_date').' 23:59:59', 'Asia/Jakarta')->setTimezone('UTC');
+                $endTime = $request->filled('end_time')
+                    ? $this->normalizeTimeString((string) $request->query('end_time'), true)
+                    : '23:59:59';
+                $endUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('end_date').' '.$endTime, 'Asia/Jakarta')->setTimezone('UTC');
                 $query->where('recorded_at', '<=', $endUtc);
             } catch (\Throwable) {
                 return $query->whereRaw('1 = 0');
