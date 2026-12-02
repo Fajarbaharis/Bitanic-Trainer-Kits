@@ -5,11 +5,10 @@
     <!-- Breadcrumb & Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <span>Data Master</span>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Wilayah & Persebaran Mitra</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                ['label' => 'Master Wilayah'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Persebaran Sekolah Mitra BITANIC
             </h1>

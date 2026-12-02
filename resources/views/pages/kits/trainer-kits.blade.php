@@ -5,6 +5,10 @@
     {{-- Page Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('kits')],
+                ['label' => 'Armada Trainer Kit'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Trainer Kit
             </h1>
@@ -519,7 +523,6 @@
                         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
                     >
                         <div
-                            @click.away="showCalib = false"
                             class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4 text-left"
                         >
                             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -649,7 +652,6 @@
                         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
                     >
                         <div
-                            @click.away="showBindKit = false"
                             class="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-md p-6 space-y-4"
                         >
                             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -730,7 +732,6 @@
                         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
                     >
                         <div
-                            @click.away="showEditWorkstation = false"
                             class="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-md p-6 space-y-4 text-left"
                         >
                             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -876,7 +877,6 @@
             aria-modal="true"
         >
             <div
-                @click.away="createWorkstationOpen = false"
                 class="bg-white rounded-2xl shadow-xl border border-slate-200/80 w-full max-w-lg p-6 space-y-4 text-left"
             >
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">

@@ -105,9 +105,15 @@ Route::post('/modules/reports/{id}/request-revision', [ModulePracticumController
 
 // 6. Manajemen Jadwal Praktikum & Alokasi Meja Trainer Kit
 Route::get('/schedules', [ActivityScheduleController::class, 'index'])->name('schedules.index');
+Route::get('/schedules/availability', [ActivityScheduleController::class, 'availability'])
+    ->middleware('auth')
+    ->name('schedules.availability');
 Route::post('/schedules', [ActivityScheduleController::class, 'store'])
     ->middleware(['auth', 'role:guru'])
     ->name('schedules.store');
+Route::put('/schedules/{id}', [ActivityScheduleController::class, 'update'])
+    ->middleware(['auth', 'role:guru'])
+    ->name('schedules.update');
 Route::delete('/schedules/{id}', [ActivityScheduleController::class, 'destroy'])
     ->middleware(['auth', 'role:guru'])
     ->name('schedules.destroy');
@@ -175,6 +181,7 @@ Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(fu
     Route::post('/classes/{classroom}/groups', [ClassroomController::class, 'storeGroup'])->name('classes.groups.store');
     Route::post('/classes/{classroom}/groups/{group}/bulk-allocate', [ClassroomController::class, 'bulkAllocateStudentsToGroup'])->name('classes.groups.bulk-allocate');
     Route::put('/groups/{group}', [ClassroomController::class, 'updateGroup'])->name('groups.update');
+    Route::patch('/groups/{group}/leader', [ClassroomController::class, 'updateGroupLeader'])->name('groups.leader.update');
     Route::delete('/groups/{group}', [ClassroomController::class, 'destroyGroup'])->name('groups.destroy');
     Route::post('/students/{student}/allocation', [ClassroomController::class, 'allocateStudent'])->name('students.allocate');
     Route::post('/students/{student}/unassign-group', [ClassroomController::class, 'unassignStudentGroup'])->name('students.unassign-group');

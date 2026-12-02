@@ -85,7 +85,7 @@
                 class="whitespace-nowrap py-3 px-1 border-b-2 text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
             >
                 <i data-lucide="boxes" class="w-4 h-4"></i>
-                <span>Kelompok Praktikum &amp; Trainer Kit</span>
+                <span>Kelompok Praktikum</span>
                 <span class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 font-tabular">
                     {{ $selectedClassroom->groups->count() }}
                 </span>
@@ -110,67 +110,95 @@
             </button>
         </div>
 
-        <!-- Filter & Pencarian Siswa di Kelas -->
-        <div class="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-            <form method="GET" action="{{ route('master.schools.show', $school->id) }}" class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <!-- Filter & Pencarian Siswa di Kelas (Realtime) -->
+        <div
+            class="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs"
+            x-data="{
+                search: @js($studentQ ?? ''),
+                status: @js($studentStatus ?? ''),
+                groupId: @js((string) ($studentGroupFilter ?? '')),
+                isTableLoading: false
+            }"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'hub-classroom-students-filter-form') isTableLoading = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'hub-classroom-students-filter-form') isTableLoading = false"
+        >
+            <form
+                id="hub-classroom-students-filter-form"
+                method="GET"
+                action="{{ route('master.schools.show', $school->id) }}"
+                data-turbo-frame="hub_classroom_students_table"
+                data-turbo-action="advance"
+                class="flex flex-col sm:flex-row sm:items-center gap-2.5"
+            >
                 <input type="hidden" name="tab" value="classes">
                 <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
                 <input type="hidden" name="class_tab" value="students">
 
                 <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <template x-if="!isTableLoading">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </template>
+                    <template x-if="isTableLoading">
+                        <svg class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </template>
                     <input
                         type="text"
                         name="student_q"
-                        value="{{ $studentQ ?? '' }}"
+                        x-model="search"
+                        @input.debounce.350ms="$el.form.requestSubmit()"
                         placeholder="Cari nama siswa, NIS, atau email..."
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        aria-label="Cari siswa kelas"
                     >
+                    <button
+                        type="button"
+                        x-show="search.length > 0"
+                        x-cloak
+                        @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                        title="Bersihkan pencarian"
+                        aria-label="Bersihkan pencarian"
+                    >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
                 </div>
 
                 <div class="sm:w-44">
                     <select
                         name="student_status"
-                        onchange="this.form.submit()"
+                        x-model="status"
+                        @change="$el.form.requestSubmit()"
                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        aria-label="Filter status akun siswa"
                     >
                         <option value="">Semua Status</option>
-                        <option value="active" {{ ($studentStatus ?? '') === 'active' ? 'selected' : '' }}>Aktif</option>
-                        <option value="inactive" {{ ($studentStatus ?? '') === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
+                        <option value="active">Aktif</option>
+                        <option value="inactive">Nonaktif</option>
                     </select>
                 </div>
 
                 <div class="sm:w-52">
                     <select
                         name="student_group_id"
-                        onchange="this.form.submit()"
+                        x-model="groupId"
+                        @change="$el.form.requestSubmit()"
                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        aria-label="Filter kelompok praktikum"
                     >
                         <option value="">Semua Kelompok</option>
-                        <option value="unassigned" {{ ($studentGroupFilter ?? '') === 'unassigned' ? 'selected' : '' }}>Belum Masuk Kelompok</option>
+                        <option value="unassigned">Belum Masuk Kelompok</option>
                         @foreach($selectedClassroom->groups as $grp)
-                            <option value="{{ $grp->id }}" {{ (string) ($studentGroupFilter ?? '') === (string) $grp->id ? 'selected' : '' }}>{{ $grp->name }}</option>
+                            <option value="{{ $grp->id }}">{{ $grp->name }}</option>
                         @endforeach
                     </select>
                 </div>
-
-                <button
-                    type="submit"
-                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                    Cari
-                </button>
-
-                @if(!empty($studentQ) || !empty($studentStatus) || !empty($studentGroupFilter))
-                    <a
-                        href="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'students']) }}"
-                        class="px-2.5 py-2 rounded-xl text-xs text-slate-500 hover:text-slate-800 text-center"
-                    >
-                        Reset
-                    </a>
-                @endif
             </form>
         </div>
+
+        <turbo-frame id="hub_classroom_students_table" target="_top" class="block space-y-4">
 
         <!-- Floating / Sticky Action Bar saat Siswa Dipilih via Checkbox -->
         <div
@@ -246,7 +274,6 @@
                             <th class="py-3 px-4">NIS / Identitas</th>
                             <th class="py-3 px-4">Email Login</th>
                             <th class="py-3 px-4 text-center">Kelompok Praktikum</th>
-                            <th class="py-3 px-4 text-center">Unit Trainer Kit</th>
                             <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>
@@ -283,15 +310,6 @@
                                         </span>
                                     @else
                                         <span class="text-slate-400 italic text-[11px]">Belum Berkelompok</span>
-                                    @endif
-                                </td>
-                                <td class="py-3 px-4 text-center">
-                                    @if($group && $group->device)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                            {{ $group->device->code }}
-                                        </span>
-                                    @else
-                                        <span class="text-slate-400 italic text-[11px]">—</span>
                                     @endif
                                 </td>
                                 <td class="py-3 px-4 text-center">
@@ -332,7 +350,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="py-8 text-center text-slate-400 italic">
+                                <td colspan="6" class="py-8 text-center text-slate-400 italic">
                                     Belum ada siswa praktikan yang terdaftar di kelas ini.
                                 </td>
                             </tr>
@@ -348,14 +366,15 @@
                 class="rounded-xl border border-slate-200/80 shadow-2xs bg-white"
             />
         @endif
+        </turbo-frame>
     </div>
 
-    <!-- SUB-TAB 2: KELOMPOK PRAKTIKUM & TRAINER KIT -->
+    <!-- SUB-TAB 2: KELOMPOK PRAKTIKUM -->
     <div x-show="classWorkspaceTab === 'groups'" class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
             <div>
-                <h3 class="text-xs font-semibold text-slate-800">Daftar Kelompok Kerja Laboratorium &amp; Trainer Kit</h3>
-                <p class="text-[11px] text-slate-500">Pembagian regu praktikan untuk mengoperasikan stasiun Trainer Kit secara simultan.</p>
+                <h3 class="text-xs font-semibold text-slate-800">Daftar Kelompok Kerja Laboratorium</h3>
+                <p class="text-[11px] text-slate-500">Pembagian regu praktikan per kelas (alokasi Unit Trainer Kit diatur di Jadwal Praktikum).</p>
             </div>
             <button
                 type="button"
@@ -374,18 +393,6 @@
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h4 class="text-base font-bold text-slate-900">{{ $group->name }}</h4>
-                                <div class="flex items-center gap-2 mt-1">
-                                    @if($group->device)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                            <i data-lucide="cpu" class="w-3 h-3 mr-1 text-emerald-600"></i>
-                                            {{ $group->device->code }}
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-500 border border-slate-200">
-                                            Belum Ada Unit Kit
-                                        </span>
-                                    @endif
-                                </div>
                             </div>
                             <div class="flex items-center gap-1">
                                 <button

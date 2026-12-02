@@ -5,11 +5,11 @@
     <!-- Breadcrumb & Header -->
     <div class="flex items-center justify-between">
         <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <a href="{{ route('master.schools.index') }}" class="hover:text-slate-800 transition-colors">Master Sekolah</a>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Tambah Sekolah</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                ['label' => 'Sekolah Mitra', 'url' => route('master.schools.index')],
+                ['label' => 'Tambah Sekolah'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Pendaftaran Tenant Sekolah Baru
             </h1>
@@ -842,7 +842,7 @@
                     </div>
 
                     {{-- Smart Live Search on Map with Top 3 Suggestions --}}
-                    <div class="relative" @click.outside="showSuggestions = false">
+                    <div class="relative">
                         <div class="relative flex items-center">
                             <i data-lucide="search" x-show="!searchingLocation" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
                             <svg x-show="searchingLocation" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

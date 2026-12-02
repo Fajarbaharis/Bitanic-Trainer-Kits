@@ -543,4 +543,101 @@ class ActivityScheduleTest extends TestCase
             'end_time' => '11:00',
         ], $teacher);
     }
+
+    public function test_weekly_board_renders_all_seven_days_even_for_empty_future_week(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $nextMonday = now('Asia/Jakarta')->addWeeks(2)->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+
+        $response = $this->actingAs($teacher)->get(route('schedules.index', ['week' => $nextMonday]));
+
+        $response->assertOk();
+        foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $dayName) {
+            $response->assertSee($dayName);
+        }
+        $response->assertSee('Status Jadwal Kelas (Pekan Ini)');
+        $response->assertSee('Status Pemakaian Unit Trainer Kit (Pekan Ini)');
+    }
+
+    public function test_teacher_can_update_existing_schedule_without_self_collision(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $kit1 = Device::where('code', 'TK-01')->firstOrFail();
+        $kit2 = Device::where('code', 'TK-02')->firstOrFail();
+        $date = now('Asia/Jakarta')->addDays(3)->toDateString();
+
+        $schedule = ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'device_id' => $kit1->id,
+            'title' => 'Sesi Awal',
+            'activity_date' => $date,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+
+        $response = $this->actingAs($teacher)->put(route('schedules.update', $schedule->id), [
+            'title' => 'Sesi Diperbarui',
+            'device_id' => $kit2->id,
+            'activity_date' => $date,
+            'start_time' => '08:30',
+            'end_time' => '10:30',
+        ]);
+
+        $response->assertRedirect(route('schedules.index'));
+        $this->assertDatabaseHas('activity_schedules', [
+            'id' => $schedule->id,
+            'title' => 'Sesi Diperbarui',
+            'device_id' => $kit2->id,
+        ]);
+    }
+
+    public function test_teacher_can_create_parallel_multi_group_and_multi_kit_allocations_at_same_time(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $kit1 = Device::where('code', 'TK-01')->firstOrFail();
+        $kit2 = Device::where('code', 'TK-02')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Paralel',
+        ]);
+        $group1 = StudentGroup::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $kit1->id,
+            'name' => 'Kelompok 1',
+        ]);
+        $group2 = StudentGroup::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $kit2->id,
+            'name' => 'Kelompok 2',
+        ]);
+
+        $date = now('Asia/Jakarta')->addDays(4)->toDateString();
+
+        $response = $this->actingAs($teacher)->post(route('schedules.store'), [
+            'title' => 'Praktikum Paralel',
+            'classroom_id' => $classroom->id,
+            'activity_date' => $date,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+            'allocations' => [
+                ['student_group_id' => $group1->id, 'device_id' => $kit1->id],
+                ['student_group_id' => $group2->id, 'device_id' => $kit2->id],
+            ],
+        ]);
+
+        $response->assertRedirect(route('schedules.index'));
+        $this->assertSame(2, ActivitySchedule::where('title', 'Praktikum Paralel')->count());
+        $this->assertDatabaseHas('activity_schedules', [
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group1->id,
+            'device_id' => $kit1->id,
+        ]);
+        $this->assertDatabaseHas('activity_schedules', [
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group2->id,
+            'device_id' => $kit2->id,
+        ]);
+    }
 }

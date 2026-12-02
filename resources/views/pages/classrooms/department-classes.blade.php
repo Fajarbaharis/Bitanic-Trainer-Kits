@@ -58,30 +58,24 @@
     <!-- Page Header (Level 2 Hierarki) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center gap-1.5 mb-1.5 flex-wrap text-xs">
-                @if(!empty($isSuperuser) && !empty($selectedSchoolId))
-                    <a href="{{ route('master.schools.show', ['school' => $selectedSchoolId, 'tab' => 'classes']) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
-                        Hub Sekolah
-                    </a>
-                    <span class="text-slate-400">/</span>
-                    <a href="{{ route('classes.index', array_filter(['school_id' => $selectedSchoolId])) }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
-                        Katalog Jurusan
-                    </a>
-                    <span class="text-slate-400">/</span>
-                @else
-                    <a href="{{ route('classes.index') }}" class="font-medium text-slate-500 hover:text-emerald-700 transition-colors">
-                        Katalog Jurusan
-                    </a>
-                    <span class="text-slate-400">/</span>
-                @endif
-                <span class="font-semibold text-emerald-700 font-mono">{{ $department->code }}</span>
-            </div>
+            @if(!empty($isSuperuser) && !empty($selectedSchoolId))
+                <x-breadcrumb :items="[
+                    ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                    ['label' => 'Sekolah Mitra', 'url' => route('master.schools.index')],
+                    ['label' => 'Hub Sekolah', 'url' => route('master.schools.show', ['school' => $selectedSchoolId, 'tab' => 'classes'])],
+                    ['label' => 'Jurusan', 'url' => route('classes.index', array_filter(['school_id' => $selectedSchoolId]))],
+                    ['label' => $department->code],
+                ]" />
+            @else
+                <x-breadcrumb :items="[
+                    ['label' => \App\Support\BreadcrumbGroup::for('classes')],
+                    ['label' => 'Jurusan', 'url' => route('classes.index')],
+                    ['label' => $department->code],
+                ]" />
+            @endif
             <div class="flex items-center gap-2.5">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                    {{ $department->code }}
-                </span>
                 <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                    Kelas: {{ $department->name }}
+                    {{ $department->name }} <span class="text-slate-400 font-semibold">({{ $department->code }})</span>
                 </h1>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
@@ -209,12 +203,12 @@
                     <div class="p-5 space-y-4">
                         <div class="flex items-start justify-between gap-3">
                             <div>
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 font-tabular mb-1">
-                                    {{ $cls->academic_year ?: 'Aktif' }}
-                                </span>
                                 <h2 class="text-lg font-bold text-slate-900 group-hover:text-[#0c3c26] transition-colors">
                                     {{ $cls->name }}
                                 </h2>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 font-tabular mt-1">
+                                    {{ $cls->academic_year ?: 'Aktif' }}
+                                </span>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 <button
@@ -414,7 +408,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showClassModal = false">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <div>
                     <h3 class="font-bold text-slate-900 text-base">Tambah Kelas Baru</h3>
@@ -445,7 +439,9 @@
                     <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                         <option value="">-- Tetapkan Nanti di Ruang Kelas --</option>
                         @foreach ($teachers as $teacher)
-                            <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                            @php($isAssigned = $teacher->relationLoaded('homeroomClassrooms') && $teacher->homeroomClassrooms->isNotEmpty())
+                            @continue($isAssigned)
+                            <option value="{{ $teacher->id }}">{{ $teacher->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -469,7 +465,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
     >
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditClassModal = false">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-slate-900 text-base">Edit Kelas</h3>
                 <button type="button" @click="showEditClassModal = false" class="text-slate-400 hover:text-slate-600">
@@ -497,7 +493,12 @@
                     <select name="homeroom_teacher_id" x-model="editClassData.homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                         <option value="">-- Belum Ditentukan --</option>
                         @foreach ($teachers as $teacher)
-                            <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                            @php($assignedClassId = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->first()?->id : null)
+                            <option value="{{ $teacher->id }}"
+                                x-show="!{{ $assignedClassId ?: 'null' }} || String(editClassData.homeroom_teacher_id) === '{{ $teacher->id }}'"
+                                :disabled="{{ $assignedClassId ? 'true' : 'false' }} && String(editClassData.homeroom_teacher_id) !== '{{ $teacher->id }}'">
+                                {{ $teacher->name }}@if ($assignedClassId) — Wali Kelas Saat Ini @endif
+                            </option>
                         @endforeach
                     </select>
                 </div>

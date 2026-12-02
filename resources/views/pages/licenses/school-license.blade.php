@@ -12,6 +12,10 @@
                 <span class="text-slate-400 text-xs">•</span>
                 <span class="text-xs text-slate-500 font-medium">Informasi Lisensi Perangkat Lunak</span>
             </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('licenses')],
+                ['label' => 'Status Lisensi'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans mt-1">
                 Lisensi Bitanic LMS
             </h1>

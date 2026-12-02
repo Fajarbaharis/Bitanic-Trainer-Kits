@@ -179,7 +179,7 @@
                 <img
                     src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
                     alt="Bitanic"
-                    class="h-9 w-auto max-w-[145px] object-contain"
+                    class="h-12 w-[176px] object-contain object-center"
                 />
             </a>
             <p class="text-[11px] text-slate-500 font-medium tracking-tight mt-1 truncate">
@@ -193,7 +193,7 @@
                 <img
                     src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
                     alt="Bitanic"
-                    class="h-5 w-auto object-contain"
+                    class="w-7 h-7 object-contain object-center"
                 />
             </a>
             <button
@@ -684,17 +684,17 @@
                     @endif
 
                     @if($canViewUsers)
-                        <!-- Master Data (Data Guru & Siswa Pembimbing) -->
+                        <!-- Master Data Pengguna (Data Guru & Siswa Pembimbing) -->
                         <a
                             href="{{ url('/users-data') }}"
-                            title="Master Data"
+                            title="Master Data Pengguna"
                             :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('users-data*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('users-data*') ? 'page' : 'false' }}"
                         >
                             <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Master Data</span>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Master Data Pengguna</span>
                         </a>
                     @endif
 
@@ -756,14 +756,14 @@
                             <!-- Armada Trainer Kit -->
                             <a
                                 href="{{ url('/trainer-kits') }}"
-                                title="Trainer Kit"
+                                title="Armada Trainer Kit"
                                 :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
                             >
                                 <i data-lucide="cpu" class="w-4.5 h-4.5 shrink-0 {{ Request::is('trainer-kits*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Trainer Kit</span>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Armada Trainer Kit</span>
                             </a>
                         @endif
 

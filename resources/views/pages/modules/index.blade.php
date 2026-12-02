@@ -5,6 +5,10 @@
     <!-- Unboxed Header & Contextual Toolbar matching approved Bitanic baseline -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('modules')],
+                ['label' => 'Modul Praktikum'],
+            ]" />
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Modul Praktikum
             </h1>

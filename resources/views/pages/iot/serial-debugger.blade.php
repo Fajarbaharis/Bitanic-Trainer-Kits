@@ -62,6 +62,10 @@
     <!-- Header & Context Bar -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('iot')],
+                ['label' => 'Debugger Serial'],
+            ]" />
             <div class="flex items-center gap-2.5 flex-wrap">
                 <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                     Debugger Serial Modbus

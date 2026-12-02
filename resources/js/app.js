@@ -5,6 +5,9 @@ import ApexCharts from 'apexcharts';
 import { createIcons, icons } from 'lucide';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import flatpickr from 'flatpickr';
+import 'flatpickr/dist/flatpickr.min.css';
+import { Indonesian } from 'flatpickr/dist/l10n/id.js';
 
 window.Turbo = Turbo;
 window.Alpine = Alpine;
@@ -12,6 +15,8 @@ window.ApexCharts = ApexCharts;
 window.createIcons = createIcons;
 window.lucideIcons = icons;
 window.L = L;
+window.flatpickr = flatpickr;
+window.flatpickrIdLocale = Indonesian;
 
 // Render Lucide icons helper
 function refreshIcons() {
@@ -190,6 +195,50 @@ document.addEventListener('turbo:frame-load', refreshIcons);
 document.addEventListener('alpine:initialized', () => {
     refreshIcons();
     restoreSidebarScroll();
+});
+
+// Global background scroll-lock whenever any modal overlay (fixed inset-0) is visible
+let modalScrollRaf = null;
+function syncModalScrollLock() {
+    if (modalScrollRaf) cancelAnimationFrame(modalScrollRaf);
+    modalScrollRaf = requestAnimationFrame(() => {
+        const overlays = document.querySelectorAll('.fixed.inset-0, [role="dialog"]');
+        let hasVisibleModal = false;
+        for (const el of overlays) {
+            const style = window.getComputedStyle(el);
+            if (style.position !== 'fixed' || style.display === 'none' || style.visibility === 'hidden') continue;
+            const z = parseInt(style.zIndex, 10);
+            if (!isNaN(z) && z >= 40) {
+                hasVisibleModal = true;
+                break;
+            }
+        }
+        document.documentElement.classList.toggle('overflow-hidden', hasVisibleModal);
+        document.body.classList.toggle('overflow-hidden', hasVisibleModal);
+    });
+}
+
+function initModalScrollObserver() {
+    if (!document.body || document.body.dataset.modalScrollObserved) return;
+    document.body.dataset.modalScrollObserved = '1';
+    const observer = new MutationObserver(syncModalScrollLock);
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'hidden'],
+    });
+    syncModalScrollLock();
+}
+
+document.addEventListener('DOMContentLoaded', initModalScrollObserver);
+document.addEventListener('turbo:load', () => {
+    initModalScrollObserver();
+    syncModalScrollLock();
+});
+document.addEventListener('turbo:before-visit', () => {
+    document.documentElement.classList.remove('overflow-hidden');
+    document.body.classList.remove('overflow-hidden');
 });
 
 Alpine.start();

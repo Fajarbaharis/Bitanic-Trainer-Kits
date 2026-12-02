@@ -55,6 +55,11 @@
 
     <!-- Main Module Header -->
     <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+        <x-breadcrumb :items="[
+            ['label' => \App\Support\BreadcrumbGroup::for('modules')],
+            ['label' => 'Modul Praktikum', 'url' => route('modules.index')],
+            ['label' => 'Modul #' . $module->meeting_number],
+        ]" />
         <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
             {{ $module->title }}
         </h1>

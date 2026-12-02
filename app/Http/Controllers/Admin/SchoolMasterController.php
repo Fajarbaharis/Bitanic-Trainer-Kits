@@ -344,7 +344,8 @@ class SchoolMasterController extends Controller
             }
         }
 
-        $teachers = $teachersQuery->orderBy('name')
+        $teachers = $teachersQuery->with(['homeroomClassrooms:id,name,homeroom_teacher_id'])
+            ->orderBy('name')
             ->paginate($this->resolvePerPage($request, 10, 'teachers_per_page'), ['*'], 'teachers_page')
             ->withQueryString();
 
@@ -393,12 +394,80 @@ class SchoolMasterController extends Controller
             ['path' => $request->url(), 'pageName' => 'devices_page', 'query' => $request->query()]
         );
 
-        // Schedules
-        $schedules = ActivitySchedule::where('school_id', $school->id)
-            ->with(['device', 'classroom', 'participants.user'])
-            ->latest('activity_date')
-            ->paginate($this->resolvePerPage($request, 10, 'schedules_per_page'), ['*'], 'schedules_page')
-            ->withQueryString();
+        // Schedules (7-Day Weekly Board matching /schedules)
+        $rawWeek = $request->query('week') ?: $request->query('date');
+        $anchor = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+        if (is_string($rawWeek) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawWeek)) {
+            try {
+                $anchor = \Carbon\Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
+            } catch (\Throwable) {
+                $anchor = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+            }
+        }
+
+        $weekStart = $anchor->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->endOfWeek(\Carbon\Carbon::SUNDAY);
+        $prevWeek = $weekStart->copy()->subWeek()->toDateString();
+        $nextWeek = $weekStart->copy()->addWeek()->toDateString();
+        $currentWeekStart = \Carbon\Carbon::now('Asia/Jakarta')->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+        $isCurrentWeek = $weekStart->toDateString() === $currentWeekStart;
+        $todayDate = \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+
+        $filterClassroomId = $request->query('classroom_id');
+        $filterDeviceId = $request->query('device_id');
+
+        $weekSchedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum'])
+            ->where('school_id', $school->id)
+            ->whereBetween('activity_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->orderBy('activity_date', 'asc')
+            ->orderBy('start_time', 'asc')
+            ->get();
+
+        $filteredWeekSchedules = $weekSchedules
+            ->when($filterClassroomId, fn ($col) => $col->where('classroom_id', (int) $filterClassroomId))
+            ->when($filterDeviceId, fn ($col) => $col->where('device_id', (int) $filterDeviceId));
+
+        $schedulesByDate = $filteredWeekSchedules->groupBy(fn (ActivitySchedule $s): string => $s->activity_date ? $s->activity_date->format('Y-m-d') : '');
+
+        $weekDays = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $weekStart->copy()->addDays($i);
+            $dateStr = $day->toDateString();
+            $weekDays[] = [
+                'date' => $dateStr,
+                'day_name' => $day->locale('id')->isoFormat('dddd'),
+                'short_date' => $day->locale('id')->isoFormat('D MMM'),
+                'full_label' => $day->locale('id')->isoFormat('dddd, D MMM Y'),
+                'is_today' => $dateStr === $todayDate,
+                'is_past' => $dateStr < $todayDate,
+                'schedules' => $schedulesByDate->get($dateStr, collect())->values(),
+            ];
+        }
+
+        $scheduleDevices = $allDevices->where('is_active', true)->values();
+        $deviceSummary = $scheduleDevices->map(fn (Device $kit): array => [
+            'id' => $kit->id,
+            'code' => $kit->code,
+            'name' => $kit->name,
+            'is_online' => (bool) ($kit->is_online ?? false),
+            'week_sessions_count' => $weekSchedules->where('device_id', $kit->id)->count(),
+        ])->values();
+
+        $classSummary = $classrooms->map(function (Classroom $cls) use ($weekSchedules): array {
+            $count = $weekSchedules->where('classroom_id', $cls->id)->count();
+
+            return [
+                'id' => $cls->id,
+                'name' => $cls->name,
+                'week_sessions_count' => $count,
+                'is_scheduled' => $count > 0,
+            ];
+        })->values();
+
+        $weekQueryBase = array_filter([
+            'classroom_id' => $filterClassroomId ?: null,
+            'device_id' => $filterDeviceId ?: null,
+        ]);
 
         // Reports (LKS)
         $reportsQuery = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id));
@@ -589,7 +658,20 @@ class SchoolMasterController extends Controller
             'devicesTotal',
             'devicesOnlineCount',
             'pendingKitsCount',
-            'schedules',
+            'weekStart',
+            'weekEnd',
+            'prevWeek',
+            'nextWeek',
+            'currentWeekStart',
+            'isCurrentWeek',
+            'todayDate',
+            'filterClassroomId',
+            'filterDeviceId',
+            'weekDays',
+            'scheduleDevices',
+            'deviceSummary',
+            'classSummary',
+            'weekQueryBase',
             'reports',
             'reportsCount',
             'modules',
