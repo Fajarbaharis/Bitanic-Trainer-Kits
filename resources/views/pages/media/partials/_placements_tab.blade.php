@@ -161,15 +161,21 @@
                                             </p>
                                         </div>
 
-                                        <!-- Primary Plant (1 tanaman utama) -->
-                                        <div class="pt-0.5">
+                                        <!-- Primary Plant (1 tanaman utama) & HST -->
+                                        <div class="pt-0.5 flex flex-wrap items-center gap-1.5">
                                             @if(!empty($slotData['primary_plant']))
                                                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-900 text-xs font-semibold">
                                                     <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
                                                     <span>{{ $slotData['primary_plant'] }}</span>
                                                 </div>
+                                                @if(!empty($slotData['growth_progress']))
+                                                    @php($gp = $slotData['growth_progress'])
+                                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold font-tabular {{ $gp['is_harvest_ready'] ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-sky-50 border-sky-200 text-sky-800' }}">
+                                                        <span>HST {{ $gp['hst'] }}{{ $gp['growing_days'] ? '/' . $gp['growing_days'] . ' hr' : ' hr' }}</span>
+                                                    </span>
+                                                @endif
                                                 @if(($slotData['plant_count'] ?? 0) > 1)
-                                                    <span class="block text-[10px] text-amber-700 mt-1">
+                                                    <span class="block w-full text-[10px] text-amber-700 mt-0.5">
                                                         +{{ $slotData['plant_count'] - 1 }} komoditas lama (edit media untuk menyederhanakan ke 1 tanaman)
                                                     </span>
                                                 @endif

@@ -115,6 +115,10 @@ class PlantConditionEvaluator
                 }
             }
 
+            $nStatus = $this->evaluateNutrient($n, $thresholds['n_min'], $thresholds['n_max'], $deviations);
+            $pStatus = $this->evaluateNutrient($p, $thresholds['p_min'], $thresholds['p_max'], $deviations);
+            $kStatus = $this->evaluateNutrient($k, $thresholds['k_min'], $thresholds['k_max'], $deviations);
+
             $overallStatus = match (true) {
                 $deviations === 0 => 'optimal',
                 $deviations <= 2 => 'warning',
@@ -122,12 +126,13 @@ class PlantConditionEvaluator
             };
 
             $soilContext = $soilType ? " [Media: {$soilType->name}]" : '';
+            $npkText = "Hara N: {$n} ({$nStatus}), P: {$p} ({$pStatus}), K: {$k} ({$kStatus}) mg/kg.";
             $kondisi = "Kondisi untuk {$plantName}{$soilContext} (acuan {$sourceLabel}): "
                 ."pH {$ph} ({$phStatus}; ideal {$thresholds['ph_min']}–{$thresholds['ph_max']}), "
                 ."kelembapan {$humid}% ({$humidStatus}; ideal {$thresholds['moisture_min']}–{$thresholds['moisture_max']}%), "
                 ."suhu {$temp}°C ({$tempStatus}), "
                 ."EC {$ec} µS/cm ({$ecStatus}). "
-                ."Hara N: {$n}, P: {$p}, K: {$k} mg/kg.";
+                .$npkText;
 
             $results[] = [
                 'tanaman' => $plantName,
@@ -147,7 +152,7 @@ class PlantConditionEvaluator
      */
     private function resolveCropMap(?int $schoolId): array
     {
-        $crops = CropType::forSchool($schoolId)->get();
+        $crops = CropType::with('parent')->forSchool($schoolId)->get();
         $map = [];
 
         foreach ($crops as $crop) {
@@ -218,22 +223,51 @@ class PlantConditionEvaluator
     }
 
     /**
-     * Resolve effective agronomic thresholds from CropType, SoilType, or safe defaults.
+     * Resolve effective agronomic thresholds from CropType (with parent group inheritance), SoilType, or safe defaults.
      *
-     * @return array{ph_min: float, ph_max: float, moisture_min: float, moisture_max: float, temp_min: float, temp_max: float, ec_min: float, ec_max: float}
+     * @return array{ph_min: float, ph_max: float, moisture_min: float, moisture_max: float, temp_min: float, temp_max: float, ec_min: float, ec_max: float, n_min: float|null, n_max: float|null, p_min: float|null, p_max: float|null, k_min: float|null, k_max: float|null}
      */
     private function resolveThresholds(?CropType $crop, ?SoilType $soilType): array
     {
+        $parent = $crop?->parent;
+
         return [
-            'ph_min' => (float) ($crop?->optimal_ph_min ?? $soilType?->ideal_ph_min ?? 5.5),
-            'ph_max' => (float) ($crop?->optimal_ph_max ?? $soilType?->ideal_ph_max ?? 7.5),
-            'moisture_min' => (float) ($crop?->optimal_moisture_min ?? $soilType?->ideal_moisture_min ?? 50.0),
-            'moisture_max' => (float) ($crop?->optimal_moisture_max ?? $soilType?->ideal_moisture_max ?? 85.0),
-            'temp_min' => (float) ($crop?->optimal_temp_min ?? 20.0),
-            'temp_max' => (float) ($crop?->optimal_temp_max ?? 33.0),
-            'ec_min' => (float) ($crop?->optimal_ec_min ?? $soilType?->ideal_ec_min ?? 1000.0),
-            'ec_max' => (float) ($crop?->optimal_ec_max ?? $soilType?->ideal_ec_max ?? 2500.0),
+            'ph_min' => (float) ($crop?->optimal_ph_min ?? $parent?->optimal_ph_min ?? $soilType?->ideal_ph_min ?? 5.5),
+            'ph_max' => (float) ($crop?->optimal_ph_max ?? $parent?->optimal_ph_max ?? $soilType?->ideal_ph_max ?? 7.5),
+            'moisture_min' => (float) ($crop?->optimal_moisture_min ?? $parent?->optimal_moisture_min ?? $soilType?->ideal_moisture_min ?? 50.0),
+            'moisture_max' => (float) ($crop?->optimal_moisture_max ?? $parent?->optimal_moisture_max ?? $soilType?->ideal_moisture_max ?? 85.0),
+            'temp_min' => (float) ($crop?->optimal_temp_min ?? $parent?->optimal_temp_min ?? 20.0),
+            'temp_max' => (float) ($crop?->optimal_temp_max ?? $parent?->optimal_temp_max ?? 33.0),
+            'ec_min' => (float) ($crop?->optimal_ec_min ?? $parent?->optimal_ec_min ?? $soilType?->ideal_ec_min ?? 1000.0),
+            'ec_max' => (float) ($crop?->optimal_ec_max ?? $parent?->optimal_ec_max ?? $soilType?->ideal_ec_max ?? 2500.0),
+            'n_min' => ($v = $crop?->optimal_n_min ?? $parent?->optimal_n_min) !== null ? (float) $v : null,
+            'n_max' => ($v = $crop?->optimal_n_max ?? $parent?->optimal_n_max) !== null ? (float) $v : null,
+            'p_min' => ($v = $crop?->optimal_p_min ?? $parent?->optimal_p_min) !== null ? (float) $v : null,
+            'p_max' => ($v = $crop?->optimal_p_max ?? $parent?->optimal_p_max) !== null ? (float) $v : null,
+            'k_min' => ($v = $crop?->optimal_k_min ?? $parent?->optimal_k_min) !== null ? (float) $v : null,
+            'k_max' => ($v = $crop?->optimal_k_max ?? $parent?->optimal_k_max) !== null ? (float) $v : null,
         ];
+    }
+
+    private function evaluateNutrient(float $value, ?float $min, ?float $max, int &$deviations): string
+    {
+        if ($value <= 0 || $min === null || $max === null) {
+            return 'tercatat';
+        }
+
+        if ($value < $min) {
+            $deviations++;
+
+            return "kurang; ideal {$min}–{$max}";
+        }
+
+        if ($value > $max) {
+            $deviations++;
+
+            return "berlebih; ideal {$min}–{$max}";
+        }
+
+        return 'ideal';
     }
 
     private function resolveSourceLabel(?CropType $crop, ?SoilType $soilType): string
@@ -376,6 +410,46 @@ class PlantConditionEvaluator
             'total_plots' => $resolved['total_plots'],
             'evaluations' => $evaluations,
             'resolution_mode' => $resolved['resolution_mode'],
+        ];
+    }
+
+    /**
+     * Calculate HST (Hari Setelah Tanam) and progress toward harvest from planted_at and CropType->growing_days.
+     *
+     * @return array{hst: int, growing_days: int|null, progress_percent: int|null, remaining_days: int|null, is_harvest_ready: bool}|null
+     */
+    public function resolveGrowthProgress(Media $media, ?int $schoolId = null): ?array
+    {
+        if (! $media->planted_at) {
+            return null;
+        }
+
+        $hst = max(0, (int) $media->planted_at->startOfDay()->diffInDays(now()->startOfDay(), false));
+        $primaryPlant = is_array($media->plants) && ! empty($media->plants) ? trim((string) $media->plants[0]) : '';
+        $growingDays = null;
+
+        if ($primaryPlant !== '') {
+            $cropMap = $this->resolveCropMap($schoolId ?? $media->school_id);
+            $matched = $this->matchCrop($primaryPlant, $cropMap);
+            $growingDays = $matched?->growing_days ?? $matched?->parent?->growing_days;
+        }
+
+        if (! $growingDays || $growingDays <= 0) {
+            return [
+                'hst' => $hst,
+                'growing_days' => null,
+                'progress_percent' => null,
+                'remaining_days' => null,
+                'is_harvest_ready' => false,
+            ];
+        }
+
+        return [
+            'hst' => $hst,
+            'growing_days' => (int) $growingDays,
+            'progress_percent' => min(100, (int) round(($hst / $growingDays) * 100)),
+            'remaining_days' => max(0, (int) $growingDays - $hst),
+            'is_harvest_ready' => $hst >= $growingDays,
         ];
     }
 }

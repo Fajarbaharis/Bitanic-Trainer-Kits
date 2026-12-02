@@ -17,6 +17,7 @@ class Media extends Model
         'name',
         'device_id',
         'media_slot',
+        'planted_at',
         'soil_type_id',
         'activity_schedule_id',
         'plants',
@@ -33,6 +34,7 @@ class Media extends Model
     {
         return [
             'media_slot' => 'integer',
+            'planted_at' => 'date',
             'soil_type_id' => 'integer',
             'plants' => 'array',
             'plants_condition' => 'array',
@@ -43,6 +45,15 @@ class Media extends Model
     public function getSlotLabelAttribute(): ?string
     {
         return $this->media_slot ? "Media {$this->media_slot}" : null;
+    }
+
+    public function getHstAttribute(): ?int
+    {
+        if (! $this->planted_at) {
+            return null;
+        }
+
+        return max(0, (int) $this->planted_at->startOfDay()->diffInDays(now()->startOfDay(), false));
     }
 
     public function school(): BelongsTo

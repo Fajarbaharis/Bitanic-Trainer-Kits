@@ -15,6 +15,7 @@
     }
 
     $initialSoilId = (string) old('soil_type_id', $isEdit ? ($media->soil_type_id ?? '') : '');
+    $initialPlantedAt = (string) old('planted_at', $isEdit ? ($media->planted_at?->format('Y-m-d') ?? '') : '');
 
     $soilBoundsMap = ($soilTypes ?? collect())->mapWithKeys(function ($soil) {
         return [(string) $soil->id => [
@@ -41,7 +42,7 @@
         ->map(fn ($c) => [
             'name' => (string) $c->name,
             'scientific_name' => (string) ($c->scientific_name ?? ''),
-            'category' => (string) ($c->category ?: 'Komoditas Lainnya'),
+            'category' => (string) ($c->parent?->name ?? ($c->category ?: 'Komoditas Lainnya')),
         ])
         ->values()
         ->all();
@@ -66,6 +67,7 @@
         cropDropdownOpen: false,
         cropCatalog: @js($cropCatalogItems),
         selectedSoilId: @js($initialSoilId),
+        plantedAt: @js($initialPlantedAt),
         soilBoundsMap: @js($soilBoundsMap),
         catalogNames: @js($catalogCropNames),
 
@@ -75,6 +77,7 @@
             this.formAction = payload.action || @js($action);
             this.plotName = payload.name || '';
             this.selectedSoilId = payload.soil_type_id ? String(payload.soil_type_id) : '';
+            this.plantedAt = payload.planted_at ? String(payload.planted_at) : '';
             if (payload.plant) {
                 this.selectedPlant = String(payload.plant);
             } else if (Array.isArray(payload.plants) && payload.plants.length > 0) {
@@ -246,6 +249,23 @@
                 @error('soil_type_id')
                     <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                 @enderror
+            </div>
+
+            <!-- Planting Start Date (for HST tracking) -->
+            <div class="space-y-1.5">
+                <label for="planted_at" class="block text-xs font-semibold text-slate-700">
+                    Tanggal Mulai Tanam (Opsional — untuk hitung HST)
+                </label>
+                <input
+                    type="date"
+                    name="planted_at"
+                    id="planted_at"
+                    x-model="plantedAt"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors font-tabular"
+                >
+                <p class="text-[11px] text-slate-500">
+                    Jika diisi, sistem otomatis menghitung <strong>HST (Hari Setelah Tanam)</strong> dan progres menuju panen sesuai standar umur komoditas.
+                </p>
             </div>
 
             <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-[11px] text-emerald-900 leading-relaxed">

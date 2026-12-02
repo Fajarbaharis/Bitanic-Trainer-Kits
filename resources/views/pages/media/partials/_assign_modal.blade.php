@@ -3,7 +3,7 @@
         ->map(fn ($c) => [
             'name' => (string) $c->name,
             'scientific_name' => (string) ($c->scientific_name ?? ''),
-            'category' => (string) ($c->category ?: 'Komoditas Lainnya'),
+            'category' => (string) ($c->parent?->name ?? ($c->category ?: 'Komoditas Lainnya')),
         ])
         ->values()
         ->all();
@@ -377,6 +377,23 @@
                             <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                         @enderror
                     </div>
+                </div>
+
+                <!-- Tanggal Mulai Tanam (Berlaku untuk kedua mode) -->
+                <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label for="assign_planted_at" class="block text-xs font-semibold text-slate-700">
+                            Tanggal Mulai Tanam (Opsional)
+                        </label>
+                        <p class="text-[10px] text-slate-500">Isi untuk mulai menghitung umur tanam (HST) di laci ini.</p>
+                    </div>
+                    <input
+                        type="date"
+                        id="assign_planted_at"
+                        name="planted_at"
+                        value="{{ old('planted_at', now()->format('Y-m-d')) }}"
+                        class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-tabular"
+                    >
                 </div>
             </div>
 

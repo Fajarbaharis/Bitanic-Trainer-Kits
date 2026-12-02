@@ -615,4 +615,82 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
             ])
             ->assertSessionHasErrors('device_id');
     }
+
+    public function test_two_level_crop_hierarchy_npk_evaluation_and_hst_growth_progress(): void
+    {
+        $group = CropType::create([
+            'parent_id' => null,
+            'is_global' => true,
+            'school_id' => null,
+            'name' => 'Hortikultura — Buah Semusim',
+            'category' => 'Buah Semusim',
+            'growing_days' => 75,
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 7.0,
+            'optimal_ec_min' => 1500,
+            'optimal_ec_max' => 2500,
+            'optimal_temp_min' => 24,
+            'optimal_temp_max' => 32,
+            'optimal_moisture_min' => 50,
+            'optimal_moisture_max' => 70,
+            'optimal_n_min' => 70,
+            'optimal_n_max' => 140,
+            'optimal_p_min' => 35,
+            'optimal_p_max' => 70,
+            'optimal_k_min' => 140,
+            'optimal_k_max' => 250,
+        ]);
+
+        // Create school variety under parent group omitting NPK/moisture -> inherits from group
+        $this->actingAs($this->teacherA)
+            ->post('/master/crop-types', [
+                'parent_id' => $group->id,
+                'target_scope' => 'school',
+                'name' => 'Melon Golden Subang',
+                'growing_days' => 70,
+            ])
+            ->assertRedirect();
+
+        $variety = CropType::where('name', 'Melon Golden Subang')->firstOrFail();
+        $this->assertSame($group->id, $variety->parent_id);
+        $this->assertSame('Buah Semusim', $variety->category);
+        $this->assertSame(70, $variety->growing_days);
+        $this->assertEquals(140.0, (float) $variety->optimal_k_min);
+
+        // Low N (40 < 70) and low K (90 < 140) should trigger warning/NPK feedback
+        TelemetryReading::create([
+            'device_id' => $this->deviceA->id,
+            'provenance' => 'hardware',
+            'ph' => 6.4,
+            'ec' => 2000,
+            'humidity' => 60,
+            'temperature' => 27,
+            'nitrogen' => 40,
+            'phosphorus' => 50,
+            'potassium' => 90,
+            'recorded_at' => now(),
+        ]);
+
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'assign_mode' => 'quick_create',
+                'name' => 'Plot Melon Laci 1',
+                'plant' => 'Melon Golden Subang',
+                'planted_at' => now()->subDays(14)->format('Y-m-d'),
+            ])
+            ->assertRedirect('/media');
+
+        $media = Media::where('name', 'Plot Melon Laci 1')->firstOrFail();
+        $cond = $media->plants_condition[0];
+        $this->assertSame('warning', $cond['status']);
+        $this->assertStringContainsString('kurang; ideal 70–140', $cond['kondisi']);
+
+        $progress = app(\App\Services\PlantConditionEvaluator::class)->resolveGrowthProgress($media, $this->schoolA->id);
+        $this->assertNotNull($progress);
+        $this->assertSame(14, $progress['hst']);
+        $this->assertSame(70, $progress['growing_days']);
+        $this->assertFalse($progress['is_harvest_ready']);
+    }
 }

@@ -109,6 +109,18 @@
                         @else
                             <span class="text-[11px] text-slate-400 italic">Tanpa acuan substrat tanah spesifik</span>
                         @endif
+
+                        @php
+                            $growthProgress = $media ? app(\App\Services\PlantConditionEvaluator::class)->resolveGrowthProgress($media, $media->school_id) : null;
+                        @endphp
+                        @if($growthProgress)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold font-tabular border {{ $growthProgress['is_harvest_ready'] ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-800 border-sky-200' }}">
+                                <span>HST {{ $growthProgress['hst'] }}{{ $growthProgress['growing_days'] ? '/' . $growthProgress['growing_days'] . ' hr' : ' hr' }}</span>
+                                @if($growthProgress['is_harvest_ready'])
+                                    <span>· Siap Panen</span>
+                                @endif
+                            </span>
+                        @endif
                     </div>
                 </div>
 

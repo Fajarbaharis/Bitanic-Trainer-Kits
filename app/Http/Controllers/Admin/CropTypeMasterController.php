@@ -38,7 +38,8 @@ class CropTypeMasterController extends Controller
 
         // Tab counts
         $nationalCount = CropType::query()
-            ->where(fn (Builder $q) => $q->where('is_global', true)->orWhereNull('school_id'))
+            ->global()
+            ->varieties()
             ->count();
 
         $schoolCountQuery = CropType::query()->where('is_global', false);
@@ -52,13 +53,55 @@ class CropTypeMasterController extends Controller
         }
         $schoolCount = $schoolCountQuery->count();
 
-        // Main Query
-        $query = CropType::query()->with('school')->orderBy('name');
+        // All Level-1 parent groups (global) for dropdowns & auto-inherit
+        $cropGroups = CropType::query()
+            ->global()
+            ->groups()
+            ->orderBy('name')
+            ->get();
+
+        // Grouped hierarchy for Tab National
+        $nationalGroupsQuery = CropType::query()
+            ->global()
+            ->groups()
+            ->with(['children' => function ($q) use ($search) {
+                $q->global()->orderBy('name');
+                if ($search !== '') {
+                    $tokens = array_filter(preg_split('/\s+/', $search));
+                    foreach ($tokens as $token) {
+                        $like = '%'.mb_strtolower($token, 'UTF-8').'%';
+                        $q->where(function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(scientific_name, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
+                        });
+                    }
+                }
+            }])
+            ->orderBy('name');
+
+        if (! empty($category)) {
+            $nationalGroupsQuery->where('category', $category);
+        }
+
+        $nationalGroups = $nationalGroupsQuery->get();
+        if ($search !== '') {
+            $lowerSearch = mb_strtolower($search, 'UTF-8');
+            $nationalGroups = $nationalGroups->filter(function (CropType $grp) use ($lowerSearch): bool {
+                if ($grp->children->isNotEmpty()) {
+                    return true;
+                }
+
+                return str_contains(mb_strtolower($grp->name, 'UTF-8'), $lowerSearch)
+                    || str_contains(mb_strtolower((string) $grp->description, 'UTF-8'), $lowerSearch);
+            })->values();
+        }
+
+        // Main Query (used for Tab School or flat fallback)
+        $query = CropType::query()->with(['school', 'parent'])->orderBy('name');
 
         if ($tab === 'national') {
-            $query->where(function (Builder $q) {
-                $q->where('is_global', true)->orWhereNull('school_id');
-            });
+            $query->global();
         } else {
             if ($user->isSuperuser()) {
                 $query->where('is_global', false)->whereNotNull('school_id');
@@ -88,23 +131,9 @@ class CropTypeMasterController extends Controller
             $query->where('category', $category);
         }
 
-        $cropTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
+        $cropTypes = $query->paginate($this->resolvePerPage($request, 12))->withQueryString();
 
-        // Categories list scoped to tab
-        $categoriesQuery = CropType::query();
-        if ($tab === 'national') {
-            $categoriesQuery->where(fn (Builder $q) => $q->where('is_global', true)->orWhereNull('school_id'));
-        } else {
-            if ($user->isSuperuser()) {
-                $categoriesQuery->where('is_global', false)->whereNotNull('school_id');
-                if (! empty($schoolFilter)) {
-                    $categoriesQuery->where('school_id', (int) $schoolFilter);
-                }
-            } else {
-                $categoriesQuery->where('is_global', false)->where('school_id', $user->school_id);
-            }
-        }
-        $categories = $categoriesQuery->distinct()->pluck('category')->filter()->values();
+        $categories = $cropGroups->pluck('category')->filter()->unique()->values();
 
         $schools = $user->isSuperuser()
             ? \App\Models\School::orderBy('name')->get(['id', 'name'])
@@ -112,6 +141,8 @@ class CropTypeMasterController extends Controller
 
         return view('pages.master.crop-types.index', [
             'cropTypes' => $cropTypes,
+            'nationalGroups' => $nationalGroups,
+            'cropGroups' => $cropGroups,
             'search' => $search,
             'selectedCategory' => $category,
             'categories' => $categories,
@@ -148,20 +179,21 @@ class CropTypeMasterController extends Controller
         }
 
         $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', Rule::exists('crop_types', 'id')->whereNull('parent_id')],
             'name' => ['required', 'string', 'max:255', $nameRule],
             'scientific_name' => ['nullable', 'string', 'max:255'],
-            'category' => ['required', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:100'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp,jpg', 'max:2048'],
             'description' => ['nullable', 'string', 'max:1000'],
             'growing_days' => ['nullable', 'integer', 'min:1', 'max:365'],
-            'optimal_ph_min' => ['required', 'numeric', 'min:0', 'max:14'],
-            'optimal_ph_max' => ['required', 'numeric', 'min:0', 'max:14', 'gte:optimal_ph_min'],
-            'optimal_ec_min' => ['required', 'numeric', 'min:0'],
-            'optimal_ec_max' => ['required', 'numeric', 'min:0', 'gte:optimal_ec_min'],
-            'optimal_temp_min' => ['required', 'numeric'],
-            'optimal_temp_max' => ['required', 'numeric', 'gte:optimal_temp_min'],
-            'optimal_moisture_min' => ['required', 'numeric', 'min:0', 'max:100'],
-            'optimal_moisture_max' => ['required', 'numeric', 'min:0', 'max:100', 'gte:optimal_moisture_min'],
+            'optimal_ph_min' => ['nullable', 'numeric', 'min:0', 'max:14'],
+            'optimal_ph_max' => ['nullable', 'numeric', 'min:0', 'max:14', 'gte:optimal_ph_min'],
+            'optimal_ec_min' => ['nullable', 'numeric', 'min:0'],
+            'optimal_ec_max' => ['nullable', 'numeric', 'min:0', 'gte:optimal_ec_min'],
+            'optimal_temp_min' => ['nullable', 'numeric'],
+            'optimal_temp_max' => ['nullable', 'numeric', 'gte:optimal_temp_min'],
+            'optimal_moisture_min' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'optimal_moisture_max' => ['nullable', 'numeric', 'min:0', 'max:100', 'gte:optimal_moisture_min'],
             'optimal_n_min' => ['nullable', 'numeric', 'min:0'],
             'optimal_n_max' => ['nullable', 'numeric', 'min:0'],
             'optimal_p_min' => ['nullable', 'numeric', 'min:0'],
@@ -170,34 +202,39 @@ class CropTypeMasterController extends Controller
             'optimal_k_max' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $parent = ! empty($validated['parent_id'])
+            ? CropType::forSchool($schoolId)->groups()->find((int) $validated['parent_id'])
+            : null;
+
         $photoPath = null;
         if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
             $photoPath = $request->file('photo')->store('master-data/crop-types', 'public');
         }
 
         $cropType = CropType::create([
+            'parent_id' => $parent?->id,
             'school_id' => $schoolId,
             'is_global' => $isGlobal,
             'name' => trim($validated['name']),
             'scientific_name' => ! empty($validated['scientific_name']) ? trim($validated['scientific_name']) : null,
-            'category' => trim($validated['category']),
+            'category' => trim((string) ($validated['category'] ?? $parent?->category ?? 'Sayuran Buah')),
             'photo_path' => $photoPath,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
-            'growing_days' => ! empty($validated['growing_days']) ? (int) $validated['growing_days'] : null,
-            'optimal_ph_min' => $validated['optimal_ph_min'],
-            'optimal_ph_max' => $validated['optimal_ph_max'],
-            'optimal_ec_min' => $validated['optimal_ec_min'],
-            'optimal_ec_max' => $validated['optimal_ec_max'],
-            'optimal_temp_min' => $validated['optimal_temp_min'],
-            'optimal_temp_max' => $validated['optimal_temp_max'],
-            'optimal_moisture_min' => $validated['optimal_moisture_min'],
-            'optimal_moisture_max' => $validated['optimal_moisture_max'],
-            'optimal_n_min' => $validated['optimal_n_min'] ?? 50.0,
-            'optimal_n_max' => $validated['optimal_n_max'] ?? 150.0,
-            'optimal_p_min' => $validated['optimal_p_min'] ?? 20.0,
-            'optimal_p_max' => $validated['optimal_p_max'] ?? 60.0,
-            'optimal_k_min' => $validated['optimal_k_min'] ?? 80.0,
-            'optimal_k_max' => $validated['optimal_k_max'] ?? 200.0,
+            'growing_days' => ! empty($validated['growing_days']) ? (int) $validated['growing_days'] : $parent?->growing_days,
+            'optimal_ph_min' => $validated['optimal_ph_min'] ?? $parent?->optimal_ph_min ?? 6.0,
+            'optimal_ph_max' => $validated['optimal_ph_max'] ?? $parent?->optimal_ph_max ?? 6.8,
+            'optimal_ec_min' => $validated['optimal_ec_min'] ?? $parent?->optimal_ec_min ?? 1200.0,
+            'optimal_ec_max' => $validated['optimal_ec_max'] ?? $parent?->optimal_ec_max ?? 2200.0,
+            'optimal_temp_min' => $validated['optimal_temp_min'] ?? $parent?->optimal_temp_min ?? 20.0,
+            'optimal_temp_max' => $validated['optimal_temp_max'] ?? $parent?->optimal_temp_max ?? 30.0,
+            'optimal_moisture_min' => $validated['optimal_moisture_min'] ?? $parent?->optimal_moisture_min ?? 55.0,
+            'optimal_moisture_max' => $validated['optimal_moisture_max'] ?? $parent?->optimal_moisture_max ?? 75.0,
+            'optimal_n_min' => $validated['optimal_n_min'] ?? $parent?->optimal_n_min ?? 50.0,
+            'optimal_n_max' => $validated['optimal_n_max'] ?? $parent?->optimal_n_max ?? 150.0,
+            'optimal_p_min' => $validated['optimal_p_min'] ?? $parent?->optimal_p_min ?? 20.0,
+            'optimal_p_max' => $validated['optimal_p_max'] ?? $parent?->optimal_p_max ?? 60.0,
+            'optimal_k_min' => $validated['optimal_k_min'] ?? $parent?->optimal_k_min ?? 80.0,
+            'optimal_k_max' => $validated['optimal_k_max'] ?? $parent?->optimal_k_max ?? 200.0,
         ]);
 
         AuditLog::create([
@@ -232,9 +269,10 @@ class CropTypeMasterController extends Controller
         }
 
         $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', Rule::exists('crop_types', 'id')->whereNull('parent_id')],
             'name' => ['required', 'string', 'max:255', $nameRule],
             'scientific_name' => ['nullable', 'string', 'max:255'],
-            'category' => ['required', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:100'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp,jpg', 'max:2048'],
             'remove_photo' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -255,6 +293,11 @@ class CropTypeMasterController extends Controller
             'optimal_k_max' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $parentId = $request->has('parent_id')
+            ? (! empty($validated['parent_id']) && (int) $validated['parent_id'] !== (int) $cropType->id ? (int) $validated['parent_id'] : null)
+            : $cropType->parent_id;
+        $parent = $parentId ? CropType::groups()->find($parentId) : null;
+
         $photoPath = $cropType->photo_path;
 
         if ($request->boolean('remove_photo')) {
@@ -272,9 +315,10 @@ class CropTypeMasterController extends Controller
         }
 
         $cropType->update([
+            'parent_id' => $parent?->id,
             'name' => trim($validated['name']),
             'scientific_name' => ! empty($validated['scientific_name']) ? trim($validated['scientific_name']) : null,
-            'category' => trim($validated['category']),
+            'category' => trim((string) ($validated['category'] ?? $parent?->category ?? $cropType->category)),
             'photo_path' => $photoPath,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'growing_days' => ! empty($validated['growing_days']) ? (int) $validated['growing_days'] : null,

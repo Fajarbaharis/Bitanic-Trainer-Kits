@@ -56,6 +56,7 @@
                 action: '{{ route('media.store') }}',
                 name: '',
                 soil_type_id: '',
+                planted_at: '',
                 plant: 'Cabai Merah Keriting'
             });
             this.createModalOpen = true;
@@ -68,6 +69,7 @@
                 action: payload.update_url,
                 name: payload.name || '',
                 soil_type_id: payload.soil_type_id || '',
+                planted_at: payload.planted_at || '',
                 plants: Array.isArray(payload.plants) ? payload.plants : []
             });
             this.createModalOpen = true;
@@ -375,6 +377,7 @@
                                             ] : null,
                                             'conditions' => $displayedConditions,
                                             'soil_type_id' => $media->soil_type_id ? (string) $media->soil_type_id : '',
+                                            'planted_at' => $media->planted_at?->format('Y-m-d') ?? '',
                                             'plants' => array_values($media->plants ?? []),
                                             'update_url' => route('media.update', $media->id),
                                             'edit_url' => route('media.edit', $media->id),

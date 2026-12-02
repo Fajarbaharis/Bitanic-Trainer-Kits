@@ -128,6 +128,7 @@ class PlantingMediaController extends Controller
                         'status' => $firstCond['status'] ?? 'pending',
                         'summary' => $firstCond['kondisi'] ?? null,
                         'is_live' => $liveConds !== null,
+                        'growth_progress' => $evaluator->resolveGrowthProgress($slotMedia, $slotMedia->school_id),
                     ];
                 } else {
                     $slots[$slotNumber] = [
@@ -139,6 +140,7 @@ class PlantingMediaController extends Controller
                         'status' => null,
                         'summary' => null,
                         'is_live' => false,
+                        'growth_progress' => null,
                     ];
                 }
             }
@@ -188,7 +190,7 @@ class PlantingMediaController extends Controller
         $createTargetSchoolId = $targetSchoolId
             ?? $request->user()?->school_id
             ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
-        $cropTypes = CropType::forSchool($createTargetSchoolId)->orderBy('name')->get();
+        $cropTypes = $this->selectableCropsForSchool($createTargetSchoolId);
         $soilTypes = SoilType::forSchool($createTargetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $targetSchoolId);
 
@@ -272,7 +274,7 @@ class PlantingMediaController extends Controller
 
         $devices = $this->devicesForSchool($targetSchoolId);
         $schedules = $this->schedulesForSchool($targetSchoolId);
-        $cropTypes = CropType::forSchool($targetSchoolId)->orderBy('name')->get();
+        $cropTypes = $this->selectableCropsForSchool($targetSchoolId);
         $soilTypes = SoilType::forSchool($targetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $targetSchoolId);
         $preselectedScheduleId = $requestedScheduleId
@@ -350,6 +352,7 @@ class PlantingMediaController extends Controller
                 'integer',
                 Rule::exists('activity_schedules', 'id')->where('school_id', $schoolId),
             ],
+            'planted_at' => ['nullable', 'date'],
         ], [
             'name.required' => 'Nama media tanam wajib diisi.',
             'plants.required' => 'Daftar tanaman wajib dipilih.',
@@ -373,6 +376,7 @@ class PlantingMediaController extends Controller
             'name' => $validated['name'],
             'device_id' => $deviceId,
             'media_slot' => $mediaSlot,
+            'planted_at' => ! empty($validated['planted_at']) ? $validated['planted_at'] : null,
             'soil_type_id' => $soilTypeId,
             'activity_schedule_id' => $scheduleId,
             'plants' => $cleanPlants,
@@ -399,7 +403,7 @@ class PlantingMediaController extends Controller
         $schoolId = (int) $media->school_id;
         $devices = $this->devicesForSchool($schoolId);
         $schedules = $this->schedulesForSchool($schoolId);
-        $cropTypes = CropType::forSchool($schoolId)->orderBy('name')->get();
+        $cropTypes = $this->selectableCropsForSchool($schoolId);
         $soilTypes = SoilType::forSchool($schoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $schoolId);
 
@@ -443,6 +447,7 @@ class PlantingMediaController extends Controller
                 'integer',
                 Rule::exists('activity_schedules', 'id')->where('school_id', $schoolId),
             ],
+            'planted_at' => ['nullable', 'date'],
         ], [
             'name.required' => 'Nama media tanam wajib diisi.',
             'plants.required' => 'Daftar tanaman wajib dipilih.',
@@ -472,6 +477,9 @@ class PlantingMediaController extends Controller
             'name' => $validated['name'],
             'device_id' => $deviceId,
             'media_slot' => $mediaSlot,
+            'planted_at' => $request->has('planted_at')
+                ? (! empty($validated['planted_at']) ? $validated['planted_at'] : null)
+                : $media->planted_at,
             'soil_type_id' => $soilTypeId,
             'activity_schedule_id' => $scheduleId,
             'plants' => $cleanPlants,
@@ -529,6 +537,7 @@ class PlantingMediaController extends Controller
             ],
             'media_slot' => ['required', 'integer', 'in:1,2,3'],
             'assign_mode' => ['nullable', 'string', 'in:existing,quick_create'],
+            'planted_at' => ['nullable', 'date'],
         ];
 
         if ($assignMode === 'quick_create') {
@@ -569,9 +578,10 @@ class PlantingMediaController extends Controller
             ->where('is_active', true)
             ->findOrFail((int) $validated['device_id']);
         $mediaSlot = (int) $validated['media_slot'];
+        $plantedAt = ! empty($validated['planted_at']) ? $validated['planted_at'] : null;
         $latestReading = $this->latestReadingForSchool($schoolId, (int) $device->id);
 
-        DB::transaction(function () use ($assignMode, $validated, $schoolId, $device, $mediaSlot, $latestReading, $evaluator, $user): void {
+        DB::transaction(function () use ($assignMode, $validated, $schoolId, $device, $mediaSlot, $plantedAt, $latestReading, $evaluator, $user): void {
             // Lepas media sebelumnya yang menempati laci tujuan (tetap tersimpan di Daftar Media Tanam).
             Media::query()
                 ->where('school_id', $schoolId)
@@ -594,6 +604,7 @@ class PlantingMediaController extends Controller
                     'name' => $validated['name'],
                     'device_id' => $device->id,
                     'media_slot' => $mediaSlot,
+                    'planted_at' => $plantedAt,
                     'soil_type_id' => $soilTypeId,
                     'plants' => $cleanPlants,
                     'plants_condition' => $conditions,
@@ -609,6 +620,7 @@ class PlantingMediaController extends Controller
                 $targetMedia->update([
                     'device_id' => $device->id,
                     'media_slot' => $mediaSlot,
+                    'planted_at' => $plantedAt ?? $targetMedia->planted_at,
                     'plants_condition' => $conditions,
                 ]);
             }
@@ -805,5 +817,22 @@ class PlantingMediaController extends Controller
         }
 
         return $summaries;
+    }
+
+    /**
+     * Return Level-2 specific crops (plus any school custom cultivars) with their parent group loaded.
+     *
+     * @return Collection<int, CropType>
+     */
+    private function selectableCropsForSchool(?int $schoolId): Collection
+    {
+        return CropType::forSchool($schoolId)
+            ->with('parent:id,name,category')
+            ->where(function ($q): void {
+                $q->whereNotNull('parent_id')
+                    ->orWhere('is_global', false);
+            })
+            ->orderBy('name')
+            ->get();
     }
 }

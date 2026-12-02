@@ -1,6 +1,31 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $cropGroupsMap = ($cropGroups ?? collect())->mapWithKeys(function ($grp) {
+        return [(string) $grp->id => [
+            'id' => (int) $grp->id,
+            'name' => (string) $grp->name,
+            'category' => (string) $grp->category,
+            'growing_days' => $grp->growing_days ? (int) $grp->growing_days : '',
+            'optimal_ph_min' => (float) ($grp->optimal_ph_min ?? 6.0),
+            'optimal_ph_max' => (float) ($grp->optimal_ph_max ?? 6.8),
+            'optimal_ec_min' => (float) ($grp->optimal_ec_min ?? 1500),
+            'optimal_ec_max' => (float) ($grp->optimal_ec_max ?? 2500),
+            'optimal_temp_min' => (float) ($grp->optimal_temp_min ?? 22),
+            'optimal_temp_max' => (float) ($grp->optimal_temp_max ?? 30),
+            'optimal_moisture_min' => (float) ($grp->optimal_moisture_min ?? 60),
+            'optimal_moisture_max' => (float) ($grp->optimal_moisture_max ?? 80),
+            'optimal_n_min' => (float) ($grp->optimal_n_min ?? 80),
+            'optimal_n_max' => (float) ($grp->optimal_n_max ?? 150),
+            'optimal_p_min' => (float) ($grp->optimal_p_min ?? 30),
+            'optimal_p_max' => (float) ($grp->optimal_p_max ?? 60),
+            'optimal_k_min' => (float) ($grp->optimal_k_min ?? 100),
+            'optimal_k_max' => (float) ($grp->optimal_k_max ?? 200),
+        ]];
+    })->all();
+    $initialExpandedGroups = ($nationalGroups ?? collect())->pluck('id')->map(fn ($id) => (int) $id)->take(3)->values()->all();
+@endphp
 <div class="space-y-6" x-data="{
     createModalOpen: false,
     editModalOpen: false,
@@ -10,7 +35,22 @@
     editPhotoPreview: null,
     removePhoto: false,
     activeItem: {},
+    cropGroupsMap: @js($cropGroupsMap),
+    expandedGroups: @js($initialExpandedGroups),
+    isGroupExpanded(id) {
+        return this.expandedGroups.includes(Number(id));
+    },
+    toggleGroup(id) {
+        const num = Number(id);
+        const idx = this.expandedGroups.indexOf(num);
+        if (idx === -1) {
+            this.expandedGroups.push(num);
+        } else {
+            this.expandedGroups.splice(idx, 1);
+        }
+    },
     formItem: {
+        parent_id: '',
         name: '',
         scientific_name: '',
         category: 'Sayuran Buah',
@@ -33,12 +73,33 @@
         optimal_k_min: 120,
         optimal_k_max: 220
     },
-    resetForm(scope = '{{ $tab === 'school' ? 'school' : 'national' }}') {
+    applyParentDefaults(parentId) {
+        const grp = this.cropGroupsMap[String(parentId)];
+        if (!grp) return;
+        this.formItem.category = grp.category;
+        this.formItem.growing_days = grp.growing_days;
+        this.formItem.optimal_ph_min = grp.optimal_ph_min;
+        this.formItem.optimal_ph_max = grp.optimal_ph_max;
+        this.formItem.optimal_ec_min = grp.optimal_ec_min;
+        this.formItem.optimal_ec_max = grp.optimal_ec_max;
+        this.formItem.optimal_temp_min = grp.optimal_temp_min;
+        this.formItem.optimal_temp_max = grp.optimal_temp_max;
+        this.formItem.optimal_moisture_min = grp.optimal_moisture_min;
+        this.formItem.optimal_moisture_max = grp.optimal_moisture_max;
+        this.formItem.optimal_n_min = grp.optimal_n_min;
+        this.formItem.optimal_n_max = grp.optimal_n_max;
+        this.formItem.optimal_p_min = grp.optimal_p_min;
+        this.formItem.optimal_p_max = grp.optimal_p_max;
+        this.formItem.optimal_k_min = grp.optimal_k_min;
+        this.formItem.optimal_k_max = grp.optimal_k_max;
+    },
+    resetForm(scope = '{{ $tab === 'school' ? 'school' : 'national' }}', parentId = '') {
         this.createPhotoPreview = null;
         if (this.$refs.createPhotoInput) {
             this.$refs.createPhotoInput.value = '';
         }
         this.formItem = {
+            parent_id: parentId ? String(parentId) : '',
             name: '',
             scientific_name: '',
             category: 'Sayuran Buah',
@@ -61,6 +122,9 @@
             optimal_k_min: 120,
             optimal_k_max: 220
         };
+        if (parentId) {
+            this.applyParentDefaults(parentId);
+        }
     }
 }">
     <!-- Header -->
@@ -224,8 +288,178 @@
         </div>
     </div>
 
-    <!-- Table Card -->
+    <!-- Table / Hierarchy Card -->
     <turbo-frame id="crop_types_table" target="_top" class="block">
+    @if($tab === 'national')
+        <div class="space-y-3">
+            @forelse($nationalGroups as $group)
+                <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
+                    <!-- Level-1 Group Header -->
+                    <div class="px-4 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            @click="toggleGroup({{ $group->id }})"
+                            class="flex items-start sm:items-center gap-3 text-left min-w-0 flex-1 cursor-pointer group"
+                        >
+                            <span class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-500 group-hover:text-emerald-700 group-hover:border-emerald-300 transition-colors shrink-0">
+                                <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-150" :class="isGroupExpanded({{ $group->id }}) ? 'rotate-180' : ''"></i>
+                            </span>
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-bold text-slate-900 text-sm">{{ $group->name }}</span>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                                        {{ $group->category }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-tabular bg-slate-200/70 text-slate-700">
+                                        {{ $group->children->count() }} Tanaman
+                                    </span>
+                                </div>
+                                @if($group->description)
+                                    <p class="text-[11px] text-slate-500 line-clamp-1">{{ $group->description }}</p>
+                                @endif
+                            </div>
+                        </button>
+
+                        <div class="flex items-center gap-2 flex-wrap shrink-0">
+                            <div class="hidden xl:flex items-center gap-2 text-[10px] text-slate-500 font-tabular bg-white px-2.5 py-1 rounded-lg border border-slate-200/80">
+                                <span>Default:</span>
+                                <span>pH <strong class="text-slate-700">{{ number_format($group->optimal_ph_min, 1) }}–{{ number_format($group->optimal_ph_max, 1) }}</strong></span>
+                                <span>·</span>
+                                <span>EC <strong class="text-slate-700">{{ number_format($group->optimal_ec_min, 0) }}–{{ number_format($group->optimal_ec_max, 0) }}</strong></span>
+                                <span>·</span>
+                                <span>{{ $group->growing_days ? $group->growing_days . ' HST' : '—' }}</span>
+                            </div>
+
+                            @can('create', \App\Models\CropType::class)
+                                <button
+                                    type="button"
+                                    @click="resetForm('{{ Auth::user()->isSuperuser() ? 'national' : 'school' }}', {{ $group->id }}); createModalOpen = true"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                                    title="Tambah tanaman baru di bawah kelompok {{ $group->name }}"
+                                >
+                                    <i data-lucide="plus" class="w-3 h-3"></i>
+                                    <span>Tambah Tanaman</span>
+                                </button>
+                            @endcan
+
+                            @if(Auth::user()->isSuperuser())
+                                @can('update', $group)
+                                    <button
+                                        type="button"
+                                        @click="activeItem = {{ json_encode($group) }}; editPhotoPreview = null; removePhoto = false; if($refs.editPhotoInput) $refs.editPhotoInput.value = ''; editModalOpen = true"
+                                        class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-white border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                                        title="Ubah Kelompok Induk"
+                                    >
+                                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                @endcan
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Level-2 Children Table -->
+                    <div x-show="isGroupExpanded({{ $group->id }})" x-cloak>
+                        @if($group->children->isEmpty())
+                            <div class="px-5 py-6 text-center text-xs text-slate-400">
+                                Belum ada komoditas spesifik di kelompok ini.
+                            </div>
+                        @else
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="border-b border-slate-100 text-slate-500 font-medium bg-white">
+                                            <th class="py-2.5 px-4">Tanaman &amp; Nama Latin</th>
+                                            <th class="py-2.5 px-4">Umur Panen</th>
+                                            <th class="py-2.5 px-4">pH Ideal</th>
+                                            <th class="py-2.5 px-4">EC (µS/cm)</th>
+                                            <th class="py-2.5 px-4">Suhu (°C)</th>
+                                            <th class="py-2.5 px-4">Lengas (%)</th>
+                                            <th class="py-2.5 px-4">Target NPK (mg/kg)</th>
+                                            @if(Auth::user()->isSuperuser())
+                                                <th class="py-2.5 px-4 text-right">Aksi</th>
+                                            @endif
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        @foreach($group->children as $crop)
+                                            <tr class="hover:bg-slate-50/70 transition-colors">
+                                                <td class="py-3 px-4">
+                                                    <div class="font-semibold text-slate-900">{{ $crop->name }}</div>
+                                                    @if($crop->scientific_name)
+                                                        <div class="text-[11px] text-slate-400 italic">{{ $crop->scientific_name }}</div>
+                                                    @endif
+                                                </td>
+                                                <td class="py-3 px-4 font-tabular text-slate-700 font-medium">
+                                                    {{ $crop->growing_days ? $crop->growing_days . ' HST' : '—' }}
+                                                </td>
+                                                <td class="py-3 px-4 font-tabular text-slate-800 font-medium">
+                                                    {{ number_format($crop->optimal_ph_min, 1) }} – {{ number_format($crop->optimal_ph_max, 1) }}
+                                                </td>
+                                                <td class="py-3 px-4 font-tabular text-slate-800 font-medium">
+                                                    {{ number_format($crop->optimal_ec_min, 0) }} – {{ number_format($crop->optimal_ec_max, 0) }}
+                                                </td>
+                                                <td class="py-3 px-4 font-tabular text-slate-800 font-medium">
+                                                    {{ number_format($crop->optimal_temp_min, 0) }}° – {{ number_format($crop->optimal_temp_max, 0) }}°
+                                                </td>
+                                                <td class="py-3 px-4 font-tabular text-slate-800 font-medium">
+                                                    {{ number_format($crop->optimal_moisture_min, 0) }}% – {{ number_format($crop->optimal_moisture_max, 0) }}%
+                                                </td>
+                                                <td class="py-3 px-4 font-tabular text-[11px] text-slate-600">
+                                                    N: {{ number_format($crop->optimal_n_min, 0) }}-{{ number_format($crop->optimal_n_max, 0) }} |
+                                                    P: {{ number_format($crop->optimal_p_min, 0) }}-{{ number_format($crop->optimal_p_max, 0) }} |
+                                                    K: {{ number_format($crop->optimal_k_min, 0) }}-{{ number_format($crop->optimal_k_max, 0) }}
+                                                </td>
+                                                @if(Auth::user()->isSuperuser())
+                                                    <td class="py-3 px-4 text-right">
+                                                        <div class="flex items-center justify-end gap-1.5">
+                                                            @can('update', $crop)
+                                                                <button
+                                                                    type="button"
+                                                                    @click="activeItem = {{ json_encode($crop) }}; editPhotoPreview = null; removePhoto = false; if($refs.editPhotoInput) $refs.editPhotoInput.value = ''; editModalOpen = true"
+                                                                    class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                                                    title="Ubah"
+                                                                >
+                                                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                                                </button>
+                                                            @endcan
+                                                            @can('delete', $crop)
+                                                                <button
+                                                                    type="button"
+                                                                    @click="$dispatch('open-confirm-modal', {
+                                                                        actionUrl: '{{ route('master.crop-types.destroy', $crop->id) }}',
+                                                                        method: 'DELETE',
+                                                                        theme: 'danger',
+                                                                        countdown: 5,
+                                                                        title: 'Hapus Jenis Tanaman',
+                                                                        badge: 'Tindakan Kritis & Permanen',
+                                                                        itemName: '{{ $crop->name }} ({{ $crop->scientific_name }})',
+                                                                        itemDetails: 'Menghapus master referensi jenis tanaman ini secara permanen.',
+                                                                        confirmText: 'Ya, Hapus Permanen Sekarang'
+                                                                    })"
+                                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                                    title="Hapus"
+                                                                >
+                                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                                </button>
+                                                            @endcan
+                                                        </div>
+                                                    </td>
+                                                @endif
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="rounded-2xl bg-white border border-slate-200/90 p-12 text-center text-xs text-slate-400">
+                    Belum ada kelompok komoditas standar nasional yang cocok dengan pencarian.
+                </div>
+            @endforelse
+        </div>
+    @else
     <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -388,6 +622,7 @@
 
         <x-table-pagination :paginator="$cropTypes" />
     </div>
+    @endif
     </turbo-frame>
 
     <!-- Modal Tambah Jenis Tanaman -->
@@ -422,6 +657,25 @@
                         </div>
                     </template>
                 @endif
+
+                <!-- Kelompok Induk (Auto-Inherit Parameter Nutrisi) -->
+                <div class="space-y-1 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
+                    <label class="font-semibold text-emerald-950">Kelompok Komoditas Induk (Opsional)</label>
+                    <select
+                        name="parent_id"
+                        x-model="formItem.parent_id"
+                        @change="applyParentDefaults(formItem.parent_id)"
+                        class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-slate-800 focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                    >
+                        <option value="">-- Kelompok Utama Baru (Level 1) / Tanpa Induk --</option>
+                        @foreach($cropGroups ?? collect() as $grp)
+                            <option value="{{ $grp->id }}">{{ $grp->name }} ({{ $grp->category }})</option>
+                        @endforeach
+                    </select>
+                    <p class="text-[10px] text-emerald-800">
+                        Memilih Kelompok Induk akan mengisi otomatis nilai pH, EC, suhu, kelembapan, dan NPK standar agar Anda tidak perlu mengetik dari awal.
+                    </p>
+                </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div class="col-span-2 sm:col-span-1 space-y-1">
@@ -589,6 +843,16 @@
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="tab" value="{{ $tab }}" />
+
+                <div class="space-y-1">
+                    <label class="font-semibold text-slate-700">Kelompok Komoditas Induk (Opsional)</label>
+                    <select name="parent_id" x-model="activeItem.parent_id" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer">
+                        <option value="">-- Kelompok Utama (Level 1) / Tanpa Induk --</option>
+                        @foreach($cropGroups ?? collect() as $grp)
+                            <option value="{{ $grp->id }}">{{ $grp->name }} ({{ $grp->category }})</option>
+                        @endforeach
+                    </select>
+                </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div class="col-span-2 sm:col-span-1 space-y-1">
