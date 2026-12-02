@@ -58,21 +58,57 @@ class PlantingMediaController extends Controller
             }
         });
 
+        $activeMonitoringMediaIds = Media::query()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->whereNotNull('device_id')
+            ->selectRaw('MAX(id) as latest_id')
+            ->groupBy('device_id')
+            ->pluck('latest_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $iotConnectedCount = Media::query()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->whereNotNull('device_id')
+            ->count();
+
+        $optimalPlotCount = 0;
+        $attentionPlotCount = 0;
+        foreach ($medias->getCollection() as $mediaItem) {
+            $conds = $mediaItem->live_conditions ?? $mediaItem->plants_condition ?? [];
+            if (empty($conds)) {
+                continue;
+            }
+            $statuses = array_column($conds, 'status');
+            if (in_array('critical', $statuses, true) || in_array('warning', $statuses, true)) {
+                $attentionPlotCount++;
+            } elseif (in_array('optimal', $statuses, true)) {
+                $optimalPlotCount++;
+            }
+        }
+
         $devices = Device::where('is_active', true)
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('code')
             ->get();
 
+        $schedules = $this->schedulesForSchool($targetSchoolId);
+
         return view('pages.media.index', compact(
             'medias',
             'devices',
+            'schedules',
             'schools',
             'selectedSchoolId',
             'isSuperuser',
             'search',
             'deviceIdFilter',
             'scheduleIdFilter',
-            'targetSchoolId'
+            'targetSchoolId',
+            'activeMonitoringMediaIds',
+            'iotConnectedCount',
+            'optimalPlotCount',
+            'attentionPlotCount'
         ));
     }
 
