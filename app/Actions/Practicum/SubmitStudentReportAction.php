@@ -22,6 +22,7 @@ class SubmitStudentReportAction
     ) {
         $this->scheduleResolver ??= app(ScheduleContextResolver::class);
     }
+
     /**
      * Submit or save student practicum report with telemetry snapshot and academic integrity enforcement.
      * BR-203: Each submission appends an immutable attempt record; prior attempts remain unchanged.

@@ -12,6 +12,7 @@ use App\Models\StudentReport;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Models\UserProfile;
+use Carbon\Carbon;
 use Database\Seeders\ModulePracticumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -68,7 +69,7 @@ class LksAllocationAndEvidenceTest extends TestCase
 
     public function test_explicit_schedule_is_rejected_outside_its_session_window(): void
     {
-        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(14, 0);
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(14, 0);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-SCHEDULE-TIME', 'name' => 'Meja Jadwal', 'is_active' => true]);
@@ -240,7 +241,7 @@ class LksAllocationAndEvidenceTest extends TestCase
 
     public function test_scheduled_evidence_requires_timestamp_inside_current_practicum_window(): void
     {
-        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-WINDOW-EVIDENCE', 'name' => 'Meja Window', 'is_active' => true]);

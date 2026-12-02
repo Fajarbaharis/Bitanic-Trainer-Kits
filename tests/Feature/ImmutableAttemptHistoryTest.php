@@ -11,6 +11,7 @@ use App\Models\StudentReport;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Models\UserProfile;
+use Carbon\Carbon;
 use Database\Seeders\ModulePracticumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -269,7 +270,7 @@ class ImmutableAttemptHistoryTest extends TestCase
 
     public function test_attempt_captures_schedule_binding(): void
     {
-        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-SCHED-ATT', 'name' => 'Meja Jadwal', 'is_active' => true]);
@@ -351,7 +352,7 @@ class ImmutableAttemptHistoryTest extends TestCase
 
     public function test_evidence_reading_outside_schedule_session_window_is_rejected(): void
     {
-        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-OUT-WINDOW', 'name' => 'Meja Window Test', 'is_active' => true]);
@@ -396,7 +397,7 @@ class ImmutableAttemptHistoryTest extends TestCase
 
     public function test_auto_resolved_reading_ignores_stale_reading_before_session_window(): void
     {
-        $nowWib = \Carbon\Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-NO-STALE', 'name' => 'Meja Stale Check', 'is_active' => true]);
