@@ -20,10 +20,12 @@ class ModulePracticum extends Model
         'title',
         'subtitle',
         'duration_minutes',
+        'activity_mode',
         'badge',
         'capaian_pembelajaran',
         'tujuan_pembelajaran',
         'alat_bahan',
+        'safety_checklist',
         'theory_summary',
         'wiring_pinout',
         'steps',
@@ -42,6 +44,7 @@ class ModulePracticum extends Model
             'duration_minutes' => 'integer',
             'tujuan_pembelajaran' => 'array',
             'alat_bahan' => 'array',
+            'safety_checklist' => 'array',
             'wiring_pinout' => 'array',
             'steps' => 'array',
             'rubric' => 'array',
@@ -76,12 +79,28 @@ class ModulePracticum extends Model
         });
     }
 
+    public static function usesNationalModules(?int $schoolId): bool
+    {
+        if (! $schoolId) {
+            return true;
+        }
+
+        $setting = SchoolSetting::where('school_id', $schoolId)->first(['use_national_modules']);
+
+        return $setting === null ? true : (bool) ($setting->use_national_modules ?? true);
+    }
+
     public function scopeForSchool(Builder $query, ?int $schoolId): Builder
     {
         if (! $schoolId) {
             return $query->where(function (Builder $q) {
                 $q->where('is_global', true)->orWhereNull('school_id');
             });
+        }
+
+        if (! self::usesNationalModules($schoolId)) {
+            return $query->where('is_global', false)
+                ->where('school_id', $schoolId);
         }
 
         return $query->where(function (Builder $q) use ($schoolId) {

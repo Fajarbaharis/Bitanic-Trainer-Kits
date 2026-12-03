@@ -194,6 +194,37 @@
                             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26]"
                         >
                     </div>
+
+                    @php
+                        $useNationalChecked = filter_var(old('use_national_modules', ($setting->use_national_modules ?? true) ? '1' : '0'), FILTER_VALIDATE_BOOLEAN);
+                        $schoolCustomCount = (int) ($customModuleCount ?? 0);
+                    @endphp
+
+                    <div class="sm:col-span-2 pt-2">
+                        <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/90 space-y-2">
+                            <input type="hidden" name="use_national_modules" value="0">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    name="use_national_modules"
+                                    value="1"
+                                    {{ $useNationalChecked ? 'checked' : '' }}
+                                    class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                >
+                                <div class="space-y-0.5">
+                                    <div class="text-xs font-semibold text-slate-800">
+                                        Gunakan &amp; Tampilkan 12 Modul Standar Nasional Bitanic
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                                        Jika dinonaktifkan, guru dan siswa hanya akan melihat serta menjadwalkan <strong>Modul Kustom Sekolah</strong> di halaman Modul, Jadwal Praktikum, dan Laporan.
+                                    </p>
+                                    <p class="text-[11px] font-tabular {{ $schoolCustomCount > 0 ? 'text-emerald-700' : 'text-amber-700' }}">
+                                        Modul kustom sekolah saat ini: <strong>{{ $schoolCustomCount }}</strong> modul{{ $schoolCustomCount === 0 ? ' (buat minimal 1 modul kustom sebelum menonaktifkan modul nasional).' : '.' }}
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
 

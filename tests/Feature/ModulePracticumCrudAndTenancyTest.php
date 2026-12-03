@@ -312,4 +312,290 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'title' => 'Pengenalan Trainer Kit BITANIC (Edisi Revisi Nasional)',
         ]);
     }
+
+    public function test_superuser_can_create_and_switch_between_national_and_school_custom_modes(): void
+    {
+        // 1. Superuser membuat modul Kustom Sekolah tanpa memilih school_id -> gagal validasi
+        $invalidResponse = $this->actingAs($this->superuser)->post(route('modules.store'), [
+            'title' => 'Modul Kustom Tanpa Sekolah',
+            'duration_minutes' => 120,
+            'badge' => 'Kustom',
+            'is_global' => '0',
+            'school_id' => '',
+        ]);
+        $invalidResponse->assertSessionHasErrors('school_id');
+
+        // 2. Superuser membuat modul Kustom Sekolah dengan school_id valid
+        $createCustom = $this->actingAs($this->superuser)->post(route('modules.store'), [
+            'title' => 'Modul Kustom Khusus SMK A',
+            'duration_minutes' => 150,
+            'badge' => 'Agronomi & Pupuk',
+            'is_global' => '0',
+            'school_id' => $this->schoolA->id,
+        ]);
+        $customModule = ModulePracticum::where('title', 'Modul Kustom Khusus SMK A')->firstOrFail();
+        $createCustom->assertRedirect(route('modules.show', $customModule->id));
+        $this->assertFalse($customModule->is_global);
+        $this->assertEquals($this->schoolA->id, $customModule->school_id);
+
+        // 3. Superuser mengubah modul Kustom Sekolah menjadi Standar Nasional
+        $toNational = $this->actingAs($this->superuser)->put(route('modules.update', $customModule->id), [
+            'title' => 'Modul Naik Tingkat Nasional',
+            'duration_minutes' => 180,
+            'badge' => 'Hardware & K3',
+            'is_global' => '1',
+            'school_id' => $this->schoolA->id, // harus otomatis di-null-kan
+        ]);
+        $toNational->assertRedirect(route('modules.show', $customModule->id));
+        $customModule->refresh();
+        $this->assertTrue($customModule->is_global);
+        $this->assertNull($customModule->school_id);
+
+        // 4. Superuser mengubah modul Standar Nasional kembali menjadi Kustom Sekolah B
+        $toSchool = $this->actingAs($this->superuser)->put(route('modules.update', $customModule->id), [
+            'title' => 'Modul Dialihkan ke SMK B',
+            'duration_minutes' => 180,
+            'badge' => 'Hardware & K3',
+            'is_global' => '0',
+            'school_id' => $this->schoolB->id,
+        ]);
+        $toSchool->assertRedirect(route('modules.show', $customModule->id));
+        $customModule->refresh();
+        $this->assertFalse($customModule->is_global);
+        $this->assertEquals($this->schoolB->id, $customModule->school_id);
+
+        // 5. Superuser dapat melihat tab Modul Kustom Sekolah di /modules?tab=school
+        $indexSchool = $this->actingAs($this->superuser)->get(route('modules.index', [
+            'tab' => 'school',
+            'school_id' => $this->schoolB->id,
+        ]));
+        $indexSchool->assertOk();
+        $indexSchool->assertSee('Modul Dialihkan ke SMK B');
+    }
+
+    public function test_teacher_cannot_forge_global_flag_or_other_school_id_on_create(): void
+    {
+        $response = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+            'title' => 'Modul Percobaan Forge',
+            'duration_minutes' => 120,
+            'badge' => 'Hardware & K3',
+            'is_global' => '1',
+            'school_id' => $this->schoolB->id,
+        ]);
+
+        $created = ModulePracticum::where('title', 'Modul Percobaan Forge')->firstOrFail();
+        $response->assertRedirect(route('modules.show', $created->id));
+        $this->assertFalse($created->is_global);
+        $this->assertEquals($this->schoolA->id, $created->school_id);
+    }
+
+    public function test_module_validates_rubric_total_weight_100_percent_and_preserves_existing_ids_on_update(): void
+    {
+        // Gagal jika bobot rubrik aktif tidak 100%
+        $invalidWeight = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+            'title' => 'Modul Bobot Salah',
+            'duration_minutes' => 120,
+            'badge' => 'Agronomi',
+            'rubric' => [
+                ['id' => 'r1', 'name' => 'Aspek 1', 'weight' => 40],
+                ['id' => 'r2', 'name' => 'Aspek 2', 'weight' => 40],
+            ],
+        ]);
+        $invalidWeight->assertSessionHasErrors('rubric');
+
+        // Berhasil jika total 100% dan ID khusus dipertahankan saat update
+        $module = ModulePracticum::create([
+            'school_id' => $this->schoolA->id,
+            'is_global' => false,
+            'created_by' => $this->teacherA->id,
+            'meeting_number' => 20,
+            'title' => 'Modul Uji ID Stabil',
+            'duration_minutes' => 120,
+            'badge' => 'Agronomi',
+            'rubric' => [
+                ['id' => 'aspek_k3', 'name' => 'K3 Lab', 'weight' => 100, 'criteria' => ['score4' => 'A', 'score3' => 'B', 'score2' => 'C', 'score1' => 'D']],
+            ],
+            'lks_questions' => [
+                ['id' => 'lks-20-1', 'question' => 'Pertanyaan awal'],
+            ],
+        ]);
+
+        $updateResponse = $this->actingAs($this->teacherA)->put(route('modules.update', $module->id), [
+            'title' => 'Modul Uji ID Stabil (Revisi)',
+            'duration_minutes' => 120,
+            'badge' => 'Agronomi',
+            'rubric' => [
+                ['id' => 'aspek_k3', 'name' => 'K3 Lab Revisi', 'weight' => 60, 'criteria' => ['score4' => 'A', 'score3' => 'B', 'score2' => 'C', 'score1' => 'D']],
+                ['id' => 'r2', 'name' => 'Analisis Data', 'weight' => 40, 'criteria' => ['score4' => 'A', 'score3' => 'B', 'score2' => 'C', 'score1' => 'D']],
+            ],
+            'lks_questions' => [
+                ['id' => 'lks-20-1', 'question' => 'Pertanyaan awal yang diperbarui'],
+            ],
+        ]);
+
+        $updateResponse->assertRedirect(route('modules.show', $module->id));
+        $module->refresh();
+        $this->assertEquals('aspek_k3', $module->rubric[0]['id']);
+        $this->assertEquals('lks-20-1', $module->lks_questions[0]['id']);
+    }
+
+    public function test_module_persists_activity_mode_and_safety_checklist_on_create_and_update(): void
+    {
+        $storeResponse = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+            'title' => 'Modul K3 & Agronomi Kustom',
+            'duration_minutes' => 135,
+            'activity_mode' => 'Praktikum agronomi',
+            'badge' => 'Agronomi',
+            'safety_checklist' => [
+                'Tempat kerja rapi dan jalur air terpisah dari listrik.',
+                'Manual perangkat sudah dibaca.',
+            ],
+        ]);
+
+        $module = ModulePracticum::where('title', 'Modul K3 & Agronomi Kustom')->firstOrFail();
+        $storeResponse->assertRedirect(route('modules.show', $module->id));
+        $this->assertEquals('Praktikum agronomi', $module->activity_mode);
+        $this->assertCount(2, $module->safety_checklist);
+
+        $updateResponse = $this->actingAs($this->teacherA)->put(route('modules.update', $module->id), [
+            'title' => 'Modul K3 & Agronomi Kustom (Revisi)',
+            'duration_minutes' => 135,
+            'activity_mode' => 'Simulasi logika + pengujian',
+            'badge' => 'Agronomi',
+            'safety_checklist' => [
+                'Tempat kerja rapi dan jalur air terpisah dari listrik.',
+            ],
+        ]);
+
+        $updateResponse->assertRedirect(route('modules.show', $module->id));
+        $module->refresh();
+        $this->assertEquals('Simulasi logika + pengujian', $module->activity_mode);
+        $this->assertCount(1, $module->safety_checklist);
+    }
+
+    public function test_school_can_disable_national_modules_only_when_having_custom_module_and_syncs_catalog_and_dropdown_scope(): void
+    {
+        $adminA = User::factory()->create([
+            'role' => 'admin',
+            'school_id' => $this->schoolA->id,
+            'name' => 'Admin Sekolah A',
+        ]);
+
+        $thresholdPayload = [
+            'minMoisture' => 45,
+            'maxMoisture' => 65,
+            'minPH' => 6.0,
+            'maxPH' => 7.2,
+            'minEC' => 800,
+            'maxEC' => 2000,
+            'minNitrogen' => 20,
+            'maxNitrogen' => 150,
+        ];
+
+        // 1. Sekolah A belum punya modul kustom -> gagal menonaktifkan modul nasional
+        $failResponse = $this->actingAs($adminA)->post(route('settings.update'), [
+            'school_name' => $this->schoolA->name,
+            'academic_year' => '2026/2027',
+            'semester' => 'Ganjil',
+            'course_name' => 'ATPH',
+            'lead_teacher' => 'Guru A',
+            'use_national_modules' => '0',
+            'thresholds' => $thresholdPayload,
+        ]);
+        $failResponse->assertSessionHasErrors('use_national_modules');
+
+        // 2. Buat 1 modul kustom untuk Sekolah A -> auto meeting_number tetap berjalan & sekarang boleh nonaktifkan
+        $customA = ModulePracticum::create([
+            'school_id' => $this->schoolA->id,
+            'is_global' => false,
+            'created_by' => $adminA->id,
+            'meeting_number' => 1,
+            'title' => 'Modul Mandiri Sekolah A',
+            'duration_minutes' => 135,
+            'badge' => 'Agronomi Lokal',
+        ]);
+
+        $okResponse = $this->actingAs($adminA)->post(route('settings.update'), [
+            'school_name' => $this->schoolA->name,
+            'academic_year' => '2026/2027',
+            'semester' => 'Ganjil',
+            'course_name' => 'ATPH',
+            'lead_teacher' => 'Guru A',
+            'use_national_modules' => '0',
+            'thresholds' => $thresholdPayload,
+        ]);
+        $okResponse->assertRedirect(route('settings.index'));
+
+        // 3. Katalog /modules untuk Sekolah A menyembunyikan tab Standar Nasional dan hanya menampilkan modul kustom A
+        $catalogA = $this->actingAs($this->teacherA)->get(route('modules.index'));
+        $catalogA->assertOk();
+        $catalogA->assertDontSee('Standar Nasional (12 Inti)');
+        $catalogA->assertSee('Modul Mandiri Sekolah A');
+
+        // 4. scopeForSchool (yang dipakai dropdown /schedules & /reports) hanya mengembalikan modul Sekolah A
+        $scopedA = ModulePracticum::forSchool($this->schoolA->id)->get();
+        $this->assertCount(1, $scopedA);
+        $this->assertEquals($customA->id, $scopedA->first()->id);
+
+        // 5. Sekolah B tetap menggunakan modul nasional secara default
+        $scopedB = ModulePracticum::forSchool($this->schoolB->id)->get();
+        $this->assertGreaterThanOrEqual(12, $scopedB->count());
+    }
+
+    public function test_module_cannot_be_deleted_when_active_or_upcoming_schedule_exists_but_can_be_deleted_after_schedule_passes(): void
+    {
+        $moduleUpcoming = ModulePracticum::create([
+            'school_id' => $this->schoolA->id,
+            'is_global' => false,
+            'created_by' => $this->teacherA->id,
+            'meeting_number' => 21,
+            'title' => 'Modul Jadwal Mendatang',
+            'duration_minutes' => 135,
+            'badge' => 'Agronomi',
+        ]);
+
+        \App\Models\ActivitySchedule::create([
+            'school_id' => $this->schoolA->id,
+            'module_practicum_id' => $moduleUpcoming->id,
+            'title' => 'Jadwal Praktikum Besok',
+            'activity_date' => now()->addDay()->toDateString(),
+            'start_time' => '08:00:00',
+            'end_time' => '10:15:00',
+        ]);
+
+        $blockedResponse = $this->actingAs($this->teacherA)->delete(route('modules.destroy', $moduleUpcoming->id));
+        $blockedResponse->assertSessionHasErrors('module');
+        $blockedResponse->assertSessionHas('error');
+        $this->assertDatabaseHas('module_practicums', ['id' => $moduleUpcoming->id]);
+
+        // Modul dengan jadwal yang sudah lewat boleh dihapus tanpa menghapus riwayat jadwal
+        $modulePast = ModulePracticum::create([
+            'school_id' => $this->schoolA->id,
+            'is_global' => false,
+            'created_by' => $this->teacherA->id,
+            'meeting_number' => 22,
+            'title' => 'Modul Jadwal Lampau',
+            'duration_minutes' => 135,
+            'badge' => 'Agronomi',
+        ]);
+
+        $pastSchedule = \App\Models\ActivitySchedule::create([
+            'school_id' => $this->schoolA->id,
+            'module_practicum_id' => $modulePast->id,
+            'title' => 'Jadwal Praktikum Kemarin',
+            'activity_date' => now()->subDay()->toDateString(),
+            'start_time' => '08:00:00',
+            'end_time' => '10:15:00',
+        ]);
+
+        $allowedResponse = $this->actingAs($this->teacherA)->delete(route('modules.destroy', $modulePast->id));
+        $allowedResponse->assertRedirect(route('modules.index'));
+        $allowedResponse->assertSessionHas('success');
+        $this->assertDatabaseMissing('module_practicums', ['id' => $modulePast->id]);
+        $this->assertDatabaseHas('activity_schedules', [
+            'id' => $pastSchedule->id,
+            'title' => 'Jadwal Praktikum Kemarin',
+            'module_practicum_id' => null,
+        ]);
+    }
 }

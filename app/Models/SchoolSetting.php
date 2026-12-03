@@ -17,6 +17,7 @@ class SchoolSetting extends Model
         'semester',
         'course_name',
         'lead_teacher',
+        'use_national_modules',
         'sensor_thresholds',
         'audio_alarm_enabled',
         'auto_sync_interval_sec',
@@ -25,6 +26,7 @@ class SchoolSetting extends Model
     protected function casts(): array
     {
         return [
+            'use_national_modules' => 'boolean',
             'sensor_thresholds' => 'array',
             'audio_alarm_enabled' => 'boolean',
             'auto_sync_interval_sec' => 'integer',

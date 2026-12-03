@@ -28,8 +28,8 @@ class ModulePracticumTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('12 Modul Praktikum Pertanian Presisi');
-        $response->assertSee('Pengenalan Trainer Kit BITANIC');
-        $response->assertSee('Capstone Project');
+        $response->assertSee('Dasar Pertanian Presisi: Konsep, Teori dan Alur Keputusan');
+        $response->assertSee('Agribisnis, Model Usaha dan Kelayakan Ekonomi');
     }
 
     public function test_module_detail_displays_theory_wiring_and_lks(): void
@@ -115,11 +115,12 @@ class ModulePracticumTest extends TestCase
 
         $response = $this->actingAs($teacher)->post(route('modules.grade-report', $report->id), [
             'rubric_scores' => [
-                'r1' => 4, // 100 * 0.40 = 40.0
-                'r2' => 3, // 85 * 0.35 = 29.75
+                'r1' => 4, // 100 * 0.25 = 25.0
+                'r2' => 3, // 85 * 0.25 = 21.25
                 'r3' => 4, // 100 * 0.25 = 25.0
+                'r4' => 3, // 85 * 0.25 = 21.25
             ],
-            'teacher_feedback' => 'Instalasi grounding sangat rapi dan aman sesuai standar PUIL.',
+            'teacher_feedback' => 'Prosedur K3 dipatuhi dan pencatatan satuan lengkap sesuai SOP.',
         ]);
 
         $response->assertRedirect(route('modules.show', $module->id));
@@ -128,9 +129,9 @@ class ModulePracticumTest extends TestCase
         $report->refresh();
         $this->assertEquals('graded', $report->status);
         $this->assertEquals($teacher->id, $report->graded_by);
-        // Total: 25.0 + 29.75 + 40.0 = 94.75
-        $this->assertEquals(94.75, (float) $report->final_grade);
-        $this->assertEquals('Instalasi grounding sangat rapi dan aman sesuai standar PUIL.', $report->teacher_feedback);
+        // Total: 25.0 + 21.25 + 25.0 + 21.25 = 92.50
+        $this->assertEquals(92.5, (float) $report->final_grade);
+        $this->assertEquals('Prosedur K3 dipatuhi dan pencatatan satuan lengkap sesuai SOP.', $report->teacher_feedback);
     }
 
     public function test_student_cannot_grade_student_report(): void

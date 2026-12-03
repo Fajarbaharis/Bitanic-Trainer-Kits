@@ -18,44 +18,25 @@
         </div>
 
         <div class="flex items-center gap-3 shrink-0 flex-wrap">
-            @if(! $isSuperuser)
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white border border-slate-200/80 text-xs font-medium text-slate-700 shadow-2xs">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span class="tabular-nums">{{ $modules->count() }} Modul Praktikum</span>
-                    <span class="text-slate-300">•</span>
-                    <span class="tabular-nums">{{ round($modules->sum('duration_minutes') / 60) }} Jam Praktikum</span>
-                </div>
-            @endif
-
             @can('create', App\Models\ModulePracticum::class)
                 <a
                     href="{{ route('modules.create') }}"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
                 >
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    <span>{{ $isSuperuser ? 'Tambah Modul Standar Nasional' : 'Tambah Modul Kustom' }}</span>
+                    <span>{{ $isSuperuser ? 'Tambah Modul Praktikum' : 'Tambah Modul Kustom' }}</span>
                 </a>
             @endcan
-
-            @if(Auth::check() && ! $isSuperuser && (Auth::user()->isGuru() || Auth::user()->isAdmin()))
-                <a
-                    href="{{ url('/reports') }}"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
-                >
-                    <i data-lucide="file-check" class="w-4 h-4 text-slate-500"></i>
-                    <span>Laporan Praktikum Siswa</span>
-                </a>
-            @endif
         </div>
     </div>
 
-    @if(! $isSuperuser)
-        {{-- Segmented Navigation Tabs --}}
-        <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
-            <div class="flex items-center gap-2">
+    {{-- Segmented Navigation Tabs (National Core & School Custom) --}}
+    <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
+        <div class="flex items-center gap-2 overflow-x-auto">
+            @if($usesNationalModules ?? true)
                 <a
                     href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'national'])) }}"
-                    class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'national' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
+                    class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 shrink-0 {{ $tab === 'national' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
                 >
                     <i data-lucide="award" class="w-4 h-4"></i>
                     <span>Standar Nasional (12 Inti)</span>
@@ -63,22 +44,22 @@
                         {{ $nationalCount }}
                     </span>
                 </a>
+            @endif
 
-                <a
-                    href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'school'])) }}"
-                    class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 {{ $tab === 'school' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
-                >
-                    <i data-lucide="building-2" class="w-4 h-4"></i>
-                    <span>Modul Kustom Sekolah</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'school' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                        {{ $schoolCount }}
-                    </span>
-                </a>
-            </div>
+            <a
+                href="{{ route('modules.index', array_merge(request()->query(), ['tab' => 'school'])) }}"
+                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 shrink-0 {{ $tab === 'school' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800' }}"
+            >
+                <i data-lucide="building-2" class="w-4 h-4"></i>
+                <span>Modul Kustom Sekolah</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums {{ $tab === 'school' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                    {{ $schoolCount }}
+                </span>
+            </a>
         </div>
-    @endif
+    </div>
 
-    <x-validation-errors title="Terdapat kesalahan:" />
+    <x-validation-errors title="Terdapat kesalahan:" :exclude="['module']" />
 
     <!-- Turbo Frame for Filter & Grid -->
     <turbo-frame id="modules_grid" target="_top" class="block space-y-4">
@@ -252,6 +233,21 @@
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
                                         Menunggu Nilai
                                     </span>
+                                @endif
+
+                                @if(! $isSuperuser && $module->isGlobal())
+                                    @can('clone', $module)
+                                        <form method="POST" action="{{ route('modules.clone', $module->id) }}" data-turbo-frame="_top" class="inline">
+                                            @csrf
+                                            <button
+                                                type="submit"
+                                                title="Duplikasi menjadi Modul Kustom Sekolah"
+                                                class="p-1.5 rounded-lg border border-slate-200 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 hover:border-emerald-200 transition-colors cursor-pointer"
+                                            >
+                                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </form>
+                                    @endcan
                                 @endif
 
                                 @can('update', $module)

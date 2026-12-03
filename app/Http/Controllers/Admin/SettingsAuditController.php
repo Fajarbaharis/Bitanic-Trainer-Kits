@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Admin\UpdatePlatformBrandingAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\SchoolSetting;
@@ -17,6 +18,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SettingsAuditController extends Controller
@@ -198,6 +200,7 @@ class SettingsAuditController extends Controller
                 'semester' => 'Ganjil',
                 'course_name' => 'Agribisnis Tanaman Pangan & Hortikultura (ATPH)',
                 'lead_teacher' => '-',
+                'use_national_modules' => true,
                 'sensor_thresholds' => $defaultThresholds,
                 'audio_alarm_enabled' => true,
                 'auto_sync_interval_sec' => 3,
@@ -210,6 +213,7 @@ class SettingsAuditController extends Controller
                 'schools' => $context['schools'],
                 'selectedSchoolId' => null,
                 'license' => null,
+                'customModuleCount' => 0,
                 'needsSchoolSelection' => true,
                 'platformBranding' => $platformBranding,
             ]);
@@ -228,6 +232,7 @@ class SettingsAuditController extends Controller
                 'semester' => 'Ganjil',
                 'course_name' => 'Agribisnis Tanaman Pangan & Hortikultura (ATPH)',
                 'lead_teacher' => '-',
+                'use_national_modules' => true,
                 'sensor_thresholds' => $defaultThresholds,
                 'audio_alarm_enabled' => true,
                 'auto_sync_interval_sec' => 3,
@@ -246,6 +251,10 @@ class SettingsAuditController extends Controller
             ->where('school_id', $schoolId)
             ->first();
 
+        $customModuleCount = ModulePracticum::where('school_id', $schoolId)
+            ->where('is_global', false)
+            ->count();
+
         return view('pages.settings.settings', [
             'setting' => $setting,
             'auditLogs' => $auditLogs,
@@ -253,6 +262,7 @@ class SettingsAuditController extends Controller
             'schools' => $context['schools'],
             'selectedSchoolId' => $schoolId,
             'license' => $license,
+            'customModuleCount' => $customModuleCount,
             'needsSchoolSelection' => false,
             'platformBranding' => $platformBranding,
         ]);
@@ -271,6 +281,7 @@ class SettingsAuditController extends Controller
             'semester' => 'required|string|max:50',
             'course_name' => 'required|string|max:255',
             'lead_teacher' => 'required|string|max:255',
+            'use_national_modules' => 'nullable|boolean',
             'thresholds.minMoisture' => 'required|numeric|min:0|max:100',
             'thresholds.maxMoisture' => 'required|numeric|min:0|max:100|gte:thresholds.minMoisture',
             'thresholds.minPH' => 'required|numeric|min:0|max:14',
@@ -295,6 +306,18 @@ class SettingsAuditController extends Controller
             'thresholds.maxPotassium.gte' => 'Kadar Kalium maksimum harus lebih besar atau sama dengan minimum.',
         ]);
 
+        if ($request->has('use_national_modules') && ! $request->boolean('use_national_modules')) {
+            $hasCustomModules = ModulePracticum::where('school_id', $schoolId)
+                ->where('is_global', false)
+                ->exists();
+
+            if (! $hasCustomModules) {
+                throw ValidationException::withMessages([
+                    'use_national_modules' => 'Sekolah harus memiliki minimal 1 Modul Kustom Sekolah sebelum menonaktifkan Modul Standar Nasional agar jadwal praktikum tetap dapat dibuat.',
+                ]);
+            }
+        }
+
         $user = Auth::user();
 
         return DB::transaction(function () use ($schoolId, $validated, $user, $request) {
@@ -305,6 +328,7 @@ class SettingsAuditController extends Controller
                 'semester' => $setting->semester,
                 'course_name' => $setting->course_name,
                 'lead_teacher' => $setting->lead_teacher,
+                'use_national_modules' => (bool) ($setting->use_national_modules ?? true),
                 'sensor_thresholds' => $setting->sensor_thresholds,
             ] : null;
 
@@ -313,6 +337,9 @@ class SettingsAuditController extends Controller
             $setting->semester = $validated['semester'];
             $setting->course_name = $validated['course_name'];
             $setting->lead_teacher = $validated['lead_teacher'];
+            $setting->use_national_modules = $request->has('use_national_modules')
+                ? $request->boolean('use_national_modules')
+                : ($setting->exists ? (bool) ($setting->use_national_modules ?? true) : true);
             $setting->sensor_thresholds = $validated['thresholds'];
             $setting->save();
 
@@ -322,6 +349,7 @@ class SettingsAuditController extends Controller
                 'semester' => $setting->semester,
                 'course_name' => $setting->course_name,
                 'lead_teacher' => $setting->lead_teacher,
+                'use_national_modules' => (bool) $setting->use_national_modules,
                 'sensor_thresholds' => $setting->sensor_thresholds,
             ];
 
