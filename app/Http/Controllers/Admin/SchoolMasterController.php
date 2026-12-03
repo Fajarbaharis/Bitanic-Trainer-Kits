@@ -122,12 +122,23 @@ class SchoolMasterController extends Controller
         ];
 
         $schools = $query->orderBy('name')->paginate($this->resolvePerPage($request, 10))->withQueryString();
-        $provinces = Province::orderBy('name')->get();
+        $existingProvinceCodes = School::whereNotNull('province_code')->distinct()->pluck('province_code');
+        $existingRegencyCodes = School::whereNotNull('regency_code')->distinct()->pluck('regency_code');
+
+        $provinces = Province::whereIn('code', $existingProvinceCodes)->orderBy('name')->get();
+        $regenciesByProvince = Regency::whereIn('code', $existingRegencyCodes)
+            ->orderBy('name')
+            ->get()
+            ->groupBy('province_code')
+            ->map(fn ($items) => $items->map(fn ($r) => ['code' => $r->code, 'name' => $r->name])->values());
         $regencies = ! empty($provinceCode)
-            ? Regency::where('province_code', $provinceCode)->orderBy('name')->get()
+            ? Regency::where('province_code', $provinceCode)
+                ->whereIn('code', $existingRegencyCodes)
+                ->orderBy('name')
+                ->get()
             : collect();
 
-        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'regencyCode', 'provinces', 'regencies', 'summary'));
+        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'regencyCode', 'provinces', 'regencies', 'regenciesByProvince', 'summary'));
     }
 
     /**

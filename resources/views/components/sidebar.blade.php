@@ -264,24 +264,11 @@
                     title="Sekolah Mitra"
                     :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                     class="flex items-center rounded-xl transition-colors group
-                        {{ Request::is('master/schools*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                    aria-current="{{ Request::is('master/schools*') ? 'page' : 'false' }}"
+                        {{ (Request::is('master/schools*') || Request::is('master/regions*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ (Request::is('master/schools*') || Request::is('master/regions*')) ? 'page' : 'false' }}"
                 >
-                    <i data-lucide="building-2" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/schools*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <i data-lucide="building-2" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('master/schools*') || Request::is('master/regions*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                     <span x-show="!sidebarCollapsed" class="text-sm truncate">Sekolah Mitra</span>
-                </a>
-
-                <!-- Peta & Sebaran Wilayah -->
-                <a
-                    href="{{ route('master.regions.index') }}"
-                    title="Peta &amp; Sebaran Wilayah"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                    class="flex items-center rounded-xl transition-colors group
-                        {{ Request::is('master/regions*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                    aria-current="{{ Request::is('master/regions*') ? 'page' : 'false' }}"
-                >
-                    <i data-lucide="map-pin" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/regions*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Peta &amp; Sebaran</span>
                 </a>
             </div>
 
@@ -496,30 +483,17 @@
                         <span x-show="!sidebarCollapsed" class="text-sm truncate">Manajemen Kelas</span>
                     </a>
 
-                    <!-- Data Guru -->
+                    <!-- Data Guru & Siswa -->
                     <a
                         href="{{ route('master.teachers.index') }}"
-                        title="Data Guru"
+                        title="Data Guru &amp; Siswa"
                         :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
                         class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('master-data/guru*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('master-data/guru*') ? 'page' : 'false' }}"
+                            {{ (Request::is('master-data/guru*') || Request::is('master-data/siswa*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                        aria-current="{{ (Request::is('master-data/guru*') || Request::is('master-data/siswa*')) ? 'page' : 'false' }}"
                     >
-                        <i data-lucide="graduation-cap" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master-data/guru*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Guru</span>
-                    </a>
-
-                    <!-- Data Siswa -->
-                    <a
-                        href="{{ route('master.students.index') }}"
-                        title="Data Siswa"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                        class="flex items-center rounded-xl transition-colors group
-                            {{ Request::is('master-data/siswa*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                        aria-current="{{ Request::is('master-data/siswa*') ? 'page' : 'false' }}"
-                    >
-                        <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master-data/siswa*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Siswa</span>
+                        <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ (Request::is('master-data/guru*') || Request::is('master-data/siswa*')) ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                        <span x-show="!sidebarCollapsed" class="text-sm truncate">Data Guru &amp; Siswa</span>
                     </a>
                 </div>
 

@@ -118,49 +118,6 @@
         @endcan
     </div>
 
-    <!-- Compact Summary Strip -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0">
-                <i data-lucide="sprout" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Total Media Tanam</div>
-                <div class="text-lg font-bold text-slate-900 font-tabular leading-tight">{{ $totalMediaCatalogCount ?? $medias->total() }}</div>
-            </div>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200/70 text-sky-700 flex items-center justify-center shrink-0">
-                <i data-lucide="cpu" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Terpasang di Laci IoT</div>
-                <div class="text-lg font-bold text-slate-900 font-tabular leading-tight">{{ $iotConnectedCount }}</div>
-            </div>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0">
-                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Kondisi Optimal</div>
-                <div class="text-lg font-bold text-emerald-700 font-tabular leading-tight">{{ $optimalPlotCount }}</div>
-            </div>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
-                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Perlu Perhatian</div>
-                <div class="text-lg font-bold text-amber-700 font-tabular leading-tight">{{ $attentionPlotCount }}</div>
-            </div>
-        </div>
-    </div>
-
     {{-- Segmented Navigation Tabs (matching /modules pattern) --}}
     <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
         <div class="flex items-center gap-2 overflow-x-auto">

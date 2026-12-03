@@ -7,7 +7,8 @@
         <div>
             <x-breadcrumb :items="[
                 ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
-                ['label' => 'Master Wilayah'],
+                ['label' => 'Sekolah Mitra', 'url' => route('master.schools.index')],
+                ['label' => 'Peta & Sebaran'],
             ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Persebaran Sekolah Mitra BITANIC
@@ -16,87 +17,37 @@
                 Sebaran institusi pengguna dan pelanggan LMS berdasarkan provinsi, kabupaten/kota, dan kecamatan.
             </p>
         </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+            <a
+                href="{{ route('master.schools.create') }}"
+                class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs shadow-[#0c3c26]/20 transition-colors"
+            >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Tambah Sekolah</span>
+            </a>
+        </div>
     </div>
 
-    <!-- Summary KPI Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <!-- Total Sekolah Mitra -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-medium text-slate-500">Total Sekolah Mitra</span>
-                <span class="w-8 h-8 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center">
-                    <i data-lucide="graduation-cap" class="w-4 h-4"></i>
-                </span>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-2xl sm:text-3xl font-bold text-slate-900 font-tabular">{{ $distribution['summary']['total_partner_schools'] }}</span>
-                <span class="text-xs text-slate-500 font-medium">Institusi Berlangganan</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i>
-                <span>Memiliki hak akses entitas term</span>
-            </p>
-        </div>
-
-        <!-- Provinsi Terjangkau -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-medium text-slate-500">Provinsi Terjangkau</span>
-                <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                    <i data-lucide="map" class="w-4 h-4"></i>
-                </span>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-2xl sm:text-3xl font-bold text-slate-900 font-tabular">{{ $distribution['summary']['covered_provinces_count'] }}</span>
-                <span class="text-xs text-slate-500 font-medium">dari 38 Provinsi</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-                <i data-lucide="compass" class="w-3.5 h-3.5 text-blue-600"></i>
-                <span>Sebaran geografis aktif</span>
-            </p>
-        </div>
-
-        <!-- Kab / Kota Terjangkau -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-medium text-slate-500">Kabupaten / Kota</span>
-                <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                    <i data-lucide="building" class="w-4 h-4"></i>
-                </span>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-2xl sm:text-3xl font-bold text-slate-900 font-tabular">{{ $distribution['summary']['covered_regencies_count'] }}</span>
-                <span class="text-xs text-slate-500 font-medium">Daerah Tercover</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600"></i>
-                <span>Tingkat II administrasi</span>
-            </p>
-        </div>
-
-        <!-- Sekolah Lisensi Aktif -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4.5 shadow-xs">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-medium text-slate-500">Lisensi Aktif Hari Ini</span>
-                <span class="w-8 h-8 rounded-xl bg-leaf-100 text-[#0c3c26] flex items-center justify-center">
-                    <i data-lucide="shield-check" class="w-4 h-4"></i>
-                </span>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-2xl sm:text-3xl font-bold text-emerald-700 font-tabular">{{ $distribution['summary']['active_license_count'] }}</span>
-                <span class="text-xs text-slate-500 font-medium">dari {{ $distribution['summary']['total_partner_schools'] }} Mitra</span>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] text-slate-400 mt-2">
-                <span class="text-amber-600 font-medium font-tabular">{{ $distribution['summary']['pending_license_count'] }} Menunggu</span>
-                <span>&bull;</span>
-                <span class="text-rose-600 font-medium font-tabular">{{ $distribution['summary']['expired_license_count'] }} Kedaluwarsa</span>
-            </div>
-        </div>
+    <!-- Sub-Navigation Tabs -->
+    <div class="flex items-center gap-1.5 border-b border-slate-200 overflow-x-auto pb-1">
+        <a
+            href="{{ route('master.schools.index') }}"
+            class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap border-transparent text-slate-500 hover:text-slate-800"
+        >
+            Daftar Sekolah
+        </a>
+        <a
+            href="{{ route('master.regions.index') }}"
+            class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap border-[#0c3c26] text-[#0c3c26]"
+        >
+            Peta &amp; Sebaran
+        </a>
     </div>
 
     <!-- Notification If Unmapped Schools Exist -->
     @if($distribution['summary']['unmapped_schools_count'] > 0)
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs flex items-center justify-between gap-3">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <i data-lucide="map-pin-off" class="w-4 h-4 text-amber-600 shrink-0"></i>
                 <div>
@@ -106,48 +57,44 @@
             </div>
             <a
                 href="{{ route('master.schools.index') }}"
-                class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-[11px] transition-colors inline-flex items-center gap-1.5"
+                class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-[11px] transition-colors inline-flex items-center gap-1.5"
             >
                 <span>Lengkapi Koordinat</span>
-                <i data-lucide="arrow-right" class="w-3 h-3"></i>
             </a>
         </div>
     @endif
 
     <!-- Toolbar Filters -->
-    <div class="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+    <div class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <!-- Status Filter Tabs -->
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
             <a
                 href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'all'])) }}"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors
-                    {{ ($distribution['filters']['status'] ?? 'all') === 'all' ? 'bg-[#0c3c26] text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
+                    {{ ($distribution['filters']['status'] ?? 'all') === 'all' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
             >
                 Semua Mitra ({{ $distribution['summary']['total_partner_schools'] }})
             </a>
             <a
                 href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'active'])) }}"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5
-                    {{ ($distribution['filters']['status'] ?? '') === 'active' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' }}"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
+                    {{ ($distribution['filters']['status'] ?? '') === 'active' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
             >
-                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>Lisensi Aktif ({{ $distribution['summary']['active_license_count'] }})</span>
+                Lisensi Aktif ({{ $distribution['summary']['active_license_count'] }})
             </a>
             <a
                 href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'pending'])) }}"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5
-                    {{ ($distribution['filters']['status'] ?? '') === 'pending' ? 'bg-amber-700 text-white shadow-xs' : 'bg-amber-50 text-amber-800 hover:bg-amber-100' }}"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
+                    {{ ($distribution['filters']['status'] ?? '') === 'pending' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
             >
-                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                <span>Menunggu Efektif ({{ $distribution['summary']['pending_license_count'] }})</span>
+                Menunggu Efektif ({{ $distribution['summary']['pending_license_count'] }})
             </a>
             <a
                 href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'expired'])) }}"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5
-                    {{ ($distribution['filters']['status'] ?? '') === 'expired' ? 'bg-rose-700 text-white shadow-xs' : 'bg-rose-50 text-rose-800 hover:bg-rose-100' }}"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
+                    {{ ($distribution['filters']['status'] ?? '') === 'expired' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
             >
-                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-                <span>Kedaluwarsa ({{ $distribution['summary']['expired_license_count'] }})</span>
+                Kedaluwarsa ({{ $distribution['summary']['expired_license_count'] }})
             </a>
 
             <!-- Archived Schools Toggle -->
@@ -155,7 +102,7 @@
             @if(!empty($distribution['filters']['show_archived']))
                 <a
                     href="{{ route('master.regions.index', array_diff_key(request()->query(), ['show_archived' => ''])) }}"
-                    class="px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 bg-amber-100 text-amber-900 hover:bg-amber-200"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 bg-amber-100 text-amber-900 hover:bg-amber-200"
                     title="Sekolah diarsipkan sedang ditampilkan. Klik untuk menyembunyikan."
                 >
                     <i data-lucide="archive" class="w-3.5 h-3.5 text-amber-700"></i>
@@ -165,7 +112,7 @@
             @else
                 <a
                     href="{{ route('master.regions.index', array_merge(request()->query(), ['show_archived' => '1'])) }}"
-                    class="px-2.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                     title="Klik untuk menyertakan sekolah yang diarsipkan pada peta"
                 >
                     <i data-lucide="archive" class="w-3.5 h-3.5 text-slate-500"></i>
@@ -219,7 +166,7 @@
                     @input.debounce.250ms="$el.form.requestSubmit()"
                     value="{{ $distribution['filters']['search'] }}"
                     placeholder="Cari sekolah atau wilayah..."
-                    class="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
                 <button
                     type="button"
@@ -273,190 +220,131 @@
     </div>
     @endif
 
-    <!-- MAIN VISUALIZATION: INTERACTIVE INDONESIA MAP -->
-    <div class="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
-        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
+    <!-- SPLIT-SCREEN: INTERACTIVE MAP (LEFT) & COMPACT SCHOOL DIRECTORY (RIGHT) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- LEFT: INTERACTIVE INDONESIA MAP -->
+        <div class="xl:col-span-7 xl:sticky xl:top-4 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
                 <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600"></i>
-                    <span>Peta Interaktif Sebaran Sekolah Mitra</span>
+                    <span>Peta Sebaran Sekolah Mitra</span>
                 </h2>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    Menampilkan <span class="font-semibold text-slate-800 font-tabular">{{ $distribution['summary']['mapped_schools_count'] }}</span> sekolah berkoordinat valid dari {{ $distribution['summary']['filtered_partner_schools'] }} mitra terpilih.
-                </p>
-            </div>
 
-            <!-- Legend and Center Map Button -->
-            <div class="flex items-center gap-3 text-xs">
-                <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1 rounded-xl">
-                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Aktif</span>
-                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Menunggu</span>
-                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span> Kedaluwarsa</span>
-                </div>
-                <button
-                    type="button"
-                    @click="resetMapZoom()"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-                    title="Pusatkan kembali peta ke seluruh Indonesia"
-                >
-                    <i data-lucide="scan" class="w-3.5 h-3.5"></i>
-                    <span>Pusatkan Indonesia</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Leaflet Map Container -->
-        <div class="relative w-full h-[460px] bg-slate-100" id="school-distribution-map" x-ref="mapContainer">
-            <!-- Non-map fallback while loading / if offline -->
-            <div x-show="!mapLoaded" class="absolute inset-0 flex items-center justify-center bg-slate-50 text-slate-400">
-                <div class="flex flex-col items-center">
-                    <i data-lucide="loader-2" class="w-8 h-8 animate-spin text-emerald-600 mb-2"></i>
-                    <p class="text-xs font-medium text-slate-600">Memuat peta sebaran sekolah mitra...</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Map Footer Attribution & Info -->
-        <div class="p-3 bg-slate-50/80 border-t border-slate-100 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-end gap-2">
-            <div class="text-slate-400">
-                Klik pin sekolah untuk melihat rincian lisensi dan navigasi stasiun.
-            </div>
-        </div>
-    </div>
-
-    <!-- SCHOOL DIRECTORY (Full-Width) -->
-    <turbo-frame id="regions_distribution_table" target="_top" class="block">
-        <div class="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
-            <div class="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
-                <div>
-                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <i data-lucide="building-2" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Direktori Sekolah Mitra Terdaftar</span>
-                    </h3>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Menampilkan {{ $schools->total() }} sekolah mitra terfilter.
-                    </p>
+                <!-- Legend and Center Map Button -->
+                <div class="flex items-center gap-2 text-xs shrink-0">
+                    <div class="hidden sm:flex items-center gap-2.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-600"></span> Aktif</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Menunggu</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-600"></span> Kedaluwarsa</span>
+                    </div>
+                    <button
+                        type="button"
+                        @click="resetMapZoom()"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                        title="Pusatkan kembali peta ke seluruh Indonesia"
+                    >
+                        <i data-lucide="scan" class="w-3.5 h-3.5"></i>
+                        <span>Pusatkan</span>
+                    </button>
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                            <th class="py-3 px-4">Sekolah / NPSN</th>
-                            <th class="py-3 px-4">Wilayah Administratif</th>
-                            <th class="py-3 px-4">Status Lisensi</th>
-                            <th class="py-3 px-4">Trainer Kit</th>
-                            <th class="py-3 px-4 text-center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 text-xs">
-                        @forelse($schools as $s)
-                            <tr class="hover:bg-slate-50/80 transition-colors" id="school-row-{{ $s['id'] }}">
-                                <td class="py-3 px-4">
-                                    <div class="font-bold text-slate-900">{{ $s['name'] }}</div>
-                                    <div class="text-[11px] text-slate-500 font-mono font-tabular mt-0.5">
-                                        NPSN: {{ $s['npsn'] ?? '—' }} &bull; No: {{ $s['license_number'] }}
-                                    </div>
-                                    @if(($s['coordinate_status'] ?? '') === 'verified')
-                                        <div class="text-[10px] text-emerald-700 font-mono font-tabular mt-0.5 flex items-center gap-1">
-                                            <i data-lucide="map-pin-check" class="w-3 h-3 text-emerald-600"></i>
-                                            <span>{{ number_format($s['latitude'], 4) }}, {{ number_format($s['longitude'], 4) }}</span>
+            <!-- Leaflet Map Container -->
+            <div class="relative w-full h-[420px] sm:h-[460px] xl:h-[580px] bg-slate-100" id="school-distribution-map" x-ref="mapContainer">
+                <!-- Non-map fallback while loading / if offline -->
+                <div x-show="!mapLoaded" class="absolute inset-0 flex items-center justify-center bg-slate-50 text-slate-400">
+                    <div class="flex flex-col items-center">
+                        <i data-lucide="loader-2" class="w-8 h-8 animate-spin text-emerald-600 mb-2"></i>
+                        <p class="text-xs font-medium text-slate-600">Memuat peta sebaran sekolah mitra...</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT: COMPACT SCHOOL DIRECTORY -->
+        <turbo-frame id="regions_distribution_table" target="_top" class="block xl:col-span-5 min-w-0">
+            <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+                <div class="overflow-x-auto overflow-y-auto xl:max-h-[580px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
+                            <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-3.5">Sekolah &amp; Wilayah</th>
+                                <th class="py-2.5 px-3.5 text-right whitespace-nowrap">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-xs">
+                            @forelse($schools as $s)
+                                <tr
+                                    id="school-row-{{ $s['id'] }}"
+                                    @if($s['has_coordinates'])
+                                        @click="focusSchoolOnMap({{ $s['id'] }})"
+                                        title="Klik untuk memfokuskan sekolah pada peta"
+                                    @endif
+                                    :class="selectedSchoolId === {{ $s['id'] }} ? 'bg-emerald-50/70' : '{{ $s['has_coordinates'] ? 'hover:bg-slate-50/80' : '' }}'"
+                                    class="transition-colors {{ $s['has_coordinates'] ? 'cursor-pointer' : '' }}"
+                                >
+                                    <td class="py-2.5 px-3.5 align-top">
+                                        <div class="font-bold text-slate-900 leading-snug">{{ $s['name'] }}</div>
+                                        <div class="text-[11px] text-slate-500 mt-0.5">
+                                            {{ $s['regency_name'] }}, {{ $s['province_name'] }}
                                         </div>
-                                    @elseif(($s['coordinate_status'] ?? '') === 'unverified')
-                                        <div class="text-[10px] text-amber-700 font-mono font-tabular mt-0.5 flex items-center gap-1">
-                                            <i data-lucide="map-pin" class="w-3 h-3 text-amber-600"></i>
-                                            <span>{{ number_format($s['latitude'], 4) }}, {{ number_format($s['longitude'], 4) }}</span>
-                                            <span class="text-[9px] px-1 py-0.2 rounded bg-amber-100 text-amber-800 font-sans font-medium" title="Koordinat dicatat namun belum diverifikasi oleh Superuser (dikecualikan dari pin peta)">Menunggu Verifikasi</span>
-                                        </div>
-                                    @else
-                                        <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-500 border border-slate-200">
-                                            Lokasi belum dicatat
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="py-3 px-4">
-                                    <div class="text-slate-800 font-semibold">{{ $s['regency_name'] }}</div>
-                                    <div class="text-[11px] text-slate-500">{{ $s['province_name'] }} &bull; Kec. {{ $s['district_name'] }}</div>
-                                </td>
-
-                                <td class="py-3 px-4">
-                                    @if($s['license_status'] === 'active')
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                            <span>Aktif</span>
-                                        </span>
-                                        <div class="text-[10px] text-slate-400 font-tabular mt-0.5">Sisa {{ $s['days_remaining'] }} hari</div>
-                                    @elseif($s['license_status'] === 'pending')
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                            <span>Menunggu</span>
-                                        </span>
-                                        <div class="text-[10px] text-slate-400 font-tabular mt-0.5">Mulai {{ $s['start_date'] }}</div>
-                                    @else
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                                            <span>Kedaluwarsa</span>
-                                        </span>
-                                        <div class="text-[10px] text-slate-400 font-tabular mt-0.5">Habis {{ $s['expiration_date'] }}</div>
-                                    @endif
-                                </td>
-
-                                <td class="py-3 px-4">
-                                    @if($s['trainer_kits_count'] > 0)
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold text-[11px]" title="{{ $s['trainer_kits_count'] }} unit boks Trainer Kit milik sekolah">
-                                            <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
-                                            <span>{{ $s['trainer_kits_count'] }} Kit</span>
-                                        </span>
-                                    @else
-                                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 text-[11px]">
-                                            0 Kit
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="py-3 px-4 text-center">
-                                    <div class="flex items-center justify-center gap-1.5">
-                                        @if($s['has_coordinates'])
-                                            <button
-                                                type="button"
-                                                @click="focusSchoolOnMap({{ $s['id'] }})"
-                                                class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors inline-flex items-center gap-1"
-                                                title="Fokuskan ke Peta"
-                                            >
-                                                <i data-lucide="map-pin" class="w-3 h-3 text-emerald-600"></i>
-                                                <span class="hidden sm:inline">Peta</span>
-                                            </button>
+                                        @if(($s['coordinate_status'] ?? '') === 'unverified')
+                                            <div class="mt-1 text-[10px] font-medium text-amber-700">
+                                                Koordinat belum diverifikasi
+                                            </div>
+                                        @elseif(($s['coordinate_status'] ?? '') !== 'verified')
+                                            <div class="mt-1 text-[10px] text-slate-400">
+                                                Tanpa koordinat peta
+                                            </div>
                                         @endif
-                                        <a
-                                            href="{{ route('master.schools.show', $s['id']) }}"
-                                            class="px-2.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors inline-flex items-center gap-1"
-                                        >
-                                            <span>Detail</span>
-                                            <i data-lucide="chevron-right" class="w-3 h-3"></i>
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="py-8 text-center text-slate-400">
-                                    <div class="flex flex-col items-center justify-center">
-                                        <i data-lucide="school" class="w-8 h-8 text-slate-300 mb-2"></i>
-                                        <p class="text-sm font-medium text-slate-700">Tidak ada sekolah mitra yang cocok</p>
-                                        <p class="text-xs text-slate-400 mt-0.5">Ubah filter status lisensi atau kata kunci pencarian.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                                    </td>
 
-            <x-table-pagination :paginator="$schools" />
-        </div>
+                                    <td class="py-2.5 px-3.5 align-top text-right whitespace-nowrap">
+                                        @if($s['license_status'] === 'active')
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                <span>Aktif</span>
+                                            </span>
+                                            <div class="text-[10px] text-slate-400 font-tabular mt-1">Sisa {{ $s['days_remaining'] }} hr</div>
+                                        @elseif($s['license_status'] === 'pending')
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                <span>Menunggu</span>
+                                            </span>
+                                            @if(!empty($s['start_date']))
+                                                <div class="text-[10px] text-slate-400 font-tabular mt-1">{{ \Carbon\Carbon::parse($s['start_date'])->format('d M Y') }}</div>
+                                            @endif
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                                <span>Kedaluwarsa</span>
+                                            </span>
+                                            @if(!empty($s['expiration_date']))
+                                                <div class="text-[10px] text-slate-400 font-tabular mt-1">{{ \Carbon\Carbon::parse($s['expiration_date'])->format('d M Y') }}</div>
+                                            @endif
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="2" class="py-8 text-center text-slate-400">
+                                        <div class="flex flex-col items-center justify-center">
+                                            <i data-lucide="school" class="w-8 h-8 text-slate-300 mb-2"></i>
+                                            <p class="text-sm font-medium text-slate-700">Tidak ada sekolah mitra yang cocok</p>
+                                            <p class="text-xs text-slate-400 mt-0.5">Ubah filter status lisensi atau kata kunci pencarian.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                <x-table-pagination :paginator="$schools" />
+            </div>
         </turbo-frame>
+    </div>
 </div>
 
 <script>
@@ -466,6 +354,7 @@ function schoolDistributionApp(markersData) {
         markersGroup: null,
         markerMap: {},
         mapLoaded: false,
+        selectedSchoolId: null,
         markers: markersData,
 
         init() {
@@ -501,6 +390,16 @@ function schoolDistributionApp(markersData) {
             this.plotMarkers();
 
             this.mapLoaded = true;
+
+            // Keep Leaflet sized properly across responsive split-screen resizes
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => {
+                    if (this.map) {
+                        this.map.invalidateSize();
+                    }
+                });
+                ro.observe(container);
+            }
 
             // Fit bounds if markers exist
             if (this.markers && this.markers.length > 0) {
@@ -618,14 +517,20 @@ function schoolDistributionApp(markersData) {
                 linkBtn.style.backgroundColor = '#0c3c26';
                 linkBtn.style.color = '#ffffff';
                 linkBtn.style.padding = '6px 12px';
-                linkBtn.style.borderRadius = '8px';
+                linkBtn.style.borderRadius = '6px';
                 linkBtn.style.fontSize = '11px';
                 linkBtn.style.fontWeight = '600';
                 linkBtn.style.textDecoration = 'none';
-                linkBtn.textContent = 'Buka Detail Stasiun & Sekolah →';
+                linkBtn.textContent = 'Lihat Detail Sekolah';
                 popup.appendChild(linkBtn);
 
-                marker.bindPopup(popup);
+                marker.bindPopup(popup, {
+                    autoPanPaddingTopLeft: [56, 20],
+                    autoPanPaddingBottomRight: [20, 20]
+                });
+                marker.on('popupopen', () => {
+                    this.selectedSchoolId = item.id;
+                });
                 this.markersGroup.addLayer(marker);
                 this.markerMap[item.id] = marker;
             });
@@ -634,17 +539,45 @@ function schoolDistributionApp(markersData) {
         focusSchoolOnMap(schoolId) {
             const marker = this.markerMap[schoolId];
             if (marker && this.map) {
-                this.map.setView(marker.getLatLng(), 14, { animate: true });
-                marker.openPopup();
+                this.selectedSchoolId = schoolId;
+                const targetLatLng = marker.getLatLng();
+                const targetZoom = 14;
+
+                if (this._pendingFocusHandler) {
+                    this.map.off('moveend', this._pendingFocusHandler);
+                    this._pendingFocusHandler = null;
+                }
+
+                this.map.stop();
+                this.map.closePopup();
+                this.map.invalidateSize();
+
+                const isAlreadyCentered =
+                    this.map.getZoom() === targetZoom &&
+                    this.map.getCenter().distanceTo(targetLatLng) < 5;
+
+                if (isAlreadyCentered) {
+                    marker.openPopup();
+                } else {
+                    this._pendingFocusHandler = () => {
+                        this._pendingFocusHandler = null;
+                        marker.openPopup();
+                    };
+                    this.map.once('moveend', this._pendingFocusHandler);
+                    this.map.setView(targetLatLng, targetZoom, { animate: true });
+                }
+
                 const container = this.$refs.mapContainer;
-                if (container) {
+                if (container && window.innerWidth < 1280) {
                     container.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
             }
         },
 
         resetMapZoom() {
+            this.selectedSchoolId = null;
             if (this.map && this.markersGroup) {
+                this.map.closePopup();
                 try {
                     this.map.fitBounds(this.markersGroup.getBounds().pad(0.15));
                 } catch (e) {

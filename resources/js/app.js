@@ -70,6 +70,22 @@ function isSidebarLinkActive(linkPath, currentPath) {
             || currentPath.startsWith('/rawlogs/');
     }
 
+    // Sekolah Mitra sidebar link also covers the Peta & Sebaran sub-tab at /master/regions
+    if (linkPath === '/master/schools') {
+        return currentPath === '/master/schools'
+            || currentPath.startsWith('/master/schools/')
+            || currentPath === '/master/regions'
+            || currentPath.startsWith('/master/regions/');
+    }
+
+    // Data Guru & Siswa sidebar link covers both /master-data/guru* and /master-data/siswa*
+    if (linkPath === '/master-data/guru') {
+        return currentPath === '/master-data/guru'
+            || currentPath.startsWith('/master-data/guru/')
+            || currentPath === '/master-data/siswa'
+            || currentPath.startsWith('/master-data/siswa/');
+    }
+
     return currentPath === linkPath || currentPath.startsWith(linkPath + '/');
 }
 

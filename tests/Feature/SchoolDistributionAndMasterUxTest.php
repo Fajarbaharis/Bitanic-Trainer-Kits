@@ -117,7 +117,6 @@ class SchoolDistributionAndMasterUxTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Persebaran Sekolah Mitra BITANIC');
-        $response->assertSee('Total Sekolah Mitra');
         $response->assertSee('id="school-distribution-map"', false);
         $response->assertSee($this->schoolA->name);
     }
@@ -634,12 +633,11 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         $response = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index'));
         $response->assertOk();
 
-        // 5 KPI cards
-        $response->assertSee('Total Unit Fisik');
-        $response->assertSee('Stok Belum Terjual');
-        $response->assertSee('Unit Milik Sekolah');
-        $response->assertSee('Terhubung Unit Aktif');
-        $response->assertSee('Aktif Operasional');
+        // Header & operational filter tabs
+        $response->assertSee('Inventaris Trainer Kit');
+        $response->assertSee('Semua Unit (');
+        $response->assertSee('Stok Pabrik (');
+        $response->assertSee('Milik Sekolah (');
 
         // Test tabs
         $resStock = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'stock']));

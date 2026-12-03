@@ -68,42 +68,6 @@
         </div>
     @endif
 
-    {{-- Summary KPI Strip --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
-            <span class="text-xs font-medium text-slate-500">Total Perangkat</span>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold font-tabular text-slate-900">{{ number_format($stats['total']) }}</span>
-                <span class="text-xs text-slate-400">unit armada</span>
-            </div>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
-            <span class="text-xs font-medium text-slate-500">Online Saat Ini</span>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold font-tabular text-slate-900">{{ number_format($stats['online']) }}</span>
-                <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#0c3c26]"></span>
-                    heartbeat aktif
-                </span>
-            </div>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
-            <span class="text-xs font-medium text-slate-500">Memerlukan Perhatian</span>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold font-tabular text-slate-900">{{ number_format($stats['attention']) }}</span>
-                <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                    @if($stats['attention'] > 0)
-                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                        offline / anomali
-                    @else
-                        semua normal
-                    @endif
-                </span>
-            </div>
-        </div>
-    </div>
-
-
     {{-- Search & Status Filter Toolbar --}}
     <div class="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-2xs">
         <form

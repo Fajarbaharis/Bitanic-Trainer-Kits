@@ -40,54 +40,6 @@
 
     <x-validation-errors title="Gagal memproses permintaan lisensi:" />
 
-    {{-- Metrics Cards (5 Semantically Explicit Cards Rooted in School Registry) --}}
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500">Total Sekolah (Total Lisensi)</span>
-                <i data-lucide="building-2" class="w-4 h-4 text-slate-400"></i>
-            </div>
-            <p class="text-2xl font-bold text-slate-900 mt-2 font-tabular">{{ $totalSchools }}</p>
-            <p class="text-[11px] text-slate-400 mt-0.5">Total Lisensi Terbit: {{ $totalLicenses }}</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-emerald-700">Lisensi Aktif</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            </div>
-            <p class="text-2xl font-bold text-emerald-800 mt-2 font-tabular">{{ $activeLicenses }}</p>
-            <p class="text-[11px] text-emerald-600 mt-0.5">Hak akses berlaku hari ini</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-amber-700">Menunggu / Pending</span>
-                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-            </div>
-            <p class="text-2xl font-bold text-amber-800 mt-2 font-tabular">{{ $pendingLicenses }}</p>
-            <p class="text-[11px] text-amber-600 mt-0.5">Belum aktif / masa tunggu</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-rose-700">Kedaluwarsa</span>
-                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-            </div>
-            <p class="text-2xl font-bold text-rose-800 mt-2 font-tabular">{{ $expiredLicenses }}</p>
-            <p class="text-[11px] text-rose-600 mt-0.5">Perlu perpanjangan term</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs col-span-2 lg:col-span-1">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-600">Belum Berlisensi</span>
-                <i data-lucide="shield-alert" class="w-4 h-4 text-slate-400"></i>
-            </div>
-            <p class="text-2xl font-bold text-slate-800 mt-2 font-tabular">{{ $uninitializedSchoolsCount }}</p>
-            <p class="text-[11px] text-slate-400 mt-0.5">Belum ada registri lisensi</p>
-        </div>
-    </div>
-
     {{-- Filter & Search Toolbar --}}
     <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs space-y-3">
         <form

@@ -47,50 +47,6 @@
                     <span>Ekspor CSV</span>
                 </a>
             @endif
-
-            <a
-                href="{{ url('/modules') }}"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
-                title="Lihat katalog 12 modul praktikum ATPH"
-            >
-                <i data-lucide="book-open" class="w-4 h-4"></i>
-                <span>Katalog 12 Modul</span>
-            </a>
-        </div>
-    </div>
-
-    <!-- Contextual Summary Strip (4 Cards) -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Total Pengumpulan</div>
-            <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ number_format($stats['total'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">Laporan</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">Seluruh modul praktikum</div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Menunggu Review</div>
-            <div class="text-2xl font-semibold {{ $stats['submitted'] > 0 ? 'text-amber-700' : 'text-slate-900' }} tabular-nums mt-1">
-                {{ number_format($stats['submitted'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">Laporan</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">Perlu verifikasi &amp; nilai guru</div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Selesai Dinilai</div>
-            <div class="text-2xl font-semibold {{ $stats['graded'] > 0 ? 'text-emerald-700' : 'text-slate-900' }} tabular-nums mt-1">
-                {{ number_format($stats['graded'], 0, ',', '.') }} <span class="text-xs font-normal text-slate-500">Laporan</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">Telah diberi skor rubrik</div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-            <div class="text-xs font-medium text-slate-500">Rata-Rata Nilai</div>
-            <div class="text-2xl font-semibold text-slate-900 tabular-nums mt-1">
-                {{ $stats['avg_grade'] !== null ? number_format($stats['avg_grade'], 1, ',', '.') : '—' }}
-            </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">Skala 0 – 100 (laporan dinilai)</div>
         </div>
     </div>
 

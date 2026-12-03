@@ -142,60 +142,6 @@
         </div>
     </div>
 
-    <!-- Semantically Accurate KPI Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <!-- 1. Total Unit Fisik -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-            <div class="flex items-center justify-between text-slate-500 mb-2">
-                <span class="text-xs font-medium">Total Unit Fisik</span>
-                <i data-lucide="cpu" class="w-4 h-4 text-slate-400"></i>
-            </div>
-            <div class="text-xl sm:text-2xl font-bold text-slate-900 font-tabular">{{ number_format($totalCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Registri serial fisik pabrik</div>
-        </div>
-
-        <!-- 2. Stok Belum Terjual -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-            <div class="flex items-center justify-between text-slate-600 mb-2">
-                <span class="text-xs font-medium">Stok Belum Terjual</span>
-                <i data-lucide="package" class="w-4 h-4 text-slate-400"></i>
-            </div>
-            <div class="text-xl sm:text-2xl font-bold text-slate-700 font-tabular">{{ number_format($registeredStockCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Stok gudang belum terjual</div>
-        </div>
-
-        <!-- 3. Unit Milik Sekolah -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-            <div class="flex items-center justify-between text-blue-600 mb-2">
-                <span class="text-xs font-medium">Unit Milik Sekolah</span>
-                <i data-lucide="building-2" class="w-4 h-4 text-blue-500"></i>
-            </div>
-            <div class="text-xl sm:text-2xl font-bold text-blue-700 font-tabular">{{ number_format($schoolOwnedCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Kepemilikan komersial sekolah</div>
-        </div>
-
-        <!-- 4. Terhubung Unit Aktif -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-            <div class="flex items-center justify-between text-indigo-600 mb-2">
-                <span class="text-xs font-medium">Terhubung Unit Aktif</span>
-                <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-500"></i>
-            </div>
-            <div class="text-xl sm:text-2xl font-bold text-indigo-700 font-tabular">{{ number_format($workstationLinkedCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Tersinkron ke armada IoT sekolah</div>
-        </div>
-
-        <!-- 5. Aktif Operasional -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs col-span-2 lg:col-span-1">
-            <div class="flex items-center justify-between text-emerald-600 mb-2">
-                <span class="text-xs font-medium">Aktif Operasional</span>
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
-            </div>
-            <div class="text-xl sm:text-2xl font-bold text-emerald-700 font-tabular">{{ number_format($activatedCount) }}</div>
-            <div class="text-[11px] text-slate-400 mt-1">Siap pembelajaran praktikum</div>
-        </div>
-    </div>
-
-
     <!-- Operational Filter Tabs -->
     <div class="flex items-center gap-1.5 border-b border-slate-200 overflow-x-auto pb-1">
         <a

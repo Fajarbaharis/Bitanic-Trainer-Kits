@@ -250,47 +250,23 @@
 
     <x-validation-errors />
 
-    <!-- Summary Metrics Strip -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#0c3c26] flex items-center justify-center shrink-0">
-                <i data-lucide="users" class="w-5 h-5 text-emerald-700"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Siswa</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['total'] }} <span class="text-xs font-normal text-slate-400">Siswa</span></p>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                <i data-lucide="user-check" class="w-5 h-5 text-blue-600"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Siswa Aktif</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['active'] }} <span class="text-xs font-normal text-slate-400">Aktif</span></p>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
-                <i data-lucide="graduation-cap" class="w-5 h-5 text-indigo-600"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Terdaftar Kelas</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['in_class'] }} <span class="text-xs font-normal text-slate-400">Siswa</span></p>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-                <i data-lucide="user-round-x" class="w-5 h-5 text-amber-600"></i>
-            </div>
-            <div>
-                <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Belum Terdaftar Kelas</p>
-                <p class="text-lg font-bold text-slate-900 font-tabular">{{ $stats['without_class'] }} <span class="text-xs font-normal text-slate-400">Siswa</span></p>
-            </div>
-        </div>
+    <!-- Sub-Navigation Tabs -->
+    @php
+        $masterUserTabQuery = !empty($selectedSchoolId) ? ['school_id' => $selectedSchoolId] : [];
+    @endphp
+    <div class="flex items-center gap-1.5 border-b border-slate-200 overflow-x-auto pb-1">
+        <a
+            href="{{ route('master.teachers.index', $masterUserTabQuery) }}"
+            class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap border-transparent text-slate-500 hover:text-slate-800"
+        >
+            Data Guru
+        </a>
+        <a
+            href="{{ route('master.students.index', $masterUserTabQuery) }}"
+            class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap border-[#0c3c26] text-[#0c3c26]"
+        >
+            Data Siswa
+        </a>
     </div>
 
     <!-- Filter & Search Toolbar -->
@@ -632,10 +608,6 @@
                     <span>Belum ada kelas yang terdaftar pada jurusan ini. Siswa tetap dapat didaftarkan tanpa kelas terlebih dahulu.</span>
                 </div>
 
-                <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
-                    <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                    <span>Penugasan kelas dan pengelolaan akademik siswa dikelola terpusat di menu <strong>Manajemen Kelas</strong>.</span>
-                </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                     <button type="button" @click="showCreateModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
@@ -729,10 +701,6 @@
                     <span>Belum ada kelas yang terdaftar pada jurusan ini.</span>
                 </div>
 
-                <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-800 flex items-center gap-2">
-                    <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                    <span>Penugasan kelas dan pengelolaan akademik siswa dikelola terpusat di menu <strong>Manajemen Kelas</strong>.</span>
-                </div>
 
                 <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                     <div class="flex items-center justify-between gap-3">
