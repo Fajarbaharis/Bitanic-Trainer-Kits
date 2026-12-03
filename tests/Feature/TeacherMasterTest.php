@@ -306,4 +306,55 @@ class TeacherMasterTest extends TestCase
     {
         $this->get(route('master.teachers.index'))->assertRedirect(route('login'));
     }
+
+    public function test_admin_can_assign_and_sync_multiple_classrooms_to_one_teacher(): void
+    {
+        $class1 = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'X ATPH 1',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+        $class2 = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'X ATPH 2',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+        $class3 = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XI ATPH 1',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $storeRes = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
+            'school_id' => $this->schoolA->id,
+            'name' => 'Guru Pembimbing Multi',
+            'email' => 'pembimbing.multi@smk.id',
+            'classroom_ids' => [$class1->id, $class2->id],
+        ]);
+
+        $storeRes->assertRedirect();
+        $storeRes->assertSessionHasNoErrors();
+
+        $teacher = User::where('email', 'pembimbing.multi@smk.id')->firstOrFail();
+        $this->assertEquals($teacher->id, $class1->fresh()->homeroom_teacher_id);
+        $this->assertEquals($teacher->id, $class2->fresh()->homeroom_teacher_id);
+        $this->assertNull($class3->fresh()->homeroom_teacher_id);
+
+        $updateRes = $this->actingAs($this->adminA)->put(route('master.teachers.update', $teacher->id), [
+            'name' => 'Guru Pembimbing Multi',
+            'email' => 'pembimbing.multi@smk.id',
+            'sync_classrooms' => '1',
+            'classroom_ids' => [$class2->id, $class3->id],
+        ]);
+
+        $updateRes->assertRedirect();
+        $updateRes->assertSessionHasNoErrors();
+
+        $this->assertNull($class1->fresh()->homeroom_teacher_id);
+        $this->assertEquals($teacher->id, $class2->fresh()->homeroom_teacher_id);
+        $this->assertEquals($teacher->id, $class3->fresh()->homeroom_teacher_id);
+    }
 }

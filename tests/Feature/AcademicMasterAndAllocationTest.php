@@ -156,6 +156,36 @@ class AcademicMasterAndAllocationTest extends TestCase
         $this->assertDatabaseMissing('classrooms', ['name' => 'XII ATPH Cross']);
     }
 
+    public function test_one_teacher_can_guide_multiple_classrooms_simultaneously(): void
+    {
+        $first = $this->actingAs($this->guruA)
+            ->post(route('classes.store'), [
+                'name' => 'X ATPH 1',
+                'department' => 'ATPH',
+                'academic_year' => '2026/2027',
+                'homeroom_teacher_id' => $this->guruA->id,
+            ]);
+
+        $second = $this->actingAs($this->guruA)
+            ->post(route('classes.store'), [
+                'name' => 'X ATPH 2',
+                'department' => 'ATPH',
+                'academic_year' => '2026/2027',
+                'homeroom_teacher_id' => $this->guruA->id,
+            ]);
+
+        $first->assertRedirect(route('classes.index'));
+        $second->assertRedirect(route('classes.index'));
+        $second->assertSessionHasNoErrors();
+
+        $this->assertEquals(
+            2,
+            Classroom::where('school_id', $this->schoolA->id)
+                ->where('homeroom_teacher_id', $this->guruA->id)
+                ->count()
+        );
+    }
+
     public function test_superuser_must_explicitly_select_active_school_for_class_creation(): void
     {
         $response = $this->actingAs($this->superuser)

@@ -728,13 +728,14 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing</label>
                     <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                         <option value="">-- Pilih Guru --</option>
                         @foreach ($teachers as $teacher)
-                            @php($isAssigned = $teacher->relationLoaded('homeroomClassrooms') && $teacher->homeroomClassrooms->isNotEmpty())
-                            @continue($isAssigned)
-                            <option value="{{ $teacher->id }}">{{ $teacher->name }} ({{ $teacher->email }})</option>
+                            @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
+                            <option value="{{ $teacher->id }}">
+                                {{ $teacher->name }} ({{ $teacher->email }})@if ($guidedCount > 0) — Membimbing {{ $guidedCount }} kelas @endif
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -784,15 +785,13 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing</label>
                     <select name="homeroom_teacher_id" x-model="editClassData.homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                         <option value="">-- Pilih Guru --</option>
                         @foreach ($teachers as $teacher)
-                            @php($assignedClassId = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->first()?->id : null)
-                            <option value="{{ $teacher->id }}"
-                                x-show="!{{ $assignedClassId ?: 'null' }} || String(editClassData.homeroom_teacher_id) === '{{ $teacher->id }}'"
-                                :disabled="{{ $assignedClassId ? 'true' : 'false' }} && String(editClassData.homeroom_teacher_id) !== '{{ $teacher->id }}'">
-                                {{ $teacher->name }} ({{ $teacher->email }})@if ($assignedClassId) — Wali Kelas Saat Ini @endif
+                            @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
+                            <option value="{{ $teacher->id }}">
+                                {{ $teacher->name }} ({{ $teacher->email }})@if ($guidedCount > 0) — Membimbing {{ $guidedCount }} kelas @endif
                             </option>
                         @endforeach
                     </select>

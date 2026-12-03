@@ -92,7 +92,7 @@ class TeacherMasterController extends Controller
             : collect();
 
         $classrooms = $targetSchoolId
-            ? Classroom::where('school_id', $targetSchoolId)->orderBy('name')->get()
+            ? Classroom::with('homeroomTeacher:id,name')->where('school_id', $targetSchoolId)->orderBy('name')->get()
             : collect();
 
         return view('pages.master.teachers.index', [
@@ -141,11 +141,21 @@ class TeacherMasterController extends Controller
             'department' => ['nullable', 'string', 'max:255'],
             'specialization' => ['nullable', 'string', 'max:255'],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
+            'classroom_ids' => ['nullable', 'array'],
+            'classroom_ids.*' => ['integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
         ]);
+
+        $classroomIds = collect($validated['classroom_ids'] ?? [])
+            ->when(! empty($validated['classroom_id']), fn ($c) => $c->push((int) $validated['classroom_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
         $initialPassword = Str::random(16);
 
-        DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
+        DB::transaction(function () use ($validated, $classroomIds, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([
                 'school_id' => $targetSchoolId,
                 'name' => trim($validated['name']),
@@ -162,12 +172,12 @@ class TeacherMasterController extends Controller
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
                 'department' => ! empty($validated['department']) ? trim($validated['department']) : null,
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
-                'classroom_id' => ! empty($validated['classroom_id']) ? (int) $validated['classroom_id'] : null,
+                'classroom_id' => $classroomIds[0] ?? null,
                 'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             ]);
 
-            if (! empty($validated['classroom_id'])) {
-                Classroom::where('id', $validated['classroom_id'])
+            if (! empty($classroomIds)) {
+                Classroom::whereIn('id', $classroomIds)
                     ->where('school_id', $targetSchoolId)
                     ->update(['homeroom_teacher_id' => $user->id]);
             }
@@ -228,6 +238,8 @@ class TeacherMasterController extends Controller
             'department' => ['nullable', 'string', 'max:255'],
             'specialization' => ['nullable', 'string', 'max:255'],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
+            'classroom_ids' => ['nullable', 'array'],
+            'classroom_ids.*' => ['integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -235,7 +247,19 @@ class TeacherMasterController extends Controller
             return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
         }
 
-        DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
+        $shouldSyncClassrooms = $request->has('classroom_ids')
+            || $request->has('classroom_id')
+            || $request->boolean('sync_classrooms');
+
+        $classroomIds = collect($validated['classroom_ids'] ?? [])
+            ->when(! empty($validated['classroom_id']), fn ($c) => $c->push((int) $validated['classroom_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        DB::transaction(function () use ($validated, $shouldSyncClassrooms, $classroomIds, $user, $targetSchoolId, $currentUser) {
             $userData = [
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
@@ -253,18 +277,17 @@ class TeacherMasterController extends Controller
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
                 'department' => ! empty($validated['department']) ? trim($validated['department']) : $profile->department,
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
-                'classroom_id' => ! empty($validated['classroom_id']) ? (int) $validated['classroom_id'] : null,
+                'classroom_id' => $shouldSyncClassrooms ? ($classroomIds[0] ?? null) : $profile->classroom_id,
                 'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             ]);
 
-            if (array_key_exists('classroom_id', $validated)) {
-                // Hapus penugasan wali kelas lama jika ada
+            if ($shouldSyncClassrooms) {
                 Classroom::where('school_id', $targetSchoolId)
                     ->where('homeroom_teacher_id', $user->id)
                     ->update(['homeroom_teacher_id' => null]);
 
-                if (! empty($validated['classroom_id'])) {
-                    Classroom::where('id', $validated['classroom_id'])
+                if (! empty($classroomIds)) {
+                    Classroom::whereIn('id', $classroomIds)
                         ->where('school_id', $targetSchoolId)
                         ->update(['homeroom_teacher_id' => $user->id]);
                 }
@@ -371,7 +394,7 @@ class TeacherMasterController extends Controller
             $user->delete();
 
             $logDetails = $currentUser->isSuperuser()
-                ? "Akun guru {$userName} ({$userEmail}) berhasil dihapus oleh Superuser. Penugasan wali kelas terkait (jika ada) telah dikosongkan."
+                ? "Akun guru {$userName} ({$userEmail}) berhasil dihapus oleh Superuser. Penugasan guru pembimbing terkait (jika ada) telah dikosongkan."
                 : "Akun guru tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.";
 
             AuditLog::create([

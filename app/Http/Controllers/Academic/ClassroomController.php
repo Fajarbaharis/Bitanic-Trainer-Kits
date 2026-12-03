@@ -191,8 +191,6 @@ class ClassroomController extends Controller
             }
         }
 
-        $this->ensureUniqueHomeroomTeacher($schoolId, $data['homeroom_teacher_id'] ?? null);
-
         $classroom = Classroom::create($data + ['school_id' => $schoolId]);
 
         AuditLog::create([
@@ -242,8 +240,6 @@ class ClassroomController extends Controller
                 $data['department'] = $dept->name;
             }
         }
-
-        $this->ensureUniqueHomeroomTeacher($schoolId, $data['homeroom_teacher_id'] ?? null, $classroom->id);
 
         $classroom->update($data);
 
@@ -467,7 +463,7 @@ class ClassroomController extends Controller
     }
 
     /**
-     * Tetapkan atau ganti Wali Kelas langsung di dalam Ruang Kerja Kelas.
+     * Tetapkan atau ganti Guru Pembimbing langsung di dalam Ruang Kerja Kelas.
      */
     public function updateHomeroom(Request $request, Classroom $classroom): RedirectResponse
     {
@@ -480,7 +476,6 @@ class ClassroomController extends Controller
         ]);
 
         $teacherId = $validated['homeroom_teacher_id'] ?? null;
-        $this->ensureUniqueHomeroomTeacher($schoolId, $teacherId, $classroom->id);
 
         $classroom->update(['homeroom_teacher_id' => $teacherId]);
 
@@ -491,39 +486,18 @@ class ClassroomController extends Controller
             'user_id' => $currentUser->id,
             'actor_name' => $currentUser->name,
             'actor_role' => $currentUser->role,
-            'action' => 'Penetapan Wali Kelas',
-            'details' => "Menetapkan wali kelas {$classroom->name} ke {$teacherName}.",
+            'action' => 'Penetapan Guru Pembimbing',
+            'details' => "Menetapkan guru pembimbing {$classroom->name} ke {$teacherName}.",
             'ip_address' => request()->ip() ?? '127.0.0.1',
         ]);
 
         if ($request->filled('redirect_to')) {
             return redirect($request->input('redirect_to'))
-                ->with('success', "Wali kelas untuk {$classroom->name} berhasil diperbarui.");
+                ->with('success', "Guru pembimbing untuk {$classroom->name} berhasil diperbarui.");
         }
 
         return redirect()->route('classes.show', $classroom->id)
-            ->with('success', "Wali kelas untuk {$classroom->name} berhasil diperbarui.");
-    }
-
-    /**
-     * Ensure a teacher is only assigned as homeroom teacher to at most one classroom at a time.
-     */
-    private function ensureUniqueHomeroomTeacher(int $schoolId, ?int $teacherId, ?int $ignoreClassroomId = null): void
-    {
-        if (! $teacherId) {
-            return;
-        }
-
-        $conflict = Classroom::where('school_id', $schoolId)
-            ->where('homeroom_teacher_id', $teacherId)
-            ->when($ignoreClassroomId !== null, fn ($q) => $q->where('id', '!=', $ignoreClassroomId))
-            ->first();
-
-        if ($conflict) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'homeroom_teacher_id' => "Guru tersebut sudah bertugas sebagai wali kelas di {$conflict->name}. Harap lepas penugasan wali kelas sebelumnya terlebih dahulu.",
-            ]);
-        }
+            ->with('success', "Guru pembimbing untuk {$classroom->name} berhasil diperbarui.");
     }
 
     /**

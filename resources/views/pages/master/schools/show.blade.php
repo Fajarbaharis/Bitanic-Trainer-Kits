@@ -6,7 +6,7 @@
     teacherSubTab: '{{ request('subtab', (request('teachers_page') || request('teachers_per_page')) ? 'teachers' : 'admins') }}',
     showCreateTeacherModal: false,
     showEditTeacherModal: false,
-    editTeacherData: { id: null, name: '', email: '', identifier_number: '', department: '', specialization: '', classroom_id: '', phone: '', action_url: '' },
+    editTeacherData: { id: null, name: '', email: '', identifier_number: '', department: '', specialization: '', classroom_ids: [], phone: '', action_url: '' },
     showCreateAdminModal: false,
     showEditAdminModal: false,
     editAdminData: { id: null, name: '', email: '', phone: '', is_active: true, action_url: '' },
@@ -71,7 +71,7 @@
         });
     },
 
-    openEditTeacher(teacher, profile) {
+    openEditTeacher(teacher, profile, homeroomIds = []) {
         this.editTeacherData = {
             id: teacher.id,
             name: teacher.name,
@@ -79,7 +79,7 @@
             identifier_number: profile ? (profile.identifier_number || '') : '',
             department: profile ? (profile.department || '') : '',
             specialization: profile ? (profile.specialization || '') : '',
-            classroom_id: profile ? (profile.classroom_id || '') : '',
+            classroom_ids: Array.isArray(homeroomIds) ? homeroomIds.map(id => String(id)) : [],
             phone: profile ? (profile.phone || '') : '',
             action_url: '/master-data/guru/' + teacher.id
         };
@@ -966,7 +966,7 @@
                                     <tr>
                                         <th class="py-3 px-4">Nama &amp; Kredensial</th>
                                         <th class="py-3 px-4">NIP / Identitas</th>
-                                        <th class="py-3 px-4">Wali Kelas</th>
+                                        <th class="py-3 px-4">Guru Pembimbing</th>
                                         <th class="py-3 px-4">Kontak (WA)</th>
                                         <th class="py-3 px-4">Status</th>
                                         <th class="py-3 px-4 text-right">Aksi</th>
@@ -976,7 +976,7 @@
                                     @forelse($teachers as $teacher)
                                         @php
                                             $tProfile = $teacher->profile;
-                                            $homeroomClass = $teacher->homeroomClassrooms->first();
+                                            $guidedClasses = $teacher->homeroomClassrooms;
                                         @endphp
                                         <tr class="hover:bg-slate-50/70 transition-colors">
                                             <td class="py-3 px-4">
@@ -994,13 +994,20 @@
                                                 {{ $tProfile?->identifier_number ?: '—' }}
                                             </td>
                                             <td class="py-3 px-4">
-                                                @if($homeroomClass)
-                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                                        <i data-lucide="graduation-cap" class="w-3 h-3 text-indigo-500"></i>
-                                                        {{ $homeroomClass->name }}
-                                                    </span>
+                                                @if($guidedClasses->isNotEmpty())
+                                                    @php
+                                                        $visibleClasses = $guidedClasses->take(2);
+                                                        $extraCount = $guidedClasses->count() - $visibleClasses->count();
+                                                        $allClassNames = $guidedClasses->pluck('name')->implode(', ');
+                                                    @endphp
+                                                    <div class="flex items-center gap-1.5 whitespace-nowrap" title="{{ $allClassNames }}">
+                                                        <span class="text-xs font-medium text-slate-700">{{ $visibleClasses->pluck('name')->implode(', ') }}</span>
+                                                        @if($extraCount > 0)
+                                                            <span class="text-[11px] font-semibold text-slate-500">+{{ $extraCount }}</span>
+                                                        @endif
+                                                    </div>
                                                 @else
-                                                    <span class="text-slate-400 text-[11px] italic">Bukan Wali Kelas</span>
+                                                    <span class="text-slate-400 text-[11px] italic">Belum Ditugaskan</span>
                                                 @endif
                                             </td>
                                             <td class="py-3 px-4 font-mono text-slate-600">
@@ -1023,7 +1030,7 @@
                                                 <div class="flex items-center justify-end gap-1">
                                                     <button
                                                         type="button"
-                                                        @click="openEditTeacher({{ json_encode($teacher) }}, {{ json_encode($tProfile) }})"
+                                                        @click="openEditTeacher({{ json_encode($teacher) }}, {{ json_encode($tProfile) }}, {{ json_encode($teacher->homeroomClassrooms->pluck('id')->values()) }})"
                                                         class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                                                         title="Edit Data Guru"
                                                     >
@@ -1052,7 +1059,7 @@
                                                             title: 'Hapus Akun Guru',
                                                             badge: 'Tindakan Kritis & Permanen',
                                                             itemName: '{{ $teacher->name }} ({{ $teacher->email }})',
-                                                            itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan wali kelas akan dikosongkan. Tindakan ini permanen.',
+                                                            itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan guru pembimbing akan dikosongkan. Tindakan ini permanen.',
                                                             confirmText: 'Ya, Hapus Permanen Sekarang'
                                                         })"
                                                         class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"

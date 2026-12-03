@@ -141,7 +141,7 @@
                             <div class="flex items-center justify-between text-slate-600">
                                 <span class="text-slate-400 flex items-center gap-1.5">
                                     <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-indigo-500"></i>
-                                    Wali Kelas:
+                                    Guru Pembimbing:
                                 </span>
                                 <span class="font-medium text-slate-800 truncate max-w-[170px]" title="{{ $cls->homeroomTeacher->name ?? 'Belum Ditentukan' }}">
                                     {{ $cls->homeroomTeacher->name ?? 'Belum Ditentukan' }}
@@ -213,7 +213,7 @@
                         <tr>
                             <th class="py-3 px-4">Nama Kelas</th>
                             <th class="py-3 px-4">Tahun Ajaran</th>
-                            <th class="py-3 px-4">Wali Kelas</th>
+                            <th class="py-3 px-4">Guru Pembimbing</th>
                             <th class="py-3 px-4 text-center">Siswa</th>
                             <th class="py-3 px-4 text-center">Kelompok</th>
                             <th class="py-3 px-4 text-center">Aksi</th>
