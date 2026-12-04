@@ -112,7 +112,7 @@
 
         <!-- Filter & Pencarian Siswa di Kelas (Realtime) -->
         <div
-            class="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs"
+            class="bg-white border border-slate-200 rounded-xl p-3"
             x-data="{
                 search: @js($studentQ ?? ''),
                 status: @js($studentStatus ?? ''),
@@ -128,7 +128,7 @@
                 action="{{ route('master.schools.show', $school->id) }}"
                 data-turbo-frame="hub_classroom_students_table"
                 data-turbo-action="advance"
-                class="flex flex-col sm:flex-row sm:items-center gap-2.5"
+                class="flex flex-col sm:flex-row sm:items-center gap-3"
             >
                 <input type="hidden" name="tab" value="classes">
                 <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
@@ -148,9 +148,9 @@
                         type="text"
                         name="student_q"
                         x-model="search"
-                        @input.debounce.350ms="$el.form.requestSubmit()"
+                        @input.debounce.450ms="$el.form.requestSubmit()"
                         placeholder="Cari nama siswa, NIS, atau email..."
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-8 py-2 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         aria-label="Cari siswa kelas"
                     >
                     <button
@@ -158,7 +158,7 @@
                         x-show="search.length > 0"
                         x-cloak
                         @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
-                        class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                         title="Bersihkan pencarian"
                         aria-label="Bersihkan pencarian"
                     >
@@ -166,12 +166,12 @@
                     </button>
                 </div>
 
-                <div class="sm:w-44">
+                <div class="sm:w-40">
                     <select
                         name="student_status"
                         x-model="status"
                         @change="$el.form.requestSubmit()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         aria-label="Filter status akun siswa"
                     >
                         <option value="">Semua Status</option>
@@ -180,12 +180,12 @@
                     </select>
                 </div>
 
-                <div class="sm:w-52">
+                <div class="sm:w-48">
                     <select
                         name="student_group_id"
                         x-model="groupId"
                         @change="$el.form.requestSubmit()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         aria-label="Filter kelompok praktikum"
                     >
                         <option value="">Semua Kelompok</option>

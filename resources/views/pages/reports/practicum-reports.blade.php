@@ -53,25 +53,25 @@
     <!-- Turbo Frame: Filter Bar + Reports Table -->
     <turbo-frame id="reports_table" target="_top" class="block space-y-4">
         <!-- Filter Bar -->
-        <div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+        <div class="bg-white border border-slate-200 rounded-xl p-3">
             <form
                 method="GET"
                 action="{{ url('/reports') }}"
                 data-turbo-frame="reports_table"
                 data-turbo-action="replace"
-                class="flex flex-wrap items-center gap-3"
+                class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3"
             >
                 @if($isSuperuser && $selectedSchoolId)
                     <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
                 @endif
 
-                <div class="flex items-center gap-2">
-                    <label for="status" class="text-xs font-semibold text-slate-600">Status:</label>
+                <div class="sm:w-44">
                     <select
                         id="status"
                         name="status"
                         onchange="this.form.requestSubmit()"
-                        class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        aria-label="Filter status laporan"
                     >
                         <option value="">Semua Status</option>
                         <option value="submitted" {{ $currentStatus === 'submitted' ? 'selected' : '' }}>Menunggu Review</option>
@@ -80,13 +80,13 @@
                     </select>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <label for="module_id" class="text-xs font-semibold text-slate-600">Modul:</label>
+                <div class="sm:w-64">
                     <select
                         id="module_id"
                         name="module_id"
                         onchange="this.form.requestSubmit()"
-                        class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-xs cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        aria-label="Filter modul praktikum"
                     >
                         <option value="">Semua Modul Praktikum</option>
                         @foreach($modules as $m)
@@ -98,13 +98,13 @@
                 </div>
 
                 @if(isset($classrooms) && $classrooms->isNotEmpty())
-                    <div class="flex items-center gap-2">
-                        <label for="class" class="text-xs font-semibold text-slate-600">Kelas:</label>
+                    <div class="sm:w-44">
                         <select
                             id="class"
                             name="class"
                             onchange="this.form.requestSubmit()"
-                            class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            aria-label="Filter kelas"
                         >
                             <option value="">Semua Kelas</option>
                             @foreach($classrooms as $cls)

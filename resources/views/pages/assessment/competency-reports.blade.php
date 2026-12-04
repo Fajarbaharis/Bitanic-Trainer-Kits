@@ -126,12 +126,12 @@
                 @if($isSuperuser && $selectedSchoolId)
                     <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
                 @endif
-                <label for="class" class="text-xs font-semibold text-slate-600">Kelas:</label>
                 <select
                     id="class"
                     name="class"
                     onchange="this.form.requestSubmit()"
-                    class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                    class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                    aria-label="Filter kelas"
                 >
                     <option value="">Semua Kelas</option>
                     @foreach($availableClasses as $classOption)

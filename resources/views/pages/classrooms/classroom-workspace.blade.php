@@ -327,7 +327,7 @@
     <!-- TAB 1: ANGGOTA SISWA                                           -->
     <!-- ============================================================== -->
     <div x-show="activeTab === 'students'" class="space-y-4">
-        <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div class="bg-white border border-slate-200 rounded-xl p-3">
             <div
                 x-data="{
                     search: @js($search ?? ''),
@@ -344,7 +344,7 @@
                     action="{{ route('classes.show', $classroom->id) }}"
                     data-turbo-frame="classroom_students_table"
                     data-turbo-action="advance"
-                    class="flex flex-col lg:flex-row gap-3"
+                    class="flex flex-col sm:flex-row gap-3"
                 >
                     <input type="hidden" name="tab" value="students">
 
@@ -364,7 +364,7 @@
                             x-model="search"
                             @input.debounce.450ms="$el.form.requestSubmit()"
                             placeholder="Cari nama, NIS/NISN, telepon, email, atau kelompok..."
-                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             aria-label="Cari siswa kelas"
                         >
                         <button
@@ -380,12 +380,12 @@
                         </button>
                     </div>
 
-                    <div class="sm:w-44">
+                    <div class="sm:w-40">
                         <select
                             name="status"
                             x-model="status"
                             @change="$el.form.requestSubmit()"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                             aria-label="Filter status akun siswa"
                         >
                             <option value="">Semua Status</option>
@@ -394,12 +394,12 @@
                         </select>
                     </div>
 
-                    <div class="sm:w-52">
+                    <div class="sm:w-48">
                         <select
                             name="student_group_id"
                             x-model="groupId"
                             @change="$el.form.requestSubmit()"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                             aria-label="Filter kelompok praktikum"
                         >
                             <option value="">Semua Kelompok</option>

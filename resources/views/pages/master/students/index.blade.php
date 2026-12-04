@@ -270,7 +270,7 @@
     </div>
 
     <!-- Filter & Search Toolbar -->
-    <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
         <div
             x-data="{
                 search: @js($search ?? ''),
@@ -320,7 +320,7 @@
                         x-model="search"
                         @input.debounce.450ms="$el.form.requestSubmit()"
                         placeholder="Cari nama, NIS/NISN, telepon, email, atau kelompok..."
-                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         aria-label="Cari siswa"
                     >
                     <button
@@ -336,12 +336,12 @@
                     </button>
                 </div>
 
-                <div class="sm:w-44">
+                <div class="sm:w-40">
                     <select
                         name="status"
                         x-model="status"
                         @change="$el.form.requestSubmit()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         aria-label="Filter status akun siswa"
                     >
                         <option value="">Semua Status</option>
@@ -350,28 +350,36 @@
                     </select>
                 </div>
 
+                @php
+                    $maxDeptCodeLength = max(3, (int) $departments->max(fn ($d) => mb_strlen((string) ($d->code ?? ''))));
+                @endphp
                 <div class="sm:w-52">
                     <select
                         name="department_id"
                         x-model="departmentId"
                         @change="onDepartmentChange()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        class="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         aria-label="Filter jurusan"
                     >
                         <option value="">Semua Jurusan</option>
                         @foreach($departments as $dept)
-                            <option value="{{ $dept->id }}">{{ $dept->name }}</option>
+                            @php
+                                $deptCode = (string) ($dept->code ?? '');
+                                $padLen = max(0, $maxDeptCodeLength - mb_strlen($deptCode));
+                                $paddedCode = $deptCode . str_repeat("\u{00A0}", $padLen);
+                            @endphp
+                            <option value="{{ $dept->id }}">{{ $paddedCode }} - {{ $dept->name }}</option>
                         @endforeach
                     </select>
                 </div>
 
-                <div class="sm:w-52">
+                <div class="sm:w-48">
                     <select
                         name="classroom_id"
                         x-model="classroomId"
                         @change="$el.form.requestSubmit()"
                         :disabled="!departmentId"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/70"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-100/70"
                         aria-label="Filter kelas"
                     >
                         <option value="" x-text="!departmentId ? 'Pilih Jurusan Dulu' : 'Semua Kelas'"></option>
@@ -388,16 +396,16 @@
     <turbo-frame id="students_table" target="_top" class="block">
     <div class="rounded-xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="w-full min-w-[780px] lg:table-fixed text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        <th class="py-3 px-4">Nama Siswa &amp; Email</th>
-                        <th class="py-3 px-4">NIS / NISN</th>
-                        <th class="py-3 px-4">Jurusan</th>
-                        <th class="py-3 px-4">Kelas</th>
-                        <th class="py-3 px-4">Kontak</th>
-                        <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-right">Aksi</th>
+                        <th class="py-3 px-4 lg:w-[34%] text-left">Nama Siswa &amp; Email</th>
+                        <th class="py-3 px-4 lg:w-[13%] text-left">NIS / NISN</th>
+                        <th class="py-3 px-4 lg:w-[10%] text-center">Jurusan</th>
+                        <th class="py-3 px-4 lg:w-[12%] text-center">Kelas</th>
+                        <th class="py-3 px-4 lg:w-[13%] text-left">Kontak</th>
+                        <th class="py-3 px-4 lg:w-[10%] text-center">Status</th>
+                        <th class="py-3 px-4 lg:w-[8%] text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -407,16 +415,16 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors">
                             <!-- Nama Siswa & Email -->
-                            <td class="py-3 px-4">
-                                <div class="flex items-center gap-3">
+                            <td class="py-3 px-4 text-left">
+                                <div class="flex items-center gap-3 min-w-0">
                                     <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs shrink-0">
                                         {{ strtoupper(substr($student->name, 0, 2)) }}
                                     </div>
-                                    <div class="min-w-0">
-                                        <p class="font-semibold text-slate-900 truncate">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="font-semibold text-slate-900 whitespace-nowrap overflow-hidden text-ellipsis" title="{{ $student->name }}">
                                             {{ $student->name }}
                                         </p>
-                                        <p class="text-[11px] text-slate-500 font-mono truncate">
+                                        <p class="text-[11px] text-slate-500 font-mono whitespace-nowrap overflow-hidden text-ellipsis" title="{{ $student->email }}">
                                             {{ $student->email }}
                                         </p>
                                     </div>
@@ -424,16 +432,32 @@
                             </td>
 
                             <!-- NIS / NISN -->
-                            <td class="py-3 px-4 font-mono text-slate-700">
-                                {{ $profile?->identifier_number ?: '—' }}
+                            <td class="py-3 px-4 text-left font-mono text-slate-700 whitespace-nowrap">
+                                @if($profile?->identifier_number)
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="id-card" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        <span>{{ $profile->identifier_number }}</span>
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <!-- Jurusan -->
-                            <td class="py-3 px-4">
-                                @if($profile?->department)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60">
+                            <td class="py-3 px-4 text-center">
+                                @php
+                                    $deptProgram = $profile?->classroom?->departmentProgram;
+                                    $matchedDept = $deptProgram ?? ($profile?->department ? $departments->firstWhere('name', $profile->department) : null);
+                                    $deptShort = $matchedDept?->code ?: $profile?->department;
+                                    $deptFullName = $matchedDept?->name ?? $profile?->department;
+                                @endphp
+                                @if($deptShort)
+                                    <span
+                                        class="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60"
+                                        @if($deptFullName) title="{{ $deptFullName }}" @endif
+                                    >
                                         <i data-lucide="book-marked" class="w-3 h-3 text-emerald-600"></i>
-                                        {{ $profile->department }}
+                                        {{ $deptShort }}
                                     </span>
                                 @else
                                     <span class="text-slate-400 italic text-[11px]">Belum Ada Jurusan</span>
@@ -441,9 +465,9 @@
                             </td>
 
                             <!-- Kelas -->
-                            <td class="py-3 px-4">
+                            <td class="py-3 px-4 text-center">
                                 @if($profile?->classroom)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                    <span class="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
                                         <i data-lucide="graduation-cap" class="w-3 h-3 text-slate-500"></i>
                                         {{ $profile->classroom->name }}
                                     </span>
@@ -453,19 +477,26 @@
                             </td>
 
                             <!-- Kontak -->
-                            <td class="py-3 px-4 font-mono text-slate-600">
-                                {{ $profile?->phone ?: '—' }}
+                            <td class="py-3 px-4 text-left font-mono text-slate-600 whitespace-nowrap">
+                                @if($profile?->phone)
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        <span>{{ $profile->phone }}</span>
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <!-- Status -->
-                            <td class="py-3 px-4">
+                            <td class="py-3 px-4 text-center">
                                 @if($student->is_active)
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                    <span class="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                         Aktif
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <span class="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                                         <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                                         Nonaktif
                                     </span>

@@ -46,7 +46,7 @@ class StudentMasterController extends Controller
         $groupFilter = $request->query('student_group_id');
         $status = $request->query('status');
 
-        $query = User::with(['profile.classroom', 'profile.studentGroup', 'school'])
+        $query = User::with(['profile.classroom.departmentProgram', 'profile.studentGroup', 'school'])
             ->where('role', 'siswa')
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('name');

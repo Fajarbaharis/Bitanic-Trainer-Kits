@@ -153,9 +153,9 @@
             @if(!empty($distribution['filters']['show_archived']))
                 <input type="hidden" name="show_archived" value="1">
             @endif
-            <div class="relative w-full md:w-64">
-                <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <div class="relative w-full md:w-72">
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
@@ -163,17 +163,17 @@
                     type="text"
                     name="search"
                     x-model="search"
-                    @input.debounce.250ms="$el.form.requestSubmit()"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $distribution['filters']['search'] }}"
                     placeholder="Cari sekolah atau wilayah..."
-                    class="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
                 <button
                     type="button"
                     x-show="search && search.length > 0"
                     x-cloak
                     @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                     title="Bersihkan pencarian"
                 >
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>

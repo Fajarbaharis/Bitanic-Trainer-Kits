@@ -64,22 +64,58 @@
     <!-- Turbo Frame for Filter & Grid -->
     <turbo-frame id="modules_grid" target="_top" class="block space-y-4">
         <!-- Filter Toolbar -->
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3">
+        <div
+            class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3"
+            x-data="{
+                search: @js($search ?? ''),
+                isSearching: false
+            }"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'modules-filter-form') isSearching = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'modules-filter-form') isSearching = false"
+        >
             <form
+                id="modules-filter-form"
                 method="GET"
                 action="{{ route('modules.index') }}"
                 data-turbo-frame="modules_grid"
                 data-turbo-action="replace"
-                class="w-full md:w-auto flex-1 flex flex-col sm:flex-row items-center gap-2 flex-wrap"
+                class="w-full flex-1 flex flex-col sm:flex-row gap-3"
             >
                 <input type="hidden" name="tab" value="{{ $tab }}">
 
+                <div class="relative flex-1">
+                    <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <input
+                        type="text"
+                        name="q"
+                        x-model="search"
+                        @input.debounce.450ms="$el.form.requestSubmit()"
+                        value="{{ $search }}"
+                        placeholder="Cari judul modul atau capaian..."
+                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    />
+                    <button
+                        type="button"
+                        x-show="search && search.length > 0"
+                        x-cloak
+                        @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                        title="Bersihkan pencarian"
+                    >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
                 @if($isSuperuser && $tab === 'school' && $schools->isNotEmpty())
-                    <div class="w-full sm:w-56">
+                    <div class="sm:w-52">
                         <select
                             name="school_id"
                             onchange="this.form.requestSubmit()"
-                            class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         >
                             <option value="">Semua Sekolah Mitra</option>
                             @foreach($schools as $sch)
@@ -92,11 +128,11 @@
                 @endif
 
                 @if($allBadges->isNotEmpty())
-                    <div class="w-full sm:w-52">
+                    <div class="sm:w-52">
                         <select
                             name="badge"
                             onchange="this.form.requestSubmit()"
-                            class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         >
                             <option value="">Semua Kompetensi / Badge</option>
                             @foreach($allBadges as $badge)
@@ -106,29 +142,6 @@
                             @endforeach
                         </select>
                     </div>
-                @endif
-
-                <div class="relative w-full sm:w-72">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <input
-                        type="search"
-                        name="q"
-                        value="{{ $search }}"
-                        @input.debounce.400ms="$el.form.requestSubmit()"
-                        placeholder="Cari judul modul atau capaian..."
-                        class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-500"
-                    />
-                </div>
-
-                @if(!empty($search) || !empty($badgeFilter) || ($isSuperuser && !empty($selectedSchoolId)))
-                    <a
-                        href="{{ route('modules.index', ['tab' => $tab]) }}"
-                        data-turbo-frame="modules_grid"
-                        data-turbo-action="replace"
-                        class="text-xs text-slate-500 hover:text-slate-800 font-medium px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
-                    >
-                        Reset Filter
-                    </a>
                 @endif
             </form>
 

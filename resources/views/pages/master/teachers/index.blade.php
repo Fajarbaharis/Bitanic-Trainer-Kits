@@ -270,7 +270,7 @@
     </div>
 
     <!-- Filter & Search Toolbar -->
-    <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
         <div
             x-data="{
                 search: @js($search ?? ''),
@@ -308,7 +308,7 @@
                         x-model="search"
                         @input.debounce.450ms="$el.form.requestSubmit()"
                         placeholder="Cari nama guru, NIP, email..."
-                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         aria-label="Cari guru"
                     >
                     <button
@@ -324,12 +324,12 @@
                     </button>
                 </div>
 
-                <div class="sm:w-44">
+                <div class="sm:w-40">
                     <select
                         name="status"
                         x-model="status"
                         @change="$el.form.requestSubmit()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                         aria-label="Filter status guru"
                     >
                         <option value="">Semua Status</option>
@@ -345,15 +345,15 @@
     <turbo-frame id="teachers_table" target="_top" class="block">
     <div class="rounded-xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="w-full min-w-[780px] lg:table-fixed text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        <th class="py-3 px-4">Nama &amp; Kredensial</th>
-                        <th class="py-3 px-4">NIP / Identitas</th>
-                        <th class="py-3 px-4">Guru Pembimbing</th>
-                        <th class="py-3 px-4">Kontak (WA)</th>
-                        <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-right">Aksi</th>
+                        <th class="py-3 px-4 lg:w-[32%] text-left">Nama &amp; Kredensial</th>
+                        <th class="py-3 px-4 lg:w-[19%] text-left">NIP / Identitas</th>
+                        <th class="py-3 px-4 lg:w-[18%] text-center">Guru Pembimbing</th>
+                        <th class="py-3 px-4 lg:w-[13%] text-left">Kontak (WA)</th>
+                        <th class="py-3 px-4 lg:w-[10%] text-center">Status</th>
+                        <th class="py-3 px-4 lg:w-[8%] text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -364,16 +364,16 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors">
                             <!-- Nama & Kredensial -->
-                            <td class="py-3 px-4">
-                                <div class="flex items-center gap-3">
+                            <td class="py-3 px-4 text-left">
+                                <div class="flex items-center gap-3 min-w-0">
                                     <div class="w-8 h-8 rounded-full bg-emerald-100 text-[#0c3c26] font-bold flex items-center justify-center text-xs shrink-0">
                                         {{ strtoupper(substr($teacher->name, 0, 2)) }}
                                     </div>
-                                    <div class="min-w-0">
-                                        <p class="font-semibold text-slate-900 truncate">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="font-semibold text-slate-900 whitespace-nowrap overflow-hidden text-ellipsis" title="{{ $teacher->name }}">
                                             {{ $teacher->name }}
                                         </p>
-                                        <p class="text-[11px] text-slate-500 font-mono truncate">
+                                        <p class="text-[11px] text-slate-500 font-mono whitespace-nowrap overflow-hidden text-ellipsis" title="{{ $teacher->email }}">
                                             {{ $teacher->email }}
                                         </p>
                                     </div>
@@ -381,19 +381,27 @@
                             </td>
 
                             <!-- NIP -->
-                            <td class="py-3 px-4 font-mono text-slate-700">
-                                {{ $profile?->identifier_number ?: '—' }}
+                            <td class="py-3 px-4 text-left font-mono text-slate-700 whitespace-nowrap">
+                                @if($profile?->identifier_number)
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="id-card" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        <span>{{ $profile->identifier_number }}</span>
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <!-- Guru Pembimbing -->
-                            <td class="py-3 px-4">
+                            <td class="py-3 px-4 text-center">
                                 @if($guidedClasses->isNotEmpty())
                                     @php
                                         $visibleClasses = $guidedClasses->take(2);
                                         $extraCount = $guidedClasses->count() - $visibleClasses->count();
                                         $allClassNames = $guidedClasses->pluck('name')->implode(', ');
                                     @endphp
-                                    <div class="flex items-center gap-1.5 whitespace-nowrap" title="{{ $allClassNames }}">
+                                    <div class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="{{ $allClassNames }}">
+                                        <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
                                         <span class="text-xs font-medium text-slate-700">{{ $visibleClasses->pluck('name')->implode(', ') }}</span>
                                         @if($extraCount > 0)
                                             <span class="text-[11px] font-semibold text-slate-500">+{{ $extraCount }}</span>
@@ -405,19 +413,26 @@
                             </td>
 
                             <!-- Kontak -->
-                            <td class="py-3 px-4 font-mono text-slate-600">
-                                {{ $profile?->phone ?: '—' }}
+                            <td class="py-3 px-4 text-left font-mono text-slate-600 whitespace-nowrap">
+                                @if($profile?->phone)
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        <span>{{ $profile->phone }}</span>
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <!-- Status -->
-                            <td class="py-3 px-4">
+                            <td class="py-3 px-4 text-center">
                                 @if($teacher->is_active)
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                    <span class="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                         Aktif
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <span class="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                                         <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                                         Nonaktif
                                     </span>
@@ -476,7 +491,7 @@
         x-cloak
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
     >
-        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all">
+        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200/80 overflow-hidden transform transition-all">
             <!-- Modal Header -->
             <div class="px-6 py-4.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -494,108 +509,117 @@
             </div>
 
             <!-- Modal Form -->
-            <form method="POST" action="{{ route('master.teachers.store') }}" class="p-6 space-y-4">
+            <form method="POST" action="{{ route('master.teachers.store') }}" class="p-6 space-y-5">
                 @csrf
-                @if($isSuperuser)
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sekolah Target <span class="text-rose-500">*</span></label>
-                        <select name="school_id" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-shadow">
-                            <option value="">-- Pilih Sekolah --</option>
-                            @foreach($schools as $school)
-                                <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @else
+                @if(! $isSuperuser)
                     <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
                 @endif
 
-                <!-- Section: Identitas Akun -->
-                <div class="space-y-3">
-                    <div class="flex items-center gap-2 pb-1 border-b border-slate-100">
-                        <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
-                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Identitas Akun &amp; Kredensial</span>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                    <!-- Left Column: Identitas Akun & Kredensial -->
+                    <div class="space-y-4">
+                        @if($isSuperuser)
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sekolah Target <span class="text-rose-500">*</span></label>
+                                <select name="school_id" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-shadow">
+                                    <option value="">-- Pilih Sekolah --</option>
+                                    @foreach($schools as $school)
+                                        <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-2 pb-1 border-b border-slate-100">
+                                <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Identitas Akun &amp; Kredensial</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap &amp; Gelar <span class="text-rose-500">*</span></label>
+                                    <input type="text" name="name" required placeholder="Contoh: Ir. Budi Santoso, M.P." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Email Resmi / Akun Login <span class="text-rose-500">*</span></label>
+                                    <input type="email" name="email" required placeholder="budi@smk.belajar.id" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK</label>
+                                    <input type="text" name="identifier_number" placeholder="19800512 200501 1 003" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / Kontak</label>
+                                    <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap &amp; Gelar <span class="text-rose-500">*</span></label>
-                            <input type="text" name="name" required placeholder="Contoh: Ir. Budi Santoso, M.P." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Resmi / Akun Login <span class="text-rose-500">*</span></label>
-                            <input type="email" name="email" required placeholder="budi@smk.belajar.id" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK</label>
-                            <input type="text" name="identifier_number" placeholder="19800512 200501 1 003" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / Kontak</label>
-                            <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Section: Kompetensi & Penugasan Guru Pembimbing -->
-                <div class="space-y-3 pt-1">
-                    <div class="flex items-center gap-2 pb-1 border-b border-slate-100">
-                        <i data-lucide="award" class="w-3.5 h-3.5 text-slate-400"></i>
-                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kompetensi &amp; Penugasan Guru Pembimbing</span>
-                    </div>
-
+                    <!-- Right Column: Kompetensi & Penugasan Guru Pembimbing -->
                     <div class="space-y-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Filter Jurusan / Program Keahlian (Opsional)</label>
-                            <select
-                                name="department_id"
-                                x-model="createDepartmentId"
-                                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all"
-                            >
-                                <option value="">-- Semua Jurusan (Tampilkan Semua Kelas) --</option>
-                                @foreach($departments as $dept)
-                                    <option value="{{ $dept->id }}">{{ $dept->name }} ({{ $dept->code }})</option>
-                                @endforeach
-                            </select>
+                        <div class="flex items-center gap-2 pb-1 border-b border-slate-100">
+                            <i data-lucide="award" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kompetensi &amp; Penugasan Guru Pembimbing</span>
                         </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                                Kelas Bimbingan (Bisa Pilih Lebih dari 1 Kelas)
-                            </label>
-                            <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                <template x-for="cls in getFilteredClassrooms(createDepartmentId)" :key="cls.id">
-                                    <label
-                                        :class="createClassroomIds.includes(String(cls.id))
-                                            ? 'border-emerald-300 bg-emerald-50/50'
-                                            : (cls.homeroom_teacher_id
-                                                ? 'border-amber-200/80 bg-amber-50/40'
-                                                : 'border-slate-200/80 bg-white hover:border-emerald-300')"
-                                        class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg border text-xs text-slate-800 cursor-pointer transition-colors"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            name="classroom_ids[]"
-                                            :value="String(cls.id)"
-                                            x-model="createClassroomIds"
-                                            class="mt-0.5 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
-                                        >
-                                        <div class="min-w-0 flex-1">
-                                            <div class="font-medium truncate" x-text="cls.name"></div>
-                                            <template x-if="cls.homeroom_teacher_id">
-                                                <div class="text-[10px] text-amber-700 truncate" x-text="'Wali: ' + (cls.homeroom_teacher_name || 'Guru lain')"></div>
-                                            </template>
-                                            <template x-if="!cls.homeroom_teacher_id">
-                                                <div class="text-[10px] text-slate-400">Belum ada wali</div>
-                                            </template>
-                                        </div>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Filter Jurusan / Program Keahlian (Opsional)</label>
+                                <select
+                                    name="department_id"
+                                    x-model="createDepartmentId"
+                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all"
+                                >
+                                    <option value="">-- Semua Jurusan (Tampilkan Semua Kelas) --</option>
+                                    @foreach($departments as $dept)
+                                        <option value="{{ $dept->id }}">{{ $dept->name }} ({{ $dept->code }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <label class="block text-xs font-semibold text-slate-700">
+                                        Kelas Bimbingan (Bisa Pilih Lebih dari 1 Kelas)
                                     </label>
-                                </template>
-                                <template x-if="getFilteredClassrooms(createDepartmentId).length === 0">
-                                    <p class="col-span-2 text-[11px] text-slate-400 italic py-2 text-center">Belum ada kelas terdaftar.</p>
-                                </template>
+                                    <span class="text-[11px] text-slate-500" x-text="createClassroomIds.length > 0 ? createClassroomIds.length + ' kelas dipilih' : 'Belum ada kelas dipilih'"></span>
+                                </div>
+                                <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                    <template x-for="cls in getFilteredClassrooms(createDepartmentId)" :key="cls.id">
+                                        <label
+                                            :class="createClassroomIds.includes(String(cls.id))
+                                                ? 'border-emerald-300 bg-emerald-50/50'
+                                                : (cls.homeroom_teacher_id
+                                                    ? 'border-amber-200/80 bg-amber-50/40'
+                                                    : 'border-slate-200/80 bg-white hover:border-emerald-300')"
+                                            class="flex items-start gap-2 px-2.5 py-1.5 rounded-lg border text-xs text-slate-800 cursor-pointer transition-colors"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                name="classroom_ids[]"
+                                                :value="String(cls.id)"
+                                                x-model="createClassroomIds"
+                                                class="mt-0.5 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
+                                            >
+                                            <div class="min-w-0 flex-1">
+                                                <div class="font-medium truncate" x-text="cls.name"></div>
+                                                <template x-if="cls.homeroom_teacher_id">
+                                                    <div class="text-[10px] text-amber-700 truncate" x-text="'Wali: ' + (cls.homeroom_teacher_name || 'Guru lain')"></div>
+                                                </template>
+                                                <template x-if="!cls.homeroom_teacher_id">
+                                                    <div class="text-[10px] text-slate-400">Belum ada wali</div>
+                                                </template>
+                                            </div>
+                                        </label>
+                                    </template>
+                                    <template x-if="getFilteredClassrooms(createDepartmentId).length === 0">
+                                        <p class="col-span-2 text-[11px] text-slate-400 italic py-2 text-center">Belum ada kelas terdaftar.</p>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                     </div>

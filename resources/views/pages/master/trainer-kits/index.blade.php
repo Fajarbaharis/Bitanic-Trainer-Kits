@@ -186,9 +186,10 @@
         </a>
     </div>
 
-    <!-- Filter and Search Toolbar (Clean 3-Column Layout) -->
-    <div class="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs">
+    <!-- Filter and Search Toolbar -->
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
         <form
+            id="master-trainer-kits-filter-form"
             method="GET"
             action="{{ route('master.trainer-kits.index') }}"
             data-turbo-frame="trainer_kits_table"
@@ -197,15 +198,15 @@
                 search: '{{ addslashes($search ?? '') }}',
                 isSearching: false
             }"
-            @turbo:submit-start.window="isSearching = true"
-            @turbo:submit-end.window="isSearching = false"
-            class="grid grid-cols-1 sm:grid-cols-12 gap-3"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'master-trainer-kits-filter-form') isSearching = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'master-trainer-kits-filter-form') isSearching = false"
+            class="flex flex-col sm:flex-row gap-3"
         >
             <input type="hidden" name="tab" value="{{ $tab }}">
 
-            {{-- Kolom Pencarian Utama (Lebar & Leluasa) --}}
-            <div class="relative sm:col-span-6">
-                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            {{-- Kolom Pencarian Utama --}}
+            <div class="relative flex-1">
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -214,17 +215,17 @@
                     type="text"
                     name="search"
                     x-model="search"
-                    @input.debounce.250ms="$el.form.requestSubmit()"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
                     placeholder="Cari nomor serial, model, nama sekolah, nomor BAST..."
-                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
                 <button
                     type="button"
                     x-show="search && search.length > 0"
                     x-cloak
                     @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                     title="Bersihkan pencarian"
                 >
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
@@ -232,10 +233,10 @@
             </div>
 
             {{-- Filter Sekolah Pemilik --}}
-            <div class="sm:col-span-3">
+            <div class="sm:w-52">
                 <select
                     name="school_id"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                     onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Sekolah Pemilik</option>
@@ -248,10 +249,10 @@
             </div>
 
             {{-- Filter Status Garansi --}}
-            <div class="sm:col-span-3">
+            <div class="sm:w-48">
                 <select
                     name="warranty_status"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                     onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Status Garansi</option>
