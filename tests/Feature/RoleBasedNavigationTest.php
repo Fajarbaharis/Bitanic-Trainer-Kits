@@ -80,7 +80,7 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Laporan Praktikum');
         $response->assertDontSee('Rapor Kompetensi');
         $response->assertSee('Trainer Kit');
-        $response->assertSee('Master Data');
+        $response->assertDontSee('href="'.url('/users-data').'"', false);
 
         // Superuser-only macro items absent
         $response->assertDontSee('Dashboard Pusat');

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\ActivitySchedule;
+use App\Models\AuditLog;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
@@ -857,5 +859,191 @@ class DashboardTest extends TestCase
         // Should show as offline in the fleet table (derived from is_online)
         $this->assertStringContainsString('Offline', $content);
         $this->assertStringNotContainsString('>Online<', $content);
+    }
+
+    public function test_school_admin_dashboard_renders_executive_kpis_charts_and_tables(): void
+    {
+        $province = \App\Models\Province::firstOrCreate(['code' => '32'], ['name' => 'Jawa Barat']);
+        $regency = \App\Models\Regency::firstOrCreate(['code' => '3202'], ['province_code' => '32', 'name' => 'Kabupaten Sukabumi']);
+
+        $school = School::create([
+            'npsn' => '20200201',
+            'name' => 'SMK Admin Dashboard',
+            'slug' => 'smk-admin-dashboard',
+            'province_code' => $province->code,
+            'regency_code' => $regency->code,
+            'status' => 'active',
+        ]);
+
+        $admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+
+        $teacher = User::factory()->create([
+            'name' => 'Budi Agronomi',
+            'role' => 'guru',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH 1',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'attendance_percent' => 95.0,
+        ]);
+
+        $device = Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-ADMIN-01',
+            'name' => 'Meja Uji Admin',
+            'is_active' => true,
+            'last_seen_at' => now(),
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'hardware',
+            'ph' => 6.4,
+            'humidity' => 58.0,
+            'temperature' => 27.0,
+            'ec' => 1350.0,
+            'recorded_at' => now()->subMinutes(5),
+        ]);
+
+        AuditLog::create([
+            'school_id' => $school->id,
+            'user_id' => $admin->id,
+            'actor_name' => $admin->name,
+            'actor_role' => 'admin_sekolah',
+            'action' => 'classroom.created',
+            'details' => 'Membuat kelas XI ATPH 1',
+        ]);
+
+        $response = $this->actingAs($admin)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('SMK Admin Dashboard');
+        $response->assertSee('Kesiapan Armada Lab Saat Ini');
+        $response->assertSee('Perlu Tindak Lanjut');
+        $response->assertSee('Kapasitas Akademik');
+        $response->assertSee('admin-telemetry-24h-chart');
+        $response->assertSee('Seberapa jauh ketuntasan LKS per modul?');
+        $response->assertSee('XI ATPH 1');
+        $response->assertSee('TK-ADMIN-01');
+        $response->assertSee('Membuat kelas XI ATPH 1');
+        $response->assertDontSee('Lisensi Aktif');
+        $response->assertDontSee('Kelas &amp; Kelompok', false);
+        $response->assertDontSee('Pusat Kendali');
+    }
+
+    public function test_school_admin_dashboard_enforces_school_tenancy_isolation(): void
+    {
+        $schoolA = School::create([
+            'npsn' => '20200202',
+            'name' => 'SMK Alpha',
+            'slug' => 'smk-alpha-admin',
+            'status' => 'active',
+        ]);
+        $schoolB = School::create([
+            'npsn' => '20200203',
+            'name' => 'SMK Beta',
+            'slug' => 'smk-beta-admin',
+            'status' => 'active',
+        ]);
+
+        $adminA = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $schoolA->id,
+            'password_changed_at' => now(),
+        ]);
+
+        Classroom::create([
+            'school_id' => $schoolA->id,
+            'name' => 'XII ATPH Alpha',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+        Classroom::create([
+            'school_id' => $schoolB->id,
+            'name' => 'XII ATPH Beta Rahasia',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+
+        Device::create([
+            'school_id' => $schoolB->id,
+            'code' => 'TK-BETA-SECRET',
+            'name' => 'Meja Sekolah Beta',
+            'is_active' => true,
+        ]);
+
+        AuditLog::create([
+            'school_id' => $schoolB->id,
+            'actor_name' => 'Admin Beta',
+            'actor_role' => 'admin_sekolah',
+            'action' => 'secret.beta.action',
+            'details' => 'Aktivitas Rahasia Sekolah Beta',
+        ]);
+
+        $response = $this->actingAs($adminA)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('XII ATPH Alpha');
+        $response->assertDontSee('XII ATPH Beta Rahasia');
+        $response->assertDontSee('TK-BETA-SECRET');
+        $response->assertDontSee('Aktivitas Rahasia Sekolah Beta');
+    }
+
+    public function test_school_admin_dashboard_excludes_simulation_telemetry_from_24h_chart(): void
+    {
+        $school = School::create([
+            'npsn' => '20200204',
+            'name' => 'SMK Provenance Check',
+            'slug' => 'smk-provenance-check',
+            'status' => 'active',
+        ]);
+        $admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+        $device = Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-SIM-ONLY',
+            'name' => 'Meja Simulasi',
+            'is_active' => true,
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'simulation',
+            'ph' => 4.2,
+            'humidity' => 91.0,
+            'temperature' => 33.0,
+            'ec' => 2500.0,
+            'recorded_at' => now()->subMinutes(10),
+        ]);
+
+        $response = $this->actingAs($admin)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Belum ada transmisi hardware dalam 24 jam terakhir');
     }
 }

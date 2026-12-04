@@ -725,21 +725,6 @@
                         </a>
                     @endif
 
-                    @if($canViewUsers)
-                        <!-- Master Data Pengguna (Data Guru & Siswa Pembimbing) -->
-                        <a
-                            href="{{ url('/users-data') }}"
-                            title="Master Data Pengguna"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('users-data*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('users-data*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="users" class="w-4.5 h-4.5 shrink-0 {{ Request::is('users-data*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Master Data Pengguna</span>
-                        </a>
-                    @endif
-
                     @if($canViewSchedules)
                         <!-- Jadwal Praktikum -->
                         <a
