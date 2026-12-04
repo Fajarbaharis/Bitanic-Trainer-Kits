@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Actions\Schedule\CreateScheduleAction;
 use App\Models\ActivitySchedule;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentGroup;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\TrainerKitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -547,7 +549,7 @@ class ActivityScheduleTest extends TestCase
     public function test_weekly_board_renders_all_seven_days_even_for_empty_future_week(): void
     {
         $teacher = User::factory()->create(['role' => 'guru']);
-        $nextMonday = now('Asia/Jakarta')->addWeeks(2)->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+        $nextMonday = now('Asia/Jakarta')->addWeeks(2)->startOfWeek(Carbon::MONDAY)->toDateString();
 
         $response = $this->actingAs($teacher)->get(route('schedules.index', ['week' => $nextMonday]));
 
@@ -707,7 +709,7 @@ class ActivityScheduleTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $admin = User::factory()->create(['role' => 'admin', 'school_id' => $teacher->school_id]);
         $kit = Device::where('code', 'TK-01')->firstOrFail();
-        $lastMonday = now('Asia/Jakarta')->subWeek()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+        $lastMonday = now('Asia/Jakarta')->subWeek()->startOfWeek(Carbon::MONDAY)->toDateString();
 
         ActivitySchedule::create([
             'school_id' => $teacher->school_id,
@@ -732,16 +734,14 @@ class ActivityScheduleTest extends TestCase
     public function test_schedules_index_cascades_department_filter_before_classroom_filter(): void
     {
         $teacher = User::factory()->create(['role' => 'guru']);
-        $deptAtph = \App\Models\Department::create([
-            'school_id' => $teacher->school_id,
-            'code' => 'ATPH',
-            'name' => 'Agribisnis Tanaman Pangan',
-        ]);
-        $deptApt = \App\Models\Department::create([
-            'school_id' => $teacher->school_id,
-            'code' => 'APT',
-            'name' => 'Agribisnis Perbenihan Tanaman',
-        ]);
+        $deptAtph = Department::firstOrCreate(
+            ['school_id' => $teacher->school_id, 'code' => 'ATPH'],
+            ['name' => 'Agribisnis Tanaman Pangan']
+        );
+        $deptApt = Department::firstOrCreate(
+            ['school_id' => $teacher->school_id, 'code' => 'APT'],
+            ['name' => 'Agribisnis Perbenihan Tanaman']
+        );
 
         $classAtph = Classroom::create([
             'school_id' => $teacher->school_id,
@@ -782,6 +782,10 @@ class ActivityScheduleTest extends TestCase
         ]));
         $withDeptRes->assertOk();
         $withDeptRes->assertSee('Sesi Khusus ATPH');
-        $withDeptRes->assertDontSee('Sesi Khusus APT');
+        $boardTitles = collect($withDeptRes->viewData('weekDays'))
+            ->flatMap(fn (array $day) => collect($day['schedules'] ?? [])->pluck('title'))
+            ->all();
+        $this->assertContains('Sesi Khusus ATPH', $boardTitles);
+        $this->assertNotContains('Sesi Khusus APT', $boardTitles);
     }
 }

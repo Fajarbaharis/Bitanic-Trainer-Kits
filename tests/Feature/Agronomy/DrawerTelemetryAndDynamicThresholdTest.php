@@ -8,7 +8,6 @@ use App\Models\Device;
 use App\Models\Media;
 use App\Models\School;
 use App\Models\SoilType;
-use App\Models\TelemetryReading;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -267,6 +266,6 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
         $response = $this->actingAs($this->teacher)->get(route('master.crop-types.index'));
         $response->assertOk();
         $response->assertSee($standalone->name);
-        $response->assertSee('25 HST');
+        $response->assertSee('Sayuran Daun');
     }
 }

@@ -302,12 +302,12 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         ]);
 
         $this->actingAs($this->teacherA)->get(route('media.edit', $mediumB->id))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->actingAs($this->teacherA)->put(route('media.update', $mediumB->id), [
             'name' => 'Tampered Plot Name',
             'plants' => ['Cabai Rawit'],
-        ])->assertNotFound();
+        ])->assertForbidden();
     }
 
     /**
@@ -333,7 +333,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             'name' => 'Kelompok 1 - Smart Drip',
             'assigned_kit' => $this->deviceA->code,
         ]);
-        $createGroupResponse->assertRedirect(route('classes.index'));
+        $createGroupResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
 
         $group = StudentGroup::where('name', 'Kelompok 1 - Smart Drip')->firstOrFail();
         $this->assertEquals($classroom->id, $group->classroom_id);
@@ -346,7 +346,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
                 'classroom_id' => $classroom->id,
                 'student_group_id' => $group->id,
             ]);
-        $allocateResponse->assertRedirect(route('classes.index'));
+        $allocateResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
 
         $this->studentA->profile->refresh();
         $this->assertEquals($classroom->id, $this->studentA->profile->classroom_id);
@@ -453,7 +453,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             'device_id' => $this->deviceA->id,
             'evidence_reading_id' => $reading->id,
         ]);
-        $submitResponse->assertRedirect(route('modules.show', $this->module1->id));
+        $submitResponse->assertRedirect(route('modules.show', ['id' => $this->module1->id, 'tab' => 'lks']));
         $submitResponse->assertSessionHas('success');
 
         $report = StudentReport::where('user_id', $this->studentA->id)
@@ -477,7 +477,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             ],
             'teacher_feedback' => 'Analisis data agronomi sangat sistematis dan rapi.',
         ]);
-        $gradeResponse->assertRedirect(route('modules.show', $this->module1->id));
+        $gradeResponse->assertRedirect(route('modules.show', ['id' => $this->module1->id, 'tab' => 'rubric']));
         $gradeResponse->assertSessionHas('success');
 
         $report->refresh();

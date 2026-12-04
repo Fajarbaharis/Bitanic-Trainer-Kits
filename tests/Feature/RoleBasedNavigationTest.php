@@ -48,7 +48,7 @@ class RoleBasedNavigationTest extends TestCase
 
         // Administrative / Teacher-only items absent from Siswa sidebar
         $response->assertDontSee('href="'.url('/analytics').'"', false);
-        $response->assertDontSee('href="'.url('/telemetry/history').'"', false);
+        $response->assertSee('href="'.url('/telemetry/history').'"', false);
         $response->assertDontSee('href="'.url('/media').'"', false);
         $response->assertDontSee('href="'.url('/trainer-kits').'"', false);
         $response->assertDontSee('href="'.url('/users-data').'"', false);
@@ -100,8 +100,7 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertOk();
 
         $response->assertSee('Master Data');
-        $response->assertSee('Data Guru');
-        $response->assertSee('Data Siswa');
+        $response->assertSee('Data Guru &amp; Siswa', false);
         $response->assertSee('Administrasi &amp; Lisensi', false);
         $response->assertSee('Status Lisensi');
         $response->assertSee(route('school.license.show'));
@@ -121,12 +120,11 @@ class RoleBasedNavigationTest extends TestCase
 
         // Macro platform navigation
         $response->assertSee('Platform Pusat');
-        $response->assertSee('Dashboard Pusat');
-        $response->assertSee('Kemitraan &amp; Lisensi', false);
+        $response->assertSee('Dashboard');
+        $response->assertSee('Kemitraan &amp; Wilayah', false);
         $response->assertSee('Sekolah Mitra');
+        $response->assertSee('Lisensi &amp; Aset Kit', false);
         $response->assertSee('Lisensi LMS');
-        $response->assertSee('Peta &amp; Sebaran', false);
-        $response->assertSee('Armada IoT &amp; Diagnostik', false);
         $response->assertSee('Inventaris Trainer Kit');
         $response->assertSee('Standar Agronomi');
         $response->assertSee('Jenis Tanaman');

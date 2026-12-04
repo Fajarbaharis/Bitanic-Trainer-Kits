@@ -167,7 +167,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         $response->assertSee('107.619123');
 
         // School B is rendered with honest missing coordinate indicator
-        $response->assertSee('Lokasi belum dicatat');
+        $response->assertSee('Tanpa koordinat peta');
     }
 
     public function test_unverified_coordinates_excluded_from_map_and_reported_honestly(): void
@@ -201,14 +201,13 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         $response = $this->actingAs($this->superuser)->get(route('master.regions.index'));
         $response->assertOk();
 
-        // Verified School A appears in Leaflet map markers with verified map-pin-check indicator
+        // Verified School A appears in Leaflet map markers
         $response->assertSee($this->schoolA->name);
         $response->assertSee('-6.917464');
-        $response->assertSee('map-pin-check');
 
-        // Unverified School C appears in Directory with 'Menunggu Verifikasi', but NOT in map markers
+        // Unverified School C appears in Directory with 'Koordinat belum diverifikasi', and missing-coord banner
         $response->assertSee($schoolC->name);
-        $response->assertSee('Menunggu Verifikasi');
+        $response->assertSee('Koordinat belum diverifikasi');
         $response->assertSee('1 sekolah mitra');
         $response->assertSee('belum memiliki koordinat geografis terverifikasi');
     }
@@ -642,14 +641,16 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         // Test tabs
         $resStock = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'stock']));
         $resStock->assertOk();
-        $resStock->assertSee('BITANIC-TK-2026-0001');
-        $resStock->assertDontSee('BITANIC-TK-2026-0002');
+        $stockSerials = $resStock->viewData('inventories')->pluck('serial_number');
+        $this->assertTrue($stockSerials->contains('BITANIC-TK-2026-0001'));
+        $this->assertFalse($stockSerials->contains('BITANIC-TK-2026-0002'));
 
         $resSchool = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'school_owned']));
         $resSchool->assertOk();
-        $resSchool->assertSee('BITANIC-TK-2026-0002');
-        $resSchool->assertSee('BITANIC-TK-2026-0003');
-        $resSchool->assertDontSee('BITANIC-TK-2026-0001');
+        $schoolSerials = $resSchool->viewData('inventories')->pluck('serial_number');
+        $this->assertTrue($schoolSerials->contains('BITANIC-TK-2026-0002'));
+        $this->assertTrue($schoolSerials->contains('BITANIC-TK-2026-0003'));
+        $this->assertFalse($schoolSerials->contains('BITANIC-TK-2026-0001'));
     }
 
     public function test_master_license_table_is_rooted_in_school_directory(): void

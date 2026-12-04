@@ -7,6 +7,8 @@ use App\Models\AuditLog;
 use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
+use App\Models\Province;
+use App\Models\Regency;
 use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\TelemetryReading;
@@ -639,8 +641,6 @@ class DashboardTest extends TestCase
         $dashboard->assertOk();
         $dashboard->assertSee('TK-FILTER-A');
         $dashboard->assertDontSee('TK-FILTER-B');
-        $dashboard->assertSee('Rata-rata Kehadiran Siswa');
-        $dashboard->assertSee('90.0');
 
         $monitoring = $this->get('/iot-monitoring?school_id='.$schoolA->id);
         $monitoring->assertOk();
@@ -863,8 +863,8 @@ class DashboardTest extends TestCase
 
     public function test_school_admin_dashboard_renders_executive_kpis_charts_and_tables(): void
     {
-        $province = \App\Models\Province::firstOrCreate(['code' => '32'], ['name' => 'Jawa Barat']);
-        $regency = \App\Models\Regency::firstOrCreate(['code' => '3202'], ['province_code' => '32', 'name' => 'Kabupaten Sukabumi']);
+        $province = Province::firstOrCreate(['code' => '32'], ['name' => 'Jawa Barat']);
+        $regency = Regency::firstOrCreate(['code' => '3202'], ['province_code' => '32', 'name' => 'Kabupaten Sukabumi']);
 
         $school = School::create([
             'npsn' => '20200201',

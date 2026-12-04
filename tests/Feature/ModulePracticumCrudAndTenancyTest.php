@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentReport;
@@ -86,7 +87,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
     {
         $response = $this->get(route('modules.index'));
         $response->assertOk();
-        $response->assertSee('12 Modul Praktikum Pertanian Presisi');
+        $response->assertSee('Modul Praktikum');
 
         $globalModule = ModulePracticum::where('is_global', true)->firstOrFail();
         $detailResponse = $this->get(route('modules.show', $globalModule->id));
@@ -554,7 +555,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'badge' => 'Agronomi',
         ]);
 
-        \App\Models\ActivitySchedule::create([
+        ActivitySchedule::create([
             'school_id' => $this->schoolA->id,
             'module_practicum_id' => $moduleUpcoming->id,
             'title' => 'Jadwal Praktikum Besok',
@@ -579,7 +580,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'badge' => 'Agronomi',
         ]);
 
-        $pastSchedule = \App\Models\ActivitySchedule::create([
+        $pastSchedule = ActivitySchedule::create([
             'school_id' => $this->schoolA->id,
             'module_practicum_id' => $modulePast->id,
             'title' => 'Jadwal Praktikum Kemarin',

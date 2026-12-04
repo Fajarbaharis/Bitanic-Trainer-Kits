@@ -69,6 +69,7 @@ class TrainerKitV2NumberingAndActuatorTest extends TestCase
             'code' => 'BITANIC-TK-01',
             'name' => 'Trainer Kit #01',
             'is_active' => true,
+            'last_seen_at' => now(),
             'relays_state' => [
                 'waterPump' => false,
                 'irrigationPump' => false,

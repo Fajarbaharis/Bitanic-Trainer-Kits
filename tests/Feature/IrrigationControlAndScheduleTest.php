@@ -7,6 +7,7 @@ use App\Models\IrrigationLog;
 use App\Models\IrrigationSchedule;
 use App\Models\Media;
 use App\Models\School;
+use App\Models\SchoolLicense;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Services\IoT\DrawerIrrigationStateResolver;
@@ -45,7 +46,7 @@ class IrrigationControlAndScheduleTest extends TestCase
             'status' => 'active',
         ]);
 
-        \App\Models\SchoolLicense::create([
+        SchoolLicense::create([
             'school_id' => $this->schoolA->id,
             'license_number' => 'LIC-TEST-A',
             'status' => 'active',
@@ -54,7 +55,7 @@ class IrrigationControlAndScheduleTest extends TestCase
             'expiration_date' => now()->addYear(),
         ]);
 
-        \App\Models\SchoolLicense::create([
+        SchoolLicense::create([
             'school_id' => $this->schoolB->id,
             'license_number' => 'LIC-TEST-B',
             'status' => 'active',

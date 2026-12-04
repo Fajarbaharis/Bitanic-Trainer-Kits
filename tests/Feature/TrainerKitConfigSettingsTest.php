@@ -22,7 +22,7 @@ class TrainerKitConfigSettingsTest extends TestCase
 
         foreach ([$admin, $guru, $siswa] as $actor) {
             $this->actingAs($actor)
-                ->post(route('trainer-kits.settings.update'), [
+                ->post(route('master.trainer-kits.settings.update'), [
                     'model_name' => 'Hacked Model',
                     'hardware_revision' => 'rev9.9',
                     'serial_prefix' => 'HACK-',
@@ -37,7 +37,7 @@ class TrainerKitConfigSettingsTest extends TestCase
         $superuser = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
 
         $response = $this->actingAs($superuser)
-            ->post(route('trainer-kits.settings.update'), [
+            ->post(route('master.trainer-kits.settings.update'), [
                 'model_name' => 'Bitanic Trainer Kit V3 Pro',
                 'hardware_revision' => 'rev3.1',
                 'serial_prefix' => 'BTK-V3-',

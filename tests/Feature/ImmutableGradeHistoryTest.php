@@ -349,7 +349,7 @@ class ImmutableGradeHistoryTest extends TestCase
             'instructions' => 'Perbaiki perhitungan persentase lengas',
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'rubric']));
         $response->assertSessionHas('success');
 
         $report->refresh();

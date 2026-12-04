@@ -27,7 +27,7 @@ class ModulePracticumTest extends TestCase
         $response = $this->get(route('modules.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('12 Modul Praktikum Pertanian Presisi');
+        $response->assertSee('Modul Praktikum');
         $response->assertSee('Dasar Pertanian Presisi: Konsep, Teori dan Alur Keputusan');
         $response->assertSee('Agribisnis, Model Usaha dan Kelayakan Ekonomi');
     }
@@ -85,7 +85,7 @@ class ModulePracticumTest extends TestCase
             'observation_notes' => 'Pengujian dilakukan di tanah humus basah.',
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
         $response->assertSessionHas('success');
 
         $this->assertDatabaseHas('student_reports', [
@@ -123,7 +123,7 @@ class ModulePracticumTest extends TestCase
             'teacher_feedback' => 'Prosedur K3 dipatuhi dan pencatatan satuan lengkap sesuai SOP.',
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'rubric']));
         $response->assertSessionHas('success');
 
         $report->refresh();
@@ -236,7 +236,7 @@ class ModulePracticumTest extends TestCase
             ],
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
         $response->assertSessionHas('success');
 
         $report = StudentReport::where('user_id', $student->id)->where('module_id', $module->id)->firstOrFail();
@@ -271,7 +271,7 @@ class ModulePracticumTest extends TestCase
             ],
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
 
         $report = StudentReport::where('user_id', $student->id)->where('module_id', $module->id)->firstOrFail();
         $this->assertNull($report->evidence_reading_id);

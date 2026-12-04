@@ -142,13 +142,20 @@ class UserExperienceImprovementsTest extends TestCase
             'role' => 'guru',
             'school_id' => $this->school->id,
         ]);
+        $superuser = User::factory()->create([
+            'role' => 'superuser',
+        ]);
 
-        $response = $this->actingAs($guru)->get('/');
+        $guruResponse = $this->actingAs($guru)->get('/');
+        $guruResponse->assertOk();
+        $guruResponse->assertSee('Trainer Kit');
+        $guruResponse->assertDontSee('Debugger Serial');
+        $guruResponse->assertDontSee('Debugger RS485');
 
-        $response->assertOk();
-        $response->assertSee('Master Data');
-        $response->assertSee('Debugger Serial');
-        $response->assertDontSee('Debugger RS485');
+        $superuserResponse = $this->actingAs($superuser)->get('/');
+        $superuserResponse->assertOk();
+        $superuserResponse->assertSee('Debugger Serial');
+        $superuserResponse->assertDontSee('Debugger RS485');
     }
 
     public function test_admin_sekolah_master_data_dropdown_renders_all_submenus(): void
@@ -161,10 +168,8 @@ class UserExperienceImprovementsTest extends TestCase
         $response = $this->actingAs($admin)->get('/master-data/guru');
 
         $response->assertOk();
-        $response->assertSee('master-data-dropdown-container');
-        $response->assertSee('Data Guru');
-        $response->assertSee('Data Siswa');
-        $response->assertSee('Manajemen Kelas');
+        $response->assertSee('Data Guru &amp; Siswa', false);
+        $response->assertSee('Kelas');
         $response->assertSee('Armada Trainer Kit');
     }
 
@@ -201,7 +206,6 @@ class UserExperienceImprovementsTest extends TestCase
         $response->assertOk();
         $response->assertSee('Kelembapan Tanah (%)');
         $response->assertDontSee('Lengas (%)');
-        $response->assertSee('Debugger Serial');
         $response->assertDontSee('Debugger RS485');
     }
 

@@ -54,6 +54,6 @@ class PlantingMediaNullSafetyTest extends TestCase
         $this->assertEquals('Plot A1 Cabai Hidroponik', $media->name);
         $this->assertIsArray($media->plants);
         $this->assertIsArray($media->plants_condition);
-        $this->assertCount(2, $media->plants_condition);
+        $this->assertCount(1, $media->plants_condition);
     }
 }

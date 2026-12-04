@@ -139,7 +139,7 @@ class LksAllocationAndEvidenceTest extends TestCase
             'lks_answers' => ['q1' => 'Laporan teori tanpa hardware kit'],
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
         $report = StudentReport::where('user_id', $student->id)->where('module_id', $module->id)->firstOrFail();
 
         $this->assertNull($report->device_id);
@@ -158,7 +158,7 @@ class LksAllocationAndEvidenceTest extends TestCase
             'lks_answers' => ['q1' => 'Laporan tanpa alokasi resmi'],
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
         $report = StudentReport::where('user_id', $student->id)->where('module_id', $module->id)->firstOrFail();
 
         $this->assertNull($report->device_id);

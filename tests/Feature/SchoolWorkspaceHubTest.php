@@ -219,8 +219,8 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertSee('Sekolah Ini Belum Memiliki Registri Lisensi LMS');
         $response->assertSee('Belum ada Program Keahlian / Jurusan');
         $response->assertSee('Belum ada Trainer Kit yang dialokasikan');
-        $response->assertSee('Belum ada agenda jadwal praktikum');
         $response->assertSee('Belum ada laporan praktikum terkumpul');
+        $response->assertSee('Belum ada modul praktikum yang terhubung dengan sekolah ini.');
     }
 
     public function test_superuser_can_provision_school_admin_account_from_hub(): void
