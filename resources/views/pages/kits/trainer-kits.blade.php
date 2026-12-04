@@ -68,35 +68,113 @@
         </div>
     @endif
 
+    @if(session('new_kiosk_url'))
+        <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-2" x-data="{ copied: false }">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs font-semibold">
+                    <i data-lucide="monitor" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+                    <span>Link Layar Kiosk Mini PC Siap Digunakan</span>
+                </div>
+                <a
+                    href="{{ session('new_kiosk_url') }}"
+                    target="_blank"
+                    rel="noopener"
+                    class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                >
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                    <span>Buka Layar Kiosk</span>
+                </a>
+            </div>
+            <p class="text-xs text-emerald-800 leading-relaxed">
+                Pasang URL berikut sebagai <em>homepage / auto-start</em> browser Mini PC di meja praktikum (mode <em>read-only</em>, tanpa login, bebas lisensi LMS).
+            </p>
+            <div class="flex items-center gap-2">
+                <div class="flex-1 p-2.5 rounded-lg bg-white border border-emerald-200 font-mono text-xs font-semibold text-slate-900 select-all break-all">
+                    {{ session('new_kiosk_url') }}
+                </div>
+                <button
+                    type="button"
+                    @click="navigator.clipboard?.writeText(@js(session('new_kiosk_url'))); copied = true; setTimeout(() => copied = false, 2000)"
+                    class="px-3 py-2.5 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 shrink-0 cursor-pointer"
+                >
+                    <span x-text="copied ? 'Tersalin ✓' : 'Salin URL'">Salin URL</span>
+                </button>
+            </div>
+        </div>
+    @endif
+
     {{-- Search & Status Filter Toolbar --}}
-    <div class="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-2xs">
+    <div
+        class="bg-white border border-slate-200 rounded-xl p-3"
+        x-data="{
+            search: @js($search ?? ''),
+            statusFilter: @js($statusFilter ?? 'all'),
+            isTableLoading: false,
+            init() {
+                const frame = document.getElementById('kits_cards_grid');
+                if (frame) {
+                    frame.addEventListener('turbo:frame-load', () => {
+                        this.isTableLoading = false;
+                        if (window.createIcons && window.lucideIcons) {
+                            window.createIcons({ icons: window.lucideIcons });
+                        }
+                    });
+                    frame.addEventListener('turbo:fetch-error', () => { this.isTableLoading = false; });
+                }
+            }
+        }"
+        @turbo:submit-start.window="if ($event.detail?.form?.id === 'kits-filter-form') isTableLoading = true"
+        @turbo:submit-end.window="if ($event.detail?.form?.id === 'kits-filter-form') isTableLoading = false"
+    >
         <form
+            id="kits-filter-form"
             method="GET"
             action="{{ route('kits.index') }}"
             data-turbo-frame="kits_cards_grid"
             data-turbo-action="advance"
-            class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+            class="flex flex-col sm:flex-row gap-3"
         >
             @if(!empty($isSuperuser) && !empty($selectedSchoolId))
                 <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
             @endif
 
-            <div class="sm:col-span-6 relative">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <div class="relative flex-1">
+                <template x-if="!isTableLoading">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </template>
+                <template x-if="isTableLoading">
+                    <svg class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </template>
                 <input
                     type="text"
                     name="search"
+                    x-model="search"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $search ?? '' }}"
                     placeholder="{{ !empty($canViewSensitiveMetadata) ? 'Cari kode unit, nama Trainer Kit, lokasi, atau Serial Number...' : 'Cari kode atau nama Unit Trainer Kit...' }}"
-                    class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0c3c26] focus:ring-1 focus:ring-[#0c3c26]/20 focus:outline-none"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:w-52">
                 <select
                     name="status_filter"
-                    onchange="this.form.requestSubmit()"
-                    class="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:border-[#0c3c26] focus:outline-none cursor-pointer"
+                    x-model="statusFilter"
+                    @change="$el.form.requestSubmit()"
+                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                 >
                     <option value="all" {{ ($statusFilter ?? 'all') === 'all' ? 'selected' : '' }}>Semua Status Unit</option>
                     <option value="online" {{ ($statusFilter ?? '') === 'online' ? 'selected' : '' }}>Online (Heartbeat Aktif)</option>
@@ -105,24 +183,6 @@
                         <option value="unbound" {{ ($statusFilter ?? '') === 'unbound' ? 'selected' : '' }}>Belum Terpasang Boks</option>
                     @endif
                 </select>
-            </div>
-
-            <div class="sm:col-span-2 flex items-center gap-2">
-                <button
-                    type="submit"
-                    class="flex-1 py-2 px-3 text-xs font-semibold rounded-lg bg-[#0c3c26] text-white hover:bg-[#082819] transition-colors cursor-pointer"
-                >
-                    Filter
-                </button>
-                @if(!empty($search) || (($statusFilter ?? 'all') !== 'all'))
-                    <a
-                        href="{{ route('kits.index', !empty($isSuperuser) && !empty($selectedSchoolId) ? ['school_id' => $selectedSchoolId] : []) }}"
-                        class="py-2 px-2.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
-                        title="Reset Filter"
-                    >
-                        Reset
-                    </a>
-                @endif
             </div>
         </form>
     </div>
@@ -455,6 +515,35 @@
                             <span class="sr-only sm:not-sr-only text-[11px]">Rotasi Key</span>
                         </button>
                     @endif
+
+                    @auth
+                        @if(in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'guru'], true) && (Auth::user()->isSuperuser() || (int) Auth::user()->school_id === (int) $kit->school_id))
+                            @if(! empty($kit->kiosk_token))
+                                <a
+                                    href="{{ route('display.kiosk', ['device' => $kit->code, 'token' => $kit->kiosk_token]) }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition-colors shadow-2xs"
+                                    title="Buka Layar Kiosk Mini PC"
+                                >
+                                    <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+                                    <span class="hidden sm:inline">Kiosk</span>
+                                </a>
+                            @endif
+
+                            <form method="POST" action="{{ route('kits.kiosk-token.rotate', $kit->id) }}" class="inline">
+                                @csrf
+                                <button
+                                    type="submit"
+                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
+                                    title="{{ ! empty($kit->kiosk_token) ? 'Reset & Salin Link Kiosk Baru' : 'Buat Link Layar Kiosk Mini PC' }}"
+                                >
+                                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                    <span class="hidden sm:inline">{{ ! empty($kit->kiosk_token) ? 'Reset Kiosk' : 'Link Kiosk' }}</span>
+                                </button>
+                            </form>
+                        @endif
+                    @endauth
 
                     @if(!empty($canReboot))
                         <button

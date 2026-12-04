@@ -480,4 +480,31 @@ class TrainerKitManagerController extends Controller
             ->with('success', "Kunci API untuk {$device->code} berhasil dirotasi. Salin kunci baru yang hanya ditampilkan satu kali.")
             ->with('new_api_key', $rotation['plain_key']);
     }
+
+    /**
+     * Generate or rotate the read-only kiosk display token for a device.
+     */
+    public function rotateKioskToken(Request $request, Device $device): RedirectResponse
+    {
+        $user = $request->user();
+        if (! $user || (! $user->isSuperuser() && (int) $user->school_id !== (int) $device->school_id)) {
+            abort(403, 'Anda tidak berwenang mengelola layar kiosk untuk perangkat ini.');
+        }
+
+        $token = $device->rotateKioskToken();
+        $kioskUrl = route('display.kiosk', ['device' => $device->code, 'token' => $token]);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'actor_name' => $user->name,
+            'actor_role' => $user->role,
+            'action' => 'DEVICE_KIOSK_TOKEN_ROTATED',
+            'details' => "Membuat/mereset link layar kiosk untuk perangkat {$device->code}.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        return redirect()->route('kits.index')
+            ->with('success', "Link layar kiosk untuk {$device->code} siap digunakan di Mini PC.")
+            ->with('new_kiosk_url', $kioskUrl);
+    }
 }
