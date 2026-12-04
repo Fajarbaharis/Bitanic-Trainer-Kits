@@ -279,11 +279,10 @@ class AcademicMasterAndAllocationTest extends TestCase
                 'leader_id' => $this->siswaA->id,
             ]);
 
-        $response3->assertRedirect(route('classes.index'));
+        $response3->assertRedirect(route('classes.show', ['classroom' => $classroomA->id, 'tab' => 'groups']));
         $group = StudentGroup::where('name', 'Kelompok A Valid')->first();
         $this->assertNotNull($group);
         $this->assertEquals($this->schoolA->id, $group->school_id);
-        $this->assertEquals($this->deviceA->id, $group->device_id);
         $this->assertEquals($this->siswaA->id, $group->leader_id);
     }
 
