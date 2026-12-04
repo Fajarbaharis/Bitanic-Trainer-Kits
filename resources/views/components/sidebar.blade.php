@@ -600,6 +600,21 @@
                                 <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanah</span>
                             </a>
                         @endif
+
+                        @if($canViewMedia)
+                            <!-- Penyiraman -->
+                            <a
+                                href="{{ url('/irrigation') }}"
+                                title="Penyiraman"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('irrigation*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('irrigation*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="droplets" class="w-4.5 h-4.5 shrink-0 {{ Request::is('irrigation*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Penyiraman</span>
+                            </a>
+                        @endif
                     </div>
                 @endif
 
@@ -905,6 +920,21 @@
                         >
                             <i data-lucide="layers" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/soil-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
                             <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanah</span>
+                        </a>
+                    @endif
+
+                    @if($canViewMedia)
+                        <!-- Penyiraman -->
+                        <a
+                            href="{{ url('/irrigation') }}"
+                            title="Penyiraman"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            class="flex items-center rounded-xl transition-colors group
+                                {{ Request::is('irrigation*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                            aria-current="{{ Request::is('irrigation*') ? 'page' : 'false' }}"
+                        >
+                            <i data-lucide="droplets" class="w-4.5 h-4.5 shrink-0 {{ Request::is('irrigation*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Penyiraman</span>
                         </a>
                     @endif
                 </div>
