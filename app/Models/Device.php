@@ -138,6 +138,14 @@ class Device extends Model
         return $this->hasOne(Media::class)->latestOfMany();
     }
 
+    public function activeMedia(): HasMany
+    {
+        return $this->hasMany(Media::class)
+            ->where('status', 'active')
+            ->whereIn('media_slot', [1, 2, 3])
+            ->orderBy('media_slot');
+    }
+
     /**
      * Get the currently active calibration profile for a given parameter at a point in time.
      */

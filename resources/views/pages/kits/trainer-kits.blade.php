@@ -103,13 +103,17 @@
         </div>
     @endif
 
-    {{-- Search & Status Filter Toolbar --}}
+    {{-- Fleet Summary & Quick Filter Toolbar --}}
     <div
-        class="bg-white border border-slate-200 rounded-xl p-3"
+        class="bg-white border border-slate-200 rounded-xl p-3 space-y-3"
         x-data="{
             search: @js($search ?? ''),
             statusFilter: @js($statusFilter ?? 'all'),
             isTableLoading: false,
+            setFilter(val) {
+                this.statusFilter = val;
+                this.$nextTick(() => this.$refs.filterForm.requestSubmit());
+            },
             init() {
                 const frame = document.getElementById('kits_cards_grid');
                 if (frame) {
@@ -128,61 +132,103 @@
     >
         <form
             id="kits-filter-form"
+            x-ref="filterForm"
             method="GET"
             action="{{ route('kits.index') }}"
             data-turbo-frame="kits_cards_grid"
             data-turbo-action="advance"
-            class="flex flex-col sm:flex-row gap-3"
+            class="space-y-3"
         >
             @if(!empty($isSuperuser) && !empty($selectedSchoolId))
                 <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
             @endif
+            <input type="hidden" name="status_filter" :value="statusFilter">
 
-            <div class="relative flex-1">
-                <template x-if="!isTableLoading">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                </template>
-                <template x-if="isTableLoading">
-                    <svg class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                </template>
-                <input
-                    type="text"
-                    name="search"
-                    x-model="search"
-                    @input.debounce.450ms="$el.form.requestSubmit()"
-                    value="{{ $search ?? '' }}"
-                    placeholder="{{ !empty($canViewSensitiveMetadata) ? 'Cari kode unit, nama Trainer Kit, lokasi, atau Serial Number...' : 'Cari kode atau nama Unit Trainer Kit...' }}"
-                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                >
-                <button
-                    type="button"
-                    x-show="search && search.length > 0"
-                    x-cloak
-                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
-                    title="Bersihkan pencarian"
-                >
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                </button>
-            </div>
-
-            <div class="sm:w-52">
-                <select
-                    name="status_filter"
-                    x-model="statusFilter"
-                    @change="$el.form.requestSubmit()"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
-                >
-                    <option value="all" {{ ($statusFilter ?? 'all') === 'all' ? 'selected' : '' }}>Semua Status Unit</option>
-                    <option value="online" {{ ($statusFilter ?? '') === 'online' ? 'selected' : '' }}>Online (Heartbeat Aktif)</option>
-                    <option value="offline" {{ ($statusFilter ?? '') === 'offline' ? 'selected' : '' }}>Offline</option>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                {{-- Quick Status Filter Pills --}}
+                <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter status armada">
+                    <button
+                        type="button"
+                        @click="setFilter('all')"
+                        :class="statusFilter === 'all' ? 'bg-[#0c3c26] text-white border-[#0c3c26]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer"
+                    >
+                        <span>Semua</span>
+                        <span class="font-tabular text-[11px] opacity-80">{{ $stats['total'] ?? 0 }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="setFilter('online')"
+                        :class="statusFilter === 'online' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200'"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer"
+                    >
+                        <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'online' ? 'bg-white' : 'bg-emerald-600'"></span>
+                        <span>Online</span>
+                        <span class="font-tabular text-[11px] opacity-80">{{ $stats['online'] ?? 0 }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="setFilter('offline')"
+                        :class="statusFilter === 'offline' ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer"
+                    >
+                        <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'offline' ? 'bg-slate-300' : 'bg-slate-400'"></span>
+                        <span>Offline</span>
+                        <span class="font-tabular text-[11px] opacity-80">{{ $stats['offline'] ?? 0 }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="setFilter('inactive')"
+                        :class="statusFilter === 'inactive' ? 'bg-rose-700 text-white border-rose-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-rose-50 hover:text-rose-800 hover:border-rose-200'"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer"
+                    >
+                        <span>Nonaktif</span>
+                        <span class="font-tabular text-[11px] opacity-80">{{ $stats['inactive'] ?? 0 }}</span>
+                    </button>
                     @if(!empty($canViewSensitiveMetadata))
-                        <option value="unbound" {{ ($statusFilter ?? '') === 'unbound' ? 'selected' : '' }}>Belum Terpasang Boks</option>
+                        <button
+                            type="button"
+                            @click="setFilter('unbound')"
+                            :class="statusFilter === 'unbound' ? 'bg-amber-700 text-white border-amber-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200'"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer"
+                        >
+                            <span>Belum Pasang Boks</span>
+                            <span class="font-tabular text-[11px] opacity-80">{{ $stats['unbound'] ?? 0 }}</span>
+                        </button>
                     @endif
-                </select>
+                </div>
+
+                {{-- Search Input --}}
+                <div class="relative sm:w-72">
+                    <template x-if="!isTableLoading">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </template>
+                    <template x-if="isTableLoading">
+                        <svg class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </template>
+                    <input
+                        type="text"
+                        name="search"
+                        x-model="search"
+                        @input.debounce.450ms="$el.form.requestSubmit()"
+                        value="{{ $search ?? '' }}"
+                        placeholder="{{ !empty($canViewSensitiveMetadata) ? 'Cari kode, nama, lokasi, SN...' : 'Cari kode atau nama unit...' }}"
+                        class="w-full pl-9 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    >
+                    <button
+                        type="button"
+                        x-show="search && search.length > 0"
+                        x-cloak
+                        @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                        title="Bersihkan pencarian"
+                    >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
             </div>
         </form>
     </div>
@@ -196,15 +242,26 @@
                 $isMaintenance = $kit->status === 'maintenance';
                 $offsets = $kit->calibration_offsets ?? [];
                 $relays = $kit->relays_state ?? [];
+                $activeDrawers = $kit->activeMedia->keyBy('media_slot');
+                $filledDrawerCount = $activeDrawers->count();
+                $canManageKiosk = Auth::check()
+                    && in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'guru'], true)
+                    && (Auth::user()->isSuperuser() || (int) Auth::user()->school_id === (int) $kit->school_id);
+                $hasOverflowMenu = !auth()->user()?->isSiswa()
+                    || !empty($canViewSensitiveMetadata)
+                    || !empty($canManageKits)
+                    || !empty($canRotateApiKey)
+                    || !empty($canReboot)
+                    || $canManageKiosk;
             @endphp
             <div
-                x-data="{ showConfig: false, showCalib: false, showBindKit: false, showEditWorkstation: false }"
+                x-data="{ showConfig: false, showCalib: false, showBindKit: false, showEditWorkstation: false, showMoreMenu: false }"
                 class="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-colors flex flex-col justify-between p-5 space-y-4"
             >
                 {{-- Card Header: Identification & Availability --}}
-                <div class="space-y-1.5">
+                <div class="space-y-2">
                     <div class="flex items-start justify-between gap-3">
-                        <div>
+                        <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <span class="font-mono text-sm font-bold text-slate-900">{{ $kit->code }}</span>
                                 @if(! $kit->is_active)
@@ -217,7 +274,7 @@
                                         Online
                                     </span>
                                 @elseif($isMaintenance)
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         Maintenance
                                     </span>
@@ -231,51 +288,6 @@
                             <p class="text-xs font-medium text-slate-700 mt-1 line-clamp-1">
                                 {{ $kit->name }}@if($kit->bench_location) <span class="text-slate-400 font-normal">&bull; {{ $kit->bench_location }}</span>@endif
                             </p>
-                            @if(!empty($canViewSensitiveMetadata) && $kit->trainerKitInventory)
-                                <div class="text-[11px] text-slate-500 font-mono mt-0.5 space-y-0.5">
-                                    <p class="flex items-center gap-1">
-                                        <span class="text-slate-400">SN:</span>
-                                        <span>{{ $kit->trainerKitInventory->serial_number }}</span>
-                                        <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-sans">
-                                            {{ ucfirst($kit->trainerKitInventory->status) }}
-                                        </span>
-                                    </p>
-                                    <div class="flex items-center gap-1.5 font-sans text-[10px]">
-                                        <span class="text-slate-400">Garansi:</span>
-                                        <span class="inline-flex items-center px-1.5 py-0.2 rounded font-medium border {{ $kit->trainerKitInventory->warranty_status_badge_class }}">
-                                            {{ $kit->trainerKitInventory->warranty_status_label }}
-                                        </span>
-                                        @if($kit->trainerKitInventory->warranty_expiration_date)
-                                            <span class="text-slate-400 font-tabular">
-                                                (s.d. {{ $kit->trainerKitInventory->warranty_expiration_date->translatedFormat('d M Y') }})
-                                            </span>
-                                        @endif
-                                    </div>
-                                    @if($kit->trainerKitInventory->handover)
-                                        <p class="text-[10px] text-slate-400 font-sans">
-                                            BAST: <span class="font-mono text-slate-600">{{ $kit->trainerKitInventory->handover->bast_number }}</span>
-                                        </p>
-                                    @endif
-                                </div>
-                            @else
-                                <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                                    <span class="inline-flex items-center gap-1 text-[11px] text-slate-400 italic">
-                                        <i data-lucide="package-open" class="w-3.5 h-3.5 text-slate-300"></i>
-                                        <span>Belum ada boks hardware</span>
-                                    </span>
-                                    @if(!empty($canManageKits))
-                                        <button
-                                            type="button"
-                                            @click="showBindKit = true"
-                                            class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0c3c26] hover:text-[#082819] hover:underline cursor-pointer"
-                                            title="Pilih boks fisik untuk unit ini"
-                                        >
-                                            <i data-lucide="plus-circle" class="w-3 h-3"></i>
-                                            <span>Pasang Boks</span>
-                                        </button>
-                                    @endif
-                                </div>
-                            @endif
                             @if(!empty($isSuperuser) && $kit->school)
                                 <p class="text-[11px] text-slate-400 truncate mt-0.5">
                                     {{ $kit->school->name }}
@@ -283,7 +295,7 @@
                             @endif
                         </div>
 
-                        {{-- Battery & RSSI (Restrained Neutral Measurements) --}}
+                        {{-- Battery & RSSI --}}
                         <div class="text-right text-[11px] text-slate-500 shrink-0 space-y-0.5">
                             <div class="flex items-center justify-end gap-1 font-tabular">
                                 <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-slate-400"></i>
@@ -296,8 +308,38 @@
                         </div>
                     </div>
 
+                    {{-- Compact Hardware SN & Warranty / Unbound Prompt --}}
+                    @if(!empty($canViewSensitiveMetadata))
+                        @if($kit->trainerKitInventory)
+                            <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-50/80 border border-slate-200/60 rounded-lg px-2.5 py-1.5">
+                                <span class="font-mono text-slate-600 truncate">
+                                    <span class="text-slate-400">SN:</span> {{ $kit->trainerKitInventory->serial_number }}
+                                </span>
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0 {{ $kit->trainerKitInventory->warranty_status_badge_class }}">
+                                    {{ $kit->trainerKitInventory->warranty_status_label }}
+                                </span>
+                            </div>
+                        @else
+                            <div class="flex items-center justify-between gap-2 text-[11px] bg-amber-50/50 border border-amber-200/60 rounded-lg px-2.5 py-1.5">
+                                <span class="inline-flex items-center gap-1.5 text-amber-800">
+                                    <i data-lucide="package-open" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+                                    <span>Belum ada boks hardware</span>
+                                </span>
+                                @if(!empty($canManageKits))
+                                    <button
+                                        type="button"
+                                        @click="showBindKit = true"
+                                        class="text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 hover:underline shrink-0 cursor-pointer"
+                                    >
+                                        + Pasang Boks
+                                    </button>
+                                @endif
+                            </div>
+                        @endif
+                    @endif
+
                     {{-- Heartbeat timestamp --}}
-                    <div class="text-[11px] text-slate-400 flex items-center gap-1 pt-1">
+                    <div class="text-[11px] text-slate-400 flex items-center gap-1">
                         <i data-lucide="radio" class="w-3 h-3 text-slate-400"></i>
                         <span>Komunikasi terakhir:</span>
                         <span class="font-medium text-slate-600 font-tabular">
@@ -310,12 +352,42 @@
                     </div>
                 </div>
 
-                {{-- Actuator Relays: Strict Physical State Honesty (4 Channels) --}}
+                {{-- 3-Drawer Media Occupancy (L1, L2, L3) --}}
+                <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>Laci Media Tanam</span>
+                        </span>
+                        <span class="text-[10px] font-semibold font-tabular {{ $filledDrawerCount > 0 ? 'text-emerald-700' : 'text-slate-400' }}">
+                            {{ $filledDrawerCount }}/3 Terisi
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+                        @foreach([1, 2, 3] as $slot)
+                            @php
+                                $slotMedia = $activeDrawers->get($slot);
+                                $slotTitle = $slotMedia
+                                    ? ($slotMedia->primary_plant_name ?? $slotMedia->recipe?->name ?? $slotMedia->name)
+                                    : null;
+                            @endphp
+                            <div
+                                class="px-2 py-1 rounded-md border truncate {{ $slotMedia ? 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900 font-medium' : 'bg-slate-50 border-slate-200/50 text-slate-400' }}"
+                                title="{{ $slotMedia ? 'Laci ' . $slot . ': ' . $slotTitle : 'Laci ' . $slot . ': Kosong' }}"
+                            >
+                                <span class="font-mono font-semibold {{ $slotMedia ? 'text-emerald-700' : 'text-slate-400' }}">L{{ $slot }}</span>
+                                <span class="ml-0.5">{{ $slotTitle ?? 'Kosong' }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Actuator Relays: Compact when offline, 4 channels when online --}}
                 @if($isOnline)
                     <div class="space-y-1.5 pt-2 border-t border-slate-100">
                         <div class="flex items-center justify-between text-[11px]">
                             <span class="font-medium text-slate-700">Relai Aktuator</span>
-                            <span class="text-[10px] text-slate-400">Terkonfirmasi Live</span>
+                            <span class="text-[10px] text-emerald-700 font-medium">Terkonfirmasi Live</span>
                         </div>
                         <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
                             <div class="py-1 px-1 rounded-md border {{ !empty($relays['waterPump']) ? 'bg-leaf-50 text-leaf-900 border-leaf-200/80 font-medium' : 'bg-slate-50 text-slate-500 border-slate-200/40' }}" title="Pompa Utama">
@@ -333,25 +405,9 @@
                         </div>
                     </div>
                 @else
-                    <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                        <div class="flex items-center justify-between text-[11px]">
-                            <span class="font-medium text-slate-500">Relai Aktuator</span>
-                            <span class="text-[10px] text-slate-400 italic">Offline — Tidak Terkonfirmasi</span>
-                        </div>
-                        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
-                            <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                P. Utama
-                            </div>
-                            <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                Fertigasi
-                            </div>
-                            <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                Irigasi
-                            </div>
-                            <div class="py-1 px-1 rounded-md border bg-slate-50 text-slate-400 border-slate-200/40" title="Relai tidak terkonfirmasi aktif karena perangkat offline">
-                                Misting
-                            </div>
-                        </div>
+                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span class="font-medium text-slate-500">Relai Aktuator</span>
+                        <span class="text-[10px] text-slate-400 italic">Offline — Tidak Terkonfirmasi</span>
                     </div>
                 @endif
 
@@ -360,9 +416,9 @@
                     <button
                         type="button"
                         @click="showConfig = !showConfig"
-                        class="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors py-0.5"
+                        class="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors py-0.5 cursor-pointer"
                     >
-                        <span>Parameter Teknis & Jaringan</span>
+                        <span>Parameter Teknis &amp; Jaringan</span>
                         <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150" :class="{ 'rotate-180': showConfig }"></i>
                     </button>
 
@@ -384,6 +440,20 @@
                                 <span class="text-slate-500">Protokol Sensor:</span>
                                 <span class="font-mono text-slate-700">{{ $kit->protocol ?? 'Modbus RS485 RTU' }}</span>
                             </div>
+                            @if($kit->trainerKitInventory)
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-500">Model / BAST:</span>
+                                    <span class="font-mono text-slate-700 truncate max-w-[180px]" title="{{ $kit->trainerKitInventory->model_name }} {{ $kit->trainerKitInventory->handover?->bast_number ? '· ' . $kit->trainerKitInventory->handover->bast_number : '' }}">
+                                        {{ $kit->trainerKitInventory->handover?->bast_number ?? $kit->trainerKitInventory->model_name }}
+                                    </span>
+                                </div>
+                                @if($kit->trainerKitInventory->warranty_expiration_date)
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-slate-500">Garansi s.d.:</span>
+                                        <span class="font-tabular text-slate-700">{{ $kit->trainerKitInventory->warranty_expiration_date->translatedFormat('d M Y') }}</span>
+                                    </div>
+                                @endif
+                            @endif
                             <div class="flex justify-between items-center pt-1.5 border-t border-slate-200/60">
                                 <span class="text-slate-500">Prefix Kunci API:</span>
                                 <span class="font-mono font-medium text-slate-800">{{ $kit->activeApiKey?->key_prefix ? $kit->activeApiKey->key_prefix . '...' : 'Tidak aktif' }}</span>
@@ -414,157 +484,159 @@
                     </div>
                 </div>
 
-                {{-- Active Planting Media Plot Context --}}
-                @if($kit->latestMedia)
-                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-                        <div class="flex items-center gap-1.5 text-slate-600 min-w-0">
-                            <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-                            <span class="truncate font-medium text-slate-800">{{ $kit->latestMedia->name }}</span>
-                        </div>
-                        @if(!empty($kit->latestMedia->plants))
-                            <span class="text-[10px] text-slate-500 shrink-0 truncate max-w-[140px]">
-                                {{ implode(', ', array_slice($kit->latestMedia->plants, 0, 2)) }}{{ count($kit->latestMedia->plants) > 2 ? '…' : '' }}
-                            </span>
-                        @endif
-                    </div>
-                @endif
-
-                {{-- Action Toolbar --}}
-                <div class="pt-3 border-t border-slate-100 flex items-center gap-2 flex-wrap">
+                {{-- 2-Layer Action Footer: Primary Actions + Overflow Dropdown --}}
+                <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
                     <a
                         href="{{ url('/iot-monitoring?device_id=' . $kit->id) }}"
-                        class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
+                        class="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors"
                     >
                         <span>Buka Stasiun</span>
-                        <i data-lucide="external-link" class="w-3 h-3"></i>
+                        <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
                     </a>
 
-                    @if(!auth()->user()?->isSiswa())
+                    @if($canManageKiosk && ! empty($kit->kiosk_token))
                         <a
-                            href="{{ route('analytics.index', array_filter(['device_id' => $kit->id, 'school_id' => !empty($isSuperuser) ? $kit->school_id : null])) }}"
-                            class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition-colors"
-                            title="Buka Analitik Agronomi untuk {{ $kit->code }}"
+                            href="{{ route('display.kiosk', ['device' => $kit->code, 'token' => $kit->kiosk_token]) }}"
+                            target="_blank"
+                            rel="noopener"
+                            class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors shrink-0"
+                            title="Buka Layar Kiosk Mini PC"
                         >
-                            <i data-lucide="line-chart" class="w-3.5 h-3.5"></i>
-                            <span>Analitik</span>
+                            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+                            <span>Kiosk</span>
                         </a>
                     @endif
 
                     @can('manage', \App\Models\Media::class)
                         <a
                             href="{{ route('media.index', array_filter(['device_id' => $kit->id, 'school_id' => !empty($isSuperuser) ? $kit->school_id : null])) }}"
-                            class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-slate-700 hover:text-emerald-800 text-xs font-medium transition-colors"
-                            title="Kelola Media Tanam tertaut ke {{ $kit->code }}"
+                            class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium transition-colors shrink-0"
+                            title="Kelola 3 Laci Media Tanam di {{ $kit->code }}"
                         >
-                            <i data-lucide="sprout" class="w-3.5 h-3.5"></i>
+                            <i data-lucide="sprout" class="w-3.5 h-3.5 text-emerald-600"></i>
                             <span>Media</span>
                         </a>
                     @endcan
 
-                    @if(!empty($canManageKits))
-                        <button
-                            type="button"
-                            @click="showBindKit = true"
-                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
-                            title="{{ $kit->trainerKitInventory ? 'Ganti / Lepas Boks Hardware' : 'Kaitkan Boks Hardware ke Unit Ini' }}"
-                        >
-                            <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only">Kaitkan Boks Hardware</span>
-                        </button>
-                        <button
-                            type="button"
-                            @click="showEditWorkstation = true"
-                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
-                            title="Ubah Nama / Lokasi Penempatan Unit"
-                        >
-                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only">Ubah Detail Unit</span>
-                        </button>
-                    @endif
+                    @if($hasOverflowMenu)
+                        <div class="relative shrink-0" @click.outside="showMoreMenu = false">
+                            <button
+                                type="button"
+                                @click="showMoreMenu = !showMoreMenu"
+                                :aria-expanded="showMoreMenu ? 'true' : 'false'"
+                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                                title="Menu Pengaturan &amp; Diagnostik {{ $kit->code }}"
+                                aria-label="Menu pengaturan {{ $kit->code }}"
+                            >
+                                <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                            </button>
 
-                    @if(!empty($canViewSensitiveMetadata))
-                        <button
-                            type="button"
-                            @click="showCalib = true"
-                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs"
-                            title="Kalibrasi Offset Sensor"
-                        >
-                            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only">Kalibrasi Sensor</span>
-                        </button>
-                    @endif
+                            <div
+                                x-show="showMoreMenu"
+                                x-cloak
+                                x-transition.origin.bottom.right
+                                class="absolute right-0 bottom-10 z-30 w-52 bg-white rounded-xl border border-slate-200 shadow-lg py-1.5 text-xs text-slate-700"
+                            >
+                                @if(!auth()->user()?->isSiswa())
+                                    <a
+                                        href="{{ route('analytics.index', array_filter(['device_id' => $kit->id, 'school_id' => !empty($isSuperuser) ? $kit->school_id : null])) }}"
+                                        class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-slate-700"
+                                    >
+                                        <i data-lucide="line-chart" class="w-3.5 h-3.5 text-slate-500"></i>
+                                        <span>Analitik Agronomi</span>
+                                    </a>
+                                @endif
 
-                    @if(!empty($canRotateApiKey))
-                        <button
-                            type="button"
-                            @click="$dispatch('open-confirm-modal', {
-                                actionUrl: '{{ route('kits.api-key.rotate', $kit->id) }}',
-                                method: 'POST',
-                                theme: 'warning',
-                                countdown: 0,
-                                title: 'Rotasi Kunci API Trainer Kit',
-                                badge: 'Keamanan Perangkat',
-                                itemName: '{{ $kit->code }} ({{ $kit->name }})',
-                                itemDetails: 'Kunci API perangkat lama akan langsung direvokasi secara permanen. Anda perlu memasukkan kunci API baru ke firmware perangkat agar telemetri dapat terhubung kembali.',
-                                confirmText: 'Ya, Rotasi Kunci Sekarang'
-                            })"
-                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
-                            title="Rotasi Kunci API Hardware"
-                        >
-                            <i data-lucide="key" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only sm:not-sr-only text-[11px]">Rotasi Key</span>
-                        </button>
-                    @endif
+                                @if(!empty($canViewSensitiveMetadata))
+                                    <button
+                                        type="button"
+                                        @click="showMoreMenu = false; showCalib = true"
+                                        class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left text-slate-700 cursor-pointer"
+                                    >
+                                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
+                                        <span>Kalibrasi Sensor</span>
+                                    </button>
+                                @endif
 
-                    @auth
-                        @if(in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'guru'], true) && (Auth::user()->isSuperuser() || (int) Auth::user()->school_id === (int) $kit->school_id))
-                            @if(! empty($kit->kiosk_token))
-                                <a
-                                    href="{{ route('display.kiosk', ['device' => $kit->code, 'token' => $kit->kiosk_token]) }}"
-                                    target="_blank"
-                                    rel="noopener"
-                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition-colors shadow-2xs"
-                                    title="Buka Layar Kiosk Mini PC"
-                                >
-                                    <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
-                                    <span class="hidden sm:inline">Kiosk</span>
-                                </a>
-                            @endif
+                                @if(!empty($canManageKits))
+                                    <button
+                                        type="button"
+                                        @click="showMoreMenu = false; showEditWorkstation = true"
+                                        class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left text-slate-700 cursor-pointer"
+                                    >
+                                        <i data-lucide="edit-3" class="w-3.5 h-3.5 text-slate-500"></i>
+                                        <span>Ubah Detail Unit</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="showMoreMenu = false; showBindKit = true"
+                                        class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left text-slate-700 cursor-pointer"
+                                    >
+                                        <i data-lucide="package-plus" class="w-3.5 h-3.5 text-slate-500"></i>
+                                        <span>{{ $kit->trainerKitInventory ? 'Ganti / Lepas Boks' : 'Pasang Boks Hardware' }}</span>
+                                    </button>
+                                @endif
 
-                            <form method="POST" action="{{ route('kits.kiosk-token.rotate', $kit->id) }}" class="inline">
-                                @csrf
-                                <button
-                                    type="submit"
-                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
-                                    title="{{ ! empty($kit->kiosk_token) ? 'Reset & Salin Link Kiosk Baru' : 'Buat Link Layar Kiosk Mini PC' }}"
-                                >
-                                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
-                                    <span class="hidden sm:inline">{{ ! empty($kit->kiosk_token) ? 'Reset Kiosk' : 'Link Kiosk' }}</span>
-                                </button>
-                            </form>
-                        @endif
-                    @endauth
+                                @if($canManageKiosk)
+                                    <form method="POST" action="{{ route('kits.kiosk-token.rotate', $kit->id) }}">
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left text-slate-700 cursor-pointer"
+                                        >
+                                            <i data-lucide="link" class="w-3.5 h-3.5 text-slate-500"></i>
+                                            <span>{{ ! empty($kit->kiosk_token) ? 'Reset Link Kiosk' : 'Buat Link Kiosk' }}</span>
+                                        </button>
+                                    </form>
+                                @endif
 
-                    @if(!empty($canReboot))
-                        <button
-                            type="button"
-                            @click="$dispatch('open-confirm-modal', {
-                                actionUrl: '{{ route('kits.reboot', $kit->id) }}',
-                                method: 'POST',
-                                theme: 'info',
-                                countdown: 0,
-                                title: 'Catat Simulasi Soft-Reboot',
-                                badge: 'Simulasi Telemetri',
-                                itemName: '{{ $kit->code }} ({{ $kit->name }})',
-                                itemDetails: 'Perintah ini akan mencatat log simulasi soft-reboot pada sistem. Karena transport fisik firmware belum terpasang, tidak ada sinyal fisik yang dikirimkan ke trainer kit.',
-                                confirmText: 'Ya, Catat Simulasi'
-                            })"
-                            class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs cursor-pointer"
-                            title="Catat Simulasi Soft-Reboot (Transport Hardware Belum Tersedia)"
-                        >
-                            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
-                            <span class="sr-only">Catat Simulasi Soft-Reboot</span>
-                        </button>
+                                @if(!empty($canRotateApiKey) || !empty($canReboot))
+                                    <div class="my-1 border-t border-slate-100"></div>
+                                @endif
+
+                                @if(!empty($canRotateApiKey))
+                                    <button
+                                        type="button"
+                                        @click="showMoreMenu = false; $dispatch('open-confirm-modal', {
+                                            actionUrl: '{{ route('kits.api-key.rotate', $kit->id) }}',
+                                            method: 'POST',
+                                            theme: 'warning',
+                                            countdown: 0,
+                                            title: 'Rotasi Kunci API Trainer Kit',
+                                            badge: 'Keamanan Perangkat',
+                                            itemName: '{{ $kit->code }} ({{ $kit->name }})',
+                                            itemDetails: 'Kunci API perangkat lama akan langsung direvokasi secara permanen. Anda perlu memasukkan kunci API baru ke firmware perangkat agar telemetri dapat terhubung kembali.',
+                                            confirmText: 'Ya, Rotasi Kunci Sekarang'
+                                        })"
+                                        class="w-full flex items-center gap-2 px-3 py-2 hover:bg-amber-50 text-left text-amber-800 cursor-pointer"
+                                    >
+                                        <i data-lucide="key" class="w-3.5 h-3.5 text-amber-600"></i>
+                                        <span>Rotasi API Key</span>
+                                    </button>
+                                @endif
+
+                                @if(!empty($canReboot))
+                                    <button
+                                        type="button"
+                                        @click="showMoreMenu = false; $dispatch('open-confirm-modal', {
+                                            actionUrl: '{{ route('kits.reboot', $kit->id) }}',
+                                            method: 'POST',
+                                            theme: 'info',
+                                            countdown: 0,
+                                            title: 'Catat Simulasi Soft-Reboot',
+                                            badge: 'Simulasi Telemetri',
+                                            itemName: '{{ $kit->code }} ({{ $kit->name }})',
+                                            itemDetails: 'Perintah ini akan mencatat log simulasi soft-reboot pada sistem. Karena transport fisik firmware belum terpasang, tidak ada sinyal fisik yang dikirimkan ke trainer kit.',
+                                            confirmText: 'Ya, Catat Simulasi'
+                                        })"
+                                        class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left text-slate-600 cursor-pointer"
+                                    >
+                                        <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-slate-500"></i>
+                                        <span>Catat Simulasi Reboot</span>
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
                     @endif
                 </div>
 
@@ -673,8 +745,9 @@
                                     </div>
                                 </div>
 
-                                <div class="p-3 bg-slate-50 rounded-lg text-[11px] text-slate-500 leading-relaxed border border-slate-200/60">
-                                    Penyetelan offset dieksekusi secara atomik dan dicatat dalam audit log sekolah. Nilai offset diterapkan pada pembacaan sensor mendatang.
+                                <div class="p-3 bg-slate-50 rounded-lg text-[11px] text-slate-600 leading-relaxed border border-slate-200/60 space-y-1">
+                                    <p class="font-semibold text-slate-700">SOP Kalibrasi 7-in-1 Modbus Serial</p>
+                                    <p>Gunakan larutan standar buffer pH 4.01, 7.00, 9.21 serta larutan kalibrasi EC 1413 µS/cm sebelum modul semester dimulai. Penyetelan offset dicatat atomik ke audit log sekolah.</p>
                                 </div>
 
                                 <div class="flex items-center justify-end gap-2 pt-2">
@@ -908,17 +981,6 @@
 
     <x-table-pagination :paginator="$kits" class="rounded-xl border border-slate-200 mt-3" />
     </turbo-frame>
-
-    {{-- SOP Kalibrasi Card --}}
-    <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs space-y-2">
-        <div class="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-            <i data-lucide="wrench" class="w-4 h-4 text-slate-500"></i>
-            <span>SOP Kalibrasi Sensor 7-in-1 Modbus Serial</span>
-        </div>
-        <p class="text-xs text-slate-600 leading-relaxed max-w-4xl">
-            Kalibrasi probe sensor tanah dilakukan secara berkala menggunakan larutan standar buffer pH 4.01, 7.00, dan 9.21 serta larutan kalibrasi konduktivitas listrik (EC) 1413 µS/cm sebelum modul praktikum semester baru dimulai untuk menjaga akurasi pembacaan agronomi.
-        </p>
-    </div>
 
     @if(!empty($isSuperuser))
         {{-- Modal Tambah Unit Trainer Kit Manual --}}
