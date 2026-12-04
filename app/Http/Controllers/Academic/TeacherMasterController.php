@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Academic;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\School;
 use App\Models\User;
 use App\Models\UserProfile;
@@ -88,7 +89,7 @@ class TeacherMasterController extends Controller
         ];
 
         $departments = $targetSchoolId
-            ? \App\Models\Department::where('school_id', $targetSchoolId)->where('is_active', true)->orderBy('name')->get()
+            ? Department::where('school_id', $targetSchoolId)->where('is_active', true)->orderBy('name')->get()
             : collect();
 
         $classrooms = $targetSchoolId

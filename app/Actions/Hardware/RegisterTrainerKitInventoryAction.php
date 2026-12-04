@@ -4,6 +4,7 @@ namespace App\Actions\Hardware;
 
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
+use App\Services\Hardware\TrainerKitConfigService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -36,7 +37,7 @@ class RegisterTrainerKitInventoryAction
             ]);
         }
 
-        $config = app(\App\Services\Hardware\TrainerKitConfigService::class)->get();
+        $config = app(TrainerKitConfigService::class)->get();
         $modelName = ! empty($data['model_name']) ? trim($data['model_name']) : $config['model_name'];
         $hardwareRevision = ! empty($data['hardware_revision']) ? trim($data['hardware_revision']) : $config['hardware_revision'];
 

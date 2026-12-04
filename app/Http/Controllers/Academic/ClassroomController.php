@@ -988,7 +988,7 @@ class ClassroomController extends Controller
                 'actor_name' => $user?->name ?? 'Sistem',
                 'actor_role' => $user?->role ?? 'guru',
                 'action' => 'Alokasi Massal Kelompok',
-                'details' => "Mengalokasikan ".count($validClassStudentIds)." siswa ke kelompok {$group->name} pada kelas {$classroom->name}.",
+                'details' => 'Mengalokasikan '.count($validClassStudentIds)." siswa ke kelompok {$group->name} pada kelas {$classroom->name}.",
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });

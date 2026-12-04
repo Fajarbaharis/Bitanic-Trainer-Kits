@@ -14,6 +14,7 @@ use App\Models\MediaRecipe;
 use App\Models\School;
 use App\Models\SoilType;
 use App\Models\TelemetryReading;
+use App\Models\User;
 use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\PlantConditionEvaluator;
@@ -1485,7 +1486,7 @@ class PlantingMediaController extends Controller
      * @param  array<string, mixed>  $validated
      * @return array{crop_type_id: int|null, crop_type: CropType|null, plants: array<int, string>}
      */
-    private function resolveOrCreateCustomCrop(int $schoolId, array $validated, ?\App\Models\User $user = null): array
+    private function resolveOrCreateCustomCrop(int $schoolId, array $validated, ?User $user = null): array
     {
         $cropName = trim((string) ($validated['custom_crop_name'] ?? ''));
         $categoryName = trim((string) ($validated['custom_crop_category'] ?? 'Sayuran Buah'));

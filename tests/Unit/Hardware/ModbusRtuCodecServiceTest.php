@@ -13,7 +13,7 @@ class ModbusRtuCodecServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->codec = new ModbusRtuCodecService();
+        $this->codec = new ModbusRtuCodecService;
     }
 
     public function test_builds_standard_read_holding_registers_request_with_verified_crc16(): void

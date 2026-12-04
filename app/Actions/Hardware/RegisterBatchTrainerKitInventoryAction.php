@@ -5,6 +5,7 @@ namespace App\Actions\Hardware;
 use App\Models\AuditLog;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
+use App\Services\Hardware\TrainerKitConfigService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,12 +36,12 @@ class RegisterBatchTrainerKitInventoryAction
         }
 
         return DB::transaction(function () use ($data, $quantity) {
-            $config = app(\App\Services\Hardware\TrainerKitConfigService::class)->get();
+            $config = app(TrainerKitConfigService::class)->get();
             $prefix = $config['serial_prefix'];
             $digits = $config['serial_digits'];
 
             $escapedPrefix = str_replace(['%', '_'], ['\\%', '\\_'], $prefix);
-            $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', $escapedPrefix . '%')
+            $latestSerial = TrainerKitInventory::where('serial_number', 'LIKE', $escapedPrefix.'%')
                 ->lockForUpdate()
                 ->orderByDesc('id')
                 ->value('serial_number');

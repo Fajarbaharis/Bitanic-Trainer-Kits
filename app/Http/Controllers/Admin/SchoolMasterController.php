@@ -407,22 +407,22 @@ class SchoolMasterController extends Controller
 
         // Schedules (7-Day Weekly Board matching /schedules)
         $rawWeek = $request->query('week') ?: $request->query('date');
-        $anchor = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+        $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
         if (is_string($rawWeek) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawWeek)) {
             try {
-                $anchor = \Carbon\Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
+                $anchor = Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
             } catch (\Throwable) {
-                $anchor = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+                $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
             }
         }
 
-        $weekStart = $anchor->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
-        $weekEnd = $weekStart->copy()->endOfWeek(\Carbon\Carbon::SUNDAY);
+        $weekStart = $anchor->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
         $prevWeek = $weekStart->copy()->subWeek()->toDateString();
         $nextWeek = $weekStart->copy()->addWeek()->toDateString();
-        $currentWeekStart = \Carbon\Carbon::now('Asia/Jakarta')->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+        $currentWeekStart = Carbon::now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY)->toDateString();
         $isCurrentWeek = $weekStart->toDateString() === $currentWeekStart;
-        $todayDate = \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+        $todayDate = Carbon::now('Asia/Jakarta')->toDateString();
 
         $filterClassroomId = $request->query('classroom_id');
         $filterDeviceId = $request->query('device_id');

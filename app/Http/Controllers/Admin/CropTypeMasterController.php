@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\CropType;
+use App\Models\School;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -185,7 +186,7 @@ class CropTypeMasterController extends Controller
         $cropTypes = $query->paginate($this->resolvePerPage($request, $defaultPerPage))->withQueryString();
 
         $schools = $user->isSuperuser()
-            ? \App\Models\School::orderBy('name')->get(['id', 'name'])
+            ? School::orderBy('name')->get(['id', 'name'])
             : collect();
 
         return view('pages.master.crop-types.index', [

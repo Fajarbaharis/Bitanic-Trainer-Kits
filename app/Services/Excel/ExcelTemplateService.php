@@ -43,8 +43,8 @@ class ExcelTemplateService
      */
     private function buildXlsx(string $sheetName, array $headers, array $rows, array $columnWidths): string
     {
-        $tmp = tempnam(sys_get_temp_dir(), 'bitanic_tpl_') . '.xlsx';
-        $zip = new ZipArchive();
+        $tmp = tempnam(sys_get_temp_dir(), 'bitanic_tpl_').'.xlsx';
+        $zip = new ZipArchive;
         $zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         // 1. [Content_Types].xml
@@ -68,7 +68,7 @@ class ExcelTemplateService
         $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <sheets>
-    <sheet name="' . htmlspecialchars($sheetName, ENT_XML1, 'UTF-8') . '" sheetId="1" r:id="rId1"/>
+    <sheet name="'.htmlspecialchars($sheetName, ENT_XML1, 'UTF-8').'" sheetId="1" r:id="rId1"/>
   </sheets>
 </workbook>');
 
@@ -123,6 +123,7 @@ class ExcelTemplateService
             $idx = count($strings);
             $strings[] = $val;
             $stringIndexMap[$val] = $idx;
+
             return $idx;
         };
 
@@ -143,9 +144,9 @@ class ExcelTemplateService
         }
 
         // Write xl/sharedStrings.xml
-        $sstXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . count($strings) . '" uniqueCount="' . count($strings) . '">';
+        $sstXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="'.count($strings).'" uniqueCount="'.count($strings).'">';
         foreach ($strings as $str) {
-            $sstXml .= '<si><t>' . htmlspecialchars($str, ENT_XML1, 'UTF-8') . '</t></si>';
+            $sstXml .= '<si><t>'.htmlspecialchars($str, ENT_XML1, 'UTF-8').'</t></si>';
         }
         $sstXml .= '</sst>';
         $zip->addFromString('xl/sharedStrings.xml', $sstXml);
@@ -154,7 +155,7 @@ class ExcelTemplateService
         $colsXml = '<cols>';
         foreach ($columnWidths as $i => $width) {
             $colNum = $i + 1;
-            $colsXml .= '<col min="' . $colNum . '" max="' . $colNum . '" width="' . $width . '" customWidth="1"/>';
+            $colsXml .= '<col min="'.$colNum.'" max="'.$colNum.'" width="'.$width.'" customWidth="1"/>';
         }
         $colsXml .= '</cols>';
 
@@ -162,18 +163,18 @@ class ExcelTemplateService
         // Row 1: Header
         $sheetDataXml .= '<row r="1" ht="28" customHeight="1">';
         foreach ($headerIndices as $cIndex => $sIdx) {
-            $cellRef = $this->columnLetter($cIndex) . '1';
-            $sheetDataXml .= '<c r="' . $cellRef . '" s="1" t="s"><v>' . $sIdx . '</v></c>';
+            $cellRef = $this->columnLetter($cIndex).'1';
+            $sheetDataXml .= '<c r="'.$cellRef.'" s="1" t="s"><v>'.$sIdx.'</v></c>';
         }
         $sheetDataXml .= '</row>';
 
         // Rows 2..N: Samples
         $rowNum = 2;
         foreach ($dataRowsIndices as $rowCells) {
-            $sheetDataXml .= '<row r="' . $rowNum . '" ht="22" customHeight="1">';
+            $sheetDataXml .= '<row r="'.$rowNum.'" ht="22" customHeight="1">';
             foreach ($rowCells as $cIndex => $sIdx) {
-                $cellRef = $this->columnLetter($cIndex) . $rowNum;
-                $sheetDataXml .= '<c r="' . $cellRef . '" s="2" t="s"><v>' . $sIdx . '</v></c>';
+                $cellRef = $this->columnLetter($cIndex).$rowNum;
+                $sheetDataXml .= '<c r="'.$cellRef.'" s="2" t="s"><v>'.$sIdx.'</v></c>';
             }
             $sheetDataXml .= '</row>';
             $rowNum++;
@@ -184,8 +185,8 @@ class ExcelTemplateService
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews><sheetView tabSelected="1" workbookViewId="0"/></sheetViews>
   <sheetFormatPr defaultRowHeight="20"/>
-  ' . $colsXml . '
-  ' . $sheetDataXml . '
+  '.$colsXml.'
+  '.$sheetDataXml.'
 </worksheet>';
         $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
 
@@ -198,7 +199,7 @@ class ExcelTemplateService
     {
         $letter = '';
         while ($index >= 0) {
-            $letter = chr(($index % 26) + 65) . $letter;
+            $letter = chr(($index % 26) + 65).$letter;
             $index = intdiv($index, 26) - 1;
         }
 

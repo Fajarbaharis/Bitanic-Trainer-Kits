@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\IrrigationLog;
 use App\Models\IrrigationSchedule;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -100,7 +101,7 @@ class ProcessDueIrrigationSchedulesCommand extends Command
         return self::SUCCESS;
     }
 
-    private function closeExpiredManualSessions(\Carbon\CarbonInterface $now): int
+    private function closeExpiredManualSessions(CarbonInterface $now): int
     {
         $expired = IrrigationLog::query()
             ->where('trigger_source', 'manual_web')
@@ -143,7 +144,7 @@ class ProcessDueIrrigationSchedulesCommand extends Command
         return $count;
     }
 
-    private function isSlotBusy(int $deviceId, int $slot, \Carbon\CarbonInterface $now): bool
+    private function isSlotBusy(int $deviceId, int $slot, CarbonInterface $now): bool
     {
         $openManual = IrrigationLog::query()
             ->where('device_id', $deviceId)
