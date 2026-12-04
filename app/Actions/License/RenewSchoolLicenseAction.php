@@ -36,12 +36,18 @@ class RenewSchoolLicenseAction
             }
 
             $currentExp = Carbon::parse($lockedLicense->expiration_date)->startOfDay();
-            $today = Carbon::today();
+            $today = Carbon::today('Asia/Jakarta');
 
             // Seamless chaining: if current expiration is in the future, start new term upon expiration.
-            // If already expired, start renewal today unless explicit renewal_start_date is passed.
+            // Reject any explicit renewal_start_date earlier than currentExp while active to prevent forfeiting remaining days.
             if (! empty($data['renewal_start_date'])) {
                 $termStartDate = Carbon::parse($data['renewal_start_date'])->startOfDay();
+
+                if ($currentExp->gt($today) && $termStartDate->lt($currentExp)) {
+                    throw ValidationException::withMessages([
+                        'renewal_start_date' => 'Lisensi masih aktif hingga '.$currentExp->format('d M Y').'. Tanggal mulai perpanjangan tidak boleh lebih awal dari tanggal kedaluwarsa saat ini agar sisa masa aktif tidak hangus.',
+                    ]);
+                }
             } elseif ($currentExp->gt($today)) {
                 $termStartDate = $currentExp->copy();
             } else {
@@ -77,9 +83,10 @@ class RenewSchoolLicenseAction
             ]);
 
             $oldExpStr = $lockedLicense->expiration_date->toDateString();
+            $effectiveMasterExp = $termExpirationDate->gt($currentExp) ? $termExpirationDate : $currentExp;
 
-            // 2. Extend master license expiration
-            $lockedLicense->expiration_date = $termExpirationDate->toDateString();
+            // 2. Extend master license expiration (with floor protection)
+            $lockedLicense->expiration_date = $effectiveMasterExp->toDateString();
             $lockedLicense->status = $computedStatus;
             $lockedLicense->last_authorized_by = $recordedBy;
             $lockedLicense->last_authorized_at = now();

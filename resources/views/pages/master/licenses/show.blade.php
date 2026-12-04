@@ -262,7 +262,7 @@
                     <span class="text-slate-600">
                         {{ $license->lastAuthorizedBy->name ?? 'Sistem' }}
                         @if($license->last_authorized_at)
-                            <span class="text-slate-400 font-tabular">({{ $license->last_authorized_at->translatedFormat('d M Y H:i') }} WIB)</span>
+                            <span class="text-slate-400 font-tabular">({{ $license->last_authorized_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y H:i') }} WIB)</span>
                         @endif
                     </span>
                 </div>
@@ -350,7 +350,7 @@
                             </td>
                             <td class="py-3 px-4 whitespace-nowrap">
                                 <span class="text-slate-700">{{ $term->authorizer->name ?? 'Superuser' }}</span>
-                                <div class="text-[10px] text-slate-400 font-tabular">{{ $term->created_at->translatedFormat('d M Y H:i') }}</div>
+                                <div class="text-[10px] text-slate-400 font-tabular">{{ $term->created_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y H:i') }} WIB</div>
                             </td>
                             <td class="py-3 px-4 text-slate-500 max-w-xs truncate">
                                 {{ $term->notes ?? '—' }}
@@ -426,7 +426,7 @@
                             </td>
                             <td class="py-3 px-4 whitespace-nowrap font-tabular">
                                 @if($notif->sent_at)
-                                    <span class="text-slate-700">{{ $notif->sent_at->translatedFormat('d M Y H:i') }}</span>
+                                    <span class="text-slate-700">{{ $notif->sent_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y H:i') }} WIB</span>
                                 @else
                                     <span class="text-slate-400">Jadwal: {{ $notif->scheduled_for->translatedFormat('d M Y') }}</span>
                                 @endif
@@ -475,7 +475,7 @@
                         @endif
                     </div>
                     <div class="text-[11px] text-slate-400 whitespace-nowrap font-tabular shrink-0 text-right">
-                        {{ $log->created_at->translatedFormat('d M Y H:i:s') }} WIB
+                        {{ $log->created_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y H:i:s') }} WIB
                     </div>
                 </div>
             @empty
@@ -587,21 +587,37 @@
             <form method="POST" action="{{ route('master.licenses.renew', $license) }}" class="space-y-4">
                 @csrf
 
-                <div>
-                    <label for="renewal_start_date" class="block text-xs font-semibold text-slate-700 mb-1">
-                        Tanggal Mulai Term Baru (Opsional)
-                    </label>
-                    <input
-                        type="date"
-                        id="renewal_start_date"
-                        name="renewal_start_date"
-                        placeholder="Biarkan kosong untuk otomatis menyambung"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    >
-                    <p class="text-[11px] text-slate-400 mt-1">
-                        Jika dikosongkan, term perpanjangan otomatis dimulai tepat pada tanggal kedaluwarsa saat ini ({{ $license->expiration_date ? $license->expiration_date->format('Y-m-d') : 'hari ini' }}).
-                    </p>
-                </div>
+                @if($license->computed_status === \App\Models\SchoolLicense::STATUS_ACTIVE && $license->expiration_date)
+                    @php
+                        $chainedStart = $license->expiration_date->copy();
+                        $chainedEnd = $chainedStart->copy()->addYearNoOverflow();
+                    @endphp
+                    <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 space-y-1">
+                        <div class="text-xs font-semibold text-emerald-900">
+                            Penyambungan Otomatis (+365 Hari / 1 Tahun Penuh)
+                        </div>
+                        <p class="text-[11px] text-emerald-800 leading-relaxed">
+                            Lisensi saat ini masih aktif (sisa <strong class="font-tabular">{{ $license->days_remaining }} hari</strong> hingga <strong class="font-tabular">{{ $chainedStart->translatedFormat('d M Y') }}</strong>).
+                            Term perpanjangan otomatis disambung mulai <strong class="font-tabular">{{ $chainedStart->translatedFormat('d M Y') }}</strong> s.d. <strong class="font-tabular">{{ $chainedEnd->translatedFormat('d M Y') }}</strong> sehingga sisa masa aktif tidak hangus.
+                        </p>
+                    </div>
+                @else
+                    <div>
+                        <label for="renewal_start_date" class="block text-xs font-semibold text-slate-700 mb-1">
+                            Tanggal Mulai Term Baru (Opsional)
+                        </label>
+                        <input
+                            type="date"
+                            id="renewal_start_date"
+                            name="renewal_start_date"
+                            placeholder="Biarkan kosong untuk mulai hari ini"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                        <p class="text-[11px] text-slate-400 mt-1">
+                            Jika dikosongkan, term perpanjangan otomatis dimulai hari ini ({{ now('Asia/Jakarta')->translatedFormat('d M Y') }} WIB).
+                        </p>
+                    </div>
+                @endif
 
                 <div>
                     <label for="notes_ren" class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Rujukan Administrasi</label>

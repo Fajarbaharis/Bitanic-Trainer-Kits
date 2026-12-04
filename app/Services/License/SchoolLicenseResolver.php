@@ -90,10 +90,12 @@ class SchoolLicenseResolver
                 $nextStart = $this->parseCalendarDate($nextTerm->start_date, $targetDate->timezone);
                 $nextExp = $this->parseCalendarDate($nextTerm->expiration_date, $targetDate->timezone);
 
-                if ($nextStart->lte($continuousExp) && $nextExp->gt($continuousExp)) {
-                    $continuousExp = $nextExp;
-                } else {
+                if ($nextStart->gt($continuousExp)) {
                     break;
+                }
+
+                if ($nextExp->gt($continuousExp)) {
+                    $continuousExp = $nextExp;
                 }
             }
 
