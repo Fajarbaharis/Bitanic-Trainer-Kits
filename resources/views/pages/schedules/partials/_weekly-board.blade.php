@@ -3,50 +3,49 @@
     $boardBaseParams = $boardBaseParams ?? [];
     $boardResetUrl = $boardRoute . ($boardBaseParams ? ('?' . http_build_query($boardBaseParams)) : '');
     $boardDevices = $boardDevices ?? $devices;
+    $boardDepartments = $boardDepartments ?? ($departments ?? collect());
     $boardClassrooms = $boardClassrooms ?? $classrooms;
+    $filterDepartmentId = $filterDepartmentId ?? null;
+    $restrictPastSchedule = $restrictPastSchedule ?? false;
 @endphp
 
 <!-- Week Navigation & Filters Bar -->
-<div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
     <!-- Week Stepper + Date Picker -->
     <div class="flex items-center gap-2 flex-wrap">
-        <a
-            href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, $weekQueryBase ?? [], ['week' => $prevWeek])) }}"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors"
-            title="Minggu Sebelumnya"
-        >
-            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
-            <span>Minggu Lalu</span>
-        </a>
+        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <a
+                href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, $weekQueryBase ?? [], ['week' => $prevWeek])) }}"
+                class="inline-flex items-center justify-center px-2.5 py-1.5 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors border-r border-slate-200"
+                title="Minggu Sebelumnya"
+                aria-label="Minggu Sebelumnya"
+            >
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </a>
 
-        <div class="px-3.5 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200/80 text-xs font-bold text-slate-800 font-tabular">
-            {{ $weekStart->locale('id')->isoFormat('D MMM') }} – {{ $weekEnd->locale('id')->isoFormat('D MMM Y') }}
+            <div class="px-3 py-1.5 bg-slate-50/80 text-xs font-bold text-slate-800 font-tabular whitespace-nowrap">
+                {{ $weekStart->locale('id')->isoFormat('D MMM') }} – {{ $weekEnd->locale('id')->isoFormat('D MMM Y') }}
+            </div>
+
+            <a
+                href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, $weekQueryBase ?? [], ['week' => $nextWeek])) }}"
+                class="inline-flex items-center justify-center px-2.5 py-1.5 hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors border-l border-slate-200"
+                title="Minggu Depan"
+                aria-label="Minggu Depan"
+            >
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </a>
         </div>
 
-        @if(!$isCurrentWeek)
-            <a
-                href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, $weekQueryBase ?? [], ['week' => $currentWeekStart])) }}"
-                class="inline-flex items-center px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors"
-            >
-                Minggu Ini
-            </a>
-        @endif
-
-        <a
-            href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, $weekQueryBase ?? [], ['week' => $nextWeek])) }}"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors"
-            title="Minggu Depan"
-        >
-            <span>Minggu Depan</span>
-            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-        </a>
-
-        <form method="GET" action="{{ $boardRoute }}" class="inline-flex items-center gap-1.5 ml-1">
+        <form method="GET" action="{{ $boardRoute }}" class="inline-flex items-center">
             @foreach($boardBaseParams as $paramKey => $paramVal)
                 <input type="hidden" name="{{ $paramKey }}" value="{{ $paramVal }}">
             @endforeach
             @if(!empty($isSuperuser) && !empty($selectedSchoolId) && !array_key_exists('school_id', $boardBaseParams))
                 <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+            @endif
+            @if($filterDepartmentId)
+                <input type="hidden" name="department_id" value="{{ $filterDepartmentId }}">
             @endif
             @if($filterClassroomId)
                 <input type="hidden" name="classroom_id" value="{{ $filterClassroomId }}">
@@ -56,8 +55,8 @@
             @endif
             <input
                 type="text"
-                name="week"
-                value="{{ $weekStart->toDateString() }}"
+                name="date"
+                value="{{ $selectedDate ?? ($todayDate ?? $weekStart->toDateString()) }}"
                 x-init="
                     if (window.flatpickr) {
                         window.flatpickr($el, {
@@ -65,22 +64,25 @@
                             dateFormat: 'Y-m-d',
                             altInput: true,
                             altFormat: 'd/m/Y',
-                            altInputClass: 'w-28 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer',
-                            defaultDate: '{{ $weekStart->toDateString() }}',
+                            altInputClass: 'w-26 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer',
+                            defaultDate: '{{ $selectedDate ?? ($todayDate ?? $weekStart->toDateString()) }}',
                             onChange: () => $el.form.requestSubmit()
                         });
                     }
                 "
                 aria-label="Pilih tanggal untuk melihat minggu terkait"
                 title="Lompat ke minggu dari tanggal yang dipilih"
-                class="w-28 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer"
+                class="w-26 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer"
             />
         </form>
     </div>
 
-    <!-- Classroom & Device Quick Filter -->
+    <!-- Department, Classroom & Device Quick Filter -->
     <form method="GET" action="{{ $boardRoute }}" class="flex items-center gap-2 flex-wrap">
         <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+        @if(!empty($selectedDate))
+            <input type="hidden" name="date" value="{{ $selectedDate }}">
+        @endif
         @foreach($boardBaseParams as $paramKey => $paramVal)
             <input type="hidden" name="{{ $paramKey }}" value="{{ $paramVal }}">
         @endforeach
@@ -89,11 +91,27 @@
         @endif
 
         <select
+            name="department_id"
+            onchange="if (this.form.classroom_id) { this.form.classroom_id.value = ''; } this.form.requestSubmit()"
+            class="w-full sm:w-44 truncate px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 cursor-pointer"
+        >
+            <option value="">Semua Jurusan</option>
+            @foreach($boardDepartments as $dept)
+                <option value="{{ $dept->id }}" {{ (string) $filterDepartmentId === (string) $dept->id ? 'selected' : '' }}>
+                    {{ $dept->name }}
+                </option>
+            @endforeach
+        </select>
+
+        <select
             name="classroom_id"
             onchange="this.form.requestSubmit()"
-            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 cursor-pointer"
+            {{ !$filterDepartmentId ? 'disabled' : '' }}
+            class="w-full sm:w-44 truncate px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
         >
-            <option value="">Semua Kelas ({{ $boardClassrooms->count() }})</option>
+            <option value="">
+                {{ !$filterDepartmentId ? '— Pilih Jurusan dulu —' : 'Semua Kelas' }}
+            </option>
             @foreach($boardClassrooms as $cls)
                 <option value="{{ $cls->id }}" {{ (string) $filterClassroomId === (string) $cls->id ? 'selected' : '' }}>
                     {{ $cls->name }}
@@ -104,41 +122,40 @@
         <select
             name="device_id"
             onchange="this.form.requestSubmit()"
-            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 cursor-pointer"
+            class="w-full sm:w-44 truncate px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 cursor-pointer"
         >
-            <option value="">Semua Unit Kit ({{ $boardDevices->count() }})</option>
+            <option value="">Semua Kit</option>
             @foreach($boardDevices as $dev)
                 <option value="{{ $dev->id }}" {{ (string) $filterDeviceId === (string) $dev->id ? 'selected' : '' }}>
-                    {{ $dev->code }} — {{ $dev->name }}
+                    {{ $dev->code }}
                 </option>
             @endforeach
         </select>
-
-        @if($filterClassroomId || $filterDeviceId)
-            <a
-                href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, ['week' => $weekStart->toDateString()], !empty($isSuperuser) && !empty($selectedSchoolId) && !array_key_exists('school_id', $boardBaseParams) ? ['school_id' => $selectedSchoolId] : [])) }}"
-                class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100"
-            >
-                Reset
-            </a>
-        @endif
     </form>
 </div>
 
 <!-- 7-Day Weekly Schedule Board (Senin - Minggu) -->
 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
     @foreach($weekDays as $day)
-        <div class="rounded-2xl bg-white border {{ $day['is_today'] ? 'border-emerald-400 ring-1 ring-emerald-200/70' : 'border-slate-200/90' }} shadow-2xs flex flex-col min-h-[230px]">
+        @php
+            $canMutateDay = !empty($canManageSchedules) && ! ($restrictPastSchedule && $day['is_past']);
+            $isHighlightedDay = $day['is_today'] || !empty($day['is_selected']);
+        @endphp
+        <div class="rounded-2xl bg-white border {{ $isHighlightedDay ? 'border-emerald-400 ring-1 ring-emerald-200/70' : 'border-slate-200/90' }} shadow-2xs flex flex-col min-h-[230px]">
             <!-- Day Card Header -->
-            <div class="px-4 py-3 border-b {{ $day['is_today'] ? 'bg-emerald-50/60 border-emerald-200/70' : 'bg-slate-50/70 border-slate-100' }} rounded-t-2xl flex items-center justify-between gap-2">
+            <div class="px-4 py-3 border-b {{ $isHighlightedDay ? 'bg-emerald-50/60 border-emerald-200/70' : 'bg-slate-50/70 border-slate-100' }} rounded-t-2xl flex items-center justify-between gap-2">
                 <div>
                     <div class="flex items-center gap-1.5">
-                        <h2 class="text-sm font-bold {{ $day['is_today'] ? 'text-[#0c3c26]' : 'text-slate-900' }}">
+                        <h2 class="text-sm font-bold {{ $isHighlightedDay ? 'text-[#0c3c26]' : 'text-slate-900' }}">
                             {{ $day['day_name'] }}
                         </h2>
                         @if($day['is_today'])
                             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0c3c26] text-white">
                                 Hari Ini
+                            </span>
+                        @elseif(!empty($day['is_selected']))
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                                Dipilih
                             </span>
                         @endif
                     </div>
@@ -147,7 +164,7 @@
                     </p>
                 </div>
 
-                @if(!empty($canManageSchedules))
+                @if($canMutateDay)
                     <button
                         type="button"
                         @click="openCreateModal('{{ $day['date'] }}', '{{ $filterClassroomId }}', '{{ $filterDeviceId }}')"
@@ -292,6 +309,7 @@
                                             'classroom_id' => $sessionItem->classroom_id,
                                             'student_group_id' => $sessionItem->student_group_id,
                                             'device_id' => $sessionItem->device_id,
+                                            'media_slot' => $sessionItem->media_slot,
                                             'module_practicum_id' => $sessionItem->module_practicum_id,
                                             'agenda' => $sessionItem->agenda,
                                         ];
@@ -306,6 +324,11 @@
                                                     {{ $sessionItem->device->code }}
                                                 </span>
                                             @endif
+                                            @if($sessionItem->media_slot)
+                                                <span class="px-1 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[9px] font-bold uppercase shrink-0">
+                                                    Media {{ $sessionItem->media_slot }}
+                                                </span>
+                                            @endif
                                         </div>
 
                                         <div class="flex items-center gap-1 shrink-0">
@@ -318,7 +341,7 @@
                                                     <i data-lucide="database" class="w-3.5 h-3.5"></i>
                                                 </a>
                                             @endif
-                                            @if(!empty($canManageSchedules))
+                                            @if($canMutateDay)
                                                 <button
                                                     type="button"
                                                     @click='openEditModal(@json($sessionItemJson))'
@@ -352,7 +375,7 @@
                 @empty
                     <div class="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-3 py-6">
                         <p class="text-xs font-medium text-slate-400">Belum ada sesi terjadwal</p>
-                        @if(!empty($canManageSchedules))
+                        @if($canMutateDay)
                             <p class="text-[11px] text-slate-400 mt-0.5">Klik "+ Tambah" di kanan atas card.</p>
                         @endif
                     </div>

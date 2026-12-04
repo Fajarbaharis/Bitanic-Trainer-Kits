@@ -1,17 +1,90 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $initialAssignTarget = null;
+    if (old('assign_mode') !== null && old('device_id') && old('media_slot')) {
+        $oldDev = $devices->firstWhere('id', (int) old('device_id'));
+        $slotNum = (int) old('media_slot');
+        $slotPos = match ($slotNum) {
+            1 => 'Laci Kiri',
+            2 => 'Laci Tengah',
+            3 => 'Laci Kanan',
+            default => '',
+        };
+        if ($oldDev) {
+            $initialAssignTarget = [
+                'device_id' => (int) $oldDev->id,
+                'school_id' => (int) $oldDev->school_id,
+                'device_code' => (string) $oldDev->code,
+                'device_name' => (string) $oldDev->name,
+                'media_slot' => $slotNum,
+                'slot_title' => "Media {$slotNum} ({$slotPos})",
+                'current_media_id' => null,
+                'current_media_name' => null,
+            ];
+        }
+    }
+    $hasFormValidationError = $errors->any() && old('assign_mode') === null;
+    $hasAssignValidationError = $errors->any() && old('assign_mode') !== null;
+@endphp
+
 <div
     class="space-y-6"
     x-data="{
+        activeTab: @js($activeTab ?? 'placements'),
         detailModalOpen: false,
         detailPlot: null,
+        createModalOpen: @js($hasFormValidationError || request()->boolean('create')),
+        formModalMode: @js(old('_form_mode', 'create')),
+        assignModalOpen: @js($hasAssignValidationError),
+        assignTarget: @js($initialAssignTarget),
+        switchTab(tab) {
+            this.activeTab = tab;
+        },
         openDetail(payload) {
             this.detailPlot = payload;
             this.detailModalOpen = true;
         },
         closeDetail() {
             this.detailModalOpen = false;
+        },
+        openCreateModal(prefill = null) {
+            this.formModalMode = 'create';
+            this.$dispatch('media-form-reset', {
+                mode: 'create',
+                action: '{{ route('media.recipes.store') }}',
+                name: prefill?.name || '',
+                soil_type_id: prefill?.soil_type_id || '',
+                planted_at: prefill?.planted_at || '',
+                plant: prefill?.plant || 'Cabai Merah Keriting'
+            });
+            this.createModalOpen = true;
+        },
+        openEditModal(payload) {
+            if (!payload) return;
+            this.formModalMode = 'edit';
+            this.$dispatch('media-form-reset', {
+                mode: 'edit',
+                action: payload.update_url,
+                name: payload.name || '',
+                soil_type_id: payload.soil_type_id || '',
+                planted_at: payload.planted_at || '',
+                plants: Array.isArray(payload.plants) ? payload.plants : []
+            });
+            this.createModalOpen = true;
+        },
+        closeCreateModal() {
+            this.createModalOpen = false;
+        },
+        openAssignModal(payload) {
+            if (!payload) return;
+            this.assignTarget = payload;
+            this.$dispatch('assign-modal-reset', payload);
+            this.assignModalOpen = true;
+        },
+        closeAssignModal() {
+            this.assignModalOpen = false;
         }
     }"
     @keydown.escape.window="closeDetail()"
@@ -27,439 +100,375 @@
                 Media Tanam
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Pengelolaan plot substrat, komoditas tanaman, dan evaluasi agronomi greenhouse ATPH 4.0
+                Penempatan racikan ke 3 laci Trainer Kit, manajemen Master Racikan, dan arsip panen siklus praktikum.
             </p>
         </div>
 
         @can('manage', \App\Models\Media::class)
             <div class="flex items-center gap-2.5 shrink-0">
-                <a
-                    href="{{ route('media.create', $isSuperuser && !empty($selectedSchoolId) ? ['school_id' => $selectedSchoolId] : []) }}"
+                <button
+                    type="button"
+                    @click="openCreateModal()"
                     class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
                 >
                     <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>Tambah Media Tanam</span>
-                </a>
+                    <span>Tambah Racikan Media</span>
+                </button>
             </div>
         @endcan
     </div>
 
-    <!-- Compact Summary Strip -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0">
-                <i data-lucide="sprout" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Total Plot</div>
-                <div class="text-lg font-bold text-slate-900 font-tabular leading-tight">{{ $medias->total() }}</div>
-            </div>
-        </div>
+    {{-- Segmented Navigation Tabs (3 Clear Views) --}}
+    <div class="flex items-center justify-between border-b border-slate-200/90 gap-4">
+        <div class="flex items-center gap-2 overflow-x-auto">
+            <button
+                type="button"
+                @click="switchTab('placements')"
+                :class="activeTab === 'placements' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800'"
+                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            >
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                <span>Penempatan Trainer Kit (3 Laci)</span>
+                <span
+                    :class="activeTab === 'placements' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                >
+                    {{ $deviceCards->count() }} Unit
+                </span>
+            </button>
 
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200/70 text-sky-700 flex items-center justify-center shrink-0">
-                <i data-lucide="cpu" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Terhubung IoT</div>
-                <div class="text-lg font-bold text-slate-900 font-tabular leading-tight">{{ $iotConnectedCount }}</div>
-            </div>
-        </div>
+            <button
+                type="button"
+                @click="switchTab('catalog')"
+                :class="activeTab === 'catalog' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800'"
+                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            >
+                <i data-lucide="layers" class="w-4 h-4"></i>
+                <span>Master Racikan</span>
+                <span
+                    :class="activeTab === 'catalog' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                >
+                    {{ $totalRecipeCount ?? 0 }}
+                </span>
+            </button>
 
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center shrink-0">
-                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Kondisi Optimal</div>
-                <div class="text-lg font-bold text-emerald-700 font-tabular leading-tight">{{ $optimalPlotCount }}</div>
-            </div>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
-                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-                <div class="text-[11px] font-medium text-slate-500 truncate">Perlu Perhatian</div>
-                <div class="text-lg font-bold text-amber-700 font-tabular leading-tight">{{ $attentionPlotCount }}</div>
-            </div>
+            <button
+                type="button"
+                @click="switchTab('archive')"
+                :class="activeTab === 'archive' ? 'text-emerald-700 border-b-2 border-emerald-600' : 'text-slate-500 hover:text-slate-800'"
+                class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            >
+                <i data-lucide="archive" class="w-4 h-4"></i>
+                <span>Arsip Panen</span>
+                <span
+                    :class="activeTab === 'archive' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                >
+                    {{ $archivedCount ?? 0 }}
+                </span>
+            </button>
         </div>
     </div>
 
-    <!-- Filter & Search Toolbar (Integrated with Turbo Frame) -->
-    <turbo-frame id="media_table" target="_top" class="block space-y-4">
-        <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <form
-                method="GET"
-                action="{{ route('media.index') }}"
-                data-turbo-frame="media_table"
-                data-turbo-action="replace"
-                class="w-full flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center"
+    <!-- TAB 1: Penempatan Trainer Kit (3 Laci) -->
+    <div x-show="activeTab === 'placements'" x-cloak>
+        @include('pages.media.partials._placements_tab')
+    </div>
+
+    <!-- TAB 2: Master Racikan (Kategori / Template Siap Pasang) -->
+    <div x-show="activeTab === 'catalog'" x-cloak>
+        <turbo-frame id="media_table" target="_top" class="block space-y-4">
+            <div class="rounded-xl bg-emerald-50/60 border border-emerald-200/80 px-4 py-3 text-xs text-emerald-950">
+                <strong>Master Racikan</strong> berfungsi sebagai kategori atau template siap pakai. Satu racikan bisa dipasang ke laci mana saja secara bersamaan tanpa memindahkan laci lain, dan <strong>aman dihapus kapan saja</strong> tanpa memengaruhi siklus laci yang sedang berjalan atau arsip panen.
+            </div>
+
+            <div
+                class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                x-data="{
+                    search: @js($search ?? ''),
+                    isSearching: false
+                }"
+                @turbo:submit-start.window="if ($event.detail?.form?.id === 'media-filter-form') isSearching = true"
+                @turbo:submit-end.window="if ($event.detail?.form?.id === 'media-filter-form') isSearching = false"
             >
-                @if($isSuperuser)
-                    <select
-                        name="school_id"
-                        onchange="this.form.requestSubmit()"
-                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-                    >
-                        <option value="">Semua Sekolah</option>
-                        @foreach($schools as $sch)
-                            <option value="{{ $sch->id }}" {{ (string) $selectedSchoolId === (string) $sch->id ? 'selected' : '' }}>
-                                {{ $sch->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                @endif
-
-                <select
-                    name="device_id"
-                    onchange="this.form.requestSubmit()"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                <form
+                    id="media-filter-form"
+                    method="GET"
+                    action="{{ route('media.index') }}"
+                    data-turbo-frame="media_table"
+                    data-turbo-action="replace"
+                    class="w-full flex-1 flex flex-col sm:flex-row sm:flex-wrap gap-3"
                 >
-                    <option value="">Semua Stasiun IoT</option>
-                    @foreach($devices as $dev)
-                        <option value="{{ $dev->id }}" {{ (string) $deviceIdFilter === (string) $dev->id ? 'selected' : '' }}>
-                            {{ $dev->code }} ({{ $dev->name }})
-                        </option>
-                    @endforeach
-                </select>
+                    <input type="hidden" name="tab" value="catalog">
 
-                <select
-                    name="activity_schedule_id"
-                    onchange="this.form.requestSubmit()"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-                >
-                    <option value="">Semua Jadwal Praktikum</option>
-                    @foreach($schedules as $sched)
-                        <option value="{{ $sched->id }}" {{ (string) $scheduleIdFilter === (string) $sched->id ? 'selected' : '' }}>
-                            {{ $sched->activity_date ? $sched->activity_date->format('d/m') : '—' }} · {{ $sched->title }}
-                        </option>
-                    @endforeach
-                </select>
+                    <div class="relative flex-1 min-w-52">
+                        <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <input
+                            type="text"
+                            name="q"
+                            x-model="search"
+                            @input.debounce.450ms="$el.form.requestSubmit()"
+                            value="{{ $search }}"
+                            placeholder="Cari nama racikan, substrat tanah, atau tanaman..."
+                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        />
+                        <button
+                            type="button"
+                            x-show="search && search.length > 0"
+                            x-cloak
+                            @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                            title="Bersihkan pencarian"
+                        >
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
 
-                <div class="relative w-full">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <input
-                        type="search"
-                        name="q"
-                        value="{{ $search }}"
-                        @input.debounce.400ms="$el.form.requestSubmit()"
-                        placeholder="Cari plot atau tanaman..."
-                        class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-500"
-                    />
-                </div>
-            </form>
+                    @if($isSuperuser)
+                        <div class="sm:w-52">
+                            <select
+                                name="school_id"
+                                onchange="this.form.requestSubmit()"
+                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            >
+                                <option value="">Semua Sekolah</option>
+                                @foreach($schools as $sch)
+                                    <option value="{{ $sch->id }}" {{ (string) $selectedSchoolId === (string) $sch->id ? 'selected' : '' }}>
+                                        {{ $sch->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                </form>
 
-            <div class="flex items-center justify-between xl:justify-end gap-3 shrink-0">
-                @if(!empty($search) || !empty($deviceIdFilter) || !empty($scheduleIdFilter) || ($isSuperuser && !empty($selectedSchoolId)))
-                    <a
-                        href="{{ route('media.index') }}"
-                        data-turbo-frame="media_table"
-                        data-turbo-action="replace"
-                        class="text-xs text-slate-500 hover:text-slate-800 font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 transition-colors whitespace-nowrap"
-                    >
-                        Reset Filter
-                    </a>
-                @endif
-                <div class="text-xs text-slate-500 font-tabular">
-                    Total: <span class="font-bold text-slate-800">{{ $medias->total() }}</span> Plot
+                <div class="flex items-center justify-between lg:justify-end gap-3 shrink-0">
+                    @if(! empty($search) || ($isSuperuser && ! empty($selectedSchoolId)))
+                        <a
+                            href="{{ route('media.index', ['tab' => 'catalog']) }}"
+                            data-turbo-frame="media_table"
+                            data-turbo-action="replace"
+                            class="text-xs text-slate-500 hover:text-slate-800 font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 transition-colors whitespace-nowrap"
+                        >
+                            Reset Filter
+                        </a>
+                    @endif
+                    <div class="text-xs text-slate-500 font-tabular">
+                        Total: <span class="font-bold text-slate-800">{{ $recipes->total() }}</span> Racikan
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Media Table Card -->
-        <div class="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden">
-            @if($medias->isEmpty())
-                <div class="py-16 px-6 text-center space-y-3">
-                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto text-emerald-700">
-                        <i data-lucide="sprout" class="w-6 h-6"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-bold text-slate-800">Tidak ada plot media tanam</h3>
-                        <p class="text-xs text-slate-500 max-w-md mx-auto">
-                            @if(!empty($search) || !empty($deviceIdFilter) || !empty($scheduleIdFilter))
-                                Tidak ada plot yang cocok dengan kriteria filter Anda. Coba atur ulang filter pencarian.
-                            @else
-                                Belum ada plot media tanam yang didaftarkan. Tambahkan plot untuk mengaitkan substrat media, tanaman, dan stasiun Trainer Kit IoT.
-                            @endif
-                        </p>
-                    </div>
-                    @can('manage', \App\Models\Media::class)
-                        <div class="pt-2">
-                            <a
-                                href="{{ route('media.create', $isSuperuser && !empty($selectedSchoolId) ? ['school_id' => $selectedSchoolId] : []) }}"
-                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                            >
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                                <span>Tambah Plot Baru</span>
-                            </a>
+            <!-- Master Racikan Table -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                @if($recipes->isEmpty())
+                    <div class="py-14 px-6 text-center space-y-3">
+                        <div class="space-y-1">
+                            <h3 class="text-sm font-bold text-slate-900">Belum ada Master Racikan</h3>
+                            <p class="text-xs text-slate-500 max-w-md mx-auto">
+                                @if(! empty($search))
+                                    Tidak ada racikan yang cocok dengan kata kunci pencarian Anda.
+                                @else
+                                    Buat racikan kombinasi substrat tanah dan komoditas agar siap dipasang berulang kali di laci Trainer Kit mana saja.
+                                @endif
+                            </p>
                         </div>
-                    @endcan
+                        @can('manage', \App\Models\Media::class)
+                            <div class="pt-1">
+                                <button
+                                    type="button"
+                                    @click="openCreateModal()"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    <span>Tambah Racikan Media</span>
+                                </button>
+                            </div>
+                        @endcan
+                    </div>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-700">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs">
+                                <tr>
+                                    <th class="px-5 py-3">Nama Racikan &amp; Substrat</th>
+                                    @if($isSuperuser && empty($selectedSchoolId))
+                                        <th class="px-5 py-3">Sekolah</th>
+                                    @endif
+                                    <th class="px-5 py-3">Komoditas Tanaman</th>
+                                    <th class="px-5 py-3 text-right">Pemakaian Saat Ini</th>
+                                    <th class="px-5 py-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach($recipes as $recipe)
+                                    @php
+                                        $editPayload = [
+                                            'id' => $recipe->id,
+                                            'name' => $recipe->name,
+                                            'soil_type_id' => $recipe->soil_type_id ? (string) $recipe->soil_type_id : '',
+                                            'crop_type_id' => $recipe->crop_type_id ? (string) $recipe->crop_type_id : '',
+                                            'planted_at' => '',
+                                            'plants' => $recipe->primary_plant_name ? [$recipe->primary_plant_name] : array_values($recipe->plants ?? []),
+                                            'update_url' => route('media.recipes.update', $recipe->id),
+                                        ];
+                                    @endphp
+                                    <tr class="hover:bg-slate-50/70 transition-colors">
+                                        <td class="px-5 py-3.5 space-y-1">
+                                            <div class="font-bold text-slate-900 text-sm">{{ $recipe->name }}</div>
+                                            <div class="text-xs text-slate-500">
+                                                {{ $recipe->soilType?->name ?? 'Tanpa acuan khusus tanah' }}
+                                            </div>
+                                        </td>
+
+                                        @if($isSuperuser && empty($selectedSchoolId))
+                                            <td class="px-5 py-3.5 text-slate-600">
+                                                {{ $recipe->school?->name ?? 'Sekolah' }}
+                                            </td>
+                                        @endif
+
+                                        <td class="px-5 py-3.5">
+                                            @if($recipe->primary_plant_name)
+                                                <span class="font-semibold text-emerald-800">{{ $recipe->primary_plant_name }}</span>
+                                            @else
+                                                <span class="text-slate-600 font-medium">Uji Substrat (Tanpa Tanaman)</span>
+                                            @endif
+                                        </td>
+
+                                        <td class="px-5 py-3.5 text-right font-tabular">
+                                            @if(($recipe->active_drawer_instances_count ?? 0) > 0)
+                                                <span class="inline-flex px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-[11px]">
+                                                    {{ $recipe->active_drawer_instances_count }} laci aktif
+                                                </span>
+                                            @else
+                                                <span class="text-slate-500 text-xs">Siap dipasang</span>
+                                            @endif
+                                        </td>
+
+                                        <td class="px-5 py-3.5 text-right">
+                                            @can('manage', \App\Models\Media::class)
+                                                <div class="inline-flex items-center justify-end gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        @click="openEditModal(@js($editPayload))"
+                                                        class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        @click="$dispatch('open-confirm-modal', {
+                                                            actionUrl: '{{ route('media.recipes.destroy', $recipe->id) }}',
+                                                            method: 'DELETE',
+                                                            theme: 'danger',
+                                                            countdown: 3,
+                                                            title: 'Hapus dari Master Racikan',
+                                                            badge: 'Aman untuk Laci Aktif',
+                                                            itemName: '{{ $recipe->name }}',
+                                                            itemDetails: 'Racikan akan dihapus dari Master Racikan. Siklus tanam yang sedang berjalan di laci maupun arsip panen tetap aman.',
+                                                            confirmText: 'Ya, Hapus Racikan'
+                                                        })"
+                                                        class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors cursor-pointer"
+                                                    >
+                                                        Hapus
+                                                    </button>
+                                                </div>
+                                            @endcan
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="p-4 border-t border-slate-100">
+                        <x-table-pagination :paginator="$recipes" />
+                    </div>
+                @endif
+            </div>
+        </turbo-frame>
+    </div>
+
+    <!-- TAB 3: Arsip Panen (Siklus Selesai dari Laci) -->
+    <div x-show="activeTab === 'archive'" x-cloak>
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            @if($archivedMedias->isEmpty())
+                <div class="py-14 px-6 text-center space-y-2">
+                    <h3 class="text-sm font-bold text-slate-900">Belum ada arsip panen</h3>
+                    <p class="text-xs text-slate-500 max-w-md mx-auto">
+                        Siklus tanam laci yang diselesaikan lewat tombol <strong>Panen / Selesai</strong> akan tersimpan sebagai riwayat di sini.
+                    </p>
                 </div>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs text-slate-700">
-                        <thead class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-xs">
                             <tr>
-                                <th class="px-5 py-3.5">Plot &amp; Substrat</th>
-                                @if($isSuperuser && empty($selectedSchoolId))
-                                    <th class="px-5 py-3.5">Sekolah</th>
-                                @endif
-                                <th class="px-5 py-3.5">Stasiun Trainer Kit</th>
-                                <th class="px-5 py-3.5">Komoditas &amp; Status Evaluasi</th>
-                                <th class="px-5 py-3.5 text-right">Aksi</th>
+                                <th class="px-5 py-3">Nama Siklus &amp; Substrat</th>
+                                <th class="px-5 py-3">Komoditas</th>
+                                <th class="px-5 py-3 font-tabular">Tanggal Tanam</th>
+                                <th class="px-5 py-3 font-tabular">Tanggal Panen</th>
+                                <th class="px-5 py-3 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            @foreach($medias as $media)
+                            @foreach($archivedMedias as $arch)
                                 @php
-                                    $displayedConditions = $media->live_conditions ?? $media->plants_condition ?? [];
-                                    $isLiveEvaluation = $media->live_conditions !== null;
-                                    $isActiveMonitoring = in_array((int) $media->id, $activeMonitoringMediaIds ?? [], true);
-                                    $latestReading = $media->device?->latestReading;
-
-                                    $conditionByPlant = [];
-                                    foreach ($displayedConditions as $cond) {
-                                        $key = mb_strtolower(trim((string) ($cond['tanaman'] ?? '')), 'UTF-8');
-                                        if ($key !== '') {
-                                            $conditionByPlant[$key] = $cond;
-                                        }
-                                    }
-
-                                    $detailPayload = [
-                                        'id' => $media->id,
-                                        'name' => $media->name,
-                                        'school_name' => $media->school?->name,
-                                        'soil_name' => $media->soilType?->name,
-                                        'soil_is_global' => (bool) ($media->soilType?->is_global ?? false),
-                                        'soil_ph' => ($media->soilType && $media->soilType->ideal_ph_min !== null)
-                                            ? number_format((float) $media->soilType->ideal_ph_min, 1).'–'.number_format((float) $media->soilType->ideal_ph_max, 1)
-                                            : null,
-                                        'soil_moisture' => ($media->soilType && $media->soilType->ideal_moisture_min !== null)
-                                            ? number_format((float) $media->soilType->ideal_moisture_min, 0).'–'.number_format((float) $media->soilType->ideal_moisture_max, 0).'%'
-                                            : null,
-                                        'soil_ec' => ($media->soilType && $media->soilType->ideal_ec_min !== null)
-                                            ? number_format((float) $media->soilType->ideal_ec_min, 0).'–'.number_format((float) $media->soilType->ideal_ec_max, 0).' µS/cm'
-                                            : null,
-                                        'schedule_title' => $media->activitySchedule?->title,
-                                        'schedule_classroom' => $media->activitySchedule?->classroom?->name,
-                                        'device_code' => $media->device?->code,
-                                        'device_name' => $media->device?->name,
-                                        'is_active_monitoring' => $isActiveMonitoring,
-                                        'is_live' => $isLiveEvaluation,
-                                        'reading_time' => $latestReading?->recorded_at?->diffForHumans(),
-                                        'reading' => $latestReading ? [
-                                            'ph' => $latestReading->ph !== null ? number_format((float) $latestReading->ph, 1) : '—',
-                                            'humidity' => $latestReading->humidity !== null ? number_format((float) $latestReading->humidity, 1).'%' : '—',
-                                            'temperature' => $latestReading->temperature !== null ? number_format((float) $latestReading->temperature, 1).'°C' : '—',
-                                            'ec' => $latestReading->ec !== null ? number_format((float) $latestReading->ec, 0).' µS' : '—',
-                                            'n' => $latestReading->nitrogen !== null ? number_format((float) $latestReading->nitrogen, 0) : '—',
-                                            'p' => $latestReading->phosphorus !== null ? number_format((float) $latestReading->phosphorus, 0) : '—',
-                                            'k' => $latestReading->potassium !== null ? number_format((float) $latestReading->potassium, 0) : '—',
-                                        ] : null,
-                                        'conditions' => $displayedConditions,
-                                        'edit_url' => route('media.edit', $media->id),
-                                        'monitoring_url' => $media->device_id ? route('iot.index', array_filter(['device_id' => $media->device_id, 'school_id' => $isSuperuser ? $media->school_id : null])) : null,
+                                    $archPayload = [
+                                        'id' => $arch->id,
+                                        'name' => $arch->name,
+                                        'school_name' => $arch->school?->name,
+                                        'soil_name' => $arch->soilType?->name,
+                                        'soil_is_global' => (bool) ($arch->soilType?->is_global ?? false),
+                                        'conditions' => $arch->plants_condition ?? [],
+                                        'reading' => null,
                                     ];
                                 @endphp
-                                <tr class="hover:bg-slate-50/70 transition-colors align-top">
-                                    <!-- Kolom 1: Plot & Substrat -->
-                                    <td class="px-5 py-4 space-y-1.5">
-                                        <div class="font-bold text-slate-900 text-sm tracking-tight">{{ $media->name }}</div>
-
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            @if($media->soilType)
-                                                @if($media->soilType->is_global)
-                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-                                                        <i data-lucide="shield-check" class="w-3 h-3 text-emerald-600"></i>
-                                                        {{ $media->soilType->name }}
-                                                    </span>
-                                                @else
-                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200/80">
-                                                        <i data-lucide="flask-conical" class="w-3 h-3 text-indigo-600"></i>
-                                                        {{ $media->soilType->name }}
-                                                    </span>
-                                                @endif
-                                            @else
-                                                <span class="text-[11px] text-slate-400 italic">Tanpa acuan khusus tanah</span>
-                                            @endif
-
-                                            @if($media->activitySchedule)
-                                                <a
-                                                    href="{{ route('schedules.index', $isSuperuser ? ['school_id' => $media->school_id] : []) }}"
-                                                    data-turbo-frame="_top"
-                                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200/80 text-[10px] font-medium transition-colors"
-                                                    title="Buka Jadwal Praktikum terkait"
-                                                >
-                                                    <i data-lucide="calendar" class="w-3 h-3 shrink-0"></i>
-                                                    <span class="truncate max-w-[180px]">
-                                                        {{ $media->activitySchedule->title }}{{ $media->activitySchedule->classroom ? ' · '.$media->activitySchedule->classroom->name : '' }}
-                                                    </span>
-                                                </a>
-                                            @endif
-                                        </div>
-
-                                        <div class="text-[10px] text-slate-400 font-tabular">
-                                            Dibuat: {{ $media->created_at?->translatedFormat('d M Y, H:i') ?? '—' }}
-                                        </div>
+                                <tr class="hover:bg-slate-50/70 transition-colors">
+                                    <td class="px-5 py-3.5 space-y-0.5">
+                                        <div class="font-bold text-slate-900">{{ $arch->name }}</div>
+                                        <div class="text-xs text-slate-500">{{ $arch->soilType?->name ?? 'Tanpa acuan khusus tanah' }}</div>
                                     </td>
-
-                                    @if($isSuperuser && empty($selectedSchoolId))
-                                        <td class="px-5 py-4">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                                                <i data-lucide="building-2" class="w-3 h-3 text-slate-500"></i>
-                                                {{ $media->school?->name ?? 'Tenant Sekolah' }}
-                                            </span>
-                                        </td>
-                                    @endif
-
-                                    <!-- Kolom 2: Stasiun Trainer Kit -->
-                                    <td class="px-5 py-4">
-                                        @if($media->device)
-                                            <div class="space-y-1.5">
-                                                <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <span class="w-2 h-2 rounded-full shrink-0 {{ $media->device->is_active ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                                                    <span class="font-mono text-slate-900 font-bold text-xs">{{ $media->device->code }}</span>
-                                                    @if($isActiveMonitoring)
-                                                        <span
-                                                            class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200"
-                                                            title="Plot ini adalah plot terbaru yang tampil sebagai konteks aktif di halaman Monitoring & Analitik"
-                                                        >
-                                                            Aktif di Monitoring
-                                                        </span>
-                                                    @endif
-                                                </div>
-                                                <div class="text-[11px] text-slate-600">
-                                                    {{ $media->device->name }}{{ $media->device->bench_location ? ' · '.$media->device->bench_location : '' }}
-                                                </div>
-                                                <div class="text-[10px] font-tabular {{ $latestReading ? 'text-slate-500' : 'text-slate-400 italic' }}">
-                                                    @if($latestReading)
-                                                        Sensor: {{ $latestReading->recorded_at?->diffForHumans() }}
-                                                    @else
-                                                        Belum ada telemetri sensor
-                                                    @endif
-                                                </div>
-                                                <div class="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                                                    <a
-                                                        href="{{ route('iot.index', array_filter(['device_id' => $media->device_id, 'school_id' => $isSuperuser ? $media->school_id : null])) }}"
-                                                        data-turbo-frame="_top"
-                                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[10px] font-semibold transition-colors"
-                                                    >
-                                                        <i data-lucide="gauge" class="w-2.5 h-2.5"></i>
-                                                        <span>Monitoring</span>
-                                                    </a>
-                                                    <a
-                                                        href="{{ route('analytics.index', array_filter(['device_id' => $media->device_id, 'school_id' => $isSuperuser ? $media->school_id : null])) }}"
-                                                        data-turbo-frame="_top"
-                                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[10px] font-semibold transition-colors"
-                                                    >
-                                                        <i data-lucide="line-chart" class="w-2.5 h-2.5"></i>
-                                                        <span>Analitik</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        @else
-                                            <span class="text-slate-400 text-xs italic">Estimasi Standar (Tanpa IoT)</span>
-                                        @endif
+                                    <td class="px-5 py-3.5 font-semibold text-slate-800">
+                                        {{ $arch->primary_plant_name ?? 'Uji Substrat (Tanpa Tanaman)' }}
                                     </td>
-
-                                    <!-- Kolom 3: Komoditas & Status Evaluasi (Terpadu, Tidak Duplikat) -->
-                                    <td class="px-5 py-4">
-                                        @if(!empty($media->plants))
-                                            <div class="flex flex-wrap gap-1.5 max-w-md">
-                                                @foreach($media->plants as $plant)
-                                                    @php
-                                                        $plantKey = mb_strtolower(trim((string) $plant), 'UTF-8');
-                                                        $cond = $conditionByPlant[$plantKey] ?? null;
-                                                        $evalStatus = $cond['status'] ?? 'pending';
-                                                        $chipClasses = match ($evalStatus) {
-                                                            'optimal' => 'bg-emerald-50 border-emerald-200 text-emerald-900',
-                                                            'warning' => 'bg-amber-50 border-amber-200 text-amber-900',
-                                                            'critical' => 'bg-rose-50 border-rose-200 text-rose-900',
-                                                            default => 'bg-slate-50 border-slate-200 text-slate-700',
-                                                        };
-                                                        $dotClass = match ($evalStatus) {
-                                                            'optimal' => 'bg-emerald-500',
-                                                            'warning' => 'bg-amber-500',
-                                                            'critical' => 'bg-rose-500',
-                                                            default => 'bg-slate-400',
-                                                        };
-                                                        $statusLabel = match ($evalStatus) {
-                                                            'optimal' => 'Optimal',
-                                                            'warning' => 'Perhatian',
-                                                            'critical' => 'Kritis',
-                                                            default => 'Pending',
-                                                        };
-                                                    @endphp
-                                                    <span
-                                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium {{ $chipClasses }}"
-                                                        title="{{ $cond['kondisi'] ?? 'Klik Detail untuk informasi acuan' }}"
-                                                    >
-                                                        <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $dotClass }}"></span>
-                                                        <span>{{ $plant }}</span>
-                                                        <span class="text-[9px] font-semibold uppercase tracking-wider opacity-75">· {{ $statusLabel }}</span>
-                                                    </span>
-                                                @endforeach
-                                            </div>
-                                            @if(!empty($displayedConditions))
-                                                <div class="mt-2 flex items-center gap-2 text-[10px] text-slate-400">
-                                                    <span>{{ $isLiveEvaluation ? 'Evaluasi Live Sensor' : 'Estimasi / Acuan Standar' }}</span>
-                                                    <span>·</span>
-                                                    <button
-                                                        type="button"
-                                                        @click="openDetail(@js($detailPayload))"
-                                                        class="text-emerald-700 hover:text-emerald-900 font-semibold hover:underline cursor-pointer"
-                                                    >
-                                                        Lihat detail evaluasi
-                                                    </button>
-                                                </div>
-                                            @endif
-                                        @else
-                                            <span class="text-slate-400 text-xs italic">Belum ada tanaman terdaftar</span>
-                                        @endif
+                                    <td class="px-5 py-3.5 font-tabular text-slate-600">
+                                        {{ $arch->planted_at?->translatedFormat('d M Y') ?? '-' }}
                                     </td>
-
-                                    <!-- Kolom 4: Aksi -->
-                                    <td class="px-5 py-4 text-right">
-                                        <div class="flex items-center justify-end gap-1.5">
+                                    <td class="px-5 py-3.5 font-tabular text-amber-800 font-semibold">
+                                        {{ $arch->harvested_at?->translatedFormat('d M Y, H:i') ?? '-' }}
+                                    </td>
+                                    <td class="px-5 py-3.5 text-right">
+                                        <div class="inline-flex items-center gap-1.5">
                                             <button
                                                 type="button"
-                                                @click="openDetail(@js($detailPayload))"
-                                                class="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-sky-700 hover:border-sky-300 hover:bg-sky-50/50 transition-colors shadow-2xs cursor-pointer"
-                                                title="Lihat detail evaluasi agronomi"
-                                                aria-label="Detail {{ $media->name }}"
+                                                @click="openDetail(@js($archPayload))"
+                                                class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                                             >
-                                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                                Detail
                                             </button>
-
-                                            @can('manage', $media)
-                                                <a
-                                                    href="{{ route('media.edit', $media->id) }}"
-                                                    class="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors shadow-2xs cursor-pointer"
-                                                    title="Edit plot media tanam"
-                                                >
-                                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                                </a>
-
+                                            @can('manage', $arch)
                                                 <button
                                                     type="button"
                                                     @click="$dispatch('open-confirm-modal', {
-                                                        actionUrl: '{{ route('media.destroy', $media->id) }}',
+                                                        actionUrl: '{{ route('media.destroy', $arch->id) }}',
                                                         method: 'DELETE',
                                                         theme: 'danger',
-                                                        countdown: 5,
-                                                        title: 'Hapus Plot Media Tanam',
-                                                        badge: 'Tindakan Permanen',
-                                                        itemName: '{{ $media->name }}',
-                                                        itemDetails: 'Plot media tanam ini akan dihapus secara permanen dari laboratorium sekolah.',
-                                                        confirmText: 'Ya, Hapus Permanen Sekarang'
+                                                        countdown: 3,
+                                                        title: 'Hapus Arsip Siklus',
+                                                        badge: 'Riwayat Panen',
+                                                        itemName: '{{ $arch->name }}',
+                                                        itemDetails: 'Catatan siklus panen ini akan dihapus permanen dari Arsip Panen.',
+                                                        confirmText: 'Hapus Arsip'
                                                     })"
-                                                    class="p-2 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/50 transition-colors shadow-2xs cursor-pointer"
-                                                    title="Hapus plot"
-                                                    aria-label="Hapus {{ $media->name }}"
+                                                    class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors cursor-pointer"
                                                 >
-                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    Hapus
                                                 </button>
                                             @endcan
                                         </div>
@@ -471,11 +480,11 @@
                 </div>
 
                 <div class="p-4 border-t border-slate-100">
-                    <x-table-pagination :paginator="$medias" />
+                    <x-table-pagination :paginator="$archivedMedias" />
                 </div>
             @endif
         </div>
-    </turbo-frame>
+    </div>
 
     <!-- Detail Evaluasi Agronomi Modal -->
     <div
@@ -490,43 +499,50 @@
             <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/70 shrink-0">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h3 class="text-base font-bold text-slate-900 truncate" x-text="detailPlot?.name || 'Detail Plot'"></h3>
+                        <h3 class="text-base font-bold text-slate-900 truncate" x-text="detailPlot?.name || 'Detail Media Tanam'"></h3>
                         <template x-if="detailPlot?.is_active_monitoring">
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                                 Aktif di Monitoring
                             </span>
                         </template>
                     </div>
-                    <p class="text-[11px] text-slate-500 mt-0.5">
-                        <span x-text="detailPlot?.soil_name ? 'Substrat: ' + detailPlot.soil_name : 'Tanpa acuan tanah spesifik'"></span>
-                        <template x-if="detailPlot?.device_code">
-                            <span> · Stasiun <strong class="font-mono text-slate-700" x-text="detailPlot.device_code"></strong></span>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 mt-1">
+                        <template x-if="detailPlot?.soil_name">
+                            <span>Substrat: <strong class="text-slate-700" x-text="detailPlot.soil_name"></strong></span>
                         </template>
-                    </p>
+                        <template x-if="detailPlot?.device_code">
+                            <span>Stasiun: <strong class="font-mono text-slate-700" x-text="detailPlot.device_code + ' (' + (detailPlot.device_name || '') + ')'"></strong></span>
+                        </template>
+                    </div>
                 </div>
-                <button type="button" @click="closeDetail()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0">
+                <button
+                    type="button"
+                    @click="closeDetail()"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    aria-label="Tutup modal detail"
+                >
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <div class="p-5 space-y-5 overflow-y-auto flex-1 min-h-0">
-                <!-- Target Substrat Tanah (jika ada) -->
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- Acuan Substrat Tanah -->
                 <template x-if="detailPlot?.soil_ph || detailPlot?.soil_moisture || detailPlot?.soil_ec">
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                        <span class="font-semibold text-slate-700">Target Substrat:</span>
-                        <template x-if="detailPlot?.soil_ph">
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                        <span class="font-semibold text-slate-700" x-text="(detailPlot.soil_is_global ? 'Standar Nasional: ' : 'Racikan Sekolah: ') + (detailPlot.soil_name || '')"></span>
+                        <template x-if="detailPlot.soil_ph">
                             <span class="font-tabular text-slate-600">pH <strong class="text-slate-900" x-text="detailPlot.soil_ph"></strong></span>
                         </template>
-                        <template x-if="detailPlot?.soil_moisture">
+                        <template x-if="detailPlot.soil_moisture">
                             <span class="font-tabular text-slate-600">Lengas <strong class="text-slate-900" x-text="detailPlot.soil_moisture"></strong></span>
                         </template>
-                        <template x-if="detailPlot?.soil_ec">
+                        <template x-if="detailPlot.soil_ec">
                             <span class="font-tabular text-slate-600">EC <strong class="text-slate-900" x-text="detailPlot.soil_ec"></strong></span>
                         </template>
                     </div>
                 </template>
 
-                <!-- Pembacaan Sensor Terakhir (jika ada) -->
+                <!-- Pembacaan Sensor Terakhir -->
                 <template x-if="detailPlot?.reading">
                     <div class="space-y-2">
                         <div class="flex items-center justify-between text-xs">
@@ -566,7 +582,7 @@
                     </div>
                 </template>
 
-                <!-- Daftar Evaluasi Seluruh Komoditas -->
+                <!-- Evaluasi Kesesuaian Komoditas -->
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between text-xs">
                         <span class="font-bold text-slate-800">Evaluasi Kesesuaian Komoditas</span>
@@ -574,7 +590,7 @@
                     </div>
 
                     <template x-if="!detailPlot?.conditions || detailPlot.conditions.length === 0">
-                        <p class="text-xs text-slate-400 italic">Belum ada data evaluasi komoditas untuk plot ini.</p>
+                        <p class="text-xs text-slate-400 italic">Belum ada data evaluasi komoditas untuk media tanam ini.</p>
                     </template>
 
                     <div class="space-y-2.5">
@@ -626,13 +642,14 @@
                         </a>
                     </template>
                     @can('manage', \App\Models\Media::class)
-                        <template x-if="detailPlot?.edit_url">
-                            <a
-                                :href="detailPlot.edit_url"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors"
+                        <template x-if="detailPlot?.update_url">
+                            <button
+                                type="button"
+                                @click="const p = detailPlot; closeDetail(); openEditModal(p);"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                             >
-                                <span>Edit Plot</span>
-                            </a>
+                                <span>Edit Media</span>
+                            </button>
                         </template>
                     @endcan
                 </div>
@@ -646,5 +663,64 @@
             </div>
         </div>
     </div>
+
+    @can('manage', \App\Models\Media::class)
+        <!-- Modal Tambah / Edit Media Tanam (Backdrop Locked) -->
+        <div
+            x-show="createModalOpen"
+            x-cloak
+            x-transition.opacity.duration.150ms
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-media-modal-title"
+        >
+            <div class="fixed inset-0"></div>
+
+            <div class="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0 bg-slate-50/70">
+                    <div>
+                        <h3
+                            id="create-media-modal-title"
+                            class="text-base font-bold text-slate-900"
+                            x-text="formModalMode === 'edit' ? 'Edit Racikan Media' : 'Tambah Racikan Media'"
+                        >
+                            Tambah Racikan Media
+                        </h3>
+                        <p
+                            class="text-xs text-slate-500 mt-0.5"
+                            x-text="formModalMode === 'edit'
+                                ? 'Perbarui nama racikan, substrat tanah, dan komoditas utamanya di Master Racikan.'
+                                : 'Buat kategori racikan tanah dan komoditas agar siap dipasang berulang kali di laci Trainer Kit.'"
+                        >
+                            Buat kategori racikan tanah dan komoditas agar siap dipasang berulang kali di laci Trainer Kit.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closeCreateModal()"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                        title="Tutup"
+                    >
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="p-5 sm:p-6 overflow-y-auto flex-1">
+                    @include('pages.media.partials._form', [
+                        'mode' => 'create',
+                        'inModal' => true,
+                        'isRecipeForm' => true,
+                        'action' => route('media.recipes.store'),
+                        'submitLabel' => 'Simpan Racikan',
+                        'targetSchoolId' => $createTargetSchoolId,
+                    ])
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Pasang / Ganti Media di Laci Trainer Kit -->
+        @include('pages.media.partials._assign_modal')
+    @endcan
 </div>
 @endsection

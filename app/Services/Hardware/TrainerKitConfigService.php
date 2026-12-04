@@ -9,8 +9,11 @@ use Illuminate\Support\Facades\Cache;
 class TrainerKitConfigService
 {
     public const DEFAULT_MODEL_NAME = 'Bitanic Trainer Kit V2';
+
     public const DEFAULT_HARDWARE_REVISION = 'rev2.0';
+
     public const DEFAULT_SERIAL_PREFIX = 'Bitanic Trainer Kit V2 - ';
+
     public const DEFAULT_SERIAL_DIGITS = 3;
 
     private const CACHE_KEY = 'trainer_kit_config';
@@ -62,7 +65,7 @@ class TrainerKitConfigService
         $escapedPrefix = str_replace(['%', '_'], ['\\%', '\\_'], $activePrefix);
 
         $latestMatchingSerial = TrainerKitInventory::query()
-            ->where('serial_number', 'LIKE', $escapedPrefix . '%')
+            ->where('serial_number', 'LIKE', $escapedPrefix.'%')
             ->orderByDesc('id')
             ->value('serial_number');
 

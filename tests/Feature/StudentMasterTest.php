@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentGroup;
@@ -304,7 +305,7 @@ class StudentMasterTest extends TestCase
 
     public function test_admin_sekolah_can_create_student_with_department_and_classroom(): void
     {
-        $dept = \App\Models\Department::create([
+        $dept = Department::create([
             'school_id' => $this->schoolA->id,
             'code' => 'ATPH',
             'name' => 'Agribisnis Tanaman Pangan & Hortikultura',
@@ -321,13 +322,13 @@ class StudentMasterTest extends TestCase
         $response->assertRedirect(route('master.students.index'));
         $user = User::where('email', 'siswa.atph@smk.id')->first();
         $this->assertNotNull($user);
-        $this->assertEquals($dept->name, $user->profile?->department);
+        $this->assertEquals($dept->code, $user->profile?->department);
         $this->assertEquals($this->classA->id, $user->profile?->classroom_id);
     }
 
     public function test_admin_sekolah_can_create_student_with_department_without_classroom(): void
     {
-        $dept = \App\Models\Department::create([
+        $dept = Department::create([
             'school_id' => $this->schoolA->id,
             'code' => 'ATPH2',
             'name' => 'Agribisnis Tanaman Pangan',

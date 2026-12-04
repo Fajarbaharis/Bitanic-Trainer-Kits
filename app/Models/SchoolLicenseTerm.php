@@ -59,13 +59,15 @@ class SchoolLicenseTerm extends Model
 
     public function getComputedStatusAttribute(): string
     {
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Jakarta');
+        $start = Carbon::createFromFormat('Y-m-d', $this->start_date->format('Y-m-d'), 'Asia/Jakarta')->startOfDay();
+        $exp = Carbon::createFromFormat('Y-m-d', $this->expiration_date->format('Y-m-d'), 'Asia/Jakarta')->startOfDay();
 
-        if ($today->lt($this->start_date)) {
+        if ($today->lt($start)) {
             return 'pending';
         }
 
-        if ($today->gte($this->expiration_date)) {
+        if ($today->gte($exp)) {
             return 'expired';
         }
 

@@ -224,6 +224,10 @@
         :totalPlots="$deviceMediasCount ?? 0"
         context="monitoring"
         :schoolId="$selectedSchoolId ?? null"
+        :resolutionMode="$mediaResolutionMode ?? null"
+        :selectedSlot="$selectedMediaSlot ?? null"
+        :slotContexts="$mediaSlotContexts ?? []"
+        :thresholdSource="$thresholdSource ?? null"
     />
 
     <!-- Section: Parameter Sensor (School-Scoped Thresholds) -->
@@ -457,7 +461,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <!-- Kiri: Chart Tren Telemetri Utama -->
                 <div class="lg:col-span-8">
-                    <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" />
+                    <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :autoCycle="true" :autoCycleSeconds="25" />
                 </div>
 
                 <!-- Kanan: Aktuator Trainer Kit 4-Kanal -->

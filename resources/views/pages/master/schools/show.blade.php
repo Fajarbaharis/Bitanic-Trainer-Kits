@@ -6,7 +6,7 @@
     teacherSubTab: '{{ request('subtab', (request('teachers_page') || request('teachers_per_page')) ? 'teachers' : 'admins') }}',
     showCreateTeacherModal: false,
     showEditTeacherModal: false,
-    editTeacherData: { id: null, name: '', email: '', identifier_number: '', department: '', specialization: '', classroom_id: '', phone: '', action_url: '' },
+    editTeacherData: { id: null, name: '', email: '', identifier_number: '', department: '', specialization: '', classroom_ids: [], phone: '', action_url: '' },
     showCreateAdminModal: false,
     showEditAdminModal: false,
     editAdminData: { id: null, name: '', email: '', phone: '', is_active: true, action_url: '' },
@@ -71,7 +71,7 @@
         });
     },
 
-    openEditTeacher(teacher, profile) {
+    openEditTeacher(teacher, profile, homeroomIds = []) {
         this.editTeacherData = {
             id: teacher.id,
             name: teacher.name,
@@ -79,7 +79,7 @@
             identifier_number: profile ? (profile.identifier_number || '') : '',
             department: profile ? (profile.department || '') : '',
             specialization: profile ? (profile.specialization || '') : '',
-            classroom_id: profile ? (profile.classroom_id || '') : '',
+            classroom_ids: Array.isArray(homeroomIds) ? homeroomIds.map(id => String(id)) : [],
             phone: profile ? (profile.phone || '') : '',
             action_url: '/master-data/guru/' + teacher.id
         };
@@ -611,12 +611,7 @@
                             <tbody class="divide-y divide-slate-100">
                                 @forelse($licenseTerms as $term)
                                     @php
-                                        $now = now('Asia/Jakarta');
-                                        $termStatus = match(true) {
-                                            $term->expiration_date->lt($now) => 'expired',
-                                            $term->start_date->gt($now) => 'pending',
-                                            default => 'active',
-                                        };
+                                        $termStatus = $term->computed_status;
                                         $termBadge = match($termStatus) {
                                             'active' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
                                             'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
@@ -765,8 +760,8 @@
                     <input type="hidden" name="teachers_per_page" value="{{ request('teachers_per_page') }}" data-cross-param="teachers_per_page" @disabled(!request('teachers_per_page'))>
 
                     <div class="relative w-full sm:w-72">
-                        <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-indigo-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                        <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
@@ -774,9 +769,9 @@
                             type="text"
                             name="admins_q"
                             x-model="search"
-                            @input.debounce.300ms="$el.form.requestSubmit()"
+                            @input.debounce.450ms="$el.form.requestSubmit()"
                             placeholder="Cari admin sekolah..."
-                            class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white transition-all"
+                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             aria-label="Cari admin sekolah"
                         >
                         <button
@@ -784,7 +779,7 @@
                             x-show="search.length > 0"
                             x-cloak
                             @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
-                            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                             title="Bersihkan pencarian"
                             aria-label="Bersihkan pencarian admin"
                         >
@@ -929,8 +924,8 @@
                     <input type="hidden" name="admins_per_page" value="{{ request('admins_per_page') }}" data-cross-param="admins_per_page" @disabled(!request('admins_per_page'))>
 
                     <div class="relative w-full sm:w-72">
-                        <i data-lucide="search" x-show="!isSearching" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <svg x-show="isSearching" x-cloak class="w-3.5 h-3.5 text-emerald-700 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                        <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
@@ -938,9 +933,9 @@
                             type="text"
                             name="teachers_q"
                             x-model="search"
-                            @input.debounce.300ms="$el.form.requestSubmit()"
+                            @input.debounce.450ms="$el.form.requestSubmit()"
                             placeholder="Cari guru pembimbing..."
-                            class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:bg-white transition-all"
+                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             aria-label="Cari guru pembimbing"
                         >
                         <button
@@ -948,7 +943,7 @@
                             x-show="search.length > 0"
                             x-cloak
                             @click="search = ''; $nextTick(() => $el.form.requestSubmit())"
-                            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                             title="Bersihkan pencarian"
                             aria-label="Bersihkan pencarian guru"
                         >
@@ -966,7 +961,7 @@
                                     <tr>
                                         <th class="py-3 px-4">Nama &amp; Kredensial</th>
                                         <th class="py-3 px-4">NIP / Identitas</th>
-                                        <th class="py-3 px-4">Wali Kelas</th>
+                                        <th class="py-3 px-4">Guru Pembimbing</th>
                                         <th class="py-3 px-4">Kontak (WA)</th>
                                         <th class="py-3 px-4">Status</th>
                                         <th class="py-3 px-4 text-right">Aksi</th>
@@ -976,7 +971,7 @@
                                     @forelse($teachers as $teacher)
                                         @php
                                             $tProfile = $teacher->profile;
-                                            $homeroomClass = $teacher->homeroomClassrooms->first();
+                                            $guidedClasses = $teacher->homeroomClassrooms;
                                         @endphp
                                         <tr class="hover:bg-slate-50/70 transition-colors">
                                             <td class="py-3 px-4">
@@ -994,13 +989,20 @@
                                                 {{ $tProfile?->identifier_number ?: '—' }}
                                             </td>
                                             <td class="py-3 px-4">
-                                                @if($homeroomClass)
-                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                                        <i data-lucide="graduation-cap" class="w-3 h-3 text-indigo-500"></i>
-                                                        {{ $homeroomClass->name }}
-                                                    </span>
+                                                @if($guidedClasses->isNotEmpty())
+                                                    @php
+                                                        $visibleClasses = $guidedClasses->take(2);
+                                                        $extraCount = $guidedClasses->count() - $visibleClasses->count();
+                                                        $allClassNames = $guidedClasses->pluck('name')->implode(', ');
+                                                    @endphp
+                                                    <div class="flex items-center gap-1.5 whitespace-nowrap" title="{{ $allClassNames }}">
+                                                        <span class="text-xs font-medium text-slate-700">{{ $visibleClasses->pluck('name')->implode(', ') }}</span>
+                                                        @if($extraCount > 0)
+                                                            <span class="text-[11px] font-semibold text-slate-500">+{{ $extraCount }}</span>
+                                                        @endif
+                                                    </div>
                                                 @else
-                                                    <span class="text-slate-400 text-[11px] italic">Bukan Wali Kelas</span>
+                                                    <span class="text-slate-400 text-[11px] italic">Belum Ditugaskan</span>
                                                 @endif
                                             </td>
                                             <td class="py-3 px-4 font-mono text-slate-600">
@@ -1023,7 +1025,7 @@
                                                 <div class="flex items-center justify-end gap-1">
                                                     <button
                                                         type="button"
-                                                        @click="openEditTeacher({{ json_encode($teacher) }}, {{ json_encode($tProfile) }})"
+                                                        @click="openEditTeacher({{ json_encode($teacher) }}, {{ json_encode($tProfile) }}, {{ json_encode($teacher->homeroomClassrooms->pluck('id')->values()) }})"
                                                         class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                                                         title="Edit Data Guru"
                                                     >
@@ -1052,7 +1054,7 @@
                                                             title: 'Hapus Akun Guru',
                                                             badge: 'Tindakan Kritis & Permanen',
                                                             itemName: '{{ $teacher->name }} ({{ $teacher->email }})',
-                                                            itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan wali kelas akan dikosongkan. Tindakan ini permanen.',
+                                                            itemDetails: 'Menghapus akun guru ini akan menghapus akses login dan data profil. Riwayat penugasan guru pembimbing akan dikosongkan. Tindakan ini permanen.',
                                                             confirmText: 'Ya, Hapus Permanen Sekarang'
                                                         })"
                                                         class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -1404,7 +1406,7 @@
                 <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes']) }}">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Jurusan *</label>
-                    <input type="text" name="code" x-model="editDepartmentData.code" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none uppercase font-mono">
+                    <input type="text" name="code" x-model="editDepartmentData.code" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-base focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none uppercase font-mono">
                 </div>
 
                 <div>

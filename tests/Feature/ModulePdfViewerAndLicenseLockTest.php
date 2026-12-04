@@ -170,4 +170,35 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
 
         $response->assertRedirect(route('school.license.expired'));
     }
+
+    public function test_teacher_can_remove_existing_pdf_when_updating_module(): void
+    {
+        $pdfFile = UploadedFile::fake()->create('panduan_lama.pdf', 300, 'application/pdf');
+        $storedPath = $pdfFile->store('modules', 'public');
+
+        $module = ModulePracticum::create([
+            'school_id' => $this->activeSchool->id,
+            'is_global' => false,
+            'created_by' => $this->teacherActive->id,
+            'meeting_number' => 18,
+            'title' => 'Modul Dengan PDF',
+            'duration_minutes' => 90,
+            'badge' => 'Hardware & K3',
+            'pdf_path' => $storedPath,
+        ]);
+
+        Storage::disk('public')->assertExists($storedPath);
+
+        $response = $this->actingAs($this->teacherActive)->put(route('modules.update', $module->id), [
+            'title' => 'Modul Tanpa PDF',
+            'duration_minutes' => 90,
+            'badge' => 'Hardware & K3',
+            'remove_pdf' => '1',
+        ]);
+
+        $response->assertRedirect(route('modules.show', $module->id));
+        $module->refresh();
+        $this->assertNull($module->pdf_path);
+        Storage::disk('public')->assertMissing($storedPath);
+    }
 }

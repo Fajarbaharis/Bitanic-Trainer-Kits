@@ -4,6 +4,7 @@
 @php
     $weekQueryBase = array_filter([
         'school_id' => !empty($isSuperuser) ? $selectedSchoolId : null,
+        'department_id' => $filterDepartmentId ?: null,
         'classroom_id' => $filterClassroomId ?: null,
         'device_id' => $filterDeviceId ?: null,
     ], static fn ($v) => $v !== null && $v !== '');
@@ -16,22 +17,26 @@
         modalMode: 'create',
         editingId: null,
         bookingType: 'single',
+        restrictPastSchedule: @js(!empty($restrictPastSchedule)),
         classesByDepartment: @js($classesByDepartment),
         classroomDepartmentMap: @js($classroomDepartmentMap),
         groupsByClassroom: @js($groupsByClassroom),
         weekSlots: @js($weekSlotsPayload),
         devicesList: @js($devices->map(fn($d) => ['id' => $d->id, 'code' => $d->code, 'name' => $d->name])->values()),
+        moduleDurations: @js($modules->mapWithKeys(fn($m) => [(string) $m->id => (int) ($m->duration_minutes ?? 0)])),
+        manualEndTimeEdited: false,
         autoTitleFromModule: '',
 
         form: {
             title: '',
             activity_date: '{{ $todayDate }}',
-            start_time: '08:00',
-            end_time: '10:00',
+            start_time: '',
+            end_time: '',
             department_id: '',
             classroom_id: '',
             student_group_id: '',
             device_id: '',
+            media_slot: '',
             module_practicum_id: '',
             agenda: ''
         },
@@ -152,6 +157,12 @@
             const formatted = raw.length >= 3 ? (raw.slice(0, 2) + ':' + raw.slice(2)) : raw;
             this.form[field] = formatted;
             event.target.value = formatted;
+
+            if (field === 'end_time') {
+                this.manualEndTimeEdited = formatted !== '';
+            } else if (field === 'start_time') {
+                this.applyModuleDuration(false);
+            }
         },
 
         getGroupConflict(groupId) {
@@ -260,8 +271,22 @@
             }
         },
 
+        applyModuleDuration(force = false) {
+            const duration = Number(this.moduleDurations[String(this.form.module_practicum_id)] || 0);
+            if (duration <= 0) return;
+            if (!force && this.manualEndTimeEdited && this.form.end_time) return;
+            if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.form.start_time || '')) return;
+
+            const [hh, mm] = this.form.start_time.split(':').map(Number);
+            const totalMinutes = Math.min((hh * 60) + mm + duration, (23 * 60) + 59);
+            const endH = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+            const endM = String(totalMinutes % 60).padStart(2, '0');
+            this.form.end_time = endH + ':' + endM;
+        },
+
         onModuleChange() {
-            // Judul sesi diisi manual oleh pengguna tanpa ditimpa otomatis oleh modul.
+            this.manualEndTimeEdited = false;
+            this.applyModuleDuration(true);
         },
 
         prefillParallelFromGroups() {
@@ -290,18 +315,20 @@
             this.modalMode = 'create';
             this.editingId = null;
             this.bookingType = 'single';
+            this.manualEndTimeEdited = false;
             this.autoTitleFromModule = '';
             const clsId = presetClassroomId ? String(presetClassroomId) : '';
             const deptId = clsId ? String(this.classroomDepartmentMap[clsId] || '') : '';
             this.form = {
                 title: '',
                 activity_date: date || '{{ $todayDate }}',
-                start_time: '08:00',
-                end_time: '10:00',
+                start_time: '',
+                end_time: '',
                 department_id: deptId,
                 classroom_id: clsId,
                 student_group_id: '',
                 device_id: presetDeviceId ? String(presetDeviceId) : '',
+                media_slot: '',
                 module_practicum_id: '',
                 agenda: ''
             };
@@ -315,18 +342,20 @@
             this.modalMode = 'edit';
             this.editingId = sched.id;
             this.bookingType = 'single';
+            this.manualEndTimeEdited = true;
             this.autoTitleFromModule = '';
             const clsId = sched.classroom_id ? String(sched.classroom_id) : '';
             const deptId = clsId ? String(this.classroomDepartmentMap[clsId] || '') : '';
             this.form = {
                 title: sched.title || '',
                 activity_date: sched.activity_date || '{{ $todayDate }}',
-                start_time: sched.start_time || '08:00',
-                end_time: sched.end_time || '10:00',
+                start_time: sched.start_time || '',
+                end_time: sched.end_time || '',
                 department_id: deptId,
                 classroom_id: clsId,
                 student_group_id: sched.student_group_id ? String(sched.student_group_id) : '',
                 device_id: sched.device_id ? String(sched.device_id) : '',
+                media_slot: sched.media_slot ? String(sched.media_slot) : '',
                 module_practicum_id: sched.module_practicum_id ? String(sched.module_practicum_id) : '',
                 agenda: sched.agenda || ''
             };
@@ -350,6 +379,7 @@
                         altFormat: 'd/m/Y',
                         altInputClass: 'w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-pointer',
                         allowInput: false,
+                        minDate: this.restrictPastSchedule ? '{{ $todayDate }}' : null,
                         onChange: (_, dateStr) => {
                             this.form.activity_date = dateStr;
                             this.fetchDateAvailability(dateStr);
@@ -398,9 +428,15 @@
             @endif
 
             @if($canManageSchedules)
+                @php
+                    $defaultCreateDate = $isCurrentWeek ? $todayDate : $weekStart->toDateString();
+                    if (!empty($restrictPastSchedule) && $defaultCreateDate < $todayDate) {
+                        $defaultCreateDate = $todayDate;
+                    }
+                @endphp
                 <button
                     type="button"
-                    @click="openCreateModal('{{ $isCurrentWeek ? $todayDate : $weekStart->toDateString() }}')"
+                    @click="openCreateModal('{{ $defaultCreateDate }}')"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                 >
                     <i data-lucide="plus" class="w-4 h-4"></i>
@@ -414,6 +450,10 @@
 
     @include('pages.schedules.partials._weekly-board', [
         'boardRoute' => route('schedules.index'),
+        'boardDepartments' => $departments,
+        'boardClassrooms' => $boardClassrooms,
+        'filterDepartmentId' => $filterDepartmentId,
+        'restrictPastSchedule' => $restrictPastSchedule,
         'boardBaseParams' => array_filter([
             'school_id' => !empty($isSuperuser) && !empty($selectedSchoolId) ? $selectedSchoolId : null,
         ]),
@@ -480,7 +520,7 @@
                                         maxlength="5"
                                         inputmode="numeric"
                                         pattern="([01]\d|2[0-3]):[0-5]\d"
-                                        placeholder="08:00"
+                                        placeholder="--:--"
                                         required
                                         class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-text"
                                     />
@@ -495,7 +535,7 @@
                                         maxlength="5"
                                         inputmode="numeric"
                                         pattern="([01]\d|2[0-3]):[0-5]\d"
-                                        placeholder="10:00"
+                                        placeholder="--:--"
                                         required
                                         class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 font-tabular focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none bg-white cursor-text"
                                     />
@@ -611,12 +651,13 @@
                                 <select
                                     name="module_practicum_id"
                                     x-model="form.module_practicum_id"
+                                    @change="onModuleChange()"
                                     class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/15 focus:border-[#0c3c26] outline-none cursor-pointer"
                                 >
                                     <option value="">— Tanpa Modul Khusus —</option>
                                     @foreach($modules as $mod)
                                         <option value="{{ $mod->id }}">
-                                            Modul {{ $mod->meeting_number }}: {{ $mod->title }}
+                                            Modul {{ $mod->meeting_number }}: {{ $mod->title }}@if($mod->duration_minutes) ({{ $mod->duration_minutes }} mnt)@endif
                                         </option>
                                     @endforeach
                                 </select>

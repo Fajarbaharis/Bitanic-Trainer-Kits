@@ -15,7 +15,7 @@
             Tambah Plot Media Tanam
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            Daftarkan plot substrat media tanam dan hubungkan dengan jadwal praktikum serta stasiun Trainer Kit untuk evaluasi agronomi ATPH 4.0.
+            Buat racikan substrat media tanam beserta 1 komoditas tanaman utama untuk ditempatkan pada laci Trainer Kit.
         </p>
     </div>
 

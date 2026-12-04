@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
 use App\Models\Classroom;
 use App\Models\Department;
 use App\Models\Device;
@@ -61,11 +62,10 @@ class ClassroomManagementTest extends TestCase
             'device_id' => $device->id,
             'notes' => 'Fokus komoditas tomat beef',
         ]);
-        $response->assertRedirect(route('classes.index'));
+        $response->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $this->assertDatabaseHas('student_groups', [
             'classroom_id' => $classroom->id,
             'name' => 'Kelompok 1 (Bedengan Melati)',
-            'device_id' => $device->id,
         ]);
 
         $group = StudentGroup::where('name', 'Kelompok 1 (Bedengan Melati)')->firstOrFail();
@@ -75,12 +75,12 @@ class ClassroomManagementTest extends TestCase
             'name' => 'Kelompok 1 (Bedengan Mawar)',
             'device_id' => $device->id,
         ]);
-        $updateResponse->assertRedirect(route('classes.index'));
+        $updateResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $this->assertDatabaseHas('student_groups', ['name' => 'Kelompok 1 (Bedengan Mawar)']);
 
         // 3. Delete Group
         $deleteResponse = $this->delete(route('groups.destroy', $group->id));
-        $deleteResponse->assertRedirect(route('classes.index'));
+        $deleteResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $this->assertDatabaseMissing('student_groups', ['id' => $group->id]);
     }
 
@@ -191,7 +191,7 @@ class ClassroomManagementTest extends TestCase
         $groupResponse = $this->actingAs($adminSekolah)->post(route('classes.groups.store', $classroom->id), [
             'name' => 'Kelompok Riset Admin',
         ]);
-        $groupResponse->assertRedirect(route('classes.index'));
+        $groupResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $this->assertDatabaseHas('student_groups', ['name' => 'Kelompok Riset Admin', 'classroom_id' => $classroom->id]);
 
         // 3. Superuser can view classes with school_id filter
@@ -222,7 +222,7 @@ class ClassroomManagementTest extends TestCase
         $response = $this->actingAs($teacher)->put(route('groups.update', $group->id), [
             'name' => 'Kelompok Baru Terpadu',
         ]);
-        $response->assertRedirect(route('classes.index'));
+        $response->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
 
         $this->assertDatabaseHas('student_groups', ['id' => $group->id, 'name' => 'Kelompok Baru Terpadu']);
         $profile->refresh();
@@ -249,7 +249,7 @@ class ClassroomManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($teacher)->delete(route('groups.destroy', $group->id));
-        $response->assertRedirect(route('classes.index'));
+        $response->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $this->assertDatabaseMissing('student_groups', ['id' => $group->id]);
 
         // Student still exists and still belongs to the classroom, but group is unassigned
@@ -376,7 +376,7 @@ class ClassroomManagementTest extends TestCase
             'department' => 'Kimia Industri',
         ]);
 
-        $schedule = \App\Models\ActivitySchedule::create([
+        $schedule = ActivitySchedule::create([
             'school_id' => $school->id,
             'classroom_id' => $classroom->id,
             'student_group_id' => $group->id,

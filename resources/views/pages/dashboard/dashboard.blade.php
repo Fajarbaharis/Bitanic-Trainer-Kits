@@ -35,16 +35,25 @@
     @endphp
 
     {{-- PAGE HEADER --}}
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-end justify-between border-b border-slate-200/80 pb-4">
         <div class="min-w-0">
             <x-breadcrumb :items="[
                 ['label' => \App\Support\BreadcrumbGroup::for('dashboard')],
                 ['label' => 'Dashboard'],
             ]" />
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
-            <p class="text-sm text-slate-500 mt-1">
-                {{ $isSuperuser && ! $selectedSchoolId ? 'Pusat kendali eksekutif, sebaran geografis sekolah mitra, lisensi institusional, dan armada IoT nasional.' : 'Ringkasan aktivitas akademik dan kondisi laboratorium.' }}
-            </p>
+            @if(! empty($schoolAdminData))
+                <h1 class="text-page-title text-slate-900 truncate">{{ $schoolAdminData['school']['name'] }}</h1>
+                <p class="text-supporting text-slate-500 mt-1">
+                    NPSN <span class="font-tabular text-slate-700">{{ $schoolAdminData['school']['npsn'] }}</span>,
+                    {{ $schoolAdminData['school']['city'] }}, {{ $schoolAdminData['school']['province'] }}
+                    · Ringkasan operasional lab, armada Trainer Kit, dan progres praktikum.
+                </p>
+            @else
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
+                <p class="text-sm text-slate-500 mt-1">
+                    {{ $isSuperuser && ! $selectedSchoolId ? 'Pusat kendali eksekutif, sebaran geografis sekolah mitra, lisensi institusional, dan armada IoT nasional.' : 'Ringkasan aktivitas akademik dan kondisi laboratorium.' }}
+                </p>
+            @endif
         </div>
 
         @if($isSuperuser && $schools->isNotEmpty())
@@ -64,6 +73,10 @@
                     </select>
                 </div>
             </form>
+        @elseif(! empty($schoolAdminData))
+            <div class="text-xs text-slate-500 shrink-0 font-tabular self-start sm:self-end">
+                {{ \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l, d M Y · H:i') }} WIB
+            </div>
         @elseif($user && $user->school)
             <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 shadow-2xs">
@@ -706,8 +719,11 @@
             </div>
         </section>
 
+    @elseif(! empty($schoolAdminData))
+        @include('pages.dashboard.partials._school-admin')
+
     @else
-        {{-- AUTHENTICATED DASHBOARD (Teacher, Student, Admin) --}}
+        {{-- AUTHENTICATED DASHBOARD (Teacher, Student) --}}
 
         {{-- 1. WELCOME BANNER CARD WITH CONTOUR ARTWORK --}}
         <section class="relative overflow-hidden rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-2xs" aria-labelledby="welcome-heading">
@@ -1442,6 +1458,12 @@
                     <p class="text-xs text-slate-500 mt-0.5">Deteksi otomatis batas ambang toleransi agronomi.</p>
                 </div>
 
+                @php
+                    $phHasAnomaly = collect($anomalies)->contains(fn ($a) => ($a['parameter'] ?? '') === 'pH Tanah');
+                    $humHasAnomaly = collect($anomalies)->contains(fn ($a) => ($a['parameter'] ?? '') === 'Kadar Lengas');
+                    $ecHasAnomaly = collect($anomalies)->contains(fn ($a) => ($a['parameter'] ?? '') === 'EC Salinitas');
+                @endphp
+
                 <div class="divide-y divide-slate-100 space-y-2 text-xs">
                     {{-- 1. pH Parameter Status --}}
                     <div class="pt-2 flex items-center justify-between gap-3">
@@ -1454,8 +1476,8 @@
                                 <p class="text-[11px] text-slate-400 truncate">Batas ambang tanah dan larutan</p>
                             </div>
                         </div>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 shrink-0">
-                            Tidak dievaluasi
+                        <span class="px-2 py-0.5 rounded text-[10px] font-medium shrink-0 {{ ! $hasFreshHardwareTelemetry ? 'bg-slate-100 text-slate-600' : ($phHasAnomaly ? 'bg-rose-100 text-rose-800 font-semibold' : 'bg-emerald-50 text-emerald-700') }}">
+                            {{ ! $hasFreshHardwareTelemetry ? 'Tidak dievaluasi' : ($phHasAnomaly ? 'Di luar ambang' : 'Normal') }}
                         </span>
                     </div>
 
@@ -1470,8 +1492,8 @@
                                 <p class="text-[11px] text-slate-400 truncate">Batas ambang kadar air</p>
                             </div>
                         </div>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 shrink-0">
-                            Tidak dievaluasi
+                        <span class="px-2 py-0.5 rounded text-[10px] font-medium shrink-0 {{ ! $hasFreshHardwareTelemetry ? 'bg-slate-100 text-slate-600' : ($humHasAnomaly ? 'bg-rose-100 text-rose-800 font-semibold' : 'bg-emerald-50 text-emerald-700') }}">
+                            {{ ! $hasFreshHardwareTelemetry ? 'Tidak dievaluasi' : ($humHasAnomaly ? 'Di luar ambang' : 'Normal') }}
                         </span>
                     </div>
 
@@ -1486,8 +1508,8 @@
                                 <p class="text-[11px] text-slate-400 truncate">Batas ambang nutrisi terlarut</p>
                             </div>
                         </div>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 shrink-0">
-                            Tidak dievaluasi
+                        <span class="px-2 py-0.5 rounded text-[10px] font-medium shrink-0 {{ ! $hasFreshHardwareTelemetry ? 'bg-slate-100 text-slate-600' : ($ecHasAnomaly ? 'bg-amber-100 text-amber-800 font-semibold' : 'bg-emerald-50 text-emerald-700') }}">
+                            {{ ! $hasFreshHardwareTelemetry ? 'Tidak dievaluasi' : ($ecHasAnomaly ? 'Tinggi' : 'Normal') }}
                         </span>
                     </div>
                 </div>
@@ -1706,4 +1728,262 @@ function initMacroDistributionMap() {
 document.addEventListener('DOMContentLoaded', initMacroDistributionMap);
 document.addEventListener('turbo:load', initMacroDistributionMap);
 </script>
+@if (! empty($schoolAdminData))
+@php
+    $saChartPayload = [
+        'telemetry_24h_chart' => $schoolAdminData['telemetry_24h_chart'] ?? [],
+        'lks_status_chart' => $schoolAdminData['lks_status_chart'] ?? [],
+        'lab_usage_7d_chart' => $schoolAdminData['lab_usage_7d_chart'] ?? [],
+        'irrigation_7d_chart' => $schoolAdminData['irrigation_7d_chart'] ?? [],
+    ];
+@endphp
+<script>
+window.__bitanicSchoolAdminCharts = window.__bitanicSchoolAdminCharts || [];
+
+function destroySchoolAdminDashboardCharts() {
+    if (! Array.isArray(window.__bitanicSchoolAdminCharts)) {
+        window.__bitanicSchoolAdminCharts = [];
+        return;
+    }
+
+    window.__bitanicSchoolAdminCharts.forEach((chart) => {
+        try {
+            if (chart && typeof chart.destroy === 'function') {
+                chart.destroy();
+            }
+        } catch (e) {
+            // Ignore cleanup errors during Turbo swaps
+        }
+    });
+    window.__bitanicSchoolAdminCharts = [];
+}
+
+function initSchoolAdminDashboardCharts() {
+    if (typeof window.ApexCharts === 'undefined') {
+        return;
+    }
+
+    destroySchoolAdminDashboardCharts();
+
+    const adminData = @json($saChartPayload);
+    const fontFamily = 'Inter, ui-sans-serif, system-ui, sans-serif';
+    const monoFont = 'JetBrains Mono, ui-monospace, SFMono-Regular, monospace';
+
+    const telemetryEl = document.getElementById('admin-telemetry-24h-chart');
+    const telemetry = adminData?.telemetry_24h_chart || {};
+    if (telemetryEl && telemetry.has_data) {
+        const telemetryChart = new window.ApexCharts(telemetryEl, {
+            chart: {
+                type: 'line',
+                height: 280,
+                fontFamily,
+                toolbar: { show: false },
+                zoom: { enabled: false },
+            },
+            stroke: {
+                width: [2.5, 2.5, 2, 2],
+                curve: 'smooth',
+            },
+            colors: ['#15803d', '#0f172a', '#d97706', '#64748b'],
+            series: [
+                { name: 'pH Tanah', data: telemetry.ph || [] },
+                { name: 'Kelembaban (%)', data: telemetry.humidity || [] },
+                { name: 'Suhu (°C)', data: telemetry.temperature || [] },
+                { name: 'EC (µS/cm)', data: telemetry.ec || [] },
+            ],
+            xaxis: {
+                categories: telemetry.categories || [],
+                labels: {
+                    style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont },
+                },
+                axisBorder: { show: false },
+                axisTicks: { show: false },
+            },
+            yaxis: [
+                {
+                    seriesName: 'pH Tanah',
+                    min: 0,
+                    max: 14,
+                    title: { text: 'pH', style: { color: '#15803d', fontSize: '11px' } },
+                    labels: { style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont } },
+                },
+                {
+                    seriesName: 'Kelembaban (%)',
+                    opposite: true,
+                    title: { text: '% / °C', style: { color: '#0f172a', fontSize: '11px' } },
+                    labels: { style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont } },
+                },
+                {
+                    seriesName: 'Kelembaban (%)',
+                    show: false,
+                },
+                {
+                    seriesName: 'EC (µS/cm)',
+                    opposite: true,
+                    show: false,
+                },
+            ],
+            grid: {
+                borderColor: '#e2e8f0',
+                strokeDashArray: 4,
+            },
+            legend: {
+                position: 'top',
+                horizontalAlign: 'left',
+                fontSize: '12px',
+            },
+            tooltip: {
+                shared: true,
+                intersect: false,
+            },
+        });
+        telemetryChart.render();
+        window.__bitanicSchoolAdminCharts.push(telemetryChart);
+    }
+
+    const lksEl = document.getElementById('admin-lks-donut-chart');
+    const lks = adminData?.lks_status_chart || {};
+    if (lksEl && lks.has_data) {
+        const lksChart = new window.ApexCharts(lksEl, {
+            chart: {
+                type: 'donut',
+                height: 250,
+                fontFamily,
+            },
+            labels: lks.labels || [],
+            series: lks.counts || [],
+            colors: ['#15803d', '#475569', '#d97706', '#cbd5e1'],
+            plotOptions: {
+                pie: {
+                    donut: {
+                        size: '64%',
+                        labels: {
+                            show: true,
+                            total: {
+                                show: true,
+                                label: 'Total LKS',
+                                fontSize: '12px',
+                                color: '#475569',
+                            },
+                        },
+                    },
+                },
+            },
+            dataLabels: { enabled: false },
+            legend: {
+                position: 'bottom',
+                fontSize: '12px',
+            },
+        });
+        lksChart.render();
+        window.__bitanicSchoolAdminCharts.push(lksChart);
+    }
+
+    const labUsageEl = document.getElementById('admin-lab-usage-chart');
+    const labUsage = adminData?.lab_usage_7d_chart || {};
+    if (labUsageEl && labUsage.has_data) {
+        const labUsageChart = new window.ApexCharts(labUsageEl, {
+            chart: {
+                type: 'bar',
+                height: 240,
+                fontFamily,
+                toolbar: { show: false },
+            },
+            colors: ['#15803d'],
+            plotOptions: {
+                bar: {
+                    borderRadius: 4,
+                    columnWidth: '48%',
+                },
+            },
+            dataLabels: { enabled: false },
+            series: [
+                {
+                    name: 'Sesi Praktikum',
+                    data: labUsage.counts || [],
+                },
+            ],
+            xaxis: {
+                categories: labUsage.categories || [],
+                labels: {
+                    style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont },
+                },
+                axisBorder: { show: false },
+                axisTicks: { show: false },
+            },
+            yaxis: {
+                min: 0,
+                forceNiceScale: true,
+                labels: {
+                    style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont },
+                },
+            },
+            grid: {
+                borderColor: '#e2e8f0',
+                strokeDashArray: 4,
+            },
+        });
+        labUsageChart.render();
+        window.__bitanicSchoolAdminCharts.push(labUsageChart);
+    }
+
+    const irrigationEl = document.getElementById('admin-irrigation-7d-chart');
+    const irrigation = adminData?.irrigation_7d_chart || {};
+    if (irrigationEl && irrigation.has_data) {
+        const irrigationChart = new window.ApexCharts(irrigationEl, {
+            chart: {
+                type: 'bar',
+                stacked: true,
+                height: 240,
+                fontFamily,
+                toolbar: { show: false },
+            },
+            colors: ['#0c3c26', '#16a34a', '#be123c'],
+            plotOptions: {
+                bar: {
+                    borderRadius: 4,
+                    columnWidth: '50%',
+                },
+            },
+            dataLabels: { enabled: false },
+            series: [
+                { name: 'Manual', data: irrigation.manual || [] },
+                { name: 'Terjadwal', data: irrigation.schedule || [] },
+                { name: 'Interlock/Ditolak', data: irrigation.blocked || [] },
+            ],
+            xaxis: {
+                categories: irrigation.categories || [],
+                labels: {
+                    style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont },
+                },
+                axisBorder: { show: false },
+                axisTicks: { show: false },
+            },
+            yaxis: {
+                min: 0,
+                forceNiceScale: true,
+                labels: {
+                    style: { colors: '#64748b', fontSize: '11px', fontFamily: monoFont },
+                },
+            },
+            grid: {
+                borderColor: '#e2e8f0',
+                strokeDashArray: 4,
+            },
+            legend: {
+                position: 'top',
+                horizontalAlign: 'left',
+                fontSize: '12px',
+            },
+        });
+        irrigationChart.render();
+        window.__bitanicSchoolAdminCharts.push(irrigationChart);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', initSchoolAdminDashboardCharts);
+document.addEventListener('turbo:load', initSchoolAdminDashboardCharts);
+document.addEventListener('turbo:before-cache', destroySchoolAdminDashboardCharts);
+</script>
+@endif
 @endpush

@@ -246,19 +246,19 @@
 
     <!-- Class Hero & Homeroom Card -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Card 1: Informasi Wali Kelas -->
+        <!-- Card 1: Informasi Guru Pembimbing -->
         <div class="md:col-span-2 p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-4">
                 <div class="w-13 h-13 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
                     <i data-lucide="graduation-cap" class="w-7 h-7 text-indigo-600"></i>
                 </div>
                 <div>
-                    <div class="text-[11px] font-semibold text-indigo-600 uppercase tracking-wider">Wali Kelas</div>
+                    <div class="text-[11px] font-semibold text-indigo-600 uppercase tracking-wider">Guru Pembimbing</div>
                     <div class="text-base font-bold text-slate-900 mt-0.5">
                         {{ $classroom->homeroomTeacher->name ?? 'Belum Ditentukan' }}
                     </div>
                     <div class="text-xs text-slate-500 font-mono mt-0.5">
-                        {{ $classroom->homeroomTeacher->email ?? 'Belum ada guru yang ditugaskan sebagai wali kelas ini' }}
+                        {{ $classroom->homeroomTeacher->email ?? 'Belum ada guru yang ditugaskan sebagai guru pembimbing kelas ini' }}
                     </div>
                 </div>
             </div>
@@ -269,7 +269,7 @@
                 class="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition-colors border border-slate-200/80 shrink-0 self-start sm:self-auto cursor-pointer"
             >
                 <i data-lucide="user-check" class="w-4 h-4 inline mr-1 text-slate-500"></i>
-                {{ $classroom->homeroomTeacher ? 'Ganti Wali Kelas' : 'Tetapkan Wali Kelas' }}
+                {{ $classroom->homeroomTeacher ? 'Ganti Guru Pembimbing' : 'Tetapkan Guru Pembimbing' }}
             </button>
         </div>
 
@@ -327,7 +327,7 @@
     <!-- TAB 1: ANGGOTA SISWA                                           -->
     <!-- ============================================================== -->
     <div x-show="activeTab === 'students'" class="space-y-4">
-        <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div class="bg-white border border-slate-200 rounded-xl p-3">
             <div
                 x-data="{
                     search: @js($search ?? ''),
@@ -344,7 +344,7 @@
                     action="{{ route('classes.show', $classroom->id) }}"
                     data-turbo-frame="classroom_students_table"
                     data-turbo-action="advance"
-                    class="flex flex-col lg:flex-row gap-3"
+                    class="flex flex-col sm:flex-row gap-3"
                 >
                     <input type="hidden" name="tab" value="students">
 
@@ -364,7 +364,7 @@
                             x-model="search"
                             @input.debounce.450ms="$el.form.requestSubmit()"
                             placeholder="Cari nama, NIS/NISN, telepon, email, atau kelompok..."
-                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             aria-label="Cari siswa kelas"
                         >
                         <button
@@ -380,12 +380,12 @@
                         </button>
                     </div>
 
-                    <div class="sm:w-44">
+                    <div class="sm:w-40">
                         <select
                             name="status"
                             x-model="status"
                             @change="$el.form.requestSubmit()"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                             aria-label="Filter status akun siswa"
                         >
                             <option value="">Semua Status</option>
@@ -394,12 +394,12 @@
                         </select>
                     </div>
 
-                    <div class="sm:w-52">
+                    <div class="sm:w-48">
                         <select
                             name="student_group_id"
                             x-model="groupId"
                             @change="$el.form.requestSubmit()"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                             aria-label="Filter kelompok praktikum"
                         >
                             <option value="">Semua Kelompok</option>
@@ -817,10 +817,10 @@
                                     <td class="py-3 px-3 whitespace-nowrap">
                                         @if($sched->device)
                                             <a
-                                                href="{{ url('/iot-monitoring?device_id=' . $sched->device->id) }}"
+                                                href="{{ route('iot.index', array_filter(['device_id' => $sched->device->id, 'media_slot' => $sched->media_slot])) }}"
                                                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 font-mono text-[11px] font-semibold transition-colors"
                                             >
-                                                <span>{{ $sched->device->code }}</span>
+                                                <span>{{ $sched->device->code }}@if($sched->media_slot) · M{{ $sched->media_slot }}@endif</span>
                                                 <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
                                             </a>
                                         @else
@@ -974,7 +974,7 @@
     </div>
 
     <!-- ============================================================== -->
-    <!-- MODAL: TETAPKAN / GANTI WALI KELAS                              -->
+    <!-- MODAL: TETAPKAN / GANTI GURU PEMBIMBING                         -->
     <!-- ============================================================== -->
     <div
         x-show="showHomeroomModal"
@@ -984,8 +984,8 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
             <div class="flex items-center justify-between">
                 <div>
-                    <h3 class="font-bold text-slate-900 text-base">Penetapan Wali Kelas</h3>
-                    <p class="text-xs text-slate-500">Pilih guru sebagai wali kelas <strong>{{ $classroom->name }}</strong></p>
+                    <h3 class="font-bold text-slate-900 text-base">Penetapan Guru Pembimbing</h3>
+                    <p class="text-xs text-slate-500">Pilih guru pembimbing untuk kelas <strong>{{ $classroom->name }}</strong></p>
                 </div>
                 <button type="button" @click="showHomeroomModal = false" class="text-slate-400 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -995,14 +995,13 @@
             <form method="POST" action="{{ route('classes.homeroom.update', $classroom->id) }}" class="space-y-3.5">
                 @csrf
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Guru Pendidik *</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Guru Pembimbing *</label>
                     <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                        <option value="">-- Kosongkan Wali Kelas --</option>
+                        <option value="">-- Kosongkan Guru Pembimbing --</option>
                         @foreach ($teachers as $teacher)
-                            @php($assignedClass = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->first() : null)
-                            @continue($assignedClass && (int) $assignedClass->id !== (int) $classroom->id)
+                            @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
                             <option value="{{ $teacher->id }}" {{ (string) $classroom->homeroom_teacher_id === (string) $teacher->id ? 'selected' : '' }}>
-                                {{ $teacher->name }}@if ($assignedClass) — Wali Kelas Saat Ini @endif
+                                {{ $teacher->name }}@if ($guidedCount > 0) — Membimbing {{ $guidedCount }} kelas @endif
                             </option>
                         @endforeach
                     </select>

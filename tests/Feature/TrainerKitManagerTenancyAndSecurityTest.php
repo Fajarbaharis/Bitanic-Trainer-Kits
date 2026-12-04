@@ -535,4 +535,42 @@ class TrainerKitManagerTenancyAndSecurityTest extends TestCase
         $this->schoolB->update(['status' => 'inactive']);
         $this->actingAs($schoolBAdmin)->post(route('kits.reboot', $this->deviceB))->assertForbidden();
     }
+
+    public function test_school_admin_can_calibrate_and_reboot_own_device_while_cross_school_and_student_are_denied(): void
+    {
+        $adminA = User::factory()->create([
+            'role' => 'admin',
+            'school_id' => $this->schoolA->id,
+        ]);
+        $studentA = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->schoolA->id,
+        ]);
+
+        $this->actingAs($adminA)->post(route('kits.reboot', $this->deviceA))
+            ->assertRedirect(route('kits.index'))
+            ->assertSessionHas('warning');
+
+        $this->actingAs($adminA)->post(route('kits.calibration', $this->deviceA), [
+            'phOffset' => 0.15,
+            'moistureOffset' => 1.5,
+            'ecOffset' => 25,
+            'reason' => 'Kalibrasi rutin admin lab',
+        ])->assertRedirect(route('kits.index'))
+            ->assertSessionHas('success');
+
+        $this->actingAs($adminA)->post(route('kits.reboot', $this->deviceB))->assertForbidden();
+        $this->actingAs($adminA)->post(route('kits.calibration', $this->deviceB), [
+            'phOffset' => 0.1,
+            'moistureOffset' => 1.0,
+            'ecOffset' => 10,
+        ])->assertForbidden();
+
+        $this->actingAs($studentA)->post(route('kits.reboot', $this->deviceA))->assertForbidden();
+        $this->actingAs($studentA)->post(route('kits.calibration', $this->deviceA), [
+            'phOffset' => 0.1,
+            'moistureOffset' => 1.0,
+            'ecOffset' => 10,
+        ])->assertForbidden();
+    }
 }

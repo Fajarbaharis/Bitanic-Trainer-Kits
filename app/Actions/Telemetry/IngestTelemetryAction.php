@@ -7,6 +7,8 @@ use App\Models\Device;
 use App\Models\SchoolSetting;
 use App\Models\SensorThreshold;
 use App\Models\TelemetryReading;
+use App\Services\Agronomy\AgronomicThresholdResolver;
+use App\Services\PlantConditionEvaluator;
 use Illuminate\Support\Carbon;
 
 class IngestTelemetryAction
@@ -117,7 +119,13 @@ class IngestTelemetryAction
             }
         }
 
-        // Resolve thresholds by specificity: global defaults, school settings, then device overrides.
+        // Resolve active drawer slot and Media context for physical probe attribution
+        $activeSlot = $device->active_media_slot ? (int) $device->active_media_slot : null;
+        $activeMedia = $activeSlot !== null
+            ? (app(PlantConditionEvaluator::class)->resolveActiveMediaForDevice($device, null, $activeSlot)['media'] ?? null)
+            : null;
+
+        // Resolve thresholds by specificity: global defaults, school settings, active drawer media, then device overrides.
         $thresholds = SensorThreshold::query()
             ->whereNull('device_id')
             ->get()
@@ -140,6 +148,28 @@ class IngestTelemetryAction
                     'min_value' => $schoolThresholds[$minimumKey],
                     'max_value' => $schoolThresholds[$maximumKey],
                 ]);
+            }
+        }
+
+        if ($activeMedia) {
+            $contextualThresholds = app(AgronomicThresholdResolver::class)
+                ->resolveForContext($device->school_id, $activeMedia);
+
+            foreach ([
+                'Nitrogen' => 'nitrogen',
+                'Phosporus' => 'phosphorus',
+                'Kalium' => 'potassium',
+                'Ec' => 'ec',
+                'Ph' => 'ph',
+                'Temperature' => 'temperature',
+                'Humidity' => 'moisture',
+            ] as $parameter => $contextKey) {
+                if (isset($contextualThresholds[$contextKey]['ideal_min'], $contextualThresholds[$contextKey]['ideal_max'])) {
+                    $thresholds->put($parameter, (object) [
+                        'min_value' => $contextualThresholds[$contextKey]['ideal_min'],
+                        'max_value' => $contextualThresholds[$contextKey]['ideal_max'],
+                    ]);
+                }
             }
         }
 
@@ -177,9 +207,11 @@ class IngestTelemetryAction
         $validProvenances = config('bitanic.telemetry_provenances', ['hardware', 'simulation', 'fixture']);
         $normalizedProvenance = in_array($provenance, $validProvenances, true) ? $provenance : 'fixture';
 
-        // Simpan satu record telemetri terpadu dengan lineage kalibrasi dan raw payload imutabel
+        // Simpan satu record telemetri terpadu dengan lineage kalibrasi, atribusi laci, dan raw payload imutabel
         $reading = TelemetryReading::create([
             'device_id' => $device->id,
+            'media_slot' => $activeSlot,
+            'media_id' => $activeMedia?->id,
             'provenance' => $normalizedProvenance,
             'nitrogen' => $calibratedValues['nitrogen'],
             'phosphorus' => $calibratedValues['phosphorus'],

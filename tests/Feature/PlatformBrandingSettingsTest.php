@@ -61,6 +61,8 @@ class PlatformBrandingSettingsTest extends TestCase
         Storage::disk('public')->assertExists($branding['logo_light_path']);
         Storage::disk('public')->assertExists($branding['logo_dark_path']);
 
+        auth()->logout();
+
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('v2.5.0-ATPH')

@@ -42,8 +42,9 @@ class EnsureSchoolLicenseIsValid
                 'school.license.expired',
                 'password.*',
                 'api.regions.*',
-                'master.*'
-            ) || $request->is('school/license*', 'logout', 'master/*')
+                'master.*',
+                'display.*'
+            ) || $request->is('school/license*', 'logout', 'master/*', 'display/*')
         ) {
             return $next($request);
         }

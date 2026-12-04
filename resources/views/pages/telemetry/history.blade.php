@@ -221,7 +221,7 @@
     @endif
 
     <!-- Filter Toolbar -->
-    <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
         <form method="GET" action="{{ route('telemetry.history') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             @if(!empty($isSuperuser) && $selectedSchoolId)
                 <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
@@ -235,7 +235,7 @@
                 <select
                     id="filter_device_id"
                     name="device_id"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors cursor-pointer"
+                    class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] transition-colors cursor-pointer"
                 >
                     <option value="">Semua Trainer Kit ({{ $devices->count() }})</option>
                     @foreach($devices as $dev)
@@ -256,7 +256,7 @@
                     id="filter_start_date"
                     name="start_date"
                     value="{{ $startDate }}"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
+                    class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] transition-colors font-tabular"
                 />
             </div>
 
@@ -270,7 +270,7 @@
                     id="filter_start_time"
                     name="start_time"
                     value="{{ $startTime ?? '' }}"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
+                    class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] transition-colors font-tabular"
                 />
             </div>
 
@@ -284,7 +284,7 @@
                     id="filter_end_date"
                     name="end_date"
                     value="{{ $endDate }}"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
+                    class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] transition-colors font-tabular"
                 />
             </div>
 
@@ -298,7 +298,7 @@
                     id="filter_end_time"
                     name="end_time"
                     value="{{ $endTime ?? '' }}"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors font-tabular"
+                    class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] transition-colors font-tabular"
                 />
             </div>
 
@@ -310,7 +310,7 @@
                 <select
                     id="filter_status"
                     name="status"
-                    class="w-full text-xs p-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition-colors cursor-pointer"
+                    class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] transition-colors cursor-pointer"
                 >
                     <option value="all" {{ $selectedStatus === 'all' ? 'selected' : '' }}>Semua Status</option>
                     <option value="anomaly" {{ $selectedStatus === 'anomaly' ? 'selected' : '' }}>Hanya Anomali / Deviasi</option>

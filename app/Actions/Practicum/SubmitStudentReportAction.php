@@ -10,7 +10,6 @@ use App\Models\StudentReportAttempt;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Services\Academic\ScheduleContextResolver;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;

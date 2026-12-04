@@ -2,6 +2,7 @@
 
 @section('content')
 <div class="space-y-6" x-data="{
+    viewMode: @js($viewMode ?? 'card'),
     createModalOpen: false,
     editModalOpen: false,
     previewModalOpen: false,
@@ -17,12 +18,12 @@
         description: '',
         target_scope: '{{ $tab === 'school' ? 'school' : 'national' }}',
         school_id: '{{ $schoolFilter ?? '' }}',
-        ideal_ph_min: 6.0,
-        ideal_ph_max: 7.0,
-        ideal_ec_min: 1000,
-        ideal_ec_max: 2200,
-        ideal_moisture_min: 50,
-        ideal_moisture_max: 70
+        ideal_ph_min: '',
+        ideal_ph_max: '',
+        ideal_ec_min: '',
+        ideal_ec_max: '',
+        ideal_moisture_min: '',
+        ideal_moisture_max: ''
     },
     resetForm(scope = '{{ $tab === 'school' ? 'school' : 'national' }}') {
         this.createPhotoPreview = null;
@@ -36,12 +37,12 @@
             description: '',
             target_scope: scope,
             school_id: '{{ $schoolFilter ?? '' }}',
-            ideal_ph_min: 6.0,
-            ideal_ph_max: 7.0,
-            ideal_ec_min: 1000,
-            ideal_ec_max: 2200,
-            ideal_moisture_min: 50,
-            ideal_moisture_max: 70
+            ideal_ph_min: '',
+            ideal_ph_max: '',
+            ideal_ec_min: '',
+            ideal_ec_max: '',
+            ideal_moisture_min: '',
+            ideal_moisture_max: ''
         };
     }
 }">
@@ -130,35 +131,61 @@
 
 
     <!-- Filter & Search Toolbar -->
-    <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+    <div
+        class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        x-data="{
+            search: @js($search ?? ''),
+            isSearching: false
+        }"
+        @turbo:submit-start.window="if ($event.detail?.form?.id === 'soil-types-filter-form') isSearching = true"
+        @turbo:submit-end.window="if ($event.detail?.form?.id === 'soil-types-filter-form') isSearching = false"
+    >
         <form
+            id="soil-types-filter-form"
             method="GET"
             action="{{ route('master.soil-types.index') }}"
+            x-ref="filterForm"
             data-turbo-frame="soil_types_table"
             data-turbo-action="replace"
-            class="w-full sm:w-auto flex-1 flex flex-col sm:flex-row items-center gap-2"
+            class="w-full flex-1 flex flex-col sm:flex-row gap-3"
         >
             <input type="hidden" name="tab" value="{{ $tab }}" />
+            <input type="hidden" name="view" :value="viewMode" />
 
-            <div class="relative w-full sm:max-w-xs">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <div class="relative flex-1">
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
                 <input
                     type="text"
                     name="q"
+                    x-model="search"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
-                    @input.debounce.400ms="$el.form.requestSubmit()"
                     placeholder="Cari nama jenis tanah, kode, atau tekstur..."
-                    class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 />
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
 
             <!-- Filter Sekolah Khusus Superuser di Tab Sekolah -->
             @if($tab === 'school' && Auth::user()->isSuperuser() && $schools->isNotEmpty())
-                <div class="w-full sm:w-auto">
+                <div class="sm:w-52">
                     <select
                         name="school_id"
                         onchange="this.form.requestSubmit()"
-                        class="w-full sm:w-auto px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:ring-1 focus:ring-indigo-500 font-medium cursor-pointer"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                     >
                         <option value="">Semua Sekolah (Nasional)</option>
                         @foreach($schools as $sch)
@@ -169,30 +196,42 @@
                     </select>
                 </div>
             @endif
-
-            <button type="submit" class="w-full sm:w-auto px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer">
-                Cari
-            </button>
-            @if(!empty($search) || !empty($schoolFilter))
-                <a
-                    href="{{ route('master.soil-types.index', ['tab' => $tab]) }}"
-                    data-turbo-frame="soil_types_table"
-                    data-turbo-action="replace"
-                    class="w-full sm:w-auto text-center px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-slate-800"
-                >
-                    Reset
-                </a>
-            @endif
         </form>
 
-        <div class="text-xs text-slate-500 font-mono">
-            Total: <span class="font-bold text-slate-800 font-tabular">{{ $tab === 'national' ? $nationalCount : $schoolCount }}</span> Jenis Tanah
+        <div class="flex items-center gap-3 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
+            <div class="text-xs text-slate-500 font-mono">
+                Total: <span class="font-bold text-slate-800 font-tabular">{{ $tab === 'national' ? $nationalCount : $schoolCount }}</span> Jenis Tanah
+            </div>
+
+            <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80" role="group" aria-label="Mode tampilan">
+                <button
+                    type="button"
+                    @click="if (viewMode !== 'card') { viewMode = 'card'; $nextTick(() => $refs.filterForm?.requestSubmit()); }"
+                    :class="viewMode === 'card' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer"
+                    title="Tampilan Kartu (12 per halaman)"
+                >
+                    <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                    <span>Kartu</span>
+                </button>
+                <button
+                    type="button"
+                    @click="if (viewMode !== 'table') { viewMode = 'table'; $nextTick(() => $refs.filterForm?.requestSubmit()); }"
+                    :class="viewMode === 'table' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer"
+                    title="Tampilan Tabel (10 per halaman)"
+                >
+                    <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                    <span>Tabel</span>
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- Table Card -->
-    <turbo-frame id="soil_types_table" target="_top" class="block">
-    <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
+    <!-- Table & Card Modes -->
+    <turbo-frame id="soil_types_table" target="_top" class="block space-y-4">
+    <!-- Mode 1: Tabel (Default) -->
+    <div x-show="viewMode === 'table'" class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead>
@@ -337,6 +376,170 @@
 
         <x-table-pagination :paginator="$soilTypes" />
     </div>
+
+    <!-- Mode 2: Kartu (Fokus Foto & Spesimen) -->
+    <div x-show="viewMode === 'card'" x-cloak class="space-y-4">
+        @if($soilTypes->isEmpty())
+            <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs py-12 px-4 text-center">
+                @if($tab === 'school')
+                    <div class="max-w-md mx-auto space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto text-indigo-600">
+                            <i data-lucide="flask-conical" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-800">Belum Ada Racikan Media Khusus Sekolah</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            Sekolah Anda dapat langsung menggunakan Jenis Tanah Standar Nasional Bitanic atau membuat racikan sendiri.
+                        </p>
+                        @can('create', \App\Models\SoilType::class)
+                            <div class="pt-2">
+                                <button
+                                    type="button"
+                                    @click="resetForm('school'); createModalOpen = true"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                                >
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    <span>Buat Racikan Media Sekolah</span>
+                                </button>
+                            </div>
+                        @endcan
+                    </div>
+                @else
+                    <div class="text-slate-400 text-xs py-4">
+                        Belum ada data jenis tanah standar nasional ditemukan.
+                    </div>
+                @endif
+            </div>
+        @else
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                @foreach($soilTypes as $soil)
+                    <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between hover:border-emerald-300/80 transition-colors">
+                        <div>
+                            <!-- Photo Header -->
+                            <div class="relative h-40 bg-slate-100 border-b border-slate-100 overflow-hidden group">
+                                @if($soil->photo_url)
+                                    <button
+                                        type="button"
+                                        @click="previewItem = {{ json_encode($soil) }}; previewModalOpen = true"
+                                        class="w-full h-full block cursor-pointer"
+                                        title="Klik untuk memperbesar foto spesimen"
+                                    >
+                                        <img src="{{ $soil->photo_url }}" alt="{{ $soil->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                                        <div class="absolute inset-0 bg-slate-900/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                                            <span class="px-2.5 py-1 rounded-lg bg-slate-900/70 text-[11px] font-semibold inline-flex items-center gap-1">
+                                                <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                                                <span>Perbesar</span>
+                                            </span>
+                                        </div>
+                                    </button>
+                                @else
+                                    <div class="w-full h-full bg-amber-50/40 flex flex-col items-center justify-center gap-1.5 text-amber-700/70">
+                                        <i data-lucide="layers" class="w-8 h-8"></i>
+                                        <span class="text-[11px] font-medium text-slate-400">Belum ada foto spesimen</span>
+                                    </div>
+                                @endif
+
+                                <div class="absolute top-2.5 left-2.5">
+                                    @if($tab === 'national')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/95 text-emerald-800 border border-emerald-200/80 shadow-2xs">
+                                            <i data-lucide="shield-check" class="w-3 h-3 text-emerald-600"></i> Standar Nasional
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/95 text-indigo-800 border border-indigo-200/80 shadow-2xs">
+                                            <i data-lucide="building-2" class="w-3 h-3 text-indigo-600"></i> {{ $soil->school?->name ?? 'Racikan Sekolah' }}
+                                        </span>
+                                    @endif
+                                </div>
+
+                                @if($soil->code)
+                                    <div class="absolute top-2.5 right-2.5">
+                                        <span class="px-2 py-0.5 rounded-md bg-slate-900/75 text-white font-mono text-[10px] font-semibold">
+                                            {{ $soil->code }}
+                                        </span>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <!-- Card Body -->
+                            <div class="p-4 space-y-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900 leading-snug">{{ $soil->name }}</h3>
+                                    <p class="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                                        {{ $soil->characteristics ?? $soil->description ?? 'Tidak ada catatan tekstur tambahan.' }}
+                                    </p>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-1.5 pt-1 text-center font-tabular">
+                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div class="text-[10px] text-slate-400 font-medium">pH Ideal</div>
+                                        <div class="text-[11px] font-bold text-slate-800 mt-0.5">
+                                            {{ number_format($soil->ideal_ph_min, 1) }}–{{ number_format($soil->ideal_ph_max, 1) }}
+                                        </div>
+                                    </div>
+                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div class="text-[10px] text-slate-400 font-medium">EC (µS)</div>
+                                        <div class="text-[11px] font-bold text-slate-800 mt-0.5">
+                                            {{ number_format($soil->ideal_ec_min, 0) }}–{{ number_format($soil->ideal_ec_max, 0) }}
+                                        </div>
+                                    </div>
+                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div class="text-[10px] text-slate-400 font-medium">Lengas</div>
+                                        <div class="text-[11px] font-bold text-slate-800 mt-0.5">
+                                            {{ number_format($soil->ideal_moisture_min, 0) }}–{{ number_format($soil->ideal_moisture_max, 0) }}%
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if(Auth::user()->isSuperuser() || $tab === 'school')
+                            <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-2">
+                                @can('update', $soil)
+                                    <button
+                                        type="button"
+                                        @click="activeItem = {{ json_encode($soil) }}; editPhotoPreview = null; removePhoto = false; if($refs.editPhotoInput) $refs.editPhotoInput.value = ''; editModalOpen = true"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                                    >
+                                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                        <span>{{ $soil->photo_url ? 'Ubah & Foto' : 'Ubah / Upload Foto' }}</span>
+                                    </button>
+                                @else
+                                    <span></span>
+                                @endcan
+
+                                @can('delete', $soil)
+                                    <button
+                                        type="button"
+                                        @click="$dispatch('open-confirm-modal', {
+                                            actionUrl: '{{ route('master.soil-types.destroy', $soil->id) }}',
+                                            method: 'DELETE',
+                                            theme: 'danger',
+                                            countdown: 5,
+                                            title: 'Hapus Master Jenis Tanah',
+                                            badge: 'Tindakan Kritis & Permanen',
+                                            itemName: '{{ $soil->name }} ({{ $soil->code }})',
+                                            itemDetails: 'Menghapus master referensi jenis tanah ini secara permanen. Tindakan ini tidak dapat dibatalkan.',
+                                            confirmText: 'Ya, Hapus Permanen Sekarang'
+                                        })"
+                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        title="Hapus"
+                                        aria-label="Hapus {{ $soil->name }}"
+                                    >
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                @endcan
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+
+            @if($soilTypes->hasPages())
+                <div class="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
+                    <x-table-pagination :paginator="$soilTypes" />
+                </div>
+            @endif
+        @endif
+    </div>
     </turbo-frame>
 
     <!-- Modal Tambah Jenis Tanah / Racikan -->
@@ -431,27 +634,27 @@
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-700">pH Min - Max</label>
                         <div class="flex items-center gap-1">
-                            <input type="number" step="0.1" name="ideal_ph_min" x-model="formItem.ideal_ph_min" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
+                            <input type="number" step="0.1" name="ideal_ph_min" x-model="formItem.ideal_ph_min" placeholder="6.0" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                             <span>-</span>
-                            <input type="number" step="0.1" name="ideal_ph_max" x-model="formItem.ideal_ph_max" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
+                            <input type="number" step="0.1" name="ideal_ph_max" x-model="formItem.ideal_ph_max" placeholder="7.0" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                         </div>
                         <p class="text-[10px] text-slate-400">Umum: 6.0 – 7.2</p>
                     </div>
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-700">EC Min - Max (µS)</label>
                         <div class="flex items-center gap-1">
-                            <input type="number" step="50" name="ideal_ec_min" x-model="formItem.ideal_ec_min" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
+                            <input type="number" step="50" name="ideal_ec_min" x-model="formItem.ideal_ec_min" placeholder="600" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                             <span>-</span>
-                            <input type="number" step="50" name="ideal_ec_max" x-model="formItem.ideal_ec_max" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
+                            <input type="number" step="50" name="ideal_ec_max" x-model="formItem.ideal_ec_max" placeholder="2000" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                         </div>
-                        <p class="text-[10px] text-slate-400">1000 – 2200 µS</p>
+                        <p class="text-[10px] text-slate-400">600 – 2200 µS</p>
                     </div>
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-700">Kelembapan (%)</label>
                         <div class="flex items-center gap-1">
-                            <input type="number" step="1" name="ideal_moisture_min" x-model="formItem.ideal_moisture_min" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
+                            <input type="number" step="1" name="ideal_moisture_min" x-model="formItem.ideal_moisture_min" placeholder="50" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                             <span>-</span>
-                            <input type="number" step="1" name="ideal_moisture_max" x-model="formItem.ideal_moisture_max" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
+                            <input type="number" step="1" name="ideal_moisture_max" x-model="formItem.ideal_moisture_max" placeholder="70" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                         </div>
                         <p class="text-[10px] text-slate-400">50 – 70%</p>
                     </div>

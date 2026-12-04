@@ -22,7 +22,9 @@ use App\Http\Controllers\Agronomy\PlantingMediaController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\FirstPasswordChangeController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\IoT\DeviceKioskDisplayController;
 use App\Http\Controllers\IoT\IotMonitoringController;
+use App\Http\Controllers\IoT\IrrigationController;
 use App\Http\Controllers\IoT\SerialDebuggerController;
 use App\Http\Controllers\IoT\TelemetryHistoryController;
 use App\Http\Controllers\IoT\TrainerKitManagerController;
@@ -44,7 +46,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // 1. Pusat Kendali Laboratorium Vokasi IoT (Dashboard Utama)
-Route::get('/', [DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
+Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 // 2. Monitoring Stasiun Meja Praktik 7-in-1 Modbus & Kontrol Relai
 Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])->name('iot.index');
@@ -62,7 +64,7 @@ Route::post('/telemetry/history/simulate', [TelemetryHistoryController::class, '
     ->name('telemetry.history.simulate');
 
 // 4b. Debugger Serial Modbus RS485 RTU (Simulator & Register Inspector)
-Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->prefix('serial-debugger')->name('serial-debugger.')->group(function () {
+Route::middleware(['auth', 'role:superuser'])->prefix('serial-debugger')->name('serial-debugger.')->group(function () {
     Route::get('/', [SerialDebuggerController::class, 'index'])->name('index');
     Route::post('/simulate', [SerialDebuggerController::class, 'simulate'])->name('simulate');
     Route::post('/decode', [SerialDebuggerController::class, 'decode'])->name('decode');
@@ -200,10 +202,10 @@ Route::put('/trainer-kits/{device}', [TrainerKitManagerController::class, 'updat
     ->middleware(['auth', 'role:admin,superuser'])
     ->name('kits.workstations.update');
 Route::post('/trainer-kits/{device}/reboot', [TrainerKitManagerController::class, 'reboot'])
-    ->middleware(['auth', 'role:guru'])
+    ->middleware(['auth', 'role:guru,admin,superuser'])
     ->name('kits.reboot');
 Route::post('/trainer-kits/{device}/calibration', [TrainerKitManagerController::class, 'updateCalibration'])
-    ->middleware(['auth', 'role:guru'])
+    ->middleware(['auth', 'role:guru,admin,superuser'])
     ->name('kits.calibration');
 Route::post('/trainer-kits/{device}/bind-inventory', [TrainerKitManagerController::class, 'bindInventory'])
     ->middleware(['auth', 'role:admin,superuser'])
@@ -211,6 +213,13 @@ Route::post('/trainer-kits/{device}/bind-inventory', [TrainerKitManagerControlle
 Route::post('/trainer-kits/{device}/api-key/rotate', [TrainerKitManagerController::class, 'rotateApiKey'])
     ->middleware(['auth', 'role:superuser'])
     ->name('kits.api-key.rotate');
+Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::class, 'rotateKioskToken'])
+    ->middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])
+    ->name('kits.kiosk-token.rotate');
+
+// 10b. Layar Kiosk Mini PC (Read-Only Telemetri Sensor, Tanpa Login & Bebas Lisensi LMS)
+Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
+Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
 
 // 11. Pengaturan Laboratorium & Log Aktivitas (Audit Trail)
 Route::get('/settings', [SettingsAuditController::class, 'index'])
@@ -225,7 +234,27 @@ Route::post('/settings/branding', [SettingsAuditController::class, 'updateBrandi
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
+    Route::post('/media/recipes', [PlantingMediaController::class, 'storeRecipe'])->name('media.recipes.store');
+    Route::put('/media/recipes/{recipe}', [PlantingMediaController::class, 'updateRecipe'])->name('media.recipes.update');
+    Route::delete('/media/recipes/{recipe}', [PlantingMediaController::class, 'destroyRecipe'])->name('media.recipes.destroy');
+    Route::post('/media/slots/assign', [PlantingMediaController::class, 'assignSlot'])->name('media.slots.assign');
+    Route::post('/media/slots/unassign', [PlantingMediaController::class, 'unassignSlot'])->name('media.slots.unassign');
+    Route::post('/media/slots/activate-sensor', [PlantingMediaController::class, 'activateSensorSlot'])->name('media.slots.activate-sensor');
+    Route::post('/media/{medium}/harvest', [PlantingMediaController::class, 'harvest'])->name('media.harvest');
     Route::resource('media', PlantingMediaController::class)->except(['show']);
+});
+
+// Penyiraman Otomatis & Manual per Laci Trainer Kit (Tenant-Isolated)
+Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->prefix('irrigation')->name('irrigation.')->group(function () {
+    Route::get('/', [IrrigationController::class, 'index'])->name('index');
+    Route::get('/simulator', [IrrigationController::class, 'simulator'])->name('simulator');
+    Route::get('/status', [IrrigationController::class, 'status'])->name('status');
+    Route::post('/manual', [IrrigationController::class, 'toggleManual'])->name('manual');
+    Route::post('/schedules', [IrrigationController::class, 'storeSchedule'])->name('schedules.store');
+    Route::put('/schedules/{schedule}', [IrrigationController::class, 'updateSchedule'])->name('schedules.update');
+    Route::post('/schedules/{schedule}/toggle', [IrrigationController::class, 'toggleSchedule'])->name('schedules.toggle');
+    Route::delete('/schedules/{schedule}', [IrrigationController::class, 'destroySchedule'])->name('schedules.destroy');
+    Route::post('/switch-mode', [IrrigationController::class, 'updateSwitchMode'])->name('switch-mode');
 });
 
 // 13. Superuser Platform Data Master (MASTER-03-01 & MASTER-03-02)
@@ -284,6 +313,7 @@ Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('
     Route::delete('/soil-types/{soilType}', [SoilTypeMasterController::class, 'destroy'])->name('soil-types.destroy');
 
     Route::post('/crop-types', [CropTypeMasterController::class, 'store'])->name('crop-types.store');
+    Route::post('/crop-types/{cropType}/category-photo', [CropTypeMasterController::class, 'updateCategoryPhoto'])->name('crop-types.category-photo');
     Route::put('/crop-types/{cropType}', [CropTypeMasterController::class, 'update'])->name('crop-types.update');
     Route::delete('/crop-types/{cropType}', [CropTypeMasterController::class, 'destroy'])->name('crop-types.destroy');
 });

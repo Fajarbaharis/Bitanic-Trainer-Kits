@@ -40,57 +40,10 @@
 
     <x-validation-errors title="Gagal memproses permintaan lisensi:" />
 
-    {{-- Metrics Cards (5 Semantically Explicit Cards Rooted in School Registry) --}}
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500">Total Sekolah (Total Lisensi)</span>
-                <i data-lucide="building-2" class="w-4 h-4 text-slate-400"></i>
-            </div>
-            <p class="text-2xl font-bold text-slate-900 mt-2 font-tabular">{{ $totalSchools }}</p>
-            <p class="text-[11px] text-slate-400 mt-0.5">Total Lisensi Terbit: {{ $totalLicenses }}</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-emerald-700">Lisensi Aktif</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            </div>
-            <p class="text-2xl font-bold text-emerald-800 mt-2 font-tabular">{{ $activeLicenses }}</p>
-            <p class="text-[11px] text-emerald-600 mt-0.5">Hak akses berlaku hari ini</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-amber-700">Menunggu / Pending</span>
-                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-            </div>
-            <p class="text-2xl font-bold text-amber-800 mt-2 font-tabular">{{ $pendingLicenses }}</p>
-            <p class="text-[11px] text-amber-600 mt-0.5">Belum aktif / masa tunggu</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-rose-700">Kedaluwarsa</span>
-                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-            </div>
-            <p class="text-2xl font-bold text-rose-800 mt-2 font-tabular">{{ $expiredLicenses }}</p>
-            <p class="text-[11px] text-rose-600 mt-0.5">Perlu perpanjangan term</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs col-span-2 lg:col-span-1">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-600">Belum Berlisensi</span>
-                <i data-lucide="shield-alert" class="w-4 h-4 text-slate-400"></i>
-            </div>
-            <p class="text-2xl font-bold text-slate-800 mt-2 font-tabular">{{ $uninitializedSchoolsCount }}</p>
-            <p class="text-[11px] text-slate-400 mt-0.5">Belum ada registri lisensi</p>
-        </div>
-    </div>
-
     {{-- Filter & Search Toolbar --}}
-    <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs space-y-3">
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
         <form
+            id="licenses-filter-form"
             method="GET"
             action="{{ route('master.licenses.index') }}"
             data-turbo-frame="licenses_table"
@@ -99,13 +52,13 @@
                 search: '{{ addslashes($search ?? '') }}',
                 isSearching: false
             }"
-            @turbo:submit-start.window="isSearching = true"
-            @turbo:submit-end.window="isSearching = false"
-            class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'licenses-filter-form') isSearching = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'licenses-filter-form') isSearching = false"
+            class="flex flex-col sm:flex-row sm:items-center gap-3"
         >
-            <div class="sm:col-span-6 relative">
-                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-2.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <div class="relative flex-1">
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
@@ -113,27 +66,27 @@
                     type="text"
                     name="search"
                     x-model="search"
-                    @input.debounce.250ms="$el.form.requestSubmit()"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
                     placeholder="Cari nomor lisensi, NPSN, nama sekolah, wilayah..."
-                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
                 <button
                     type="button"
                     x-show="search && search.length > 0"
                     x-cloak
                     @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
                     title="Bersihkan pencarian"
                 >
                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
 
-            <div class="sm:col-span-3">
+            <div class="sm:w-56">
                 <select
                     name="status"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
                     onchange="this.form.requestSubmit()"
                 >
                     <option value="">Semua Status Lisensi</option>
@@ -144,7 +97,7 @@
                 </select>
             </div>
 
-            <div class="sm:col-span-3 flex items-center justify-between sm:justify-end gap-2">
+            <div class="flex items-center shrink-0">
                 <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-600">
                     <input
                         type="checkbox"

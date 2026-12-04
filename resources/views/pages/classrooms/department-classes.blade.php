@@ -79,7 +79,7 @@
                 </h1>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Pilih kelas untuk masuk ke ruang kelas kerja (kelola wali kelas, tambah siswa langsung, dan kelompok praktikum)
+                Pilih kelas untuk masuk ke ruang kelas kerja (kelola guru pembimbing, tambah siswa langsung, dan kelompok praktikum)
             </p>
         </div>
 
@@ -237,7 +237,7 @@
                             <div class="flex items-center justify-between text-slate-600">
                                 <span class="text-slate-400 flex items-center gap-1.5">
                                     <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-indigo-500"></i>
-                                    Wali Kelas:
+                                    Guru Pembimbing:
                                 </span>
                                 <span class="font-medium text-slate-800 truncate max-w-[170px]" title="{{ $cls->homeroomTeacher->name ?? 'Belum Ditentukan' }}">
                                     {{ $cls->homeroomTeacher->name ?? 'Belum Ditentukan' }}
@@ -316,7 +316,7 @@
                             <th class="py-3 px-4 w-12 text-center">No</th>
                             <th class="py-3 px-4">Nama Kelas</th>
                             <th class="py-3 px-4">Tahun Ajaran</th>
-                            <th class="py-3 px-4">Wali Kelas</th>
+                            <th class="py-3 px-4">Guru Pembimbing</th>
                             <th class="py-3 px-4 text-center">Siswa Terdaftar</th>
                             <th class="py-3 px-4 text-center">Kelompok Praktikum</th>
                             <th class="py-3 px-4 text-right">Aksi</th>
@@ -435,13 +435,14 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing (Opsional)</label>
                     <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                         <option value="">-- Tetapkan Nanti di Ruang Kelas --</option>
                         @foreach ($teachers as $teacher)
-                            @php($isAssigned = $teacher->relationLoaded('homeroomClassrooms') && $teacher->homeroomClassrooms->isNotEmpty())
-                            @continue($isAssigned)
-                            <option value="{{ $teacher->id }}">{{ $teacher->name }}</option>
+                            @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
+                            <option value="{{ $teacher->id }}">
+                                {{ $teacher->name }}@if ($guidedCount > 0) (Membimbing {{ $guidedCount }} kelas) @endif
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -489,15 +490,13 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing</label>
                     <select name="homeroom_teacher_id" x-model="editClassData.homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                         <option value="">-- Belum Ditentukan --</option>
                         @foreach ($teachers as $teacher)
-                            @php($assignedClassId = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->first()?->id : null)
-                            <option value="{{ $teacher->id }}"
-                                x-show="!{{ $assignedClassId ?: 'null' }} || String(editClassData.homeroom_teacher_id) === '{{ $teacher->id }}'"
-                                :disabled="{{ $assignedClassId ? 'true' : 'false' }} && String(editClassData.homeroom_teacher_id) !== '{{ $teacher->id }}'">
-                                {{ $teacher->name }}@if ($assignedClassId) — Wali Kelas Saat Ini @endif
+                            @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
+                            <option value="{{ $teacher->id }}">
+                                {{ $teacher->name }}@if ($guidedCount > 0) — Membimbing {{ $guidedCount }} kelas @endif
                             </option>
                         @endforeach
                     </select>

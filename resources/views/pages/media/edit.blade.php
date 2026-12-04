@@ -15,7 +15,7 @@
             Edit Plot Media Tanam
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            Perbarui informasi plot, jadwal praktikum, dan stasiun sensor yang terhubung untuk evaluasi agronomi ATPH 4.0.
+            Perbarui nama media tanam, jenis tanah/substrat, dan 1 komoditas tanaman utama untuk evaluasi agronomi ATPH 4.0.
         </p>
     </div>
 

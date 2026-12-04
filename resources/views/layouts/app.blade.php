@@ -94,7 +94,9 @@
             </header>
 
             <!-- Global Floating Flash & Event Toast Notification -->
-            @include('components.toast-notifications')
+            @unless(request()->routeIs('irrigation.*'))
+                @include('components.toast-notifications')
+            @endunless
 
             <!-- Main Page Content -->
             <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6" role="main">

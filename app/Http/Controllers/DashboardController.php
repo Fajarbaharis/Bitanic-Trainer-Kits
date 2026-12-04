@@ -9,6 +9,7 @@ use App\Models\StudentReport;
 use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\Academic\ScheduleContextResolver;
+use App\Services\Academic\SchoolAdminDashboardService;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\License\SchoolLicenseResolver;
@@ -28,7 +29,8 @@ class DashboardController extends Controller
         AgronomicThresholdResolver $thresholdResolver,
         SchoolContextResolver $contextResolver,
         SchoolLicenseResolver $licenseResolver,
-        ScheduleContextResolver $scheduleResolver
+        ScheduleContextResolver $scheduleResolver,
+        SchoolAdminDashboardService $schoolAdminService
     ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -222,127 +224,139 @@ class DashboardController extends Controller
 
         $averageAttendance = $attendanceDisplayPercent;
 
-        // Macro Platform Metrics for Superuser Overview
-        $today = Carbon::today('Asia/Jakarta');
+        $macroMetrics = [];
+        $schoolCards = collect();
+        $mapPins = [];
+        $recentStudents = collect();
 
-        $activeLicenseCondition = function ($lq) use ($today) {
-            $lq->where(function ($sub) use ($today) {
-                $sub->whereHas('terms', function ($tq) use ($today) {
-                    $tq->where('start_date', '<=', $today)
-                        ->where('expiration_date', '>', $today);
-                })->orWhere(function ($fb) use ($today) {
-                    $fb->doesntHave('terms')
-                        ->whereNotNull('start_date')
-                        ->whereNotNull('expiration_date')
-                        ->where('start_date', '<=', $today)
-                        ->where('expiration_date', '>', $today);
-                });
-            });
-        };
+        if ($isSuperuser && ! $selectedSchoolId) {
+            // Macro Platform Metrics for Superuser Overview
+            $today = Carbon::today('Asia/Jakarta');
 
-        $expiredLicenseCondition = function ($lq) use ($today) {
-            $lq->where(function ($sub) use ($today) {
-                $sub->where(function ($termsBranch) use ($today) {
-                    $termsBranch->whereHas('terms', function ($tq) use ($today) {
-                        $tq->where('expiration_date', '<=', $today);
-                    })->whereDoesntHave('terms', function ($tq) use ($today) {
+            $activeLicenseCondition = function ($lq) use ($today) {
+                $lq->where(function ($sub) use ($today) {
+                    $sub->whereHas('terms', function ($tq) use ($today) {
                         $tq->where('start_date', '<=', $today)
                             ->where('expiration_date', '>', $today);
+                    })->orWhere(function ($fb) use ($today) {
+                        $fb->doesntHave('terms')
+                            ->whereNotNull('start_date')
+                            ->whereNotNull('expiration_date')
+                            ->where('start_date', '<=', $today)
+                            ->where('expiration_date', '>', $today);
                     });
-                })->orWhere(function ($fallbackBranch) use ($today) {
-                    $fallbackBranch->doesntHave('terms')
-                        ->whereNotNull('expiration_date')
-                        ->where('expiration_date', '<=', $today);
                 });
-            });
-        };
+            };
 
-        $pendingLicenseCondition = function ($lq) use ($today) {
-            $lq->where(function ($sub) use ($today) {
-                $sub->where(function ($futureBranch) use ($today) {
-                    $futureBranch->whereHas('terms')
-                        ->whereDoesntHave('terms', function ($tq) use ($today) {
+            $expiredLicenseCondition = function ($lq) use ($today) {
+                $lq->where(function ($sub) use ($today) {
+                    $sub->where(function ($termsBranch) use ($today) {
+                        $termsBranch->whereHas('terms', function ($tq) use ($today) {
                             $tq->where('expiration_date', '<=', $today);
                         })->whereDoesntHave('terms', function ($tq) use ($today) {
                             $tq->where('start_date', '<=', $today)
                                 ->where('expiration_date', '>', $today);
                         });
-                })->orWhere(function ($fallbackBranch) use ($today) {
-                    $fallbackBranch->doesntHave('terms')
-                        ->where(function ($dt) use ($today) {
-                            $dt->whereNull('start_date')
-                                ->orWhere('start_date', '>', $today);
-                        });
+                    })->orWhere(function ($fallbackBranch) use ($today) {
+                        $fallbackBranch->doesntHave('terms')
+                            ->whereNotNull('expiration_date')
+                            ->where('expiration_date', '<=', $today);
+                    });
                 });
-            });
-        };
-
-        $macroMetrics = [
-            'total_schools' => School::count(),
-            'total_students' => User::where('role', 'siswa')->count(),
-            'total_teachers' => User::where('role', 'guru')->count(),
-            'total_devices' => Device::count(),
-            'active_licenses' => School::whereHas('license', $activeLicenseCondition)->count(),
-            'pending_licenses' => School::whereHas('license', $pendingLicenseCondition)->count(),
-            'expired_licenses' => School::whereHas('license', $expiredLicenseCondition)->count(),
-            'uninitialized_licenses' => School::doesntHave('license')->count(),
-            'unentitled_licenses' => School::whereDoesntHave('license', $activeLicenseCondition)->count(),
-        ];
-
-        $allSchools = School::with([
-            'license.terms',
-            'provinceRelation',
-            'regencyRelation',
-            'districtRelation',
-        ])->withCount(['devices', 'classrooms'])->orderBy('name')->get();
-
-        $schoolCards = $allSchools->map(function (School $school) use ($today, $licenseResolver) {
-            $license = $school->license;
-            $resolution = $license ? $licenseResolver->resolve($license, $today) : null;
-            $status = $resolution['status'] ?? 'uninitialized';
-            $statusLabel = match ($status) {
-                'active' => 'Aktif',
-                'pending' => 'Menunggu',
-                'expired' => 'Kedaluwarsa',
-                default => 'Belum Diinisialisasi',
             };
 
-            $studentsCount = User::where('role', 'siswa')->where('school_id', $school->id)->count();
-            $teachersCount = User::where('role', 'guru')->where('school_id', $school->id)->count();
+            $pendingLicenseCondition = function ($lq) use ($today) {
+                $lq->where(function ($sub) use ($today) {
+                    $sub->where(function ($futureBranch) use ($today) {
+                        $futureBranch->whereHas('terms')
+                            ->whereDoesntHave('terms', function ($tq) use ($today) {
+                                $tq->where('expiration_date', '<=', $today);
+                            })->whereDoesntHave('terms', function ($tq) use ($today) {
+                                $tq->where('start_date', '<=', $today)
+                                    ->where('expiration_date', '>', $today);
+                            });
+                    })->orWhere(function ($fallbackBranch) use ($today) {
+                        $fallbackBranch->doesntHave('terms')
+                            ->where(function ($dt) use ($today) {
+                                $dt->whereNull('start_date')
+                                    ->orWhere('start_date', '>', $today);
+                            });
+                    });
+                });
+            };
 
-            $isVerified = $school->coordinate_verified_at !== null;
-            $hasCoords = $school->latitude !== null && $school->longitude !== null;
-
-            return [
-                'id' => $school->id,
-                'name' => $school->name,
-                'npsn' => $school->npsn,
-                'slug' => $school->slug,
-                'province' => $school->provinceRelation?->name ?? ($school->province ?: '—'),
-                'city' => $school->regencyRelation?->name ?? ($school->city ?: '—'),
-                'latitude' => $school->latitude,
-                'longitude' => $school->longitude,
-                'has_coordinates' => $hasCoords,
-                'coordinates_verified' => $isVerified,
-                'license_status' => $status,
-                'license_status_label' => $statusLabel,
-                'license_number' => $license?->license_number ?? '—',
-                'days_remaining' => $resolution['days_remaining'] ?? null,
-                'devices_count' => $school->devices_count,
-                'classrooms_count' => $school->classrooms_count,
-                'students_count' => $studentsCount,
-                'teachers_count' => $teachersCount,
-                'workspace_url' => route('master.schools.show', $school->id),
+            $macroMetrics = [
+                'total_schools' => School::count(),
+                'total_students' => User::where('role', 'siswa')->count(),
+                'total_teachers' => User::where('role', 'guru')->count(),
+                'total_devices' => Device::count(),
+                'active_licenses' => School::whereHas('license', $activeLicenseCondition)->count(),
+                'pending_licenses' => School::whereHas('license', $pendingLicenseCondition)->count(),
+                'expired_licenses' => School::whereHas('license', $expiredLicenseCondition)->count(),
+                'uninitialized_licenses' => School::doesntHave('license')->count(),
+                'unentitled_licenses' => School::whereDoesntHave('license', $activeLicenseCondition)->count(),
             ];
-        });
 
-        $mapPins = $schoolCards->filter(fn ($s) => $s['has_coordinates'])->values()->all();
+            $allSchools = School::with([
+                'license.terms',
+                'provinceRelation',
+                'regencyRelation',
+                'districtRelation',
+            ])->withCount(['devices', 'classrooms'])->orderBy('name')->get();
 
-        $recentStudents = User::with(['profile', 'school'])
-            ->where('role', 'siswa')
-            ->latest()
-            ->take(8)
-            ->get();
+            $schoolCards = $allSchools->map(function (School $school) use ($today, $licenseResolver) {
+                $license = $school->license;
+                $resolution = $license ? $licenseResolver->resolve($license, $today) : null;
+                $status = $resolution['status'] ?? 'uninitialized';
+                $statusLabel = match ($status) {
+                    'active' => 'Aktif',
+                    'pending' => 'Menunggu',
+                    'expired' => 'Kedaluwarsa',
+                    default => 'Belum Diinisialisasi',
+                };
+
+                $studentsCount = User::where('role', 'siswa')->where('school_id', $school->id)->count();
+                $teachersCount = User::where('role', 'guru')->where('school_id', $school->id)->count();
+
+                $isVerified = $school->coordinate_verified_at !== null;
+                $hasCoords = $school->latitude !== null && $school->longitude !== null;
+
+                return [
+                    'id' => $school->id,
+                    'name' => $school->name,
+                    'npsn' => $school->npsn,
+                    'slug' => $school->slug,
+                    'province' => $school->provinceRelation?->name ?? ($school->province ?: '—'),
+                    'city' => $school->regencyRelation?->name ?? ($school->city ?: '—'),
+                    'latitude' => $school->latitude,
+                    'longitude' => $school->longitude,
+                    'has_coordinates' => $hasCoords,
+                    'coordinates_verified' => $isVerified,
+                    'license_status' => $status,
+                    'license_status_label' => $statusLabel,
+                    'license_number' => $license?->license_number ?? '—',
+                    'days_remaining' => $resolution['days_remaining'] ?? null,
+                    'devices_count' => $school->devices_count,
+                    'classrooms_count' => $school->classrooms_count,
+                    'students_count' => $studentsCount,
+                    'teachers_count' => $teachersCount,
+                    'workspace_url' => route('master.schools.show', $school->id),
+                ];
+            });
+
+            $mapPins = $schoolCards->filter(fn ($s) => $s['has_coordinates'])->values()->all();
+
+            $recentStudents = User::with(['profile', 'school'])
+                ->where('role', 'siswa')
+                ->latest()
+                ->take(8)
+                ->get();
+        }
+
+        $schoolAdminData = null;
+        if ($user && ($user->isAdmin() || ($isSuperuser && $selectedSchoolId)) && $targetSchoolId) {
+            $schoolAdminData = $schoolAdminService->build((int) $targetSchoolId, $devices, count($anomalies));
+        }
 
         return view('pages.dashboard.dashboard', [
             'user' => $user,
@@ -372,6 +386,7 @@ class DashboardController extends Controller
             'schoolCards' => $schoolCards,
             'mapPins' => $mapPins,
             'recentStudents' => $recentStudents,
+            'schoolAdminData' => $schoolAdminData,
         ]);
     }
 }

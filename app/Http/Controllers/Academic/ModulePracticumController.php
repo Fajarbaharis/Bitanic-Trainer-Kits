@@ -20,8 +20,10 @@ use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -42,8 +44,14 @@ class ModulePracticumController extends Controller
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
-        $tab = $request->query('tab', 'national');
-        if (! in_array($tab, ['national', 'school'], true) || ($isSuperuser && $tab === 'school')) {
+        $usesNationalModules = $isSuperuser
+            ? true
+            : ModulePracticum::usesNationalModules($targetSchoolId ?? $user?->school_id);
+
+        $tab = $request->query('tab', $usesNationalModules ? 'national' : 'school');
+        if (! $usesNationalModules) {
+            $tab = 'school';
+        } elseif (! in_array($tab, ['national', 'school'], true)) {
             $tab = 'national';
         }
 
@@ -52,7 +60,7 @@ class ModulePracticumController extends Controller
         $badgeFilter = trim((string) $request->query('badge', ''));
 
         // Tab counts
-        $nationalCount = ModulePracticum::where('is_global', true)->count();
+        $nationalCount = $usesNationalModules ? ModulePracticum::where('is_global', true)->count() : 0;
         $schoolCountQuery = ModulePracticum::where('is_global', false);
         if ($isSuperuser) {
             if ($targetSchoolId !== null) {
@@ -98,7 +106,11 @@ class ModulePracticumController extends Controller
         $modules = $query->get();
 
         // All available badges for the filter dropdown
-        $allBadges = ModulePracticum::query()->distinct()->whereNotNull('badge')->pluck('badge')->sort()->values();
+        $badgeQuery = ModulePracticum::query()->distinct()->whereNotNull('badge');
+        if (! $usesNationalModules && ! $isSuperuser) {
+            $badgeQuery->where('is_global', false)->where('school_id', $user?->school_id);
+        }
+        $allBadges = $badgeQuery->pluck('badge')->sort()->values();
 
         // User reports for completion badges if student
         $userReports = $user ? StudentReport::where('user_id', $user->id)->get()->keyBy('module_id') : collect();
@@ -107,6 +119,7 @@ class ModulePracticumController extends Controller
             'modules' => $modules,
             'userReports' => $userReports,
             'tab' => $tab,
+            'usesNationalModules' => $usesNationalModules,
             'nationalCount' => $nationalCount,
             'schoolCount' => $schoolCount,
             'schools' => $schools,
@@ -133,13 +146,21 @@ class ModulePracticumController extends Controller
         $schoolId = $user->isSuperuser() ? null : $user->school_id;
         $maxMeeting = ModulePracticum::where('school_id', $schoolId)->max('meeting_number');
         if (! $maxMeeting) {
-            $maxMeeting = ModulePracticum::where('is_global', true)->max('meeting_number') ?? 12;
+            $maxMeeting = ($schoolId && ! ModulePracticum::usesNationalModules((int) $schoolId))
+                ? 0
+                : (ModulePracticum::where('is_global', true)->max('meeting_number') ?? 12);
         }
         $nextMeetingNumber = $maxMeeting + 1;
+
+        $nationalTemplates = ModulePracticum::where('is_global', true)
+            ->orderBy('meeting_number')
+            ->get(['id', 'meeting_number', 'title', 'badge']);
 
         return view('pages.modules.create', [
             'schools' => $schools,
             'nextMeetingNumber' => $nextMeetingNumber,
+            'suggestedBadges' => $this->suggestedBadges(),
+            'nationalTemplates' => $nationalTemplates,
         ]);
     }
 
@@ -150,24 +171,7 @@ class ModulePracticumController extends Controller
     {
         $this->authorize('create', ModulePracticum::class);
 
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'subtitle' => 'nullable|string|max:500',
-            'meeting_number' => 'nullable|integer|min:1',
-            'duration_minutes' => 'required|integer|min:15|max:600',
-            'badge' => 'required|string|max:50',
-            'capaian_pembelajaran' => 'nullable|string',
-            'tujuan_pembelajaran' => 'nullable|array',
-            'alat_bahan' => 'nullable|array',
-            'theory_summary' => 'nullable|string',
-            'wiring_pinout' => 'nullable|array',
-            'steps' => 'nullable|array',
-            'rubric' => 'nullable|array',
-            'lks_questions' => 'nullable|array',
-            'school_id' => 'nullable|integer|exists:schools,id',
-            'is_global' => 'nullable|boolean',
-            'pdf_file' => 'nullable|file|mimes:pdf|max:20480',
-        ]);
+        $validated = $this->validateModulePayload($request);
 
         if ($request->hasFile('pdf_file')) {
             $validated['pdf_path'] = $request->file('pdf_file')->store('modules', 'public');
@@ -287,6 +291,7 @@ class ModulePracticumController extends Controller
         return view('pages.modules.edit', [
             'module' => $module,
             'schools' => $schools,
+            'suggestedBadges' => $this->suggestedBadges(),
         ]);
     }
 
@@ -298,24 +303,7 @@ class ModulePracticumController extends Controller
         $module = ModulePracticum::findOrFail($id);
         $this->authorize('update', $module);
 
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'subtitle' => 'nullable|string|max:500',
-            'meeting_number' => 'nullable|integer|min:1',
-            'duration_minutes' => 'required|integer|min:15|max:600',
-            'badge' => 'required|string|max:50',
-            'capaian_pembelajaran' => 'nullable|string',
-            'tujuan_pembelajaran' => 'nullable|array',
-            'alat_bahan' => 'nullable|array',
-            'theory_summary' => 'nullable|string',
-            'wiring_pinout' => 'nullable|array',
-            'steps' => 'nullable|array',
-            'rubric' => 'nullable|array',
-            'lks_questions' => 'nullable|array',
-            'school_id' => 'nullable|integer|exists:schools,id',
-            'is_global' => 'nullable|boolean',
-            'pdf_file' => 'nullable|file|mimes:pdf|max:20480',
-        ]);
+        $validated = $this->validateModulePayload($request, $module);
 
         if ($request->hasFile('pdf_file')) {
             $validated['pdf_path'] = $request->file('pdf_file')->store('modules', 'public');
@@ -341,7 +329,11 @@ class ModulePracticumController extends Controller
             return redirect()->route('modules.index')
                 ->with('success', "Modul \"{$module->title}\" berhasil dihapus.");
         } catch (ValidationException $e) {
-            return back()->withErrors($e->errors());
+            $firstMessage = collect($e->errors())->flatten()->first() ?? 'Modul tidak dapat dihapus.';
+
+            return back()
+                ->with('error', $firstMessage)
+                ->withErrors($e->errors());
         }
     }
 
@@ -353,8 +345,17 @@ class ModulePracticumController extends Controller
         $source = ModulePracticum::findOrFail($id);
         $this->authorize('clone', $source);
 
+        $user = $request->user();
+        if ($user->isSuperuser() && ! $source->school_id) {
+            $request->validate([
+                'school_id' => 'required|integer|exists:schools,id',
+            ], [
+                'school_id.required' => 'Pilih sekolah tujuan untuk menduplikasi modul standar nasional menjadi modul kustom.',
+            ]);
+        }
+
         $targetSchoolId = $request->input('school_id');
-        $cloned = $action->execute($source, $request->user(), $targetSchoolId ? (int) $targetSchoolId : null);
+        $cloned = $action->execute($source, $user, $targetSchoolId ? (int) $targetSchoolId : null);
 
         return redirect()->route('modules.edit', $cloned->id)
             ->with('success', "Modul \"{$source->title}\" berhasil diduplikasi menjadi Modul Kustom Sekolah #{$cloned->meeting_number}. Anda dapat menyesuaikan konten di bawah ini.");
@@ -458,5 +459,105 @@ class ModulePracticumController extends Controller
 
         return redirect()->route('modules.show', $redirectParams)
             ->with('success', 'Permintaan revisi berhasil dikirimkan kepada siswa.');
+    }
+
+    /**
+     * Validate store/update module payloads consistently including rubric weights and tenancy bounds.
+     */
+    private function validateModulePayload(Request $request, ?ModulePracticum $existing = null): array
+    {
+        $user = $request->user();
+        $requiresSchool = false;
+
+        if ($user && $user->isSuperuser()) {
+            if ($existing === null) {
+                $requiresSchool = ! $request->boolean('is_global');
+            } elseif ($request->has('is_global')) {
+                $requiresSchool = ! $request->boolean('is_global');
+            } elseif (! $existing->is_global && $request->has('school_id')) {
+                $requiresSchool = true;
+            }
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'subtitle' => 'nullable|string|max:500',
+            'meeting_number' => 'nullable|integer|min:1',
+            'duration_minutes' => 'required|integer|min:15|max:600',
+            'activity_mode' => 'nullable|string|max:120',
+            'badge' => 'required|string|max:50',
+            'capaian_pembelajaran' => 'nullable|string',
+            'tujuan_pembelajaran' => 'nullable|array',
+            'alat_bahan' => 'nullable|array',
+            'safety_checklist' => 'nullable|array',
+            'safety_checklist.*' => 'nullable|string|max:500',
+            'theory_summary' => 'nullable|string',
+            'wiring_pinout' => 'nullable|array',
+            'steps' => 'nullable|array',
+            'rubric' => 'nullable|array',
+            'rubric.*.id' => 'nullable|string|max:64',
+            'rubric.*.name' => 'nullable|string|max:255',
+            'rubric.*.weight' => 'nullable|integer|min:0|max:100',
+            'lks_questions' => 'nullable|array',
+            'school_id' => [
+                Rule::requiredIf($requiresSchool),
+                'nullable',
+                'integer',
+                'exists:schools,id',
+            ],
+            'is_global' => 'nullable|boolean',
+            'remove_pdf' => 'nullable|boolean',
+            'pdf_file' => 'nullable|file|mimes:pdf|max:20480',
+        ], [
+            'school_id.required' => 'Sekolah mitra wajib dipilih untuk Mode Kustom Sekolah.',
+        ]);
+
+        $activeRubrics = array_values(array_filter(
+            (array) ($validated['rubric'] ?? []),
+            fn ($item) => is_array($item) && trim((string) ($item['name'] ?? '')) !== ''
+        ));
+
+        if (count($activeRubrics) > 0) {
+            foreach ($activeRubrics as $item) {
+                if ((int) ($item['weight'] ?? 0) < 1) {
+                    throw ValidationException::withMessages([
+                        'rubric' => 'Setiap kriteria rubrik yang diisi harus memiliki bobot minimal 1%.',
+                    ]);
+                }
+            }
+
+            $totalWeight = array_sum(array_map(fn ($item) => (int) ($item['weight'] ?? 0), $activeRubrics));
+            if ($totalWeight !== 100) {
+                throw ValidationException::withMessages([
+                    'rubric' => "Total bobot seluruh kriteria rubrik aktif harus berjumlah 100% (saat ini {$totalWeight}%).",
+                ]);
+            }
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Collect suggested module category badges for form autocomplete/quick-pick.
+     */
+    private function suggestedBadges(): Collection
+    {
+        $defaults = collect([
+            'Hardware & K3',
+            'Hardware & Agronomi',
+            'Agronomi & Pupuk',
+            'Irigasi & Aktuator',
+            'Hidroponik & Fertigasi',
+            'IoT & Modbus',
+            'Analitik Sensor',
+        ]);
+
+        $existing = ModulePracticum::query()
+            ->distinct()
+            ->whereNotNull('badge')
+            ->pluck('badge')
+            ->filter(fn ($b) => trim((string) $b) !== '');
+
+        return $defaults->merge($existing)->unique()->sort()->values();
     }
 }

@@ -122,12 +122,23 @@ class SchoolMasterController extends Controller
         ];
 
         $schools = $query->orderBy('name')->paginate($this->resolvePerPage($request, 10))->withQueryString();
-        $provinces = Province::orderBy('name')->get();
+        $existingProvinceCodes = School::whereNotNull('province_code')->distinct()->pluck('province_code');
+        $existingRegencyCodes = School::whereNotNull('regency_code')->distinct()->pluck('regency_code');
+
+        $provinces = Province::whereIn('code', $existingProvinceCodes)->orderBy('name')->get();
+        $regenciesByProvince = Regency::whereIn('code', $existingRegencyCodes)
+            ->orderBy('name')
+            ->get()
+            ->groupBy('province_code')
+            ->map(fn ($items) => $items->map(fn ($r) => ['code' => $r->code, 'name' => $r->name])->values());
         $regencies = ! empty($provinceCode)
-            ? Regency::where('province_code', $provinceCode)->orderBy('name')->get()
+            ? Regency::where('province_code', $provinceCode)
+                ->whereIn('code', $existingRegencyCodes)
+                ->orderBy('name')
+                ->get()
             : collect();
 
-        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'regencyCode', 'provinces', 'regencies', 'summary'));
+        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'regencyCode', 'provinces', 'regencies', 'regenciesByProvince', 'summary'));
     }
 
     /**
@@ -396,22 +407,22 @@ class SchoolMasterController extends Controller
 
         // Schedules (7-Day Weekly Board matching /schedules)
         $rawWeek = $request->query('week') ?: $request->query('date');
-        $anchor = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+        $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
         if (is_string($rawWeek) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawWeek)) {
             try {
-                $anchor = \Carbon\Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
+                $anchor = Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
             } catch (\Throwable) {
-                $anchor = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+                $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
             }
         }
 
-        $weekStart = $anchor->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
-        $weekEnd = $weekStart->copy()->endOfWeek(\Carbon\Carbon::SUNDAY);
+        $weekStart = $anchor->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
         $prevWeek = $weekStart->copy()->subWeek()->toDateString();
         $nextWeek = $weekStart->copy()->addWeek()->toDateString();
-        $currentWeekStart = \Carbon\Carbon::now('Asia/Jakarta')->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+        $currentWeekStart = Carbon::now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY)->toDateString();
         $isCurrentWeek = $weekStart->toDateString() === $currentWeekStart;
-        $todayDate = \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+        $todayDate = Carbon::now('Asia/Jakarta')->toDateString();
 
         $filterClassroomId = $request->query('classroom_id');
         $filterDeviceId = $request->query('device_id');

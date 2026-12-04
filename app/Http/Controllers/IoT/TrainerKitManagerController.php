@@ -42,7 +42,7 @@ class TrainerKitManagerController extends Controller
 
         $search = trim((string) $request->query('search', ''));
         $statusFilter = (string) $request->query('status_filter', 'all');
-        if (! in_array($statusFilter, ['all', 'online', 'offline', 'unbound'], true)) {
+        if (! in_array($statusFilter, ['all', 'online', 'offline', 'inactive', 'unbound'], true)) {
             $statusFilter = 'all';
         }
 
@@ -59,7 +59,7 @@ class TrainerKitManagerController extends Controller
                 ->all();
         }
 
-        $kits = Device::with(['latestReading', 'activeApiKey', 'school', 'trainerKitInventory.handover', 'latestMedia.soilType'])
+        $kits = Device::with(['latestReading', 'activeApiKey', 'school', 'trainerKitInventory.handover', 'activeMedia.cropType:id,name', 'activeMedia.recipe:id,name'])
             ->when($targetSchoolId, fn ($query) => $query->where('school_id', $targetSchoolId))
             ->when($search !== '', function ($query) use ($search, $likeOp, $canViewSensitiveMetadata) {
                 $pattern = '%'.$search.'%';
@@ -77,6 +77,7 @@ class TrainerKitManagerController extends Controller
             })
             ->when($statusFilter === 'online', fn ($query) => $query->whereIn('id', $onlineDeviceIds ?: [0]))
             ->when($statusFilter === 'offline' && ! empty($onlineDeviceIds), fn ($query) => $query->whereNotIn('id', $onlineDeviceIds))
+            ->when($statusFilter === 'inactive', fn ($query) => $query->where('is_active', false))
             ->when($statusFilter === 'unbound', fn ($query) => $query->whereDoesntHave('trainerKitInventory', function ($invQuery) {
                 $invQuery->whereNotIn('status', [TrainerKitInventory::STATUS_DECOMMISSIONED]);
             }))
@@ -103,6 +104,18 @@ class TrainerKitManagerController extends Controller
 
         $totalCount = $resolver->countTotal($targetSchoolId);
         $onlineCount = $resolver->countOnline($targetSchoolId);
+        $inactiveCount = Device::query()
+            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->where('is_active', false)
+            ->count();
+        $unboundCount = $canViewSensitiveMetadata
+            ? Device::query()
+                ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
+                ->whereDoesntHave('trainerKitInventory', function ($invQuery) {
+                    $invQuery->whereNotIn('status', [TrainerKitInventory::STATUS_DECOMMISSIONED]);
+                })
+                ->count()
+            : 0;
 
         $availableInventories = collect();
         if ($targetSchoolId && $canViewSensitiveMetadata) {
@@ -145,6 +158,9 @@ class TrainerKitManagerController extends Controller
             'stats' => [
                 'total' => $totalCount,
                 'online' => $onlineCount,
+                'offline' => max(0, $totalCount - $onlineCount),
+                'inactive' => $inactiveCount,
+                'unbound' => $unboundCount,
                 'attention' => max(0, $totalCount - $onlineCount),
             ],
         ]);
@@ -479,5 +495,32 @@ class TrainerKitManagerController extends Controller
         return redirect()->route('kits.index')
             ->with('success', "Kunci API untuk {$device->code} berhasil dirotasi. Salin kunci baru yang hanya ditampilkan satu kali.")
             ->with('new_api_key', $rotation['plain_key']);
+    }
+
+    /**
+     * Generate or rotate the read-only kiosk display token for a device.
+     */
+    public function rotateKioskToken(Request $request, Device $device): RedirectResponse
+    {
+        $user = $request->user();
+        if (! $user || (! $user->isSuperuser() && (int) $user->school_id !== (int) $device->school_id)) {
+            abort(403, 'Anda tidak berwenang mengelola layar kiosk untuk perangkat ini.');
+        }
+
+        $token = $device->rotateKioskToken();
+        $kioskUrl = route('display.kiosk', ['device' => $device->code, 'token' => $token]);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'actor_name' => $user->name,
+            'actor_role' => $user->role,
+            'action' => 'DEVICE_KIOSK_TOKEN_ROTATED',
+            'details' => "Membuat/mereset link layar kiosk untuk perangkat {$device->code}.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        return redirect()->route('kits.index')
+            ->with('success', "Link layar kiosk untuk {$device->code} siap digunakan di Mini PC.")
+            ->with('new_kiosk_url', $kioskUrl);
     }
 }

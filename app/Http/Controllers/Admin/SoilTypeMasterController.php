@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\School;
 use App\Models\SoilType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -83,10 +84,13 @@ class SoilTypeMasterController extends Controller
             }
         }
 
-        $soilTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
+        $viewMode = $request->query('view') === 'table' ? 'table' : 'card';
+        $defaultPerPage = $viewMode === 'table' ? 10 : 12;
+
+        $soilTypes = $query->paginate($this->resolvePerPage($request, $defaultPerPage))->withQueryString();
 
         $schools = $user->isSuperuser()
-            ? \App\Models\School::orderBy('name')->get(['id', 'name'])
+            ? School::orderBy('name')->get(['id', 'name'])
             : collect();
 
         return view('pages.master.soil-types.index', [
@@ -98,6 +102,7 @@ class SoilTypeMasterController extends Controller
             'schoolFilter' => $schoolFilter,
             'schools' => $schools,
             'user' => $user,
+            'viewMode' => $viewMode,
         ]);
     }
 

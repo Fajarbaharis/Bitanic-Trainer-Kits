@@ -181,6 +181,7 @@ class CreateScheduleAction
                 'classroom_id' => $classroomId,
                 'student_group_id' => $studentGroupId,
                 'device_id' => $deviceId,
+                'media_slot' => ($deviceId && ! empty($data['media_slot'])) ? (int) $data['media_slot'] : null,
                 'module_practicum_id' => $modulePracticumId,
                 'title' => $data['title'],
                 'activity_date' => $date,

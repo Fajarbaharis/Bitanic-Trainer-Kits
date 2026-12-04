@@ -9,14 +9,29 @@ class PostTooLargeHandlingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_web_post_too_large_redirects_back_with_friendly_error(): void
+    private function tooLargeContentLength(): string
     {
-        if (ini_get('post_max_size') === '0') {
+        $raw = trim((string) ini_get('post_max_size'));
+        if ($raw === '' || $raw === '0') {
             $this->markTestSkipped('PHP post_max_size is unlimited (0).');
         }
 
-        $response = $this->call('POST', '/modules/1', [], [], [], [
-            'CONTENT_LENGTH' => (string) (100 * 1024 * 1024),
+        $unit = strtolower(substr($raw, -1));
+        $bytes = (int) $raw;
+        $bytes = match ($unit) {
+            'g' => $bytes * 1024 * 1024 * 1024,
+            'm' => $bytes * 1024 * 1024,
+            'k' => $bytes * 1024,
+            default => $bytes,
+        };
+
+        return (string) ($bytes + (10 * 1024 * 1024));
+    }
+
+    public function test_web_post_too_large_redirects_back_with_friendly_error(): void
+    {
+        $response = $this->call('POST', '/login', [], [], [], [
+            'CONTENT_LENGTH' => $this->tooLargeContentLength(),
             'HTTP_REFERER' => '/modules/1/edit',
         ]);
 
@@ -26,12 +41,8 @@ class PostTooLargeHandlingTest extends TestCase
 
     public function test_json_post_too_large_returns_413_json_response(): void
     {
-        if (ini_get('post_max_size') === '0') {
-            $this->markTestSkipped('PHP post_max_size is unlimited (0).');
-        }
-
-        $response = $this->call('POST', '/modules/1', [], [], [], [
-            'CONTENT_LENGTH' => (string) (100 * 1024 * 1024),
+        $response = $this->call('POST', '/login', [], [], [], [
+            'CONTENT_LENGTH' => $this->tooLargeContentLength(),
             'HTTP_ACCEPT' => 'application/json',
         ]);
 

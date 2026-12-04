@@ -10,10 +10,10 @@
     <div
         x-data="{
             deptId: '',
-            clsId: '',
-            classrooms: @js($classrooms->map(fn($c) => ['id' => $c->id, 'name' => $c->name, 'department_id' => $c->department_id])->values()),
+            clsIds: [],
+            classrooms: @js($classrooms->map(fn($c) => ['id' => $c->id, 'name' => $c->name, 'department_id' => $c->department_id, 'academic_year' => $c->academic_year])->values()),
             getFilteredClassrooms() {
-                if (!this.deptId) return [];
+                if (!this.deptId) return this.classrooms;
                 return this.classrooms.filter(c => String(c.department_id) === String(this.deptId));
             }
         }"
@@ -75,42 +75,48 @@
             <div class="space-y-3 pt-1">
                 <div class="flex items-center gap-2 pb-1 border-b border-slate-100">
                     <i data-lucide="award" class="w-3.5 h-3.5 text-slate-400"></i>
-                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kompetensi &amp; Penugasan Wali Kelas</span>
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kompetensi &amp; Penugasan Guru Pembimbing</span>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="space-y-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Jurusan / Program Keahlian (Opsional)</label>
                         <select
                             name="department_id"
                             x-model="deptId"
-                            @change="clsId = ''"
                             class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all"
                         >
-                            <option value="">-- Pilih Jurusan --</option>
+                            <option value="">-- Semua Jurusan --</option>
                             @foreach($departments as $dept)
                                 <option value="{{ $dept->id }}">{{ $dept->name }} ({{ $dept->code }})</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Penugasan Wali Kelas (Opsional)</label>
-                        <select
-                            name="classroom_id"
-                            x-model="clsId"
-                            :disabled="!deptId"
-                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
-                        >
-                            <option value="" x-text="!deptId ? '-- Pilih Jurusan Terlebih Dahulu --' : '-- Tanpa Wali Kelas (Atur Nanti) --'"></option>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Penugasan Kelas Bimbingan (Opsional, Bisa Lebih Dari 1)</label>
+                        <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 bg-slate-50/40 space-y-1">
                             <template x-for="cls in getFilteredClassrooms()" :key="cls.id">
-                                <option :value="cls.id" x-text="cls.name"></option>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white cursor-pointer text-xs text-slate-700 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        name="classroom_ids[]"
+                                        :value="cls.id"
+                                        x-model="clsIds"
+                                        class="rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
+                                    >
+                                    <span x-text="cls.name + (cls.academic_year ? ' (' + cls.academic_year + ')' : '')"></span>
+                                </label>
                             </template>
-                        </select>
+                            <div x-show="getFilteredClassrooms().length === 0" class="px-2 py-2 text-[11px] text-slate-400 italic">
+                                Belum ada kelas yang tersedia.
+                            </div>
+                        </div>
+                        <p class="mt-1 text-[10px] text-slate-400">Satu guru pembimbing dapat membimbing beberapa kelas sekaligus.</p>
                     </div>
                 </div>
                 <div x-show="deptId && getFilteredClassrooms().length === 0" class="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/70 text-[11px] text-amber-800 flex items-center gap-2">
                     <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
-                    <span>Belum ada kelas yang terdaftar pada jurusan ini. Guru tetap dapat didaftarkan tanpa penugasan wali kelas.</span>
+                    <span>Belum ada kelas yang terdaftar pada jurusan ini. Guru tetap dapat didaftarkan tanpa penugasan kelas bimbingan.</span>
                 </div>
             </div>
 
@@ -188,14 +194,25 @@
                     <input type="text" name="specialization" x-model="editTeacherData.specialization" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Penugasan Wali Kelas</label>
-                    <select name="classroom_id" x-model="editTeacherData.classroom_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                        <option value="">-- Bukan Wali Kelas --</option>
-                        @foreach($classrooms as $cls)
-                            <option value="{{ $cls->id }}">{{ $cls->name }} ({{ $cls->academic_year }})</option>
-                        @endforeach
-                    </select>
+                <div class="sm:col-span-2">
+                    <input type="hidden" name="sync_classrooms" value="1">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Penugasan Kelas Bimbingan (Guru Pembimbing)</label>
+                    <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 bg-slate-50/40 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        @forelse($classrooms as $cls)
+                            <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white cursor-pointer text-xs text-slate-700 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    name="classroom_ids[]"
+                                    value="{{ $cls->id }}"
+                                    x-model="editTeacherData.classroom_ids"
+                                    class="rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
+                                >
+                                <span>{{ $cls->name }} ({{ $cls->academic_year }})</span>
+                            </label>
+                        @empty
+                            <div class="col-span-2 px-2 py-2 text-[11px] text-slate-400 italic">Belum ada kelas terdaftar.</div>
+                        @endforelse
+                    </div>
                 </div>
 
                 <div>

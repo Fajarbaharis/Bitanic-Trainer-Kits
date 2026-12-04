@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ActivityScheduleController extends Controller
@@ -75,12 +76,21 @@ class ActivityScheduleController extends Controller
 
         // Resolve target week (Monday - Sunday WIB)
         $rawWeek = $request->query('week') ?: $request->query('date');
+        $rawSelectedDate = $request->query('date');
         $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
+        $selectedDate = null;
         if (is_string($rawWeek) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawWeek)) {
             try {
                 $anchor = Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
             } catch (\Throwable) {
                 $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
+            }
+        }
+        if (is_string($rawSelectedDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawSelectedDate)) {
+            try {
+                $selectedDate = Carbon::createFromFormat('Y-m-d', $rawSelectedDate, 'Asia/Jakarta')->toDateString();
+            } catch (\Throwable) {
+                $selectedDate = null;
             }
         }
 
@@ -90,8 +100,28 @@ class ActivityScheduleController extends Controller
         $nextWeek = $weekStart->copy()->addWeek()->toDateString();
         $currentWeekStart = Carbon::now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY)->toDateString();
 
+        $filterDepartmentId = $request->query('department_id');
         $filterClassroomId = $request->query('classroom_id');
         $filterDeviceId = $request->query('device_id');
+
+        $departments = Department::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->orderBy('name')
+            ->get();
+        $classrooms = Classroom::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->orderBy('name')
+            ->get();
+
+        $boardClassrooms = $filterDepartmentId
+            ? $classrooms->where('department_id', (int) $filterDepartmentId)->values()
+            : collect();
+
+        if ($filterClassroomId && (! $filterDepartmentId || ! $boardClassrooms->contains('id', (int) $filterClassroomId))) {
+            $filterClassroomId = null;
+        }
+
+        $departmentClassroomIds = $filterDepartmentId
+            ? $boardClassrooms->pluck('id')->all()
+            : [];
 
         $weekSchedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum', 'media:id,activity_schedule_id,name'])
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
@@ -101,6 +131,7 @@ class ActivityScheduleController extends Controller
             ->get();
 
         $filteredWeekSchedules = $weekSchedules
+            ->when($filterDepartmentId, fn ($col) => $col->whereIn('classroom_id', $departmentClassroomIds))
             ->when($filterClassroomId, fn ($col) => $col->where('classroom_id', (int) $filterClassroomId))
             ->when($filterDeviceId, fn ($col) => $col->where('device_id', (int) $filterDeviceId));
 
@@ -118,6 +149,7 @@ class ActivityScheduleController extends Controller
                 'full_label' => $day->locale('id')->isoFormat('dddd, D MMM Y'),
                 'is_today' => $dateStr === $todayWib,
                 'is_past' => $dateStr < $todayWib,
+                'is_selected' => $selectedDate !== null && $dateStr === $selectedDate,
                 'schedules' => $schedulesByDate->get($dateStr, collect())->values(),
             ];
         }
@@ -125,12 +157,6 @@ class ActivityScheduleController extends Controller
         $devices = Device::where('is_active', true)
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('code')
-            ->get();
-        $departments = Department::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->orderBy('name')
-            ->get();
-        $classrooms = Classroom::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->orderBy('name')
             ->get();
         $studentGroups = StudentGroup::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('name')
@@ -214,6 +240,7 @@ class ActivityScheduleController extends Controller
         ])->values();
 
         $canManageSchedules = (bool) ($user && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin()));
+        $restrictPastSchedule = (bool) ($user && $user->isGuru());
 
         return view('pages.schedules.activity-schedules', [
             'weekDays' => $weekDays,
@@ -227,6 +254,7 @@ class ActivityScheduleController extends Controller
             'devices' => $devices,
             'departments' => $departments,
             'classrooms' => $classrooms,
+            'boardClassrooms' => $boardClassrooms,
             'classesByDepartment' => $classesByDepartment,
             'classroomDepartmentMap' => $classroomDepartmentMap,
             'studentGroups' => $studentGroups,
@@ -239,12 +267,15 @@ class ActivityScheduleController extends Controller
             'deviceStatuses' => $deviceStatuses,
             'onlineDevicesCount' => $onlineDevicesCount,
             'todayDate' => $today,
+            'selectedDate' => $selectedDate,
             'isSuperuser' => $isSuperuser,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
+            'filterDepartmentId' => $filterDepartmentId,
             'filterClassroomId' => $filterClassroomId,
             'filterDeviceId' => $filterDeviceId,
             'canManageSchedules' => $canManageSchedules,
+            'restrictPastSchedule' => $restrictPastSchedule,
         ]);
     }
 
@@ -268,6 +299,13 @@ class ActivityScheduleController extends Controller
         }
 
         $this->authorize('manage', ActivitySchedule::class);
+
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
+        if ($creator->isGuru() && Carbon::parse($validated['activity_date'])->toDateString() < $todayWib) {
+            throw ValidationException::withMessages([
+                'activity_date' => 'Guru pembimbing tidak dapat membuat jadwal pada tanggal yang sudah lewat.',
+            ]);
+        }
 
         $payload = $validated;
         if ($isSuperuser && $request->filled('school_id')) {
@@ -310,6 +348,14 @@ class ActivityScheduleController extends Controller
 
         $validated = $this->validateScheduleRequest($request, $schoolId, $isSuperuser, false);
 
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
+        $existingDate = $schedule->activity_date?->format('Y-m-d');
+        if ($user && $user->isGuru() && (($existingDate && $existingDate < $todayWib) || Carbon::parse($validated['activity_date'])->toDateString() < $todayWib)) {
+            throw ValidationException::withMessages([
+                'activity_date' => 'Guru pembimbing tidak dapat mengubah jadwal yang sudah lewat atau memindahkannya ke masa lampau.',
+            ]);
+        }
+
         $action->execute($schedule, $validated, $user);
 
         return redirect()
@@ -331,6 +377,14 @@ class ActivityScheduleController extends Controller
             ->findOrFail($id);
 
         $this->authorize('manage', $schedule);
+
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
+        $existingDate = $schedule->activity_date?->format('Y-m-d');
+        if ($user && $user->isGuru() && $existingDate && $existingDate < $todayWib) {
+            return redirect()
+                ->route('schedules.index', $this->buildRedirectParams($request, $isSuperuser))
+                ->withErrors(['schedule' => 'Guru pembimbing tidak dapat menghapus jadwal yang sudah lewat.']);
+        }
 
         DB::transaction(function () use ($schedule): void {
             $schedule->media()->update(['activity_schedule_id' => null]);
@@ -367,6 +421,7 @@ class ActivityScheduleController extends Controller
                     }
                 },
             ],
+            'media_slot' => 'nullable|integer|in:1,2,3',
             'classroom_id' => [
                 'nullable',
                 'integer',

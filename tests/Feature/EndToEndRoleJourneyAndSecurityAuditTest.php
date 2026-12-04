@@ -191,7 +191,7 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
             'device_id' => $device->id,
             'notes' => 'Praktikum budidaya melon hidroponik fertigasi',
         ]);
-        $createGroupResponse->assertRedirect(route('classes.index'));
+        $createGroupResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $group = StudentGroup::where('name', 'Kelompok 1 (Melon Eksklusif)')->firstOrFail();
 
         // 8. Provision 2 students imported into the class without groups
@@ -235,7 +235,7 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
             'leader_id' => $student1->id,
             'notes' => 'Catatan diperbarui untuk evaluasi EC dan pH harian',
         ]);
-        $editGroupResponse->assertRedirect(route('classes.index'));
+        $editGroupResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
 
         // Verify group update synced denormalized group_name on member profile
         $group->refresh();
@@ -261,7 +261,7 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
         $this->assertEquals($group->id, $student2->profile->student_group_id);
 
         $deleteGroupResponse = $this->actingAs($admin)->delete(route('groups.destroy', $group->id));
-        $deleteGroupResponse->assertRedirect(route('classes.index'));
+        $deleteGroupResponse->assertRedirect(route('classes.show', ['classroom' => $classroom->id, 'tab' => 'groups']));
         $this->assertDatabaseMissing('student_groups', ['id' => $group->id]);
 
         // Student 2 is safely detached from group, retaining class membership

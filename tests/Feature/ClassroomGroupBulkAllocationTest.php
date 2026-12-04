@@ -17,13 +17,21 @@ class ClassroomGroupBulkAllocationTest extends TestCase
     use RefreshDatabase;
 
     private School $schoolA;
+
     private School $schoolB;
+
     private User $guruA;
+
     private Classroom $classroomA;
+
     private StudentGroup $groupA;
+
     private Device $deviceA;
+
     private User $siswa1;
+
     private User $siswa2;
+
     private User $siswa3;
 
     protected function setUp(): void

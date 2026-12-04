@@ -16,6 +16,8 @@ class TelemetryReading extends Model
 
     protected $fillable = [
         'device_id',
+        'media_slot',
+        'media_id',
         'provenance',
         'nitrogen',
         'phosphorus',
@@ -39,6 +41,8 @@ class TelemetryReading extends Model
     protected function casts(): array
     {
         return [
+            'media_slot' => 'integer',
+            'media_id' => 'integer',
             'nitrogen' => 'decimal:2',
             'phosphorus' => 'decimal:2',
             'potassium' => 'decimal:2',
@@ -62,6 +66,11 @@ class TelemetryReading extends Model
     public function device(): BelongsTo
     {
         return $this->belongsTo(Device::class);
+    }
+
+    public function media(): BelongsTo
+    {
+        return $this->belongsTo(Media::class);
     }
 
     public function calibrationProfile(): BelongsTo

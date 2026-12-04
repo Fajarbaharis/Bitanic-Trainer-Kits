@@ -423,7 +423,7 @@ class UserDirectoryController extends Controller
             $user->delete();
 
             $logDetails = $currentUser->isSuperuser()
-                ? "Akun pengguna {$userName} ({$userEmail}) berhasil dihapus oleh Superuser. Penugasan terkait (wali kelas / kelompok / laporan) telah dikosongkan."
+                ? "Akun pengguna {$userName} ({$userEmail}) berhasil dihapus oleh Superuser. Penugasan terkait (guru pembimbing / kelompok / laporan) telah dikosongkan."
                 : "Akun tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.";
 
             AuditLog::create([

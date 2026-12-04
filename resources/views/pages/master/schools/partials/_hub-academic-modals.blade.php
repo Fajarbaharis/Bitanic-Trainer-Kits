@@ -1,4 +1,4 @@
-{{-- MODALS UNTUK KELAS, WALI KELAS, SISWA, & KELOMPOK DI HUB SEKOLAH --}}
+{{-- MODALS UNTUK KELAS, GURU PEMBIMBING, SISWA, & KELOMPOK DI HUB SEKOLAH --}}
 
 {{-- 1. Modal: Tambah Kelas Baru --}}
 @if(!empty($selectedDepartment))
@@ -35,13 +35,14 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping (Opsional)</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing (Opsional)</label>
                 <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                     <option value="">-- Tetapkan Nanti di Ruang Kelas --</option>
                     @foreach ($teachers as $teacher)
-                        @php($isAssigned = $teacher->relationLoaded('homeroomClassrooms') && $teacher->homeroomClassrooms->isNotEmpty())
-                        @continue($isAssigned)
-                        <option value="{{ $teacher->id }}">{{ $teacher->name }}</option>
+                        @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
+                        <option value="{{ $teacher->id }}">
+                            {{ $teacher->name }}@if ($guidedCount > 0) (Membimbing {{ $guidedCount }} kelas) @endif
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -91,15 +92,13 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Wali Kelas / Guru Pendamping</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing</label>
                 <select name="homeroom_teacher_id" x-model="editClassData.homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
                     <option value="">-- Belum Ditentukan --</option>
                     @foreach ($teachers as $teacher)
-                        @php($assignedClassId = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->first()?->id : null)
-                        <option value="{{ $teacher->id }}"
-                            x-show="!{{ $assignedClassId ?: 'null' }} || String(editClassData.homeroom_teacher_id) === '{{ $teacher->id }}'"
-                            :disabled="{{ $assignedClassId ? 'true' : 'false' }} && String(editClassData.homeroom_teacher_id) !== '{{ $teacher->id }}'">
-                            {{ $teacher->name }}@if ($assignedClassId) — Wali Kelas Saat Ini @endif
+                        @php($guidedCount = $teacher->relationLoaded('homeroomClassrooms') ? $teacher->homeroomClassrooms->count() : 0)
+                        <option value="{{ $teacher->id }}">
+                            {{ $teacher->name }}@if ($guidedCount > 0) — Membimbing {{ $guidedCount }} kelas @endif
                         </option>
                     @endforeach
                 </select>
@@ -119,7 +118,7 @@
 </div>
 
 @if(!empty($selectedClassroom))
-{{-- 3. Modal: Tetapkan / Ganti Wali Kelas --}}
+{{-- 3. Modal: Tetapkan / Ganti Guru Pembimbing --}}
 <div
     x-show="showHomeroomModal"
     x-cloak
@@ -127,7 +126,7 @@
 >
     <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
         <div class="flex items-center justify-between">
-            <h3 class="font-bold text-slate-900 text-base">Tetapkan Wali Kelas</h3>
+            <h3 class="font-bold text-slate-900 text-base">Tetapkan Guru Pembimbing</h3>
             <button type="button" @click="showHomeroomModal = false" class="text-slate-400 hover:text-slate-600">
                 <i data-lucide="x" class="w-5 h-5"></i>
             </button>
@@ -138,23 +137,22 @@
             <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id]) }}">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Guru Pembina / Wali Kelas</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Guru Pembimbing</label>
                 <select name="homeroom_teacher_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
-                    <option value="">-- Kosongkan (Belum Ada Wali Kelas) --</option>
+                    <option value="">-- Kosongkan (Belum Ada Guru Pembimbing) --</option>
                     @foreach($teachers as $tch)
-                        @php($assignedClass = $tch->relationLoaded('homeroomClassrooms') ? $tch->homeroomClassrooms->first() : null)
-                        @continue($assignedClass && (int) $assignedClass->id !== (int) $selectedClassroom->id)
+                        @php($guidedCount = $tch->relationLoaded('homeroomClassrooms') ? $tch->homeroomClassrooms->count() : 0)
                         <option value="{{ $tch->id }}" {{ (string) $selectedClassroom->homeroom_teacher_id === (string) $tch->id ? 'selected' : '' }}>
-                            {{ $tch->name }}@if ($assignedClass) — Wali Kelas Saat Ini @endif
+                            {{ $tch->name }}@if ($guidedCount > 0) — Membimbing {{ $guidedCount }} kelas @endif
                         </option>
                     @endforeach
                 </select>
-                <p class="text-[11px] text-slate-400 mt-1">Daftar guru terverifikasi pada sekolah ini.</p>
+                <p class="text-[11px] text-slate-400 mt-1">Satu guru pembimbing dapat membimbing beberapa kelas sekaligus.</p>
             </div>
 
             <div class="pt-2 flex items-center justify-end gap-2">
                 <button type="button" @click="showHomeroomModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Batal</button>
-                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Wali Kelas</button>
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs">Simpan Guru Pembimbing</button>
             </div>
         </form>
     </div>

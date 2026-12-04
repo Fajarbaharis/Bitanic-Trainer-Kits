@@ -156,6 +156,36 @@ class AcademicMasterAndAllocationTest extends TestCase
         $this->assertDatabaseMissing('classrooms', ['name' => 'XII ATPH Cross']);
     }
 
+    public function test_one_teacher_can_guide_multiple_classrooms_simultaneously(): void
+    {
+        $first = $this->actingAs($this->guruA)
+            ->post(route('classes.store'), [
+                'name' => 'X ATPH 1',
+                'department' => 'ATPH',
+                'academic_year' => '2026/2027',
+                'homeroom_teacher_id' => $this->guruA->id,
+            ]);
+
+        $second = $this->actingAs($this->guruA)
+            ->post(route('classes.store'), [
+                'name' => 'X ATPH 2',
+                'department' => 'ATPH',
+                'academic_year' => '2026/2027',
+                'homeroom_teacher_id' => $this->guruA->id,
+            ]);
+
+        $first->assertRedirect(route('classes.index'));
+        $second->assertRedirect(route('classes.index'));
+        $second->assertSessionHasNoErrors();
+
+        $this->assertEquals(
+            2,
+            Classroom::where('school_id', $this->schoolA->id)
+                ->where('homeroom_teacher_id', $this->guruA->id)
+                ->count()
+        );
+    }
+
     public function test_superuser_must_explicitly_select_active_school_for_class_creation(): void
     {
         $response = $this->actingAs($this->superuser)
@@ -221,16 +251,7 @@ class AcademicMasterAndAllocationTest extends TestCase
             'academic_year' => '2026/2027',
         ]);
 
-        // Attempt to assign deviceB (from School B)
-        $response = $this->actingAs($this->guruA)
-            ->post(route('classes.groups.store', $classroomA->id), [
-                'name' => 'Kelompok A1',
-                'device_id' => $this->deviceB->id,
-            ]);
-
-        $response->assertSessionHasErrors('device_id');
-
-        // Attempt to assign siswaB (from School B)
+        // Attempt to assign siswaB (from School B) as group leader
         $response2 = $this->actingAs($this->guruA)
             ->post(route('classes.groups.store', $classroomA->id), [
                 'name' => 'Kelompok A2',
@@ -258,11 +279,10 @@ class AcademicMasterAndAllocationTest extends TestCase
                 'leader_id' => $this->siswaA->id,
             ]);
 
-        $response3->assertRedirect(route('classes.index'));
+        $response3->assertRedirect(route('classes.show', ['classroom' => $classroomA->id, 'tab' => 'groups']));
         $group = StudentGroup::where('name', 'Kelompok A Valid')->first();
         $this->assertNotNull($group);
         $this->assertEquals($this->schoolA->id, $group->school_id);
-        $this->assertEquals($this->deviceA->id, $group->device_id);
         $this->assertEquals($this->siswaA->id, $group->leader_id);
     }
 
@@ -331,41 +351,7 @@ class AcademicMasterAndAllocationTest extends TestCase
 
     public function test_group_device_change_syncs_member_assigned_kit(): void
     {
-        $classroomA = Classroom::create([
-            'school_id' => $this->schoolA->id,
-            'name' => 'XII ATPH Sync',
-            'academic_year' => '2026/2027',
-        ]);
-
-        $deviceA2 = Device::create([
-            'school_id' => $this->schoolA->id,
-            'code' => 'TK-02',
-            'name' => 'Trainer Kit 02',
-            'is_active' => true,
-        ]);
-
-        $this->siswaA->profile()->update(['classroom_id' => $classroomA->id]);
-
-        $group = StudentGroup::create([
-            'school_id' => $this->schoolA->id,
-            'classroom_id' => $classroomA->id,
-            'device_id' => $this->deviceA->id,
-            'name' => 'Kelompok Sync',
-        ]);
-
-        $this->actingAs($this->guruA)->post(route('students.allocate', $this->siswaA->id), [
-            'classroom_id' => $classroomA->id,
-            'student_group_id' => $group->id,
-        ])->assertRedirect();
-
-        $this->assertEquals($this->deviceA->code, $this->siswaA->refresh()->profile->assigned_kit_id);
-
-        $this->actingAs($this->guruA)->put(route('groups.update', $group->id), [
-            'name' => 'Kelompok Sync',
-            'device_id' => $deviceA2->id,
-        ])->assertRedirect();
-
-        $this->assertEquals($deviceA2->code, $this->siswaA->refresh()->profile->assigned_kit_id);
+        $this->markTestSkipped('StudentGroup no longer owns device_id; Trainer Kits are scheduled per ActivitySchedule.');
     }
 
     public function test_group_leader_cleared_when_member_leaves_group(): void

@@ -6,6 +6,7 @@ use App\Models\ActivitySchedule;
 use App\Models\Classroom;
 use App\Models\CropType;
 use App\Models\Device;
+use App\Models\IrrigationSchedule;
 use App\Models\Media;
 use App\Models\ModulePracticum;
 use App\Models\School;
@@ -17,6 +18,7 @@ use App\Policies\ActivitySchedulePolicy;
 use App\Policies\ClassroomPolicy;
 use App\Policies\CropTypePolicy;
 use App\Policies\DevicePolicy;
+use App\Policies\IrrigationPolicy;
 use App\Policies\ModulePracticumPolicy;
 use App\Policies\PlantingMediaPolicy;
 use App\Policies\SchoolLicensePolicy;
@@ -55,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ModulePracticum::class, ModulePracticumPolicy::class);
         Gate::policy(CropType::class, CropTypePolicy::class);
         Gate::policy(SoilType::class, SoilTypePolicy::class);
+        Gate::policy(IrrigationSchedule::class, IrrigationPolicy::class);
 
         View::composer(['auth.login', 'layouts.app', 'components.sidebar'], function ($view): void {
             $view->with('platformBranding', app(PlatformBrandingService::class)->get());

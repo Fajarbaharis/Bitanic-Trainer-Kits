@@ -70,8 +70,15 @@
         <div class="pt-2 flex items-center gap-4 text-xs font-mono text-slate-500 flex-wrap">
             <span class="flex items-center gap-1.5">
                 <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
-                <span>Durasi: {{ $module->duration_minutes }} Menit (3 JP)</span>
+                <span>Durasi: {{ $module->duration_minutes }} Menit ({{ max(1, (int) round($module->duration_minutes / 45)) }} JP)</span>
             </span>
+            @if(!empty($module->activity_mode))
+                <span>•</span>
+                <span class="flex items-center gap-1.5 font-sans font-medium text-slate-600">
+                    <i data-lucide="compass" class="w-4 h-4 text-slate-400"></i>
+                    <span>Mode: {{ $module->activity_mode }}</span>
+                </span>
+            @endif
             <span>•</span>
             @if($module->isGlobal())
                 <span class="flex items-center gap-1.5 text-emerald-700 font-semibold">
@@ -190,19 +197,33 @@
                 </div>
             </div>
 
-            <!-- Sidebar Alat & Bahan -->
+            <!-- Sidebar Alat, Bahan & K3 -->
             <div class="space-y-6">
                 <div class="p-5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3">
                     <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Alat & Bahan Praktikum</h3>
                     <ul class="space-y-2 text-xs text-slate-700">
                         @foreach($module->alat_bahan ?? [] as $alat)
                             <li class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100">
-                                <i data-lucide="wrench" class="w-3.5 h-3.5 text-slate-500"></i>
+                                <i data-lucide="wrench" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
                                 <span>{{ $alat }}</span>
                             </li>
                         @endforeach
                     </ul>
                 </div>
+
+                @if(!empty($module->safety_checklist))
+                    <div class="p-5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Keselamatan Kerja (K3) &amp; Pemeriksaan Awal</h3>
+                        <ul class="space-y-2 text-xs text-slate-700">
+                            @foreach($module->safety_checklist as $k3Item)
+                                <li class="flex items-start gap-2 p-2 rounded-lg bg-amber-50/50 border border-amber-100">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5"></i>
+                                    <span>{{ $k3Item }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -215,28 +236,37 @@
                 <p class="text-xs text-slate-500">Koneksi kelistrikan dan proteksi arus trainer kit laboratorium</p>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead>
-                        <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 font-mono text-[11px] uppercase">
-                            <th class="py-2.5 px-3">Pin / Jalur</th>
-                            <th class="py-2.5 px-3">Port Fisik</th>
-                            <th class="py-2.5 px-3">Komponen Terpasang</th>
-                            <th class="py-2.5 px-3">Fungsi Teknis</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                        @foreach($module->wiring_pinout ?? [] as $pin)
-                            <tr class="hover:bg-slate-50">
-                                <td class="py-2.5 px-3 font-bold text-emerald-800">{{ $pin['pin'] ?? '-' }}</td>
-                                <td class="py-2.5 px-3 text-slate-700">{{ $pin['port'] ?? '-' }}</td>
-                                <td class="py-2.5 px-3 text-slate-900 font-sans font-medium">{{ $pin['component'] ?? '-' }}</td>
-                                <td class="py-2.5 px-3 text-slate-500 font-sans">{{ $pin['functionDesc'] ?? '-' }}</td>
+            @if(empty($module->wiring_pinout))
+                <div class="p-6 rounded-xl bg-slate-50 border border-slate-200/80 text-center space-y-1.5">
+                    <p class="text-xs font-semibold text-slate-700">Tidak Ada Perubahan Pengkabelan Khusus</p>
+                    <p class="text-[11px] text-slate-500 max-w-md mx-auto">
+                        Pertemuan ini tidak memerlukan skema wiring/pinout tambahan di luar instalasi standar meja Trainer Kit.
+                    </p>
+                </div>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 font-mono text-[11px] uppercase">
+                                <th class="py-2.5 px-3">Pin / Jalur</th>
+                                <th class="py-2.5 px-3">Port Fisik</th>
+                                <th class="py-2.5 px-3">Komponen Terpasang</th>
+                                <th class="py-2.5 px-3">Fungsi Teknis</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
+                            @foreach($module->wiring_pinout ?? [] as $pin)
+                                <tr class="hover:bg-slate-50">
+                                    <td class="py-2.5 px-3 font-bold text-emerald-800">{{ $pin['pin'] ?? '-' }}</td>
+                                    <td class="py-2.5 px-3 text-slate-700">{{ $pin['port'] ?? '-' }}</td>
+                                    <td class="py-2.5 px-3 text-slate-900 font-sans font-medium">{{ $pin['component'] ?? '-' }}</td>
+                                    <td class="py-2.5 px-3 text-slate-500 font-sans">{{ $pin['functionDesc'] ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
     </div>
 

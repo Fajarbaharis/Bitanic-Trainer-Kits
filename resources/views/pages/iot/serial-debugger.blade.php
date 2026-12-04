@@ -309,40 +309,48 @@
     </div>
 
     <!-- Filter Stream Bar -->
-    <form method="GET" action="{{ route('serial-debugger.index') }}" class="flex flex-wrap items-center gap-2.5 text-xs">
-        @if($isSuperuser && $selectedSchoolId)
-            <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
-        @endif
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
+        <form method="GET" action="{{ route('serial-debugger.index') }}" class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 text-xs">
+            @if($isSuperuser && $selectedSchoolId)
+                <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+            @endif
 
-        <select name="device_id" onchange="this.form.requestSubmit()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer">
-            <option value="">Semua Unit Kit</option>
-            @foreach($devices as $dev)
-                <option value="{{ $dev->id }}" {{ (string) $selectedDeviceId === (string) $dev->id ? 'selected' : '' }}>
-                    {{ $dev->code }}
-                </option>
-            @endforeach
-        </select>
+            <div class="sm:w-44">
+                <select name="device_id" onchange="this.form.requestSubmit()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer">
+                    <option value="">Semua Unit Kit</option>
+                    @foreach($devices as $dev)
+                        <option value="{{ $dev->id }}" {{ (string) $selectedDeviceId === (string) $dev->id ? 'selected' : '' }}>
+                            {{ $dev->code }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
 
-        <select name="direction" onchange="this.form.requestSubmit()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer">
-            <option value="">Semua Arah (TX &amp; RX)</option>
-            <option value="RX" {{ $selectedDirection === 'RX' ? 'selected' : '' }}>RX (Respon Sensor)</option>
-            <option value="TX" {{ $selectedDirection === 'TX' ? 'selected' : '' }}>TX (Permintaan Master)</option>
-        </select>
+            <div class="sm:w-48">
+                <select name="direction" onchange="this.form.requestSubmit()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer">
+                    <option value="">Semua Arah (TX &amp; RX)</option>
+                    <option value="RX" {{ $selectedDirection === 'RX' ? 'selected' : '' }}>RX (Respon Sensor)</option>
+                    <option value="TX" {{ $selectedDirection === 'TX' ? 'selected' : '' }}>TX (Permintaan Master)</option>
+                </select>
+            </div>
 
-        <select name="status" onchange="this.form.requestSubmit()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer">
-            <option value="">Semua Status</option>
-            <option value="OK" {{ $selectedStatus === 'OK' ? 'selected' : '' }}>OK (CRC Valid)</option>
-            <option value="CRC_ERROR" {{ $selectedStatus === 'CRC_ERROR' ? 'selected' : '' }}>CRC Error</option>
-            <option value="TIMEOUT" {{ $selectedStatus === 'TIMEOUT' ? 'selected' : '' }}>Timeout</option>
-            <option value="INVALID_FRAME" {{ $selectedStatus === 'INVALID_FRAME' ? 'selected' : '' }}>Invalid Frame</option>
-        </select>
+            <div class="sm:w-44">
+                <select name="status" onchange="this.form.requestSubmit()" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer">
+                    <option value="">Semua Status</option>
+                    <option value="OK" {{ $selectedStatus === 'OK' ? 'selected' : '' }}>OK (CRC Valid)</option>
+                    <option value="CRC_ERROR" {{ $selectedStatus === 'CRC_ERROR' ? 'selected' : '' }}>CRC Error</option>
+                    <option value="TIMEOUT" {{ $selectedStatus === 'TIMEOUT' ? 'selected' : '' }}>Timeout</option>
+                    <option value="INVALID_FRAME" {{ $selectedStatus === 'INVALID_FRAME' ? 'selected' : '' }}>Invalid Frame</option>
+                </select>
+            </div>
 
-        @if($selectedDeviceId || $selectedDirection || $selectedStatus)
-            <a href="{{ route('serial-debugger.index', array_filter(['school_id' => $isSuperuser ? $selectedSchoolId : null])) }}" class="px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 font-medium">
-                Reset Filter
-            </a>
-        @endif
-    </form>
+            @if($selectedDeviceId || $selectedDirection || $selectedStatus)
+                <a href="{{ route('serial-debugger.index', array_filter(['school_id' => $isSuperuser ? $selectedSchoolId : null])) }}" class="px-2.5 py-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 font-medium text-center">
+                    Reset Filter
+                </a>
+            @endif
+        </form>
+    </div>
 
     <!-- Main 2-Column Workspace: Stream (Left) + Register Inspector (Right) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

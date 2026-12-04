@@ -110,7 +110,7 @@ class TrainerKitInventoryMasterTest extends TestCase
         $response = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Master Serial & Inventaris Trainer Kit');
+        $response->assertSee('Inventaris Trainer Kit');
         $response->assertSee('BTK-2026-TEST01');
     }
 

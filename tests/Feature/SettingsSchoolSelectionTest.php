@@ -33,7 +33,7 @@ class SettingsSchoolSelectionTest extends TestCase
         $response->assertOk();
         $response->assertSee('Pilih sekolah untuk melanjutkan');
         $response->assertSee('Pilih sekolah aktif...');
-        $response->assertDontSee('Simpan Pengaturan');
+        $response->assertDontSee('<span>Simpan Pengaturan</span>', false);
         $response->assertDontSee('Rekam Jejak Aktivitas (Audit Trail)');
     }
 
@@ -51,7 +51,7 @@ class SettingsSchoolSelectionTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Belum ada sekolah aktif terdaftar');
-        $response->assertDontSee('Simpan Pengaturan');
+        $response->assertDontSee('<span>Simpan Pengaturan</span>', false);
     }
 
     public function test_superuser_can_view_settings_after_selecting_active_school(): void

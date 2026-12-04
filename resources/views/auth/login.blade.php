@@ -43,7 +43,7 @@
         /* ===== HERO (kiri) ===== */
         .hero {
             position: absolute; left: 0; top: 0;
-            width: calc(var(--u) * 1672);
+            width: 100%;
             height: 100%;
         }
 
@@ -56,10 +56,12 @@
 
         .hero-photo {
             position: absolute;
-            top: calc(var(--u) * -21);
-            left: calc(var(--u) * 14);
-            height: calc(var(--u) * 901);
-            width: auto; max-width: none; display: block;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            display: block;
             filter: saturate(1.05) contrast(1.02);
         }
 
@@ -82,16 +84,17 @@
         /* Teks hero */
         .hero-content {
             position: absolute;
-            left: calc(var(--u) * 108);
-            top: 0;
+            left: max(40px, 6.2vw);
+            top: 50%;
+            transform: translateY(-50%);
             width: calc(var(--u) * 520);
-            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
         }
 
         .hero-logo {
-            position: absolute;
-            left: calc(var(--u) * -6);
-            top: calc(var(--u) * 158);
+            margin-left: calc(var(--u) * -6);
             width: calc(var(--u) * 290);
             height: calc(var(--u) * 105);
             object-fit: contain;
@@ -99,23 +102,9 @@
             filter: drop-shadow(0 calc(var(--u) * 4) calc(var(--u) * 8) rgba(0, 0, 0, .25));
         }
 
-        .badge {
-            position: absolute; left: 0; top: calc(var(--u) * 291);
-            height: calc(var(--u) * 44);
-            padding: 0 calc(var(--u) * 20) 0 calc(var(--u) * 16);
-            display: inline-flex; align-items: center; gap: calc(var(--u) * 10);
-            border-radius: 999px;
-            font-size: calc(var(--u) * 17); font-weight: 600; color: #fff;
-            background: linear-gradient(90deg, rgba(18, 118, 34, .95), rgba(14, 96, 28, .9));
-            border: 1px solid rgba(160, 235, 70, .35);
-            box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 14) rgba(0, 0, 0, .18);
-            white-space: nowrap;
-        }
-        .badge svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); color: var(--lime); }
-
         .hero-content h1 {
-            position: absolute; left: 0; top: calc(var(--u) * 355);
-            margin: 0; font-size: calc(var(--u) * 48); line-height: 1.09; font-weight: 800;
+            margin: calc(var(--u) * 22) 0 0;
+            font-size: calc(var(--u) * 48); line-height: 1.09; font-weight: 800;
             letter-spacing: -.01em; color: #fff; white-space: nowrap;
             text-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 12) rgba(0, 0, 0, .25);
         }
@@ -126,14 +115,14 @@
         }
 
         .hero-content p {
-            position: absolute; left: 0; top: calc(var(--u) * 538);
-            width: calc(var(--u) * 420); margin: 0;
+            width: calc(var(--u) * 420);
+            margin: calc(var(--u) * 22) 0 0;
             font-size: calc(var(--u) * 18.5); line-height: 1.42; font-weight: 500;
             color: rgba(255, 255, 255, .95);
         }
 
         .bar {
-            position: absolute; left: 0; top: calc(var(--u) * 661);
+            margin-top: calc(var(--u) * 24);
             width: calc(var(--u) * 76); height: calc(var(--u) * 5);
             border-radius: 99px;
             background: linear-gradient(90deg, #a6f02a, #d6ff3f);
@@ -142,8 +131,9 @@
         /* ===== KARTU LOGIN (kanan) ===== */
         .login-card {
             position: absolute;
-            left: calc(var(--u) * 1047);
-            top: calc(var(--u) * 205);
+            right: max(28px, 3.8vw);
+            top: 50%;
+            transform: translateY(-50%);
             width: calc(var(--u) * 566);
             height: calc(var(--u) * 597);
             padding: 0 calc(var(--u) * 45);
@@ -308,7 +298,7 @@
             .hero { display: none; }
 
             .login-card {
-                position: relative; left: auto; top: auto;
+                position: relative; left: auto; right: auto; top: auto; transform: none;
                 width: min(100%, 440px); height: auto;
                 padding: 28px 24px 32px; border-radius: 36px;
                 display: flex; flex-direction: column; gap: 14px;
@@ -438,13 +428,6 @@
             <div class="hero-content">
                 {{-- Logo (white version for dark hero) --}}
                 <img class="hero-logo" src="{{ $platformBranding['logo_light_url'] ?? asset('logo.png') }}" alt="Bitanic">
-
-                <span class="badge">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 4c-9 0-15 4-15 11 0 1.2.2 2.2.5 3C7 16 9.5 13 14 11c-3 2.5-5 5-6 8.5 1 .3 2 .5 3 .5 7 0 9-7 9-16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                    </svg>
-                    LMS & IoT Pertanian
-                </span>
 
                 <h1>
                     Pembelajaran<br />
