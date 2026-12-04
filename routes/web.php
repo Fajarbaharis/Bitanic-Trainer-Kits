@@ -202,10 +202,10 @@ Route::put('/trainer-kits/{device}', [TrainerKitManagerController::class, 'updat
     ->middleware(['auth', 'role:admin,superuser'])
     ->name('kits.workstations.update');
 Route::post('/trainer-kits/{device}/reboot', [TrainerKitManagerController::class, 'reboot'])
-    ->middleware(['auth', 'role:guru'])
+    ->middleware(['auth', 'role:guru,admin,superuser'])
     ->name('kits.reboot');
 Route::post('/trainer-kits/{device}/calibration', [TrainerKitManagerController::class, 'updateCalibration'])
-    ->middleware(['auth', 'role:guru'])
+    ->middleware(['auth', 'role:guru,admin,superuser'])
     ->name('kits.calibration');
 Route::post('/trainer-kits/{device}/bind-inventory', [TrainerKitManagerController::class, 'bindInventory'])
     ->middleware(['auth', 'role:admin,superuser'])
@@ -234,6 +234,9 @@ Route::post('/settings/branding', [SettingsAuditController::class, 'updateBrandi
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
+    Route::post('/media/recipes', [PlantingMediaController::class, 'storeRecipe'])->name('media.recipes.store');
+    Route::put('/media/recipes/{recipe}', [PlantingMediaController::class, 'updateRecipe'])->name('media.recipes.update');
+    Route::delete('/media/recipes/{recipe}', [PlantingMediaController::class, 'destroyRecipe'])->name('media.recipes.destroy');
     Route::post('/media/slots/assign', [PlantingMediaController::class, 'assignSlot'])->name('media.slots.assign');
     Route::post('/media/slots/unassign', [PlantingMediaController::class, 'unassignSlot'])->name('media.slots.unassign');
     Route::post('/media/slots/activate-sensor', [PlantingMediaController::class, 'activateSensorSlot'])->name('media.slots.activate-sensor');

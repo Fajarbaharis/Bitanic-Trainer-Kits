@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
+use App\Models\MediaRecipe;
 use App\Models\School;
 use App\Models\SoilType;
 use App\Models\TelemetryReading;
@@ -58,9 +59,9 @@ class PlantingMediaController extends Controller
             || ! empty($deviceIdFilter)
             || ! empty($scheduleIdFilter)
             || ! empty($slotFilter);
-        $activeTab = in_array($requestedTab, ['placements', 'catalog'], true)
+        $activeTab = in_array($requestedTab, ['placements', 'catalog', 'archive'], true)
             ? $requestedTab
-            : ($hasCatalogQuery ? 'catalog' : 'placements');
+            : ($statusFilter === 'harvested' ? 'archive' : ($hasCatalogQuery ? 'catalog' : 'placements'));
 
         $medias = Media::with(['device.latestReading', 'uploader', 'soilType', 'cropType.parent', 'school', 'activitySchedule.classroom', 'activitySchedule.modulePracticum'])
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
@@ -219,6 +220,66 @@ class PlantingMediaController extends Controller
         $soilTypes = SoilType::forSchool($createTargetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $targetSchoolId);
 
+        $recipes = MediaRecipe::with(['soilType', 'cropType.parent', 'school', 'creator'])
+            ->withCount('activeDrawerInstances')
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($search !== '', function ($q) use ($lowerSearch): void {
+                $q->where(function ($sub) use ($lowerSearch): void {
+                    $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"])
+                        ->orWhereRaw('LOWER(CAST(plants AS TEXT)) LIKE ?', ["%{$lowerSearch}%"])
+                        ->orWhereHas('cropType', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"]))
+                        ->orWhereHas('soilType', fn ($sq) => $sq->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"]));
+                });
+            })
+            ->latest()
+            ->paginate($this->resolvePerPage($request, 10), ['*'], 'recipes_page')
+            ->withQueryString();
+
+        $totalRecipeCount = MediaRecipe::query()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->count();
+
+        $assignableRecipes = MediaRecipe::with(['soilType:id,name,is_global', 'cropType:id,name'])
+            ->withCount('activeDrawerInstances')
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->latest()
+            ->get()
+            ->map(function (MediaRecipe $recipe): array {
+                $plantsList = is_array($recipe->plants) ? array_values($recipe->plants) : [];
+
+                return [
+                    'id' => (int) $recipe->id,
+                    'school_id' => (int) $recipe->school_id,
+                    'name' => (string) $recipe->name,
+                    'crop_type_id' => $recipe->crop_type_id ? (int) $recipe->crop_type_id : null,
+                    'primary_plant' => $recipe->primary_plant_name ?? 'Tanpa Tanaman (Uji Substrat)',
+                    'plants' => $plantsList,
+                    'soil_name' => $recipe->soilType?->name ?? 'Standar Umum',
+                    'active_slots_count' => (int) ($recipe->active_drawer_instances_count ?? 0),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $archivedMedias = Media::with(['device:id,code,name', 'soilType', 'cropType.parent', 'school'])
+            ->harvested()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($search !== '', function ($q) use ($lowerSearch): void {
+                $q->where(function ($sub) use ($lowerSearch): void {
+                    $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"])
+                        ->orWhereRaw('LOWER(CAST(plants AS TEXT)) LIKE ?', ["%{$lowerSearch}%"])
+                        ->orWhereHas('cropType', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"]));
+                });
+            })
+            ->when(! empty($deviceIdFilter), fn ($q) => $q->where('device_id', (int) $deviceIdFilter))
+            ->latest('harvested_at')
+            ->paginate($this->resolvePerPage($request, 10), ['*'], 'archive_page')
+            ->withQueryString();
+
+        $archivedCount = Media::harvested()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->count();
+
         $assignableMedias = Media::with(['device:id,code,name', 'soilType:id,name,is_global', 'cropType:id,name'])
             ->active()
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
@@ -247,6 +308,11 @@ class PlantingMediaController extends Controller
 
         return view('pages.media.index', compact(
             'medias',
+            'recipes',
+            'totalRecipeCount',
+            'assignableRecipes',
+            'archivedMedias',
+            'archivedCount',
             'devices',
             'deviceCards',
             'assignableMedias',
@@ -641,14 +707,172 @@ class PlantingMediaController extends Controller
         $media->delete();
 
         $redirectParams = $request->user()->isSuperuser() ? ['school_id' => $schoolId] : [];
-        $redirectTab = in_array($request->input('_redirect_tab'), ['placements', 'catalog'], true)
+        $redirectTab = in_array($request->input('_redirect_tab'), ['placements', 'catalog', 'archive'], true)
             ? $request->input('_redirect_tab')
-            : 'catalog';
+            : 'archive';
 
         return redirect()
             ->route('media.index', $redirectParams)
             ->with('media_tab', $redirectTab)
-            ->with('success', 'Media tanam berhasil dihapus.');
+            ->with('success', 'Siklus media tanam berhasil dihapus.');
+    }
+
+    public function storeRecipe(Request $request): RedirectResponse
+    {
+        $this->authorize('manage', Media::class);
+        $user = $request->user();
+        $context = $this->resolveContext($request);
+
+        $schoolId = ($user->isSuperuser() && $request->filled('school_id'))
+            ? (int) $request->input('school_id')
+            : ($context->targetSchoolId ?? (int) $user->school_id);
+
+        if (! $schoolId) {
+            abort(403, 'Akun Anda belum terasosiasi dengan sekolah aktif.');
+        }
+
+        $data = $this->validateAndResolveRecipeData($request, $schoolId, $user);
+
+        MediaRecipe::create([
+            'school_id' => $schoolId,
+            'name' => $data['name'],
+            'soil_type_id' => $data['soil_type_id'],
+            'crop_type_id' => $data['crop_type_id'],
+            'plants' => $data['plants'],
+            'created_by' => $user->id,
+        ]);
+
+        $redirectParams = $user->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()
+            ->route('media.index', $redirectParams)
+            ->with('media_tab', 'catalog')
+            ->with('success', 'Racikan media tanam berhasil ditambahkan ke Master Racikan dan siap dipasang di laci mana saja.');
+    }
+
+    public function updateRecipe(Request $request, MediaRecipe $recipe): RedirectResponse
+    {
+        $this->authorize('manage', Media::class);
+        $user = $request->user();
+        if (! $user->isSuperuser() && (int) $recipe->school_id !== (int) $user->school_id) {
+            abort(403, 'Akses ditolak: Racikan media ini bukan milik sekolah Anda.');
+        }
+
+        $schoolId = (int) $recipe->school_id;
+        $data = $this->validateAndResolveRecipeData($request, $schoolId, $user);
+
+        $recipe->update([
+            'name' => $data['name'],
+            'soil_type_id' => $data['soil_type_id'],
+            'crop_type_id' => $data['crop_type_id'],
+            'plants' => $data['plants'],
+        ]);
+
+        $redirectParams = $user->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()
+            ->route('media.index', $redirectParams)
+            ->with('media_tab', 'catalog')
+            ->with('success', 'Racikan media tanam berhasil diperbarui.');
+    }
+
+    public function destroyRecipe(Request $request, MediaRecipe $recipe): RedirectResponse
+    {
+        $this->authorize('manage', Media::class);
+        $user = $request->user();
+        if (! $user->isSuperuser() && (int) $recipe->school_id !== (int) $user->school_id) {
+            abort(403, 'Akses ditolak: Racikan media ini bukan milik sekolah Anda.');
+        }
+
+        $schoolId = (int) $recipe->school_id;
+        $recipe->delete();
+
+        $redirectParams = $user->isSuperuser() ? ['school_id' => $schoolId] : [];
+
+        return redirect()
+            ->route('media.index', $redirectParams)
+            ->with('media_tab', 'catalog')
+            ->with('success', 'Racikan berhasil dihapus dari Master Racikan. Laci aktif dan arsip panen tidak terpengaruh.');
+    }
+
+    /**
+     * Validate and resolve soil/crop attributes shared by recipe store & update.
+     *
+     * @return array{name: string, soil_type_id: int|null, crop_type_id: int|null, plants: array<int, string>}
+     */
+    private function validateAndResolveRecipeData(Request $request, int $schoolId, $user): array
+    {
+        $plantingMode = (string) $request->input('planting_mode', 'crop');
+        $cropSelectionMode = (string) $request->input('crop_selection_mode', 'catalog');
+
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'planting_mode' => ['nullable', 'string', 'in:crop,substrate_only'],
+            'crop_selection_mode' => ['nullable', 'string', 'in:catalog,custom_new'],
+            'crop_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! CropType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Komoditas tanaman tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
+            'plants' => ['nullable', 'array', 'max:20'],
+            'plants.*' => ['nullable', 'string', 'max:100'],
+            'soil_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! SoilType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Jenis tanah tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
+        ];
+
+        if ($plantingMode === 'crop' && $cropSelectionMode === 'custom_new') {
+            $rules = array_merge($rules, $this->customCropValidationRules());
+        }
+
+        $validated = $request->validate($rules, array_merge([
+            'name.required' => 'Nama racikan media wajib diisi.',
+        ], $this->customCropValidationMessages()));
+
+        $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
+
+        if ($plantingMode === 'substrate_only') {
+            $commodity = ['crop_type_id' => null, 'crop_type' => null, 'plants' => []];
+        } elseif ($cropSelectionMode === 'custom_new') {
+            $commodity = $this->resolveOrCreateCustomCrop($schoolId, $validated, $user);
+        } else {
+            $commodity = $this->resolveCommoditySelection(
+                $schoolId,
+                ! empty($validated['crop_type_id']) ? (int) $validated['crop_type_id'] : null,
+                is_array($validated['plants'] ?? null) ? $validated['plants'] : []
+            );
+        }
+
+        if ($soilTypeId === null && $commodity['crop_type_id'] === null && empty($commodity['plants'])) {
+            throw ValidationException::withMessages([
+                'soil_type_id' => $plantingMode === 'substrate_only'
+                    ? 'Pilih Jenis Tanah / Substrat untuk mode Uji Substrat.'
+                    : 'Pilih minimal Substrat / Jenis Tanah atau 1 Komoditas Tanaman.',
+            ]);
+        }
+
+        return [
+            'name' => trim((string) $validated['name']),
+            'soil_type_id' => $soilTypeId,
+            'crop_type_id' => $commodity['crop_type_id'],
+            'plants' => $commodity['plants'],
+        ];
     }
 
     public function assignSlot(Request $request, PlantConditionEvaluator $evaluator): RedirectResponse
@@ -663,7 +887,7 @@ class PlantingMediaController extends Controller
             $schoolId = (int) ($context->targetSchoolId ?? $user->school_id);
         }
 
-        $assignMode = (string) $request->input('assign_mode', 'existing');
+        $assignMode = (string) $request->input('assign_mode', 'recipe');
         $plantingMode = (string) $request->input('planting_mode', 'crop');
         $cropSelectionMode = (string) $request->input('crop_selection_mode', 'catalog');
 
@@ -674,10 +898,11 @@ class PlantingMediaController extends Controller
                 Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true),
             ],
             'media_slot' => ['required', 'integer', 'in:1,2,3'],
-            'assign_mode' => ['nullable', 'string', 'in:existing,quick_create'],
+            'assign_mode' => ['nullable', 'string', 'in:recipe,existing,quick_create'],
             'planting_mode' => ['nullable', 'string', 'in:crop,substrate_only'],
             'crop_selection_mode' => ['nullable', 'string', 'in:catalog,custom_new'],
             'planted_at' => ['nullable', 'date'],
+            'save_as_recipe' => ['nullable', 'boolean'],
         ];
 
         if ($assignMode === 'quick_create') {
@@ -710,11 +935,17 @@ class PlantingMediaController extends Controller
             if ($plantingMode === 'crop' && $cropSelectionMode === 'custom_new') {
                 $rules = array_merge($rules, $this->customCropValidationRules());
             }
-        } else {
+        } elseif ($assignMode === 'existing') {
             $rules['media_id'] = [
                 'required',
                 'integer',
                 Rule::exists('media', 'id')->where('school_id', $schoolId)->where('status', 'active'),
+            ];
+        } else {
+            $rules['recipe_id'] = [
+                'required',
+                'integer',
+                Rule::exists('media_recipes', 'id')->where('school_id', $schoolId),
             ];
         }
 
@@ -723,6 +954,8 @@ class PlantingMediaController extends Controller
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
             'media_slot.required' => 'Slot laci media wajib dipilih.',
             'media_slot.in' => 'Slot laci media harus berupa Media 1, Media 2, atau Media 3.',
+            'recipe_id.required' => 'Pilih racikan media yang akan dipasang ke laci.',
+            'recipe_id.exists' => 'Racikan media tidak ditemukan atau bukan milik sekolah Anda.',
             'media_id.required' => 'Pilih media tanam yang akan dipasang ke laci.',
             'media_id.exists' => 'Media tanam aktif tidak ditemukan atau bukan milik sekolah Anda.',
             'name.required' => 'Nama media tanam wajib diisi.',
@@ -750,10 +983,11 @@ class PlantingMediaController extends Controller
             ->findOrFail((int) $validated['device_id']);
         $mediaSlot = (int) $validated['media_slot'];
         $plantedAt = ! empty($validated['planted_at']) ? $validated['planted_at'] : null;
+        $saveAsRecipe = $request->boolean('save_as_recipe', true);
         $latestReading = $this->latestReadingForSchool($schoolId, (int) $device->id);
 
-        DB::transaction(function () use ($assignMode, $plantingMode, $cropSelectionMode, $validated, $schoolId, $device, $mediaSlot, $plantedAt, $latestReading, $evaluator, $user): void {
-            // Lepas media sebelumnya yang menempati laci tujuan (tetap tersimpan di Daftar Media Tanam).
+        DB::transaction(function () use ($assignMode, $plantingMode, $cropSelectionMode, $validated, $schoolId, $device, $mediaSlot, $plantedAt, $saveAsRecipe, $latestReading, $evaluator, $user): void {
+            // Lepas penghuni laci tujuan sebelumnya tanpa mengganggu racikan atau laci lain.
             Media::query()
                 ->where('school_id', $schoolId)
                 ->where('device_id', $device->id)
@@ -781,6 +1015,19 @@ class PlantingMediaController extends Controller
                     );
                 }
 
+                $recipeId = null;
+                if ($saveAsRecipe) {
+                    $createdRecipe = MediaRecipe::create([
+                        'school_id' => $schoolId,
+                        'name' => $validated['name'],
+                        'soil_type_id' => $soilTypeId,
+                        'crop_type_id' => $commodity['crop_type_id'],
+                        'plants' => $commodity['plants'],
+                        'created_by' => $user->id,
+                    ]);
+                    $recipeId = $createdRecipe->id;
+                }
+
                 $previewMedia = new Media([
                     'school_id' => $schoolId,
                     'soil_type_id' => $soilTypeId,
@@ -793,18 +1040,19 @@ class PlantingMediaController extends Controller
 
                 Media::create([
                     'school_id' => $schoolId,
+                    'recipe_id' => $recipeId,
                     'name' => $validated['name'],
                     'device_id' => $device->id,
                     'media_slot' => $mediaSlot,
                     'status' => 'active',
-                    'planted_at' => $plantedAt,
+                    'planted_at' => $plantedAt ?? now()->toDateString(),
                     'soil_type_id' => $soilTypeId,
                     'crop_type_id' => $commodity['crop_type_id'],
                     'plants' => $commodity['plants'],
                     'plants_condition' => $conditions,
                     'uploaded_by' => $user->id,
                 ]);
-            } else {
+            } elseif ($assignMode === 'existing') {
                 $targetMedia = Media::where('school_id', $schoolId)
                     ->active()
                     ->with(['soilType', 'cropType.parent'])
@@ -816,6 +1064,36 @@ class PlantingMediaController extends Controller
                     'media_slot' => $mediaSlot,
                     'planted_at' => $plantedAt ?? $targetMedia->planted_at,
                     'plants_condition' => $conditions,
+                ]);
+            } else {
+                // Snapshot dari Master Racikan -> membuat siklus tanam baru khusus laci ini (tidak memindahkan laci lain).
+                $recipe = MediaRecipe::where('school_id', $schoolId)
+                    ->with(['soilType', 'cropType.parent'])
+                    ->findOrFail((int) $validated['recipe_id']);
+
+                $previewMedia = new Media([
+                    'school_id' => $schoolId,
+                    'soil_type_id' => $recipe->soil_type_id,
+                    'crop_type_id' => $recipe->crop_type_id,
+                    'plants' => $recipe->plants ?? [],
+                ]);
+                $previewMedia->setRelation('soilType', $recipe->soilType);
+                $previewMedia->setRelation('cropType', $recipe->cropType);
+                $conditions = $evaluator->evaluateMedia($previewMedia, $latestReading);
+
+                Media::create([
+                    'school_id' => $schoolId,
+                    'recipe_id' => $recipe->id,
+                    'name' => $recipe->name,
+                    'device_id' => $device->id,
+                    'media_slot' => $mediaSlot,
+                    'status' => 'active',
+                    'planted_at' => $plantedAt ?? now()->toDateString(),
+                    'soil_type_id' => $recipe->soil_type_id,
+                    'crop_type_id' => $recipe->crop_type_id,
+                    'plants' => $recipe->plants ?? [],
+                    'plants_condition' => $conditions,
+                    'uploaded_by' => $user->id,
                 ]);
             }
 
@@ -829,7 +1107,7 @@ class PlantingMediaController extends Controller
         return redirect()
             ->route('media.index', $redirectParams)
             ->with('media_tab', 'placements')
-            ->with('success', "Media tanam berhasil dipasang ke {$device->code} (Media {$mediaSlot}).");
+            ->with('success', "Racikan media berhasil dipasang ke {$device->code} (Media {$mediaSlot}).");
     }
 
     public function unassignSlot(Request $request): RedirectResponse
@@ -878,7 +1156,7 @@ class PlantingMediaController extends Controller
         return redirect()
             ->route('media.index', $redirectParams)
             ->with('media_tab', 'placements')
-            ->with('success', "Laci Media {$mediaSlot} pada {$device->code} telah dikosongkan. Data media tetap tersimpan di Racikan & Arsip Siklus.");
+            ->with('success', "Laci Media {$mediaSlot} pada {$device->code} telah dikosongkan. Master Racikan tidak terpengaruh.");
     }
 
     public function activateSensorSlot(Request $request, SetActiveSensorSlotAction $action): RedirectResponse

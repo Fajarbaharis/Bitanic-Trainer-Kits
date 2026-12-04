@@ -440,25 +440,31 @@
                 @enderror
             </div>
 
-            <!-- Planting Start Date (for HST tracking) -->
-            <div class="space-y-1.5">
-                <label for="planted_at" class="block text-xs font-semibold text-slate-700">
-                    Tanggal Mulai Tanam (Opsional — untuk hitung HST)
-                </label>
-                <input
-                    type="date"
-                    name="planted_at"
-                    id="planted_at"
-                    x-model="plantedAt"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors font-tabular"
-                >
-                <p class="text-[11px] text-slate-500">
-                    Jika diisi, sistem otomatis menghitung <strong>HST (Hari Setelah Tanam)</strong> dan progres menuju panen sesuai standar umur komoditas.
-                </p>
-            </div>
+            @if(empty($isRecipeForm))
+                <!-- Planting Start Date (for HST tracking) -->
+                <div class="space-y-1.5">
+                    <label for="planted_at" class="block text-xs font-semibold text-slate-700">
+                        Tanggal Mulai Tanam (Opsional — untuk hitung HST)
+                    </label>
+                    <input
+                        type="date"
+                        name="planted_at"
+                        id="planted_at"
+                        x-model="plantedAt"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors font-tabular"
+                    >
+                    <p class="text-[11px] text-slate-500">
+                        Jika diisi, sistem otomatis menghitung <strong>HST (Hari Setelah Tanam)</strong> dan progres menuju panen sesuai standar umur komoditas.
+                    </p>
+                </div>
+            @endif
 
             <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-[11px] text-emerald-900 leading-relaxed">
-                Media tanam yang dibuat di sini bisa langsung dipasangkan ke laci <strong>Media 1, 2, atau 3</strong> pada tab <strong>Penempatan Trainer Kit</strong>.
+                @if(! empty($isRecipeForm))
+                    Racikan ini bersifat seperti <strong>kategori/template siap pasang</strong>. Satu racikan dapat dipakai di banyak laci sekaligus dan aman dihapus kapan saja tanpa memengaruhi laci yang sedang berjalan.
+                @else
+                    Media tanam yang dibuat di sini bisa langsung dipasangkan ke laci <strong>Media 1, 2, atau 3</strong> pada tab <strong>Penempatan Trainer Kit</strong>.
+                @endif
             </div>
         </div>
 
@@ -769,7 +775,7 @@
         >
             <i data-lucide="check" class="w-4 h-4"></i>
             @if($inModal)
-                <span x-text="formMode === 'edit' ? 'Simpan Perubahan' : 'Simpan Media Tanam'">Simpan Media Tanam</span>
+                <span x-text="formMode === 'edit' ? 'Simpan Perubahan' : @js($submitLabel ?? 'Simpan Media Tanam')">{{ $submitLabel ?? 'Simpan Media Tanam' }}</span>
             @else
                 <span>{{ $submitLabel ?? 'Simpan Media Tanam' }}</span>
             @endif

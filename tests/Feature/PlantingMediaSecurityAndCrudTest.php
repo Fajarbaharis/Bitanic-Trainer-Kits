@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
+use App\Models\MediaRecipe;
 use App\Models\School;
 use App\Models\SoilType;
 use App\Models\TelemetryReading;
@@ -771,5 +772,95 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
         $this->assertNotNull($compat);
         $this->assertSame('mismatch', $compat['status']);
         $this->assertNotEmpty($compat['notes']);
+    }
+
+    public function test_reusable_media_recipe_can_be_mounted_across_multiple_drawers_and_deleted_safely(): void
+    {
+        $soil = SoilType::create([
+            'is_global' => false,
+            'school_id' => $this->schoolA->id,
+            'name' => 'Cocopeat Uji Multi',
+            'ideal_ph_min' => 5.8,
+            'ideal_ph_max' => 6.8,
+        ]);
+
+        $this->actingAs($this->teacherA)
+            ->post('/media/recipes', [
+                'name' => 'Racikan Multi Laci',
+                'soil_type_id' => $soil->id,
+                'planting_mode' => 'substrate_only',
+            ])
+            ->assertRedirect('/media');
+
+        $recipe = MediaRecipe::where('name', 'Racikan Multi Laci')->firstOrFail();
+
+        // Mount same recipe onto slot 1 and slot 2 simultaneously
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'assign_mode' => 'recipe',
+                'recipe_id' => $recipe->id,
+                'planted_at' => now()->subDays(5)->format('Y-m-d'),
+            ])
+            ->assertRedirect('/media');
+
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 2,
+                'assign_mode' => 'recipe',
+                'recipe_id' => $recipe->id,
+                'planted_at' => now()->subDays(1)->format('Y-m-d'),
+            ])
+            ->assertRedirect('/media');
+
+        $slot1 = Media::where('device_id', $this->deviceA->id)->where('media_slot', 1)->firstOrFail();
+        $slot2 = Media::where('device_id', $this->deviceA->id)->where('media_slot', 2)->firstOrFail();
+        $this->assertNotSame($slot1->id, $slot2->id);
+        $this->assertSame(5, $slot1->hst);
+        $this->assertSame(1, $slot2->hst);
+
+        // Deleting recipe leaves active drawers intact (recipe_id becomes null)
+        $this->actingAs($this->teacherA)
+            ->delete("/media/recipes/{$recipe->id}")
+            ->assertRedirect('/media');
+
+        $this->assertDatabaseMissing('media_recipes', ['id' => $recipe->id]);
+        $this->assertSame($this->deviceA->id, $slot1->fresh()->device_id);
+        $this->assertSame(1, $slot1->fresh()->media_slot);
+        $this->assertNull($slot1->fresh()->recipe_id);
+        $this->assertSame($this->deviceA->id, $slot2->fresh()->device_id);
+        $this->assertSame(2, $slot2->fresh()->media_slot);
+    }
+
+    public function test_media_recipe_crud_enforces_school_tenancy(): void
+    {
+        $recipeA = MediaRecipe::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'Racikan Sekolah A',
+            'plants' => ['Cabai Merah Keriting'],
+            'created_by' => $this->teacherA->id,
+        ]);
+
+        $this->actingAs($this->teacherB)
+            ->put("/media/recipes/{$recipeA->id}", [
+                'name' => 'Diubah Sekolah B',
+                'plants' => ['Tomat'],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->teacherB)
+            ->delete("/media/recipes/{$recipeA->id}")
+            ->assertForbidden();
+
+        $this->actingAs($this->teacherB)
+            ->post('/media/slots/assign', [
+                'device_id' => $this->deviceB->id,
+                'media_slot' => 1,
+                'assign_mode' => 'recipe',
+                'recipe_id' => $recipeA->id,
+            ])
+            ->assertSessionHasErrors('recipe_id');
     }
 }
