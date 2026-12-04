@@ -630,6 +630,7 @@
                                             confirmText: 'Ya, Catat Simulasi'
                                         })"
                                         class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-left text-slate-600 cursor-pointer"
+                                        title="Catat Simulasi Soft-Reboot (Transport Hardware Belum Tersedia)"
                                     >
                                         <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-slate-500"></i>
                                         <span>Catat Simulasi Reboot</span>

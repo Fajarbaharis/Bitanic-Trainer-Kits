@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Agronomy;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
-use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
@@ -114,7 +113,7 @@ class AnalyticsController extends Controller
 
         // Deduplicate consecutive timestamps and sanitize physical outliers
         $readings = $rawReadings
-            ->unique(fn ($r) => $r->recorded_at?->format('Y-m-d H:i:s') ?? $r->id)
+            ->unique(fn ($r) => ($r->recorded_at?->format('Y-m-d H:i:s') ?? $r->id).'|'.($r->media_slot ?? '0'))
             ->map(function ($reading) use ($isWithinBounds) {
                 foreach (['ph', 'ec', 'humidity', 'temperature', 'nitrogen', 'phosphorus', 'potassium'] as $col) {
                     if (! $isWithinBounds($col, $reading->{$col})) {

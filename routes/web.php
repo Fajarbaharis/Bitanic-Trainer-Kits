@@ -46,7 +46,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // 1. Pusat Kendali Laboratorium Vokasi IoT (Dashboard Utama)
-Route::get('/', [DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
+Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 // 2. Monitoring Stasiun Meja Praktik 7-in-1 Modbus & Kontrol Relai
 Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])->name('iot.index');

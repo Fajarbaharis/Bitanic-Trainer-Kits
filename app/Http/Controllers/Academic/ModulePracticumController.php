@@ -495,6 +495,8 @@ class ModulePracticumController extends Controller
             'wiring_pinout' => 'nullable|array',
             'steps' => 'nullable|array',
             'rubric' => 'nullable|array',
+            'rubric.*.id' => 'nullable|string|max:64',
+            'rubric.*.name' => 'nullable|string|max:255',
             'rubric.*.weight' => 'nullable|integer|min:0|max:100',
             'lks_questions' => 'nullable|array',
             'school_id' => [
