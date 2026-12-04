@@ -8,6 +8,8 @@
     'resolutionMode' => null,
     'selectedSlot' => null,
     'slotContexts' => [],
+    'thresholdSource' => null,
+    'isExplicitSlotFilter' => false,
 ])
 
 @if($device)
@@ -31,10 +33,27 @@
     <div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3">
         @if(!empty($slotContexts))
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Laci Media Trainer Kit:
-                </span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        Laci Media Trainer Kit:
+                    </span>
+                    @if(!empty($thresholdSource['label']))
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50/80 text-emerald-800 border border-emerald-200/80">
+                            <i data-lucide="sliders-horizontal" class="w-3 h-3 text-emerald-600"></i>
+                            <span>{{ $thresholdSource['label'] }}</span>
+                        </span>
+                    @endif
+                </div>
                 <div class="flex items-center gap-1.5 flex-wrap">
+                    @if($context === 'analytics' && $isExplicitSlotFilter)
+                        <a
+                            href="{{ route('analytics.index', array_filter(['device_id' => $device->id, 'school_id' => $schoolId])) }}"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white hover:bg-slate-50 text-slate-600 border-slate-200 transition-colors"
+                            title="Tampilkan seluruh histori sensor perangkat ini tanpa filter laci"
+                        >
+                            <span>Semua Laci</span>
+                        </a>
+                    @endif
                     @foreach($slotContexts as $slotNum => $slotInfo)
                         @php
                             $isSlotActive = (int) ($selectedSlot ?? 0) === (int) $slotNum;

@@ -75,10 +75,18 @@ class AnalyticsController extends Controller
             '7d' => '-7 hari',
         ];
 
-        // Fetch telemetry readings strictly scoped by tenant and selected period
+        $activeSchedule = $selectedDevice
+            ? $scheduleResolver->findActiveNowForDevice($selectedDevice->id, $selectedDevice->school_id)
+            : null;
+        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+        $selectedMediaSlot = $requestedSlot ?? $activeSchedule?->media_slot ?? $selectedDevice?->active_media_slot;
+
+        // Fetch telemetry readings strictly scoped by tenant, selected period, and optional drawer slot
         $rawReadings = $selectedDevice
             ? TelemetryReading::where('device_id', $selectedDevice->id)
                 ->when($targetSchoolId, fn ($q) => $q->whereHas('device', fn ($dq) => $dq->where('school_id', $targetSchoolId)))
+                ->when($requestedSlot !== null, fn ($q) => $q->where('media_slot', $requestedSlot))
                 ->where('recorded_at', '>=', $cutoff)
                 ->latest('recorded_at')
                 ->take(300)
@@ -134,10 +142,14 @@ class AnalyticsController extends Controller
             ? $latestReading->recorded_at->timezone('Asia/Jakarta')->format('H.i').' WIB'
             : null;
 
-        // School-scoped dynamic agronomic thresholds
+        // Contextual dynamic agronomic thresholds (CropType > SoilType > SchoolSetting > Defaults)
         $deviceSchoolId = $selectedDevice->school_id ?? $targetSchoolId;
-        $thresholds = $thresholdResolver->resolveForSchool($deviceSchoolId);
-        $isCustomizedThresholds = $thresholdResolver->isCustomizedForSchool($deviceSchoolId);
+        $mediaContext = $selectedDevice
+            ? $plantEvaluator->resolveForDevice($selectedDevice, $latestReading, $activeSchedule, $selectedMediaSlot)
+            : ['media' => null, 'total_plots' => 0, 'evaluations' => [], 'resolution_mode' => null];
+        $thresholds = $thresholdResolver->resolveForContext($deviceSchoolId, $mediaContext['media']);
+        $thresholdSource = $thresholdResolver->describeContextSource($deviceSchoolId, $mediaContext['media']);
+        $isCustomizedThresholds = $thresholdResolver->isCustomizedForSchool($deviceSchoolId) || $mediaContext['media'] !== null;
 
         // Parameters metadata
         $parameters = [
@@ -545,20 +557,6 @@ class AnalyticsController extends Controller
             ),
         ];
 
-        $latestOverallReading = $selectedDevice
-            ? TelemetryReading::where('device_id', $selectedDevice->id)->latest('recorded_at')->first()
-            : null;
-        $activeSchedule = $selectedDevice
-            ? $scheduleResolver->findActiveNowForDevice($selectedDevice->id, $selectedDevice->school_id)
-            : null;
-        $requestedSlotRaw = $request->query('media_slot');
-        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
-        $selectedMediaSlot = $requestedSlot ?? $activeSchedule?->media_slot;
-
-        $mediaContext = $selectedDevice
-            ? $plantEvaluator->resolveForDevice($selectedDevice, $latestOverallReading, $activeSchedule, $selectedMediaSlot)
-            : ['media' => null, 'total_plots' => 0, 'evaluations' => [], 'resolution_mode' => null];
-
         $mediaSlotContexts = $selectedDevice
             ? $plantEvaluator->resolveSlotContextsForDevice($selectedDevice, $activeSchedule)
             : [];
@@ -577,7 +575,9 @@ class AnalyticsController extends Controller
             'parameterPanels' => $parameterPanels,
             'correlations' => $correlations,
             'thresholds' => $thresholds,
+            'thresholdSource' => $thresholdSource,
             'isCustomizedThresholds' => $isCustomizedThresholds,
+            'isExplicitSlotFilter' => $requestedSlot !== null,
             'selectedRange' => $range,
             'periodLabel' => $rangeLabels[$range],
             'periodAxisLabel' => $rangeAxisLabels[$range],

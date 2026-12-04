@@ -49,15 +49,15 @@
         closeDetail() {
             this.detailModalOpen = false;
         },
-        openCreateModal() {
+        openCreateModal(prefill = null) {
             this.formModalMode = 'create';
             this.$dispatch('media-form-reset', {
                 mode: 'create',
                 action: '{{ route('media.store') }}',
-                name: '',
-                soil_type_id: '',
-                planted_at: '',
-                plant: 'Cabai Merah Keriting'
+                name: prefill?.name || '',
+                soil_type_id: prefill?.soil_type_id || '',
+                planted_at: prefill?.planted_at || '',
+                plant: prefill?.plant || 'Cabai Merah Keriting'
             });
             this.createModalOpen = true;
         },
@@ -144,7 +144,7 @@
                 class="pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 whitespace-nowrap cursor-pointer"
             >
                 <i data-lucide="sprout" class="w-4 h-4"></i>
-                <span>Daftar Media Tanam (Tanah + Tanaman)</span>
+                <span>Racikan &amp; Arsip Siklus</span>
                 <span
                     :class="activeTab === 'catalog' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
                     class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
@@ -160,72 +160,114 @@
         @include('pages.media.partials._placements_tab')
     </div>
 
-    <!-- TAB 2: Daftar Media Tanam (Tanah + Tanaman) -->
+    <!-- TAB 2: Racikan & Arsip Siklus -->
     <div x-show="activeTab === 'catalog'" x-cloak>
         <turbo-frame id="media_table" target="_top" class="block space-y-4">
-            <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div
+                class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3"
+                x-data="{
+                    search: @js($search ?? ''),
+                    isSearching: false
+                }"
+                @turbo:submit-start.window="if ($event.detail?.form?.id === 'media-filter-form') isSearching = true"
+                @turbo:submit-end.window="if ($event.detail?.form?.id === 'media-filter-form') isSearching = false"
+            >
                 <form
+                    id="media-filter-form"
                     method="GET"
                     action="{{ route('media.index') }}"
                     data-turbo-frame="media_table"
                     data-turbo-action="replace"
-                    class="w-full flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center"
+                    class="w-full flex-1 flex flex-col lg:flex-row lg:flex-wrap gap-3"
                 >
                     <input type="hidden" name="tab" value="catalog">
 
-                    @if($isSuperuser)
-                        <select
-                            name="school_id"
-                            onchange="this.form.requestSubmit()"
-                            class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                    <div class="relative flex-1 min-w-52">
+                        <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <input
+                            type="text"
+                            name="q"
+                            x-model="search"
+                            @input.debounce.450ms="$el.form.requestSubmit()"
+                            value="{{ $search }}"
+                            placeholder="Cari nama media atau tanaman..."
+                            class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        />
+                        <button
+                            type="button"
+                            x-show="search && search.length > 0"
+                            x-cloak
+                            @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                            title="Bersihkan pencarian"
                         >
-                            <option value="">Semua Sekolah</option>
-                            @foreach($schools as $sch)
-                                <option value="{{ $sch->id }}" {{ (string) $selectedSchoolId === (string) $sch->id ? 'selected' : '' }}>
-                                    {{ $sch->name }}
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    @if($isSuperuser)
+                        <div class="lg:w-44">
+                            <select
+                                name="school_id"
+                                onchange="this.form.requestSubmit()"
+                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                            >
+                                <option value="">Semua Sekolah</option>
+                                @foreach($schools as $sch)
+                                    <option value="{{ $sch->id }}" {{ (string) $selectedSchoolId === (string) $sch->id ? 'selected' : '' }}>
+                                        {{ $sch->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+
+                    <div class="lg:w-40">
+                        <select
+                            name="status"
+                            onchange="this.form.requestSubmit()"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        >
+                            <option value="active" {{ ($statusFilter ?? 'active') === 'active' ? 'selected' : '' }}>Siklus Aktif</option>
+                            <option value="harvested" {{ ($statusFilter ?? 'active') === 'harvested' ? 'selected' : '' }}>Arsip Panen / Selesai</option>
+                            <option value="all" {{ ($statusFilter ?? 'active') === 'all' ? 'selected' : '' }}>Semua Siklus</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:w-48">
+                        <select
+                            name="placement"
+                            onchange="this.form.requestSubmit()"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        >
+                            <option value="">Semua Status Penempatan</option>
+                            <option value="available" {{ ($placementFilter ?? '') === 'available' ? 'selected' : '' }}>Belum Terpasang (Tersedia)</option>
+                            <option value="assigned" {{ ($placementFilter ?? '') === 'assigned' ? 'selected' : '' }}>Terpasang di Trainer Kit</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:w-48">
+                        <select
+                            name="device_id"
+                            onchange="this.form.requestSubmit()"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        >
+                            <option value="">Semua Stasiun IoT</option>
+                            @foreach($devices as $dev)
+                                <option value="{{ $dev->id }}" {{ (string) $deviceIdFilter === (string) $dev->id ? 'selected' : '' }}>
+                                    {{ $dev->code }} ({{ $dev->name }})
                                 </option>
                             @endforeach
                         </select>
-                    @endif
-
-                    <select
-                        name="placement"
-                        onchange="this.form.requestSubmit()"
-                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-                    >
-                        <option value="">Semua Status Penempatan</option>
-                        <option value="available" {{ ($placementFilter ?? '') === 'available' ? 'selected' : '' }}>Belum Terpasang (Tersedia)</option>
-                        <option value="assigned" {{ ($placementFilter ?? '') === 'assigned' ? 'selected' : '' }}>Terpasang di Trainer Kit</option>
-                    </select>
-
-                    <select
-                        name="device_id"
-                        onchange="this.form.requestSubmit()"
-                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 focus:bg-white focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-                    >
-                        <option value="">Semua Stasiun IoT</option>
-                        @foreach($devices as $dev)
-                            <option value="{{ $dev->id }}" {{ (string) $deviceIdFilter === (string) $dev->id ? 'selected' : '' }}>
-                                {{ $dev->code }} ({{ $dev->name }})
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <div class="relative w-full">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input
-                            type="search"
-                            name="q"
-                            value="{{ $search }}"
-                            @input.debounce.400ms="$el.form.requestSubmit()"
-                            placeholder="Cari nama media atau tanaman..."
-                            class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-500"
-                        />
                     </div>
                 </form>
 
                 <div class="flex items-center justify-between xl:justify-end gap-3 shrink-0">
-                    @if(!empty($search) || !empty($deviceIdFilter) || !empty($scheduleIdFilter) || !empty($slotFilter) || !empty($placementFilter) || ($isSuperuser && !empty($selectedSchoolId)))
+                    @if(!empty($search) || !empty($deviceIdFilter) || !empty($scheduleIdFilter) || !empty($slotFilter) || !empty($placementFilter) || (($statusFilter ?? 'active') !== 'active') || ($isSuperuser && !empty($selectedSchoolId)))
                         <a
                             href="{{ route('media.index', ['tab' => 'catalog']) }}"
                             data-turbo-frame="media_table"
@@ -276,12 +318,12 @@
                         <table class="w-full text-left text-xs text-slate-700">
                             <thead class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
                                 <tr>
-                                    <th class="px-5 py-3.5">Media Tanam &amp; Substrat</th>
+                                    <th class="px-5 py-3.5">Media Tanam &amp; Substrat (Jenis Tanah)</th>
                                     @if($isSuperuser && empty($selectedSchoolId))
                                         <th class="px-5 py-3.5">Sekolah</th>
                                     @endif
-                                    <th class="px-5 py-3.5">Penempatan Saat Ini</th>
-                                    <th class="px-5 py-3.5">Komoditas &amp; Status Evaluasi</th>
+                                    <th class="px-5 py-3.5">Penempatan Laci</th>
+                                    <th class="px-5 py-3.5">Komoditas Tanaman &amp; Evaluasi</th>
                                     <th class="px-5 py-3.5 text-right">Aksi</th>
                                 </tr>
                             </thead>
@@ -334,8 +376,9 @@
                                             ] : null,
                                             'conditions' => $displayedConditions,
                                             'soil_type_id' => $media->soil_type_id ? (string) $media->soil_type_id : '',
+                                            'crop_type_id' => $media->crop_type_id ? (string) $media->crop_type_id : '',
                                             'planted_at' => $media->planted_at?->format('Y-m-d') ?? '',
-                                            'plants' => array_values($media->plants ?? []),
+                                            'plants' => $media->primary_plant_name ? [$media->primary_plant_name] : array_values($media->plants ?? []),
                                             'update_url' => route('media.update', $media->id),
                                             'edit_url' => route('media.edit', $media->id),
                                             'monitoring_url' => $media->device_id ? route('iot.index', array_filter(['device_id' => $media->device_id, 'media_slot' => $media->media_slot, 'school_id' => $isSuperuser ? $media->school_id : null])) : null,
@@ -344,7 +387,15 @@
                                     <tr class="hover:bg-slate-50/70 transition-colors align-top">
                                         <!-- Kolom 1: Media & Substrat -->
                                         <td class="px-5 py-4 space-y-1.5">
-                                            <div class="font-bold text-slate-900 text-sm tracking-tight">{{ $media->name }}</div>
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <div class="font-bold text-slate-900 text-sm tracking-tight">{{ $media->name }}</div>
+                                                @if($media->status === 'harvested')
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                                        <i data-lucide="archive" class="w-3 h-3"></i>
+                                                        <span>Panen{{ $media->harvested_at ? ' · '.$media->harvested_at->translatedFormat('d M Y') : '' }}</span>
+                                                    </span>
+                                                @endif
+                                            </div>
 
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 @if($media->soilType)
@@ -409,7 +460,7 @@
                                                             <span>Monitoring</span>
                                                         </a>
                                                         <a
-                                                            href="{{ route('analytics.index', array_filter(['device_id' => $media->device_id, 'school_id' => $isSuperuser ? $media->school_id : null])) }}"
+                                                            href="{{ route('analytics.index', array_filter(['device_id' => $media->device_id, 'media_slot' => $media->media_slot, 'school_id' => $isSuperuser ? $media->school_id : null])) }}"
                                                             data-turbo-frame="_top"
                                                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[10px] font-semibold transition-colors"
                                                         >
@@ -430,59 +481,66 @@
                                             @endif
                                         </td>
 
-                                        <!-- Kolom 3: Komoditas & Evaluasi -->
+                                        <!-- Kolom 3: Komoditas Tanaman & Evaluasi -->
                                         <td class="px-5 py-4">
-                                            @if(!empty($media->plants))
-                                                <div class="flex flex-wrap gap-1.5 max-w-md">
-                                                    @foreach($media->plants as $plant)
-                                                        @php
-                                                            $plantKey = mb_strtolower(trim((string) $plant), 'UTF-8');
-                                                            $cond = $conditionByPlant[$plantKey] ?? null;
-                                                            $evalStatus = $cond['status'] ?? 'pending';
-                                                            $chipClasses = match ($evalStatus) {
-                                                                'optimal' => 'bg-emerald-50 border-emerald-200 text-emerald-900',
-                                                                'warning' => 'bg-amber-50 border-amber-200 text-amber-900',
-                                                                'critical' => 'bg-rose-50 border-rose-200 text-rose-900',
-                                                                default => 'bg-slate-50 border-slate-200 text-slate-700',
-                                                            };
-                                                            $dotClass = match ($evalStatus) {
-                                                                'optimal' => 'bg-emerald-500',
-                                                                'warning' => 'bg-amber-500',
-                                                                'critical' => 'bg-rose-500',
-                                                                default => 'bg-slate-400',
-                                                            };
-                                                            $statusLabel = match ($evalStatus) {
-                                                                'optimal' => 'Optimal',
-                                                                'warning' => 'Perhatian',
-                                                                'critical' => 'Kritis',
-                                                                default => 'Pending',
-                                                            };
-                                                        @endphp
-                                                        <span
-                                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium {{ $chipClasses }}"
-                                                            title="{{ $cond['kondisi'] ?? 'Klik Detail untuk informasi acuan' }}"
-                                                        >
-                                                            <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $dotClass }}"></span>
-                                                            <span>{{ $plant }}</span>
-                                                            <span class="text-[9px] font-semibold uppercase tracking-wider opacity-75">· {{ $statusLabel }}</span>
-                                                        </span>
-                                                    @endforeach
-                                                </div>
-                                                @if(!empty($displayedConditions))
-                                                    <div class="mt-2 flex items-center gap-2 text-[10px] text-slate-400">
-                                                        <span>{{ $isLiveEvaluation ? 'Evaluasi Live Sensor' : 'Estimasi / Acuan Standar' }}</span>
-                                                        <span>·</span>
-                                                        <button
-                                                            type="button"
-                                                            @click="openDetail(@js($detailPayload))"
-                                                            class="text-emerald-700 hover:text-emerald-900 font-semibold hover:underline cursor-pointer"
-                                                        >
-                                                            Lihat detail evaluasi
-                                                        </button>
-                                                    </div>
+                                            @php
+                                                $primaryPlantLabel = $media->primary_plant_name;
+                                                $cond = $primaryPlantLabel
+                                                    ? ($conditionByPlant[mb_strtolower(trim($primaryPlantLabel), 'UTF-8')] ?? ($displayedConditions[0] ?? null))
+                                                    : ($displayedConditions[0] ?? null);
+                                                $evalStatus = $cond['status'] ?? 'pending';
+                                                $chipClasses = match ($evalStatus) {
+                                                    'optimal' => 'bg-emerald-50 border-emerald-200 text-emerald-900',
+                                                    'warning' => 'bg-amber-50 border-amber-200 text-amber-900',
+                                                    'critical' => 'bg-rose-50 border-rose-200 text-rose-900',
+                                                    default => 'bg-slate-50 border-slate-200 text-slate-700',
+                                                };
+                                                $dotClass = match ($evalStatus) {
+                                                    'optimal' => 'bg-emerald-500',
+                                                    'warning' => 'bg-amber-500',
+                                                    'critical' => 'bg-rose-500',
+                                                    default => 'bg-slate-400',
+                                                };
+                                                $statusLabel = match ($evalStatus) {
+                                                    'optimal' => 'Optimal',
+                                                    'warning' => 'Perhatian',
+                                                    'critical' => 'Kritis',
+                                                    default => 'Pending',
+                                                };
+                                            @endphp
+                                            <div class="flex flex-wrap gap-1.5 max-w-md">
+                                                @if($primaryPlantLabel)
+                                                    <span
+                                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium {{ $chipClasses }}"
+                                                        title="{{ $cond['kondisi'] ?? 'Klik Detail untuk informasi acuan' }}"
+                                                    >
+                                                        <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $dotClass }}"></span>
+                                                        <span>{{ $primaryPlantLabel }}</span>
+                                                        <span class="text-[9px] font-semibold uppercase tracking-wider opacity-75">· {{ $statusLabel }}</span>
+                                                    </span>
+                                                @else
+                                                    <span
+                                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium {{ $chipClasses }}"
+                                                        title="{{ $cond['kondisi'] ?? 'Mode Uji Substrat (Tanpa Tanaman)' }}"
+                                                    >
+                                                        <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $dotClass }}"></span>
+                                                        <span>Uji Substrat (Tanpa Tanaman)</span>
+                                                        <span class="text-[9px] font-semibold uppercase tracking-wider opacity-75">· {{ $statusLabel }}</span>
+                                                    </span>
                                                 @endif
-                                            @else
-                                                <span class="text-slate-400 text-xs italic">Belum ada tanaman terdaftar</span>
+                                            </div>
+                                            @if(!empty($displayedConditions))
+                                                <div class="mt-2 flex items-center gap-2 text-[10px] text-slate-400">
+                                                    <span>{{ $isLiveEvaluation ? 'Evaluasi Live Sensor' : 'Estimasi / Acuan Standar' }}</span>
+                                                    <span>·</span>
+                                                    <button
+                                                        type="button"
+                                                        @click="openDetail(@js($detailPayload))"
+                                                        class="text-emerald-700 hover:text-emerald-900 font-semibold hover:underline cursor-pointer"
+                                                    >
+                                                        Lihat detail evaluasi
+                                                    </button>
+                                                </div>
                                             @endif
                                         </td>
 
@@ -500,15 +558,32 @@
                                                 </button>
 
                                                 @can('manage', $media)
-                                                    <button
-                                                        type="button"
-                                                        @click="openEditModal(@js($detailPayload))"
-                                                        class="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors shadow-2xs cursor-pointer"
-                                                        title="Edit media tanam"
-                                                        aria-label="Edit {{ $media->name }}"
-                                                    >
-                                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                                    </button>
+                                                    @if($media->status === 'harvested')
+                                                        <button
+                                                            type="button"
+                                                            @click="openCreateModal({
+                                                                name: @js($media->name . ' (Siklus Baru)'),
+                                                                soil_type_id: @js($media->soil_type_id ? (string) $media->soil_type_id : ''),
+                                                                planted_at: @js(now()->format('Y-m-d')),
+                                                                plant: @js(!empty($media->plants) ? (string) $media->plants[0] : 'Cabai Merah Keriting')
+                                                            })"
+                                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
+                                                            title="Buat siklus tanam baru dengan racikan tanah & tanaman yang sama"
+                                                        >
+                                                            <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                                                            <span>Tanam Ulang</span>
+                                                        </button>
+                                                    @else
+                                                        <button
+                                                            type="button"
+                                                            @click="openEditModal(@js($detailPayload))"
+                                                            class="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors shadow-2xs cursor-pointer"
+                                                            title="Edit media tanam"
+                                                            aria-label="Edit {{ $media->name }}"
+                                                        >
+                                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                                        </button>
+                                                    @endif
 
                                                     <button
                                                         type="button"

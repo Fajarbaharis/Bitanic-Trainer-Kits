@@ -227,6 +227,7 @@
         :resolutionMode="$mediaResolutionMode ?? null"
         :selectedSlot="$selectedMediaSlot ?? null"
         :slotContexts="$mediaSlotContexts ?? []"
+        :thresholdSource="$thresholdSource ?? null"
     />
 
     <!-- Section: Parameter Sensor (School-Scoped Thresholds) -->

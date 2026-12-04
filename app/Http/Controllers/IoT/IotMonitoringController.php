@@ -71,16 +71,30 @@ class IotMonitoringController extends Controller
                 ?? $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id))
             : null;
 
+        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+        $selectedMediaSlot = $requestedSlot ?? $activeDeviceSchedule?->media_slot ?? $activeDevice?->active_media_slot;
+
         if ($activeDevice) {
             $activeDevice = $resolver->applyToDevice($activeDevice);
             $isDeviceOnline = (bool) $activeDevice->is_online;
-            $latest = TelemetryReading::where('device_id', $activeDevice->id)->latest('recorded_at')->first();
-            $recentReadings = TelemetryReading::where('device_id', $activeDevice->id)
+
+            $slotHasTaggedReadings = $requestedSlot !== null
+                && TelemetryReading::where('device_id', $activeDevice->id)
+                    ->where('media_slot', $requestedSlot)
+                    ->exists();
+
+            $readingScope = TelemetryReading::where('device_id', $activeDevice->id)
+                ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot));
+
+            $latest = (clone $readingScope)->latest('recorded_at')->first();
+            $recentReadings = (clone $readingScope)
                 ->latest('recorded_at')
                 ->take(8)
                 ->get();
         } else {
             $isDeviceOnline = false;
+            $slotHasTaggedReadings = false;
             $latest = null;
             $recentReadings = collect();
         }
@@ -115,9 +129,20 @@ class IotMonitoringController extends Controller
             } : null,
         ];
 
-        // Resolve authoritative school-scoped agronomic thresholds
+        $mediaContext = $activeDevice
+            ? $plantEvaluator->resolveForDevice($activeDevice, $latest, $activeDeviceSchedule, $selectedMediaSlot)
+            : ['media' => null, 'total_plots' => 0, 'evaluations' => [], 'resolution_mode' => null];
+
+        $mediaSlotContexts = $activeDevice
+            ? $plantEvaluator->resolveSlotContextsForDevice($activeDevice, $activeDeviceSchedule)
+            : [];
+
+        $effectiveMediaSlot = $selectedMediaSlot ?? $mediaContext['media']?->media_slot;
+
+        // Resolve authoritative contextual thresholds (CropType > SoilType > SchoolSetting > Defaults)
         $thresholdSchoolId = $activeDevice?->school_id ?? ($isSuperuser ? $targetSchoolId : ($schoolId ?? School::query()->where('status', 'active')->orderBy('id')->value('id')));
-        $thresholds = $thresholdResolver->resolveForSchool($thresholdSchoolId);
+        $thresholds = $thresholdResolver->resolveForContext($thresholdSchoolId, $mediaContext['media']);
+        $thresholdSource = $thresholdResolver->describeContextSource($thresholdSchoolId, $mediaContext['media']);
         $evaluations = $thresholdResolver->evaluateAll($t, $thresholds);
 
         // Dynamic anomaly alerts are evaluated only when actual telemetry exists.
@@ -187,6 +212,7 @@ class IotMonitoringController extends Controller
 
         $chartReadings = $activeDevice
             ? TelemetryReading::where('device_id', $activeDevice->id)
+                ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot))
                 ->latest('recorded_at')
                 ->take(30)
                 ->get()
@@ -224,20 +250,6 @@ class IotMonitoringController extends Controller
             ],
         ];
 
-        $requestedSlotRaw = $request->query('media_slot');
-        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
-        $selectedMediaSlot = $requestedSlot ?? $activeDeviceSchedule?->media_slot;
-
-        $mediaContext = $activeDevice
-            ? $plantEvaluator->resolveForDevice($activeDevice, $latest, $activeDeviceSchedule, $selectedMediaSlot)
-            : ['media' => null, 'total_plots' => 0, 'evaluations' => [], 'resolution_mode' => null];
-
-        $mediaSlotContexts = $activeDevice
-            ? $plantEvaluator->resolveSlotContextsForDevice($activeDevice, $activeDeviceSchedule)
-            : [];
-
-        $effectiveMediaSlot = $selectedMediaSlot ?? $mediaContext['media']?->media_slot;
-
         return view('pages.iot.monitoring', [
             'activeDevice' => $activeDevice,
             'devices' => $allDevices,
@@ -251,6 +263,7 @@ class IotMonitoringController extends Controller
             'activeActuatorsCount' => $activeActuatorsCount,
             'chartData' => $chartData,
             'thresholds' => $thresholds,
+            'thresholdSource' => $thresholdSource,
             'evaluations' => $evaluations,
             'activeMedia' => $mediaContext['media'],
             'deviceMediasCount' => $mediaContext['total_plots'],

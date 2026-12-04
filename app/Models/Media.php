@@ -17,8 +17,11 @@ class Media extends Model
         'name',
         'device_id',
         'media_slot',
+        'status',
         'planted_at',
+        'harvested_at',
         'soil_type_id',
+        'crop_type_id',
         'activity_schedule_id',
         'plants',
         'plants_condition',
@@ -35,16 +38,46 @@ class Media extends Model
         return [
             'media_slot' => 'integer',
             'planted_at' => 'date',
+            'harvested_at' => 'datetime',
             'soil_type_id' => 'integer',
+            'crop_type_id' => 'integer',
             'plants' => 'array',
             'plants_condition' => 'array',
             'file_size' => 'integer',
         ];
     }
 
+    public function scopeActive(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where('status', 'active');
+    }
+
+    public function scopeHarvested(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where('status', 'harvested');
+    }
+
     public function getSlotLabelAttribute(): ?string
     {
         return $this->media_slot ? "Media {$this->media_slot}" : null;
+    }
+
+    public function getPrimaryPlantNameAttribute(): ?string
+    {
+        if ($this->relationLoaded('cropType') && $this->cropType) {
+            return (string) $this->cropType->name;
+        }
+
+        if ($this->crop_type_id) {
+            $cropName = $this->cropType()->value('name');
+            if ($cropName) {
+                return (string) $cropName;
+            }
+        }
+
+        $plants = is_array($this->plants) ? $this->plants : [];
+
+        return ! empty($plants) ? (string) reset($plants) : null;
     }
 
     public function getHstAttribute(): ?int
@@ -69,6 +102,11 @@ class Media extends Model
     public function soilType(): BelongsTo
     {
         return $this->belongsTo(SoilType::class);
+    }
+
+    public function cropType(): BelongsTo
+    {
+        return $this->belongsTo(CropType::class);
     }
 
     public function activitySchedule(): BelongsTo

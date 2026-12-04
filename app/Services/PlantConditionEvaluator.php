@@ -51,98 +51,160 @@ class PlantConditionEvaluator
             }
 
             $crop = $this->matchCrop($plantName, $cropMap);
-            $thresholds = $this->resolveThresholds($crop, $soilType);
-            $sourceLabel = $this->resolveSourceLabel($crop, $soilType);
+            $results[] = $this->evaluateSinglePlant($plantName, $crop, $reading, $soilType);
+        }
 
-            if (! $hasTelemetry) {
-                $soilInfo = $soilType ? " pada media {$soilType->name}" : '';
-                $kondisi = "Data telemetri sensor stasiun belum tercatat{$soilInfo}. Menggunakan acuan {$sourceLabel} untuk {$plantName}: "
-                    ."pH {$thresholds['ph_min']}–{$thresholds['ph_max']}, "
-                    ."kelembapan {$thresholds['moisture_min']}–{$thresholds['moisture_max']}%, "
-                    ."EC {$thresholds['ec_min']}–{$thresholds['ec_max']} µS/cm, "
-                    ."suhu {$thresholds['temp_min']}–{$thresholds['temp_max']}°C.";
+        return $results;
+    }
 
-                $results[] = [
-                    'tanaman' => $plantName,
-                    'kondisi' => $kondisi,
-                    'status' => 'pending',
-                    'sumber_acuan' => $sourceLabel,
-                ];
+    /**
+     * Evaluate a Media plot (supporting explicit crop_type_id, legacy plants[], or substrate-only mode without plant).
+     *
+     * @return array<int, array{tanaman: string, kondisi: string, status?: string, sumber_acuan?: string}>
+     */
+    public function evaluateMedia(Media $media, ?TelemetryReading $reading = null): array
+    {
+        $schoolId = $media->school_id ? (int) $media->school_id : null;
+        $soilType = $media->soilType;
+        $crop = $media->cropType;
 
-                continue;
-            }
+        if ($crop) {
+            return [$this->evaluateSinglePlant($crop->name, $crop, $reading, $soilType)];
+        }
 
-            $deviations = 0;
+        $plants = is_array($media->plants) ? array_values(array_filter(array_map('trim', $media->plants))) : [];
+        if (! empty($plants)) {
+            return $this->evaluate([$plants[0]], $reading, $soilType, $schoolId);
+        }
 
-            if ($ph < $thresholds['ph_min']) {
-                $phStatus = 'asam';
-                $deviations++;
-            } elseif ($ph > $thresholds['ph_max']) {
-                $phStatus = 'basa';
-                $deviations++;
-            } else {
-                $phStatus = 'ideal';
-            }
+        $thresholds = $this->resolveThresholds(null, $soilType);
+        $sourceLabel = $this->resolveSourceLabel(null, $soilType);
+        $label = $soilType ? "Uji Substrat ({$soilType->name})" : 'Uji Substrat (Tanpa Tanaman)';
 
-            if ($humid < $thresholds['moisture_min']) {
-                $humidStatus = 'kering';
-                $deviations++;
-            } elseif ($humid > $thresholds['moisture_max']) {
-                $humidStatus = 'sangat lembap';
-                $deviations++;
-            } else {
-                $humidStatus = 'optimal';
-            }
+        if ($reading === null) {
+            $kondisi = "Mode uji substrat tanpa tanaman. Menggunakan acuan {$sourceLabel}: "
+                ."pH {$thresholds['ph_min']}–{$thresholds['ph_max']}, "
+                ."kelembapan {$thresholds['moisture_min']}–{$thresholds['moisture_max']}%, "
+                ."EC {$thresholds['ec_min']}–{$thresholds['ec_max']} µS/cm.";
 
-            if ($temp < $thresholds['temp_min']) {
-                $tempStatus = 'dingin';
-                $deviations++;
-            } elseif ($temp > $thresholds['temp_max']) {
-                $tempStatus = 'panas';
-                $deviations++;
-            } else {
-                $tempStatus = 'normal';
-            }
+            return [[
+                'tanaman' => $label,
+                'kondisi' => $kondisi,
+                'status' => 'pending',
+                'sumber_acuan' => $sourceLabel,
+            ]];
+        }
 
-            $ecStatus = 'ideal';
-            if ($ec > 0) {
-                if ($ec < $thresholds['ec_min']) {
-                    $ecStatus = 'hara rendah';
-                    $deviations++;
-                } elseif ($ec > $thresholds['ec_max']) {
-                    $ecStatus = 'kepekatan tinggi';
-                    $deviations++;
-                }
-            }
+        return [$this->evaluateSinglePlant($label, null, $reading, $soilType)];
+    }
 
-            $nStatus = $this->evaluateNutrient($n, $thresholds['n_min'], $thresholds['n_max'], $deviations);
-            $pStatus = $this->evaluateNutrient($p, $thresholds['p_min'], $thresholds['p_max'], $deviations);
-            $kStatus = $this->evaluateNutrient($k, $thresholds['k_min'], $thresholds['k_max'], $deviations);
+    /**
+     * Evaluate a single plant or substrate-only target against a telemetry reading.
+     *
+     * @return array{tanaman: string, kondisi: string, status: string, sumber_acuan: string}
+     */
+    private function evaluateSinglePlant(
+        string $plantName,
+        ?CropType $crop,
+        ?TelemetryReading $reading,
+        ?SoilType $soilType
+    ): array {
+        $hasTelemetry = $reading !== null;
+        $ph = $hasTelemetry ? (float) ($reading->ph ?? 6.5) : 6.5;
+        $humid = $hasTelemetry ? (float) ($reading->humidity ?? 70.0) : 70.0;
+        $n = $hasTelemetry ? (float) ($reading->nitrogen ?? 0.0) : 0.0;
+        $p = $hasTelemetry ? (float) ($reading->phosphorus ?? 0.0) : 0.0;
+        $k = $hasTelemetry ? (float) ($reading->potassium ?? 0.0) : 0.0;
+        $ec = $hasTelemetry ? (float) ($reading->ec ?? 0.0) : 0.0;
+        $temp = $hasTelemetry ? (float) ($reading->temperature ?? 27.0) : 27.0;
 
-            $overallStatus = match (true) {
-                $deviations === 0 => 'optimal',
-                $deviations <= 2 => 'warning',
-                default => 'critical',
-            };
+        $thresholds = $this->resolveThresholds($crop, $soilType);
+        $sourceLabel = $this->resolveSourceLabel($crop, $soilType);
 
-            $soilContext = $soilType ? " [Media: {$soilType->name}]" : '';
-            $npkText = "Hara N: {$n} ({$nStatus}), P: {$p} ({$pStatus}), K: {$k} ({$kStatus}) mg/kg.";
-            $kondisi = "Kondisi untuk {$plantName}{$soilContext} (acuan {$sourceLabel}): "
-                ."pH {$ph} ({$phStatus}; ideal {$thresholds['ph_min']}–{$thresholds['ph_max']}), "
-                ."kelembapan {$humid}% ({$humidStatus}; ideal {$thresholds['moisture_min']}–{$thresholds['moisture_max']}%), "
-                ."suhu {$temp}°C ({$tempStatus}), "
-                ."EC {$ec} µS/cm ({$ecStatus}). "
-                .$npkText;
+        if (! $hasTelemetry) {
+            $soilInfo = $soilType ? " pada media {$soilType->name}" : '';
+            $kondisi = "Data telemetri sensor stasiun belum tercatat{$soilInfo}. Menggunakan acuan {$sourceLabel} untuk {$plantName}: "
+                ."pH {$thresholds['ph_min']}–{$thresholds['ph_max']}, "
+                ."kelembapan {$thresholds['moisture_min']}–{$thresholds['moisture_max']}%, "
+                ."EC {$thresholds['ec_min']}–{$thresholds['ec_max']} µS/cm, "
+                ."suhu {$thresholds['temp_min']}–{$thresholds['temp_max']}°C.";
 
-            $results[] = [
+            return [
                 'tanaman' => $plantName,
                 'kondisi' => $kondisi,
-                'status' => $overallStatus,
+                'status' => 'pending',
                 'sumber_acuan' => $sourceLabel,
             ];
         }
 
-        return $results;
+        $deviations = 0;
+
+        if ($ph < $thresholds['ph_min']) {
+            $phStatus = 'asam';
+            $deviations++;
+        } elseif ($ph > $thresholds['ph_max']) {
+            $phStatus = 'basa';
+            $deviations++;
+        } else {
+            $phStatus = 'ideal';
+        }
+
+        if ($humid < $thresholds['moisture_min']) {
+            $humidStatus = 'kering';
+            $deviations++;
+        } elseif ($humid > $thresholds['moisture_max']) {
+            $humidStatus = 'sangat lembap';
+            $deviations++;
+        } else {
+            $humidStatus = 'optimal';
+        }
+
+        if ($temp < $thresholds['temp_min']) {
+            $tempStatus = 'dingin';
+            $deviations++;
+        } elseif ($temp > $thresholds['temp_max']) {
+            $tempStatus = 'panas';
+            $deviations++;
+        } else {
+            $tempStatus = 'normal';
+        }
+
+        $ecStatus = 'ideal';
+        if ($ec > 0) {
+            if ($ec < $thresholds['ec_min']) {
+                $ecStatus = 'hara rendah';
+                $deviations++;
+            } elseif ($ec > $thresholds['ec_max']) {
+                $ecStatus = 'kepekatan tinggi';
+                $deviations++;
+            }
+        }
+
+        $nStatus = $this->evaluateNutrient($n, $thresholds['n_min'], $thresholds['n_max'], $deviations);
+        $pStatus = $this->evaluateNutrient($p, $thresholds['p_min'], $thresholds['p_max'], $deviations);
+        $kStatus = $this->evaluateNutrient($k, $thresholds['k_min'], $thresholds['k_max'], $deviations);
+
+        $overallStatus = match (true) {
+            $deviations === 0 => 'optimal',
+            $deviations <= 2 => 'warning',
+            default => 'critical',
+        };
+
+        $soilContext = $soilType ? " [Media: {$soilType->name}]" : '';
+        $npkText = "Hara N: {$n} ({$nStatus}), P: {$p} ({$pStatus}), K: {$k} ({$kStatus}) mg/kg.";
+        $kondisi = "Kondisi untuk {$plantName}{$soilContext} (acuan {$sourceLabel}): "
+            ."pH {$ph} ({$phStatus}; ideal {$thresholds['ph_min']}–{$thresholds['ph_max']}), "
+            ."kelembapan {$humid}% ({$humidStatus}; ideal {$thresholds['moisture_min']}–{$thresholds['moisture_max']}%), "
+            ."suhu {$temp}°C ({$tempStatus}), "
+            ."EC {$ec} µS/cm ({$ecStatus}). "
+            .$npkText;
+
+        return [
+            'tanaman' => $plantName,
+            'kondisi' => $kondisi,
+            'status' => $overallStatus,
+            'sumber_acuan' => $sourceLabel,
+        ];
     }
 
     /**
@@ -299,7 +361,8 @@ class PlantConditionEvaluator
     ): array {
         $validSlot = ($slot !== null && in_array($slot, [1, 2, 3], true)) ? $slot : null;
 
-        $baseQuery = Media::with('soilType')
+        $baseQuery = Media::with(['soilType', 'cropType.parent'])
+            ->active()
             ->when($device->school_id, fn ($q) => $q->where('school_id', $device->school_id));
 
         $totalPlots = (clone $baseQuery)
@@ -401,9 +464,7 @@ class PlantConditionEvaluator
         $resolved = $this->resolveActiveMediaForDevice($device, $activeSchedule, $slot);
         $media = $resolved['media'];
 
-        $evaluations = ($media && ! empty($media->plants))
-            ? $this->evaluate($media->plants, $latestReading, $media->soilType, $device->school_id)
-            : [];
+        $evaluations = $media ? $this->evaluateMedia($media, $latestReading) : [];
 
         return [
             'media' => $media,
@@ -425,13 +486,15 @@ class PlantConditionEvaluator
         }
 
         $hst = max(0, (int) $media->planted_at->startOfDay()->diffInDays(now()->startOfDay(), false));
-        $primaryPlant = is_array($media->plants) && ! empty($media->plants) ? trim((string) $media->plants[0]) : '';
-        $growingDays = null;
+        $growingDays = $media->cropType?->growing_days ?? $media->cropType?->parent?->growing_days;
 
-        if ($primaryPlant !== '') {
-            $cropMap = $this->resolveCropMap($schoolId ?? $media->school_id);
-            $matched = $this->matchCrop($primaryPlant, $cropMap);
-            $growingDays = $matched?->growing_days ?? $matched?->parent?->growing_days;
+        if (! $growingDays) {
+            $primaryPlant = is_array($media->plants) && ! empty($media->plants) ? trim((string) $media->plants[0]) : '';
+            if ($primaryPlant !== '') {
+                $cropMap = $this->resolveCropMap($schoolId ?? $media->school_id);
+                $matched = $this->matchCrop($primaryPlant, $cropMap);
+                $growingDays = $matched?->growing_days ?? $matched?->parent?->growing_days;
+            }
         }
 
         if (! $growingDays || $growingDays <= 0) {
@@ -450,6 +513,62 @@ class PlantConditionEvaluator
             'progress_percent' => min(100, (int) round(($hst / $growingDays) * 100)),
             'remaining_days' => max(0, (int) $growingDays - $hst),
             'is_harvest_ready' => $hst >= $growingDays,
+        ];
+    }
+
+    /**
+     * Evaluate agronomic compatibility between a CropType's biological needs and a SoilType's baseline traits.
+     *
+     * @return array{status: string, label: string, notes: array<int, string>}|null
+     */
+    public function evaluateSubstrateCompatibility(?CropType $crop, ?SoilType $soilType): ?array
+    {
+        if (! $crop || ! $soilType) {
+            return null;
+        }
+
+        $parent = $crop->parent;
+        $cropPhMin = $crop->optimal_ph_min ?? $parent?->optimal_ph_min;
+        $cropPhMax = $crop->optimal_ph_max ?? $parent?->optimal_ph_max;
+        $cropMoistMin = $crop->optimal_moisture_min ?? $parent?->optimal_moisture_min;
+        $cropMoistMax = $crop->optimal_moisture_max ?? $parent?->optimal_moisture_max;
+
+        $notes = [];
+        $issues = 0;
+
+        if ($cropPhMin !== null && $cropPhMax !== null && $soilType->ideal_ph_min !== null && $soilType->ideal_ph_max !== null) {
+            if ((float) $soilType->ideal_ph_max < (float) $cropPhMin) {
+                $issues++;
+                $notes[] = "pH substrat cenderung lebih asam ({$soilType->ideal_ph_min}–{$soilType->ideal_ph_max}) dari kebutuhan {$crop->name} ({$cropPhMin}–{$cropPhMax}); pertimbangkan pengapuran/dolomit.";
+            } elseif ((float) $soilType->ideal_ph_min > (float) $cropPhMax) {
+                $issues++;
+                $notes[] = "pH substrat cenderung lebih basa ({$soilType->ideal_ph_min}–{$soilType->ideal_ph_max}) dari kebutuhan {$crop->name} ({$cropPhMin}–{$cropPhMax}); pantau ketersediaan hara mikro.";
+            } else {
+                $notes[] = "Rentang pH substrat ({$soilType->ideal_ph_min}–{$soilType->ideal_ph_max}) selaras dengan target {$crop->name} ({$cropPhMin}–{$cropPhMax}).";
+            }
+        }
+
+        if ($cropMoistMin !== null && $cropMoistMax !== null && $soilType->ideal_moisture_min !== null && $soilType->ideal_moisture_max !== null) {
+            if ((float) $soilType->ideal_moisture_max < (float) $cropMoistMin) {
+                $issues++;
+                $notes[] = "Daya ikat air substrat ({$soilType->ideal_moisture_min}–{$soilType->ideal_moisture_max}%) lebih kering dari kebutuhan {$crop->name} ({$cropMoistMin}–{$cropMoistMax}%); tingkatkan frekuensi penyiraman.";
+            } elseif ((float) $soilType->ideal_moisture_min > (float) $cropMoistMax) {
+                $issues++;
+                $notes[] = "Substrat menahan air tinggi ({$soilType->ideal_moisture_min}–{$soilType->ideal_moisture_max}%) dibanding target {$crop->name} ({$cropMoistMin}–{$cropMoistMax}%); jaga drainase agar akar tidak busuk.";
+            }
+        }
+
+        $status = $issues === 0 ? 'match' : ($issues === 1 ? 'adjust' : 'mismatch');
+        $label = match ($status) {
+            'match' => 'Substrat Cocok',
+            'adjust' => 'Perlu Penyesuaian Rawat',
+            default => 'Kurang Sesuai (Eksperimen)',
+        };
+
+        return [
+            'status' => $status,
+            'label' => $label,
+            'notes' => $notes,
         ];
     }
 }

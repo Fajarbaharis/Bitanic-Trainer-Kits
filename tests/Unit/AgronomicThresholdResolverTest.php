@@ -2,8 +2,11 @@
 
 namespace Tests\Unit;
 
+use App\Models\CropType;
+use App\Models\Media;
 use App\Models\School;
 use App\Models\SchoolSetting;
+use App\Models\SoilType;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -160,5 +163,84 @@ class AgronomicThresholdResolverTest extends TestCase
         ]);
         $scoreStressed = $this->resolver->calculateHealthScore($stressedTelemetry, $thresholds, true);
         $this->assertEquals(70, $scoreStressed);
+    }
+
+    public function test_resolve_for_context_applies_crop_over_soil_over_school_hierarchy(): void
+    {
+        $school = School::create([
+            'npsn' => '20290001',
+            'name' => 'SMK Agronomi Context',
+            'slug' => 'smk-agronomi-context',
+            'status' => 'active',
+        ]);
+
+        SchoolSetting::create([
+            'school_id' => $school->id,
+            'sensor_thresholds' => [
+                'minPH' => 6.2,
+                'maxPH' => 6.9,
+            ],
+        ]);
+
+        $soil = SoilType::create([
+            'is_global' => true,
+            'name' => 'Cocopeat Uji',
+            'code' => 'COCO-01',
+            'ideal_ph_min' => 5.4,
+            'ideal_ph_max' => 6.2,
+            'ideal_moisture_min' => 60,
+            'ideal_moisture_max' => 80,
+            'ideal_ec_min' => 900,
+            'ideal_ec_max' => 1700,
+        ]);
+
+        $crop = CropType::create([
+            'is_global' => true,
+            'name' => 'Pakcoy Hidro',
+            'category' => 'Sayuran Daun',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 7.0,
+            'optimal_ec_min' => 1400,
+            'optimal_ec_max' => 2100,
+            'optimal_moisture_min' => 70,
+            'optimal_moisture_max' => 85,
+            'optimal_temp_min' => 20,
+            'optimal_temp_max' => 27,
+            'optimal_n_min' => 100,
+            'optimal_n_max' => 160,
+        ]);
+
+        // Substrate-only media uses SoilType for pH/Moisture/EC, while retaining SchoolSetting/Defaults for temp/NPK
+        $substrateOnlyMedia = Media::create([
+            'school_id' => $school->id,
+            'name' => 'Plot Uji Cocopeat',
+            'soil_type_id' => $soil->id,
+            'plants' => [],
+        ]);
+        $substrateOnlyMedia->load(['soilType', 'cropType']);
+
+        $subThresholds = $this->resolver->resolveForContext($school->id, $substrateOnlyMedia);
+        $this->assertEquals(5.4, $subThresholds['ph']['ideal_min']);
+        $this->assertEquals(6.2, $subThresholds['ph']['ideal_max']);
+        $this->assertEquals(60.0, $subThresholds['moisture']['ideal_min']);
+        $this->assertEquals(900.0, $subThresholds['ec']['ideal_min']);
+        $this->assertEquals('substrate', $this->resolver->describeContextSource($school->id, $substrateOnlyMedia)['mode']);
+
+        // Media with CropType overrides SoilType & SchoolSetting
+        $cropMedia = Media::create([
+            'school_id' => $school->id,
+            'name' => 'Plot Pakcoy',
+            'soil_type_id' => $soil->id,
+            'crop_type_id' => $crop->id,
+            'plants' => ['Pakcoy Hidro'],
+        ]);
+        $cropMedia->load(['soilType', 'cropType']);
+
+        $cropThresholds = $this->resolver->resolveForContext($school->id, $cropMedia);
+        $this->assertEquals(6.0, $cropThresholds['ph']['ideal_min']);
+        $this->assertEquals(7.0, $cropThresholds['ph']['ideal_max']);
+        $this->assertEquals(1400.0, $cropThresholds['ec']['ideal_min']);
+        $this->assertEquals(100.0, $cropThresholds['nitrogen']['ideal_min']);
+        $this->assertEquals('crop', $this->resolver->describeContextSource($school->id, $cropMedia)['mode']);
     }
 }

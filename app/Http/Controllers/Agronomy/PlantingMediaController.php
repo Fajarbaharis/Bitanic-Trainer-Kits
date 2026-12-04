@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Agronomy;
 
+use App\Actions\Agronomy\HarvestMediaAction;
+use App\Actions\Agronomy\SetActiveSensorSlotAction;
 use App\Http\Controllers\Controller;
 use App\Models\ActivitySchedule;
+use App\Models\AuditLog;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
@@ -21,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PlantingMediaController extends Controller
@@ -43,10 +47,14 @@ class PlantingMediaController extends Controller
         $scheduleIdFilter = $request->query('activity_schedule_id');
         $slotFilter = $request->query('media_slot');
         $placementFilter = (string) $request->query('placement', '');
+        $statusFilter = in_array((string) $request->query('status', 'active'), ['active', 'harvested', 'all'], true)
+            ? (string) $request->query('status', 'active')
+            : 'active';
 
         $requestedTab = (string) $request->query('tab', session('media_tab', ''));
         $hasCatalogQuery = $search !== ''
             || $placementFilter !== ''
+            || $statusFilter !== 'active'
             || ! empty($deviceIdFilter)
             || ! empty($scheduleIdFilter)
             || ! empty($slotFilter);
@@ -54,28 +62,37 @@ class PlantingMediaController extends Controller
             ? $requestedTab
             : ($hasCatalogQuery ? 'catalog' : 'placements');
 
-        $medias = Media::with(['device.latestReading', 'uploader', 'soilType', 'school', 'activitySchedule.classroom', 'activitySchedule.modulePracticum'])
+        $medias = Media::with(['device.latestReading', 'uploader', 'soilType', 'cropType.parent', 'school', 'activitySchedule.classroom', 'activitySchedule.modulePracticum'])
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($statusFilter === 'active', fn ($q) => $q->active())
+            ->when($statusFilter === 'harvested', fn ($q) => $q->harvested())
             ->when($search !== '', function ($q) use ($lowerSearch) {
                 $q->where(function ($sub) use ($lowerSearch) {
                     $sub->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"])
-                        ->orWhereRaw('LOWER(CAST(plants AS TEXT)) LIKE ?', ["%{$lowerSearch}%"]);
+                        ->orWhereRaw('LOWER(CAST(plants AS TEXT)) LIKE ?', ["%{$lowerSearch}%"])
+                        ->orWhereHas('cropType', fn ($cq) => $cq->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"]))
+                        ->orWhereHas('soilType', fn ($sq) => $sq->whereRaw('LOWER(name) LIKE ?', ["%{$lowerSearch}%"]));
                 });
             })
             ->when(! empty($deviceIdFilter), fn ($q) => $q->where('device_id', (int) $deviceIdFilter))
             ->when(! empty($scheduleIdFilter), fn ($q) => $q->where('activity_schedule_id', (int) $scheduleIdFilter))
             ->when(in_array((string) $slotFilter, ['1', '2', '3'], true), fn ($q) => $q->where('media_slot', (int) $slotFilter))
-            ->when($placementFilter === 'available', fn ($q) => $q->whereNull('device_id'))
-            ->when($placementFilter === 'assigned', fn ($q) => $q->whereNotNull('device_id'))
+            ->when($placementFilter === 'available', fn ($q) => $q->active()->whereNull('device_id'))
+            ->when($placementFilter === 'assigned', fn ($q) => $q->active()->whereNotNull('device_id'))
             ->latest()
             ->paginate($this->resolvePerPage($request, 10))
             ->withQueryString();
 
         $medias->getCollection()->each(function (Media $media) use ($evaluator): void {
-            if ($media->device?->latestReading && ! empty($media->plants)) {
+            $isProbedSlot = $media->status === 'active'
+                && $media->device?->latestReading
+                && $media->device->active_media_slot !== null
+                && (int) $media->device->active_media_slot === (int) $media->media_slot;
+
+            if ($isProbedSlot) {
                 $media->setAttribute(
                     'live_conditions',
-                    $evaluator->evaluate($media->plants, $media->device->latestReading, $media->soilType, $media->school_id)
+                    $evaluator->evaluateMedia($media, $media->device->latestReading)
                 );
             }
         });
@@ -99,6 +116,7 @@ class PlantingMediaController extends Controller
             &$activeMonitoringMediaIds
         ): array {
             $sched = $activeSchedulesByDeviceId->get($dev->id);
+            $activeSensorSlot = $dev->active_media_slot ? (int) $dev->active_media_slot : null;
             $slots = [];
             $filledSlots = 0;
 
@@ -111,22 +129,24 @@ class PlantingMediaController extends Controller
                     $filledSlots++;
                     $activeMonitoringMediaIds[] = (int) $slotMedia->id;
 
+                    $isSensorProbed = $activeSensorSlot === $slotNumber;
                     $liveConds = null;
-                    if ($dev->latestReading && ! empty($slotMedia->plants)) {
-                        $liveConds = $evaluator->evaluate($slotMedia->plants, $dev->latestReading, $slotMedia->soilType, $slotMedia->school_id);
+                    if ($isSensorProbed && $dev->latestReading) {
+                        $liveConds = $evaluator->evaluateMedia($slotMedia, $dev->latestReading);
                     }
                     $displayConds = $liveConds ?? $slotMedia->plants_condition ?? [];
                     $firstCond = is_array($displayConds) && ! empty($displayConds) ? $displayConds[0] : null;
-                    $primaryPlant = ! empty($slotMedia->plants) ? (string) $slotMedia->plants[0] : null;
+                    $primaryPlant = $slotMedia->primary_plant_name;
 
                     $slots[$slotNumber] = [
                         'slot' => $slotNumber,
                         'media' => $slotMedia,
                         'primary_plant' => $primaryPlant,
-                        'plant_count' => is_array($slotMedia->plants) ? count($slotMedia->plants) : 0,
+                        'plant_count' => is_array($slotMedia->plants) ? count($slotMedia->plants) : ($primaryPlant ? 1 : 0),
                         'resolution_mode' => $resolved['resolution_mode'],
                         'status' => $firstCond['status'] ?? 'pending',
                         'summary' => $firstCond['kondisi'] ?? null,
+                        'is_sensor_probed' => $isSensorProbed,
                         'is_live' => $liveConds !== null,
                         'growth_progress' => $evaluator->resolveGrowthProgress($slotMedia, $slotMedia->school_id),
                     ];
@@ -139,13 +159,14 @@ class PlantingMediaController extends Controller
                         'resolution_mode' => null,
                         'status' => null,
                         'summary' => null,
+                        'is_sensor_probed' => $activeSensorSlot === $slotNumber,
                         'is_live' => false,
                         'growth_progress' => null,
                     ];
                 }
             }
 
-            $defaultId = $evaluator->resolveActiveMediaForDevice($dev, $sched, null)['media']?->id;
+            $defaultId = $evaluator->resolveActiveMediaForDevice($dev, $sched, $activeSensorSlot)['media']?->id;
             if ($defaultId) {
                 $activeMonitoringMediaIds[] = (int) $defaultId;
             }
@@ -153,6 +174,7 @@ class PlantingMediaController extends Controller
             return [
                 'device' => $dev,
                 'is_online' => $availabilityResolver->isOnline($dev),
+                'active_sensor_slot' => $activeSensorSlot,
                 'filled_slots' => $filledSlots,
                 'slots' => $slots,
                 'active_schedule' => $sched,
@@ -162,11 +184,13 @@ class PlantingMediaController extends Controller
         $activeMonitoringMediaIds = array_values(array_unique($activeMonitoringMediaIds));
 
         $iotConnectedCount = Media::query()
+            ->active()
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->whereNotNull('device_id')
             ->count();
 
         $totalMediaCatalogCount = Media::query()
+            ->active()
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->count();
 
@@ -191,10 +215,12 @@ class PlantingMediaController extends Controller
             ?? $request->user()?->school_id
             ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
         $cropTypes = $this->selectableCropsForSchool($createTargetSchoolId);
+        $cropCategories = $this->cropCategoryPresets();
         $soilTypes = SoilType::forSchool($createTargetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $targetSchoolId);
 
-        $assignableMedias = Media::with(['device:id,code,name', 'soilType:id,name,is_global'])
+        $assignableMedias = Media::with(['device:id,code,name', 'soilType:id,name,is_global', 'cropType:id,name'])
+            ->active()
             ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderByRaw('CASE WHEN device_id IS NULL THEN 0 ELSE 1 END')
             ->latest()
@@ -206,7 +232,8 @@ class PlantingMediaController extends Controller
                     'id' => (int) $item->id,
                     'school_id' => (int) $item->school_id,
                     'name' => (string) $item->name,
-                    'primary_plant' => $plantsList[0] ?? '—',
+                    'crop_type_id' => $item->crop_type_id ? (int) $item->crop_type_id : null,
+                    'primary_plant' => $item->primary_plant_name ?? 'Tanpa Tanaman (Uji Substrat)',
                     'plants' => $plantsList,
                     'soil_name' => $item->soilType?->name ?? 'Standar Umum',
                     'device_id' => $item->device_id ? (int) $item->device_id : null,
@@ -232,10 +259,12 @@ class PlantingMediaController extends Controller
             'scheduleIdFilter',
             'slotFilter',
             'placementFilter',
+            'statusFilter',
             'activeTab',
             'targetSchoolId',
             'createTargetSchoolId',
             'cropTypes',
+            'cropCategories',
             'soilTypes',
             'deviceSlotSummaries',
             'activeMonitoringMediaIds',
@@ -275,6 +304,7 @@ class PlantingMediaController extends Controller
         $devices = $this->devicesForSchool($targetSchoolId);
         $schedules = $this->schedulesForSchool($targetSchoolId);
         $cropTypes = $this->selectableCropsForSchool($targetSchoolId);
+        $cropCategories = $this->cropCategoryPresets();
         $soilTypes = SoilType::forSchool($targetSchoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $targetSchoolId);
         $preselectedScheduleId = $requestedScheduleId
@@ -294,6 +324,7 @@ class PlantingMediaController extends Controller
             'devices',
             'schedules',
             'cropTypes',
+            'cropCategories',
             'soilTypes',
             'deviceSlotSummaries',
             'schools',
@@ -316,10 +347,27 @@ class PlantingMediaController extends Controller
             $schoolId = $context->targetSchoolId ?? (int) $user->school_id;
         }
 
-        $validated = $request->validate([
+        $plantingMode = (string) $request->input('planting_mode', 'crop');
+        $cropSelectionMode = (string) $request->input('crop_selection_mode', 'catalog');
+
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'plants' => ['required', 'array', 'min:1', 'max:20'],
-            'plants.*' => ['required', 'string', 'max:100'],
+            'planting_mode' => ['nullable', 'string', 'in:crop,substrate_only'],
+            'crop_selection_mode' => ['nullable', 'string', 'in:catalog,custom_new'],
+            'crop_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! CropType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Komoditas tanaman tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
+            'plants' => ['nullable', 'array', 'max:20'],
+            'plants.*' => ['nullable', 'string', 'max:100'],
             'school_id' => [
                 'nullable',
                 'integer',
@@ -353,14 +401,19 @@ class PlantingMediaController extends Controller
                 Rule::exists('activity_schedules', 'id')->where('school_id', $schoolId),
             ],
             'planted_at' => ['nullable', 'date'],
-        ], [
+        ];
+
+        if ($plantingMode === 'crop' && $cropSelectionMode === 'custom_new') {
+            $rules = array_merge($rules, $this->customCropValidationRules());
+        }
+
+        $validated = $request->validate($rules, array_merge([
             'name.required' => 'Nama media tanam wajib diisi.',
-            'plants.required' => 'Daftar tanaman wajib dipilih.',
             'plants.array' => 'Daftar tanaman harus berupa array.',
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
             'media_slot.in' => 'Slot laci media harus berupa Media 1, Media 2, atau Media 3.',
             'activity_schedule_id.exists' => 'Jadwal praktikum tidak ditemukan atau bukan milik sekolah Anda.',
-        ]);
+        ], $this->customCropValidationMessages()));
 
         $deviceId = $validated['device_id'] ?? null;
         $mediaSlot = ($deviceId && ! empty($validated['media_slot'])) ? (int) $validated['media_slot'] : null;
@@ -368,8 +421,36 @@ class PlantingMediaController extends Controller
         $scheduleId = ! empty($validated['activity_schedule_id']) ? (int) $validated['activity_schedule_id'] : null;
         $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
-        $cleanPlants = array_values(array_unique(array_filter($validated['plants'])));
-        $conditions = $evaluator->evaluate($cleanPlants, $latestReading, $soilType, $schoolId);
+
+        if ($plantingMode === 'substrate_only') {
+            $commodity = ['crop_type_id' => null, 'crop_type' => null, 'plants' => []];
+        } elseif ($cropSelectionMode === 'custom_new') {
+            $commodity = $this->resolveOrCreateCustomCrop($schoolId, $validated, $user);
+        } else {
+            $commodity = $this->resolveCommoditySelection(
+                $schoolId,
+                ! empty($validated['crop_type_id']) ? (int) $validated['crop_type_id'] : null,
+                is_array($validated['plants'] ?? null) ? $validated['plants'] : []
+            );
+        }
+
+        if ($soilTypeId === null && $commodity['crop_type_id'] === null && empty($commodity['plants'])) {
+            throw ValidationException::withMessages([
+                'soil_type_id' => $plantingMode === 'substrate_only'
+                    ? 'Pilih Jenis Tanah / Substrat untuk mode Uji Substrat.'
+                    : 'Pilih minimal Substrat / Jenis Tanah atau 1 Komoditas Tanaman.',
+            ]);
+        }
+
+        $previewMedia = new Media([
+            'school_id' => $schoolId,
+            'soil_type_id' => $soilTypeId,
+            'crop_type_id' => $commodity['crop_type_id'],
+            'plants' => $commodity['plants'],
+        ]);
+        $previewMedia->setRelation('soilType', $soilType);
+        $previewMedia->setRelation('cropType', $commodity['crop_type']);
+        $conditions = $evaluator->evaluateMedia($previewMedia, $latestReading);
 
         Media::create([
             'school_id' => $schoolId,
@@ -378,8 +459,9 @@ class PlantingMediaController extends Controller
             'media_slot' => $mediaSlot,
             'planted_at' => ! empty($validated['planted_at']) ? $validated['planted_at'] : null,
             'soil_type_id' => $soilTypeId,
+            'crop_type_id' => $commodity['crop_type_id'],
             'activity_schedule_id' => $scheduleId,
-            'plants' => $cleanPlants,
+            'plants' => $commodity['plants'],
             'plants_condition' => $conditions,
             'uploaded_by' => $user->id,
         ]);
@@ -404,10 +486,11 @@ class PlantingMediaController extends Controller
         $devices = $this->devicesForSchool($schoolId);
         $schedules = $this->schedulesForSchool($schoolId);
         $cropTypes = $this->selectableCropsForSchool($schoolId);
+        $cropCategories = $this->cropCategoryPresets();
         $soilTypes = SoilType::forSchool($schoolId)->orderBy('is_global', 'desc')->orderBy('name')->get();
         $deviceSlotSummaries = $this->buildDeviceSlotSummaries($devices, $schoolId);
 
-        return view('pages.media.edit', compact('media', 'devices', 'schedules', 'cropTypes', 'soilTypes', 'deviceSlotSummaries'));
+        return view('pages.media.edit', compact('media', 'devices', 'schedules', 'cropTypes', 'cropCategories', 'soilTypes', 'deviceSlotSummaries'));
     }
 
     public function update(Request $request, int $id, PlantConditionEvaluator $evaluator): RedirectResponse
@@ -415,11 +498,29 @@ class PlantingMediaController extends Controller
         $media = Media::findOrFail($id);
         $this->authorize('manage', $media);
         $schoolId = (int) $media->school_id;
+        $user = $request->user();
 
-        $validated = $request->validate([
+        $plantingMode = (string) $request->input('planting_mode', 'crop');
+        $cropSelectionMode = (string) $request->input('crop_selection_mode', 'catalog');
+
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'plants' => ['required', 'array', 'min:1', 'max:20'],
-            'plants.*' => ['required', 'string', 'max:100'],
+            'planting_mode' => ['nullable', 'string', 'in:crop,substrate_only'],
+            'crop_selection_mode' => ['nullable', 'string', 'in:catalog,custom_new'],
+            'crop_type_id' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! CropType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Komoditas tanaman tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ],
+            'plants' => ['nullable', 'array', 'max:20'],
+            'plants.*' => ['nullable', 'string', 'max:100'],
             'device_id' => [
                 'nullable',
                 'integer',
@@ -448,14 +549,19 @@ class PlantingMediaController extends Controller
                 Rule::exists('activity_schedules', 'id')->where('school_id', $schoolId),
             ],
             'planted_at' => ['nullable', 'date'],
-        ], [
+        ];
+
+        if ($plantingMode === 'crop' && $cropSelectionMode === 'custom_new') {
+            $rules = array_merge($rules, $this->customCropValidationRules());
+        }
+
+        $validated = $request->validate($rules, array_merge([
             'name.required' => 'Nama media tanam wajib diisi.',
-            'plants.required' => 'Daftar tanaman wajib dipilih.',
             'plants.array' => 'Daftar tanaman harus berupa array.',
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
             'media_slot.in' => 'Slot laci media harus berupa Media 1, Media 2, atau Media 3.',
             'activity_schedule_id.exists' => 'Jadwal praktikum tidak ditemukan atau bukan milik sekolah Anda.',
-        ]);
+        ], $this->customCropValidationMessages()));
 
         if ($request->boolean('preserve_placement') && ! $request->has('device_id')) {
             $deviceId = $media->device_id ? (int) $media->device_id : null;
@@ -470,8 +576,36 @@ class PlantingMediaController extends Controller
         $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
         $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
         $latestReading = $this->latestReadingForSchool($schoolId, $deviceId);
-        $cleanPlants = array_values(array_unique(array_filter($validated['plants'])));
-        $conditions = $evaluator->evaluate($cleanPlants, $latestReading, $soilType, $schoolId);
+
+        if ($plantingMode === 'substrate_only') {
+            $commodity = ['crop_type_id' => null, 'crop_type' => null, 'plants' => []];
+        } elseif ($cropSelectionMode === 'custom_new') {
+            $commodity = $this->resolveOrCreateCustomCrop($schoolId, $validated, $user);
+        } else {
+            $commodity = $this->resolveCommoditySelection(
+                $schoolId,
+                ! empty($validated['crop_type_id']) ? (int) $validated['crop_type_id'] : null,
+                is_array($validated['plants'] ?? null) ? $validated['plants'] : []
+            );
+        }
+
+        if ($soilTypeId === null && $commodity['crop_type_id'] === null && empty($commodity['plants'])) {
+            throw ValidationException::withMessages([
+                'soil_type_id' => $plantingMode === 'substrate_only'
+                    ? 'Pilih Jenis Tanah / Substrat untuk mode Uji Substrat.'
+                    : 'Pilih minimal Substrat / Jenis Tanah atau 1 Komoditas Tanaman.',
+            ]);
+        }
+
+        $previewMedia = new Media([
+            'school_id' => $schoolId,
+            'soil_type_id' => $soilTypeId,
+            'crop_type_id' => $commodity['crop_type_id'],
+            'plants' => $commodity['plants'],
+        ]);
+        $previewMedia->setRelation('soilType', $soilType);
+        $previewMedia->setRelation('cropType', $commodity['crop_type']);
+        $conditions = $evaluator->evaluateMedia($previewMedia, $latestReading);
 
         $media->update([
             'name' => $validated['name'],
@@ -481,8 +615,9 @@ class PlantingMediaController extends Controller
                 ? (! empty($validated['planted_at']) ? $validated['planted_at'] : null)
                 : $media->planted_at,
             'soil_type_id' => $soilTypeId,
+            'crop_type_id' => $commodity['crop_type_id'],
             'activity_schedule_id' => $scheduleId,
-            'plants' => $cleanPlants,
+            'plants' => $commodity['plants'],
             'plants_condition' => $conditions,
         ]);
 
@@ -502,6 +637,7 @@ class PlantingMediaController extends Controller
         $media = Media::findOrFail($id);
         $this->authorize('manage', $media);
         $schoolId = (int) $media->school_id;
+
         $media->delete();
 
         $redirectParams = $request->user()->isSuperuser() ? ['school_id' => $schoolId] : [];
@@ -528,6 +664,8 @@ class PlantingMediaController extends Controller
         }
 
         $assignMode = (string) $request->input('assign_mode', 'existing');
+        $plantingMode = (string) $request->input('planting_mode', 'crop');
+        $cropSelectionMode = (string) $request->input('crop_selection_mode', 'catalog');
 
         $rules = [
             'device_id' => [
@@ -537,12 +675,26 @@ class PlantingMediaController extends Controller
             ],
             'media_slot' => ['required', 'integer', 'in:1,2,3'],
             'assign_mode' => ['nullable', 'string', 'in:existing,quick_create'],
+            'planting_mode' => ['nullable', 'string', 'in:crop,substrate_only'],
+            'crop_selection_mode' => ['nullable', 'string', 'in:catalog,custom_new'],
             'planted_at' => ['nullable', 'date'],
         ];
 
         if ($assignMode === 'quick_create') {
             $rules['name'] = ['required', 'string', 'max:255'];
-            $rules['plant'] = ['required', 'string', 'max:100'];
+            $rules['crop_type_id'] = [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($schoolId): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    if (! CropType::forSchool($schoolId)->whereKey((int) $value)->exists()) {
+                        $fail('Komoditas tanaman tidak ditemukan atau bukan milik sekolah Anda.');
+                    }
+                },
+            ];
+            $rules['plant'] = ['nullable', 'string', 'max:100'];
             $rules['soil_type_id'] = [
                 'nullable',
                 'integer',
@@ -555,24 +707,43 @@ class PlantingMediaController extends Controller
                     }
                 },
             ];
+            if ($plantingMode === 'crop' && $cropSelectionMode === 'custom_new') {
+                $rules = array_merge($rules, $this->customCropValidationRules());
+            }
         } else {
             $rules['media_id'] = [
                 'required',
                 'integer',
-                Rule::exists('media', 'id')->where('school_id', $schoolId),
+                Rule::exists('media', 'id')->where('school_id', $schoolId)->where('status', 'active'),
             ];
         }
 
-        $validated = $request->validate($rules, [
+        $validated = $request->validate($rules, array_merge([
             'device_id.required' => 'Unit Trainer Kit wajib dipilih.',
             'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
             'media_slot.required' => 'Slot laci media wajib dipilih.',
             'media_slot.in' => 'Slot laci media harus berupa Media 1, Media 2, atau Media 3.',
             'media_id.required' => 'Pilih media tanam yang akan dipasang ke laci.',
-            'media_id.exists' => 'Media tanam tidak ditemukan atau bukan milik sekolah Anda.',
+            'media_id.exists' => 'Media tanam aktif tidak ditemukan atau bukan milik sekolah Anda.',
             'name.required' => 'Nama media tanam wajib diisi.',
-            'plant.required' => 'Komoditas tanaman wajib dipilih.',
-        ]);
+        ], $this->customCropValidationMessages()));
+
+        if ($assignMode === 'quick_create') {
+            $hasSoil = ! empty($validated['soil_type_id']);
+            $hasCrop = ! empty($validated['crop_type_id']);
+            $hasPlantText = trim((string) ($validated['plant'] ?? '')) !== '';
+            $hasCustomNew = $plantingMode === 'crop' && $cropSelectionMode === 'custom_new';
+            if ($plantingMode === 'substrate_only' && ! $hasSoil) {
+                throw ValidationException::withMessages([
+                    'soil_type_id' => 'Pilih Jenis Tanah / Substrat untuk mode Uji Substrat.',
+                ]);
+            }
+            if (! $hasSoil && ! $hasCrop && ! $hasPlantText && ! $hasCustomNew) {
+                throw ValidationException::withMessages([
+                    'soil_type_id' => 'Pilih minimal Substrat / Jenis Tanah atau 1 Komoditas Tanaman.',
+                ]);
+            }
+        }
 
         $device = Device::where('school_id', $schoolId)
             ->where('is_active', true)
@@ -581,7 +752,7 @@ class PlantingMediaController extends Controller
         $plantedAt = ! empty($validated['planted_at']) ? $validated['planted_at'] : null;
         $latestReading = $this->latestReadingForSchool($schoolId, (int) $device->id);
 
-        DB::transaction(function () use ($assignMode, $validated, $schoolId, $device, $mediaSlot, $plantedAt, $latestReading, $evaluator, $user): void {
+        DB::transaction(function () use ($assignMode, $plantingMode, $cropSelectionMode, $validated, $schoolId, $device, $mediaSlot, $plantedAt, $latestReading, $evaluator, $user): void {
             // Lepas media sebelumnya yang menempati laci tujuan (tetap tersimpan di Daftar Media Tanam).
             Media::query()
                 ->where('school_id', $schoolId)
@@ -596,26 +767,49 @@ class PlantingMediaController extends Controller
             if ($assignMode === 'quick_create') {
                 $soilTypeId = ! empty($validated['soil_type_id']) ? (int) $validated['soil_type_id'] : null;
                 $soilType = $soilTypeId ? SoilType::forSchool($schoolId)->find($soilTypeId) : null;
-                $cleanPlants = [trim((string) $validated['plant'])];
-                $conditions = $evaluator->evaluate($cleanPlants, $latestReading, $soilType, $schoolId);
+
+                if ($plantingMode === 'substrate_only') {
+                    $commodity = ['crop_type_id' => null, 'crop_type' => null, 'plants' => []];
+                } elseif ($cropSelectionMode === 'custom_new') {
+                    $commodity = $this->resolveOrCreateCustomCrop($schoolId, $validated, $user);
+                } else {
+                    $plantList = trim((string) ($validated['plant'] ?? '')) !== '' ? [trim((string) $validated['plant'])] : [];
+                    $commodity = $this->resolveCommoditySelection(
+                        $schoolId,
+                        ! empty($validated['crop_type_id']) ? (int) $validated['crop_type_id'] : null,
+                        $plantList
+                    );
+                }
+
+                $previewMedia = new Media([
+                    'school_id' => $schoolId,
+                    'soil_type_id' => $soilTypeId,
+                    'crop_type_id' => $commodity['crop_type_id'],
+                    'plants' => $commodity['plants'],
+                ]);
+                $previewMedia->setRelation('soilType', $soilType);
+                $previewMedia->setRelation('cropType', $commodity['crop_type']);
+                $conditions = $evaluator->evaluateMedia($previewMedia, $latestReading);
 
                 Media::create([
                     'school_id' => $schoolId,
                     'name' => $validated['name'],
                     'device_id' => $device->id,
                     'media_slot' => $mediaSlot,
+                    'status' => 'active',
                     'planted_at' => $plantedAt,
                     'soil_type_id' => $soilTypeId,
-                    'plants' => $cleanPlants,
+                    'crop_type_id' => $commodity['crop_type_id'],
+                    'plants' => $commodity['plants'],
                     'plants_condition' => $conditions,
                     'uploaded_by' => $user->id,
                 ]);
             } else {
                 $targetMedia = Media::where('school_id', $schoolId)
-                    ->with('soilType')
+                    ->active()
+                    ->with(['soilType', 'cropType.parent'])
                     ->findOrFail((int) $validated['media_id']);
-                $plants = is_array($targetMedia->plants) ? array_values(array_filter($targetMedia->plants)) : [];
-                $conditions = $evaluator->evaluate($plants, $latestReading, $targetMedia->soilType, $schoolId);
+                $conditions = $evaluator->evaluateMedia($targetMedia, $latestReading);
 
                 $targetMedia->update([
                     'device_id' => $device->id,
@@ -623,6 +817,10 @@ class PlantingMediaController extends Controller
                     'planted_at' => $plantedAt ?? $targetMedia->planted_at,
                     'plants_condition' => $conditions,
                 ]);
+            }
+
+            if ($device->active_media_slot === null) {
+                $device->update(['active_media_slot' => $mediaSlot]);
             }
         });
 
@@ -671,12 +869,74 @@ class PlantingMediaController extends Controller
                 'media_slot' => null,
             ]);
 
+        if ((int) $device->active_media_slot === $mediaSlot) {
+            $device->update(['active_media_slot' => null]);
+        }
+
         $redirectParams = $user->isSuperuser() ? ['school_id' => $schoolId] : [];
 
         return redirect()
             ->route('media.index', $redirectParams)
             ->with('media_tab', 'placements')
-            ->with('success', "Laci Media {$mediaSlot} pada {$device->code} telah dikosongkan. Data media tetap tersimpan di Daftar Media Tanam.");
+            ->with('success', "Laci Media {$mediaSlot} pada {$device->code} telah dikosongkan. Data media tetap tersimpan di Racikan & Arsip Siklus.");
+    }
+
+    public function activateSensorSlot(Request $request, SetActiveSensorSlotAction $action): RedirectResponse
+    {
+        $this->authorize('manage', Media::class);
+        $user = $request->user();
+        $context = $this->resolveContext($request);
+
+        if ($user->isSuperuser() && $request->filled('school_id')) {
+            $schoolId = (int) $request->input('school_id');
+        } else {
+            $schoolId = (int) ($context->targetSchoolId ?? $user->school_id);
+        }
+
+        $validated = $request->validate([
+            'device_id' => [
+                'required',
+                'integer',
+                Rule::exists('devices', 'id')->where('school_id', $schoolId)->where('is_active', true),
+            ],
+            'media_slot' => ['nullable', 'integer', 'in:1,2,3'],
+        ], [
+            'device_id.required' => 'Perangkat Trainer Kit wajib ditentukan.',
+            'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
+            'media_slot.in' => 'Slot laci media harus berupa Media 1, Media 2, atau Media 3.',
+        ]);
+
+        $mediaSlot = ! empty($validated['media_slot']) ? (int) $validated['media_slot'] : null;
+        $device = $action->execute($schoolId, (int) $validated['device_id'], $mediaSlot);
+
+        $redirectParams = $user->isSuperuser() ? ['school_id' => $schoolId] : [];
+        $message = $mediaSlot
+            ? "Probe sensor {$device->code} kini diarahkan ke Media {$mediaSlot}. Pembacaan sensor live akan mengevaluasi laci ini."
+            : "Penanda probe sensor pada {$device->code} telah dilepas.";
+
+        return redirect()
+            ->route('media.index', $redirectParams)
+            ->with('media_tab', 'placements')
+            ->with('success', $message);
+    }
+
+    public function harvest(Request $request, int $id, HarvestMediaAction $action): RedirectResponse
+    {
+        $media = Media::findOrFail($id);
+        $this->authorize('manage', $media);
+
+        $schoolId = (int) $media->school_id;
+        $action->execute($media);
+
+        $redirectParams = $request->user()->isSuperuser() ? ['school_id' => $schoolId] : [];
+        $redirectTab = in_array($request->input('_redirect_tab'), ['placements', 'catalog'], true)
+            ? $request->input('_redirect_tab')
+            : 'placements';
+
+        return redirect()
+            ->route('media.index', $redirectParams)
+            ->with('media_tab', $redirectTab)
+            ->with('success', "Siklus \"{$media->name}\" ditandai selesai / panen dan disimpan ke Arsip Siklus.");
     }
 
     private function resolveContext(Request $request): ResolvedSchoolContext
@@ -752,6 +1012,7 @@ class PlantingMediaController extends Controller
         $deviceIds = $devices->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $plots = Media::query()
+            ->active()
             ->whereIn('device_id', $deviceIds)
             ->when($schoolId !== null, fn ($q) => $q->where('school_id', $schoolId))
             ->orderByDesc('id')
@@ -820,19 +1081,244 @@ class PlantingMediaController extends Controller
     }
 
     /**
-     * Return Level-2 specific crops (plus any school custom cultivars) with their parent group loaded.
+     * Return flat list of selectable CropType commodities for a school (global + school-specific, excluding category container groups).
      *
      * @return Collection<int, CropType>
      */
     private function selectableCropsForSchool(?int $schoolId): Collection
     {
+        $containerIds = CropType::global()
+            ->groups()
+            ->get()
+            ->filter(function (CropType $grp): bool {
+                if ($grp->children()->exists()) {
+                    return true;
+                }
+
+                return mb_strtolower(trim((string) $grp->name), 'UTF-8') === mb_strtolower(trim((string) $grp->category), 'UTF-8');
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
         return CropType::forSchool($schoolId)
             ->with('parent:id,name,category')
-            ->where(function ($q): void {
-                $q->whereNotNull('parent_id')
-                    ->orWhere('is_global', false);
-            })
+            ->when(! empty($containerIds), fn ($q) => $q->whereNotIn('id', $containerIds))
+            ->orderBy('category')
+            ->orderBy('is_global', 'desc')
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * Return category list with default sensor presets for 2-step Category -> Crop selection & "Lainnya" auto-fill.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function cropCategoryPresets(): array
+    {
+        $groups = CropType::global()
+            ->groups()
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
+
+        $allCategories = $groups->pluck('category')
+            ->merge(CropType::query()->distinct()->pluck('category'))
+            ->map(fn ($c) => trim((string) $c))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        $groupsByCategory = $groups->groupBy('category');
+
+        return $allCategories->map(function (string $catName) use ($groupsByCategory): array {
+            /** @var CropType|null $grp */
+            $grp = $groupsByCategory->get($catName)?->first();
+
+            return [
+                'category' => $catName,
+                'group_id' => $grp ? (int) $grp->id : null,
+                'growing_days' => $grp?->growing_days ? (int) $grp->growing_days : 60,
+                'optimal_ph_min' => (float) ($grp?->optimal_ph_min ?? 6.0),
+                'optimal_ph_max' => (float) ($grp?->optimal_ph_max ?? 6.8),
+                'optimal_moisture_min' => (float) ($grp?->optimal_moisture_min ?? 55),
+                'optimal_moisture_max' => (float) ($grp?->optimal_moisture_max ?? 75),
+                'optimal_ec_min' => (float) ($grp?->optimal_ec_min ?? 1500),
+                'optimal_ec_max' => (float) ($grp?->optimal_ec_max ?? 2500),
+                'optimal_temp_min' => (float) ($grp?->optimal_temp_min ?? 22),
+                'optimal_temp_max' => (float) ($grp?->optimal_temp_max ?? 30),
+                'optimal_n_min' => (float) ($grp?->optimal_n_min ?? 100),
+                'optimal_n_max' => (float) ($grp?->optimal_n_max ?? 180),
+                'optimal_p_min' => (float) ($grp?->optimal_p_min ?? 40),
+                'optimal_p_max' => (float) ($grp?->optimal_p_max ?? 80),
+                'optimal_k_min' => (float) ($grp?->optimal_k_min ?? 120),
+                'optimal_k_max' => (float) ($grp?->optimal_k_max ?? 220),
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function customCropValidationRules(): array
+    {
+        return [
+            'custom_crop_name' => ['required', 'string', 'max:255'],
+            'custom_crop_category' => ['required', 'string', 'max:100'],
+            'custom_growing_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'custom_ph_min' => ['required', 'numeric', 'min:0', 'max:14'],
+            'custom_ph_max' => ['required', 'numeric', 'min:0', 'max:14', 'gte:custom_ph_min'],
+            'custom_moisture_min' => ['required', 'numeric', 'min:0', 'max:100'],
+            'custom_moisture_max' => ['required', 'numeric', 'min:0', 'max:100', 'gte:custom_moisture_min'],
+            'custom_ec_min' => ['required', 'numeric', 'min:0'],
+            'custom_ec_max' => ['required', 'numeric', 'min:0', 'gte:custom_ec_min'],
+            'custom_temp_min' => ['required', 'numeric'],
+            'custom_temp_max' => ['required', 'numeric', 'gte:custom_temp_min'],
+            'custom_n_min' => ['nullable', 'numeric', 'min:0'],
+            'custom_n_max' => ['nullable', 'numeric', 'min:0'],
+            'custom_p_min' => ['nullable', 'numeric', 'min:0'],
+            'custom_p_max' => ['nullable', 'numeric', 'min:0'],
+            'custom_k_min' => ['nullable', 'numeric', 'min:0'],
+            'custom_k_max' => ['nullable', 'numeric', 'min:0'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function customCropValidationMessages(): array
+    {
+        return [
+            'custom_crop_name.required' => 'Nama tanaman baru wajib diisi.',
+            'custom_crop_category.required' => 'Kategori tanaman wajib dipilih.',
+            'custom_ph_max.gte' => 'Batas maksimal pH harus lebih besar atau sama dengan batas minimal.',
+            'custom_moisture_max.gte' => 'Batas maksimal kelembapan harus lebih besar atau sama dengan batas minimal.',
+            'custom_ec_max.gte' => 'Batas maksimal EC harus lebih besar atau sama dengan batas minimal.',
+            'custom_temp_max.gte' => 'Batas maksimal suhu harus lebih besar atau sama dengan batas minimal.',
+        ];
+    }
+
+    /**
+     * Create (or reuse existing school-scoped) custom CropType when user selects "Lainnya (Tambah Tanaman Baru)".
+     * Always sets is_global = false and school_id = $schoolId so Standar Nasional is never modified.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{crop_type_id: int|null, crop_type: CropType|null, plants: array<int, string>}
+     */
+    private function resolveOrCreateCustomCrop(int $schoolId, array $validated, ?\App\Models\User $user = null): array
+    {
+        $cropName = trim((string) ($validated['custom_crop_name'] ?? ''));
+        $categoryName = trim((string) ($validated['custom_crop_category'] ?? 'Sayuran Buah'));
+
+        $existingSchoolCrop = CropType::query()
+            ->with('parent')
+            ->where('is_global', false)
+            ->where('school_id', $schoolId)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($cropName, 'UTF-8')])
+            ->first();
+
+        if ($existingSchoolCrop) {
+            return [
+                'crop_type_id' => (int) $existingSchoolCrop->id,
+                'crop_type' => $existingSchoolCrop,
+                'plants' => [$existingSchoolCrop->name],
+            ];
+        }
+
+        $parent = CropType::global()
+            ->groups()
+            ->where('category', $categoryName)
+            ->first();
+
+        $cropType = CropType::create([
+            'parent_id' => $parent?->id,
+            'school_id' => $schoolId,
+            'is_global' => false,
+            'name' => $cropName,
+            'category' => $categoryName,
+            'growing_days' => ! empty($validated['custom_growing_days']) ? (int) $validated['custom_growing_days'] : ($parent?->growing_days ?? 60),
+            'optimal_ph_min' => $validated['custom_ph_min'],
+            'optimal_ph_max' => $validated['custom_ph_max'],
+            'optimal_moisture_min' => $validated['custom_moisture_min'],
+            'optimal_moisture_max' => $validated['custom_moisture_max'],
+            'optimal_ec_min' => $validated['custom_ec_min'],
+            'optimal_ec_max' => $validated['custom_ec_max'],
+            'optimal_temp_min' => $validated['custom_temp_min'],
+            'optimal_temp_max' => $validated['custom_temp_max'],
+            'optimal_n_min' => $validated['custom_n_min'] ?? $parent?->optimal_n_min ?? 100.0,
+            'optimal_n_max' => $validated['custom_n_max'] ?? $parent?->optimal_n_max ?? 180.0,
+            'optimal_p_min' => $validated['custom_p_min'] ?? $parent?->optimal_p_min ?? 40.0,
+            'optimal_p_max' => $validated['custom_p_max'] ?? $parent?->optimal_p_max ?? 80.0,
+            'optimal_k_min' => $validated['custom_k_min'] ?? $parent?->optimal_k_min ?? 120.0,
+            'optimal_k_max' => $validated['custom_k_max'] ?? $parent?->optimal_k_max ?? 220.0,
+        ]);
+
+        if ($user) {
+            AuditLog::create([
+                'user_id' => $user->id,
+                'actor_name' => $user->name,
+                'actor_role' => $user->role,
+                'action' => 'CROP_TYPE_CREATED',
+                'details' => "Menambahkan varietas tanaman kustom sekolah melalui penempatan media: {$cropType->name} ({$cropType->category})",
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+        }
+
+        $cropType->setRelation('parent', $parent);
+
+        return [
+            'crop_type_id' => (int) $cropType->id,
+            'crop_type' => $cropType,
+            'plants' => [$cropType->name],
+        ];
+    }
+
+    /**
+     * Resolve explicit crop_type_id or legacy plants[] input into normalized 1-commodity attributes.
+     *
+     * @param  array<int, mixed>  $plantsInput
+     * @return array{crop_type_id: int|null, crop_type: CropType|null, plants: array<int, string>}
+     */
+    private function resolveCommoditySelection(int $schoolId, ?int $cropTypeId, array $plantsInput): array
+    {
+        if ($cropTypeId) {
+            $cropType = CropType::with('parent')
+                ->forSchool($schoolId)
+                ->findOrFail($cropTypeId);
+
+            return [
+                'crop_type_id' => (int) $cropType->id,
+                'crop_type' => $cropType,
+                'plants' => [$cropType->name],
+            ];
+        }
+
+        $cleanPlants = array_values(array_unique(array_filter(array_map(
+            static fn ($item) => trim((string) $item),
+            $plantsInput
+        ))));
+
+        if (empty($cleanPlants)) {
+            return [
+                'crop_type_id' => null,
+                'crop_type' => null,
+                'plants' => [],
+            ];
+        }
+
+        $firstPlant = $cleanPlants[0];
+        $matchedCrop = CropType::with('parent')
+            ->forSchool($schoolId)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($firstPlant, 'UTF-8')])
+            ->orderByRaw('CASE WHEN is_global = false THEN 0 ELSE 1 END')
+            ->first();
+
+        return [
+            'crop_type_id' => $matchedCrop ? (int) $matchedCrop->id : null,
+            'crop_type' => $matchedCrop,
+            'plants' => $cleanPlants,
+        ];
     }
 }

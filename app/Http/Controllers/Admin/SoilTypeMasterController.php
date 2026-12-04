@@ -83,7 +83,10 @@ class SoilTypeMasterController extends Controller
             }
         }
 
-        $soilTypes = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
+        $viewMode = $request->query('view') === 'table' ? 'table' : 'card';
+        $defaultPerPage = $viewMode === 'table' ? 10 : 12;
+
+        $soilTypes = $query->paginate($this->resolvePerPage($request, $defaultPerPage))->withQueryString();
 
         $schools = $user->isSuperuser()
             ? \App\Models\School::orderBy('name')->get(['id', 'name'])
@@ -98,6 +101,7 @@ class SoilTypeMasterController extends Controller
             'schoolFilter' => $schoolFilter,
             'schools' => $schools,
             'user' => $user,
+            'viewMode' => $viewMode,
         ]);
     }
 

@@ -116,6 +116,8 @@
         :resolutionMode="$mediaResolutionMode ?? null"
         :selectedSlot="$selectedMediaSlot ?? null"
         :slotContexts="$mediaSlotContexts ?? []"
+        :thresholdSource="$thresholdSource ?? null"
+        :isExplicitSlotFilter="$isExplicitSlotFilter ?? false"
     />
 
     <!-- Section 1: Tren Parameter -->

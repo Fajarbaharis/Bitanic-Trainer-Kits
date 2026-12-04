@@ -91,12 +91,23 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 shrink-0">
+                        <div class="flex items-center gap-2 flex-wrap shrink-0">
+                            @if(!empty($card['active_sensor_slot']))
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-[11px] font-semibold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    <span>Probe Sensor: Media {{ $card['active_sensor_slot'] }}</span>
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-semibold" title="Pilih laci yang sedang ditancapi probe sensor 7-in-1">
+                                    <i data-lucide="locate-fixed" class="w-3 h-3"></i>
+                                    <span>Probe Belum Dipilih</span>
+                                </span>
+                            @endif
                             <span class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold font-tabular {{ $filledSlots === 3 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : ($filledSlots === 0 ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-sky-50 border-sky-200 text-sky-800') }}">
                                 {{ $filledSlots }}/3 Laci Terisi
                             </span>
                             <a
-                                href="{{ route('iot.index', array_filter(['device_id' => $dev->id, 'school_id' => $isSuperuser ? $dev->school_id : null])) }}"
+                                href="{{ route('iot.index', array_filter(['device_id' => $dev->id, 'media_slot' => $card['active_sensor_slot'], 'school_id' => $isSuperuser ? $dev->school_id : null])) }}"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 text-xs font-semibold text-slate-700 hover:text-emerald-800 transition-colors"
                             >
                                 <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
@@ -131,20 +142,30 @@
                                 ];
                             @endphp
 
-                            <div class="rounded-xl border {{ $slotMedia ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300 bg-slate-50/60' }} p-4 flex flex-col justify-between gap-3">
+                            @php
+                                $isSensorProbed = !empty($slotData['is_sensor_probed']);
+                                $isLive = !empty($slotData['is_live']);
+                            @endphp
+                            <div class="rounded-xl border {{ $isSensorProbed ? 'border-emerald-400 ring-1 ring-emerald-500/20 bg-white' : ($slotMedia ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300 bg-slate-50/60') }} p-4 flex flex-col justify-between gap-3">
                                 <div class="space-y-2.5">
                                     <!-- Drawer Header -->
-                                    <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center justify-between gap-2 flex-wrap">
                                         <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider {{ $slotMedia ? 'bg-sky-50 text-sky-800 border border-sky-200' : 'bg-slate-100 text-slate-600 border border-slate-200' }}">
                                             <span>Media {{ $slotNum }}</span>
                                             <span class="font-normal opacity-75">· {{ $slotPosition }}</span>
                                         </span>
 
                                         @if($slotMedia)
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold {{ $statusMeta['badge'] }}">
-                                                <span class="w-1.5 h-1.5 rounded-full {{ $statusMeta['dot'] }}"></span>
-                                                <span>{{ $statusMeta['label'] }}</span>
-                                            </span>
+                                            @if($isSensorProbed)
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold {{ $statusMeta['badge'] }}">
+                                                    <span class="w-1.5 h-1.5 rounded-full {{ $statusMeta['dot'] }}"></span>
+                                                    <span>{{ $isLive ? 'Live · ' . $statusMeta['label'] : $statusMeta['label'] }}</span>
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-500 text-[10px] font-medium" title="Probe sensor sedang tidak di laci ini; menampilkan status terakhir tersimpan">
+                                                    <span>Standby · {{ $statusMeta['label'] }}</span>
+                                                </span>
+                                            @endif
                                         @else
                                             <span class="text-[10px] font-medium text-slate-400">Kosong</span>
                                         @endif
@@ -180,7 +201,10 @@
                                                     </span>
                                                 @endif
                                             @else
-                                                <span class="text-xs text-slate-400 italic">Belum ada tanaman dipilih</span>
+                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200/80 text-sky-900 text-[11px] font-semibold">
+                                                    <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
+                                                    <span>Uji Substrat (Tanpa Tanaman)</span>
+                                                </span>
                                             @endif
                                         </div>
                                     @else
@@ -192,41 +216,83 @@
                                 </div>
 
                                 <!-- Drawer Actions -->
-                                <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                                <div class="pt-2.5 border-t border-slate-100 space-y-2">
                                     @if($slotMedia)
-                                        <a
-                                            href="{{ route('iot.index', array_filter(['device_id' => $dev->id, 'media_slot' => $slotNum, 'school_id' => $isSuperuser ? $dev->school_id : null])) }}"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[11px] font-semibold transition-colors"
-                                        >
-                                            <i data-lucide="activity" class="w-3 h-3"></i>
-                                            <span>Monitoring</span>
-                                        </a>
+                                        <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                                            <a
+                                                href="{{ route('iot.index', array_filter(['device_id' => $dev->id, 'media_slot' => $slotNum, 'school_id' => $isSuperuser ? $dev->school_id : null])) }}"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[11px] font-semibold transition-colors"
+                                            >
+                                                <i data-lucide="activity" class="w-3 h-3"></i>
+                                                <span>Monitoring</span>
+                                            </a>
+
+                                            @can('manage', \App\Models\Media::class)
+                                                @if(! $isSensorProbed)
+                                                    <form method="POST" action="{{ route('media.slots.activate-sensor') }}" class="inline">
+                                                        @csrf
+                                                        <input type="hidden" name="device_id" value="{{ $dev->id }}">
+                                                        <input type="hidden" name="media_slot" value="{{ $slotNum }}">
+                                                        @if($isSuperuser)
+                                                            <input type="hidden" name="school_id" value="{{ $dev->school_id }}">
+                                                        @endif
+                                                        <button
+                                                            type="submit"
+                                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                                                            title="Arahkan pembacaan probe sensor 7-in-1 ke laci ini"
+                                                        >
+                                                            <i data-lucide="locate-fixed" class="w-3 h-3"></i>
+                                                            <span>Ukur Laci Ini</span>
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">
+                                                        <i data-lucide="radio" class="w-3 h-3"></i>
+                                                        <span>Sedang Diukur</span>
+                                                    </span>
+                                                @endif
+                                            @endcan
+                                        </div>
 
                                         @can('manage', \App\Models\Media::class)
-                                            <div class="flex items-center gap-1.5">
+                                            <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-100/80 flex-wrap">
                                                 <button
                                                     type="button"
                                                     @click="openAssignModal(@js($assignPayload))"
-                                                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
+                                                    class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
                                                 >
                                                     Ganti
                                                 </button>
 
-                                                <form method="POST" action="{{ route('media.slots.unassign') }}" class="inline">
-                                                    @csrf
-                                                    <input type="hidden" name="device_id" value="{{ $dev->id }}">
-                                                    <input type="hidden" name="media_slot" value="{{ $slotNum }}">
-                                                    @if($isSuperuser)
-                                                        <input type="hidden" name="school_id" value="{{ $dev->school_id }}">
-                                                    @endif
-                                                    <button
-                                                        type="submit"
-                                                        class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer"
-                                                        title="Lepas media dari laci (data media tetap tersimpan di Daftar Media Tanam)"
-                                                    >
-                                                        Kosongkan
-                                                    </button>
-                                                </form>
+                                                <div class="flex items-center gap-1.5">
+                                                    <form method="POST" action="{{ route('media.harvest', $slotMedia->id) }}" class="inline" onsubmit="return confirm('Selesaikan / panen siklus media ini? Data tetap tersimpan di Arsip Siklus.');">
+                                                        @csrf
+                                                        <input type="hidden" name="_redirect_tab" value="placements">
+                                                        <button
+                                                            type="submit"
+                                                            class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-800 transition-colors cursor-pointer"
+                                                            title="Selesaikan siklus tanam dan simpan ke Arsip Siklus"
+                                                        >
+                                                            Panen / Selesai
+                                                        </button>
+                                                    </form>
+
+                                                    <form method="POST" action="{{ route('media.slots.unassign') }}" class="inline">
+                                                        @csrf
+                                                        <input type="hidden" name="device_id" value="{{ $dev->id }}">
+                                                        <input type="hidden" name="media_slot" value="{{ $slotNum }}">
+                                                        @if($isSuperuser)
+                                                            <input type="hidden" name="school_id" value="{{ $dev->school_id }}">
+                                                        @endif
+                                                        <button
+                                                            type="submit"
+                                                            class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition-colors cursor-pointer"
+                                                            title="Lepas media dari laci (tetap berstatus aktif di Racikan & Arsip Siklus)"
+                                                        >
+                                                            Kosongkan
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             </div>
                                         @endcan
                                     @else

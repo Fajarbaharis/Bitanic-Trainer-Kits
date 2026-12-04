@@ -693,4 +693,83 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
         $this->assertSame(70, $progress['growing_days']);
         $this->assertFalse($progress['is_harvest_ready']);
     }
+
+    public function test_teacher_can_activate_sensor_slot_and_cross_school_is_denied(): void
+    {
+        $this->actingAs($this->teacherA)
+            ->post('/media/slots/activate-sensor', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 2,
+            ])
+            ->assertRedirect('/media');
+
+        $this->assertSame(2, $this->deviceA->fresh()->active_media_slot);
+
+        // Cross-school device activation must fail validation (not owned by teacherB's school)
+        $this->actingAs($this->teacherB)
+            ->post('/media/slots/activate-sensor', [
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 3,
+            ])
+            ->assertSessionHasErrors('device_id');
+
+        $this->assertSame(2, $this->deviceA->fresh()->active_media_slot);
+    }
+
+    public function test_teacher_can_harvest_own_media_and_cross_school_is_forbidden(): void
+    {
+        $media = Media::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'Plot Panen Laci 1',
+            'device_id' => $this->deviceA->id,
+            'media_slot' => 1,
+            'status' => 'active',
+            'plants' => ['Cabai Rawit'],
+        ]);
+        $this->deviceA->update(['active_media_slot' => 1]);
+
+        $this->actingAs($this->teacherB)
+            ->post("/media/{$media->id}/harvest")
+            ->assertForbidden();
+
+        $this->actingAs($this->teacherA)
+            ->post("/media/{$media->id}/harvest")
+            ->assertRedirect('/media');
+
+        $freshMedia = $media->fresh();
+        $this->assertSame('harvested', $freshMedia->status);
+        $this->assertNotNull($freshMedia->harvested_at);
+        $this->assertNull($freshMedia->device_id);
+        $this->assertNull($freshMedia->media_slot);
+        $this->assertNull($this->deviceA->fresh()->active_media_slot);
+    }
+
+    public function test_substrate_compatibility_evaluator_detects_ph_and_moisture_mismatch(): void
+    {
+        $crop = CropType::create([
+            'is_global' => true,
+            'name' => 'Tanaman Uji Netral',
+            'category' => 'Sayuran',
+            'optimal_ph_min' => 6.0,
+            'optimal_ph_max' => 7.0,
+            'optimal_moisture_min' => 60,
+            'optimal_moisture_max' => 80,
+        ]);
+
+        $acidSoil = SoilType::create([
+            'is_global' => true,
+            'name' => 'Gambut Asam Uji',
+            'ideal_ph_min' => 4.0,
+            'ideal_ph_max' => 5.0,
+            'ideal_moisture_min' => 70,
+            'ideal_moisture_max' => 85,
+        ]);
+
+        $compat = app(\App\Services\PlantConditionEvaluator::class)
+            ->evaluateSubstrateCompatibility($crop, $acidSoil);
+
+        $this->assertNotNull($compat);
+        $this->assertSame('mismatch', $compat['status']);
+        $this->assertNotEmpty($compat['notes']);
+    }
 }

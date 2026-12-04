@@ -2,6 +2,8 @@
 
 namespace App\Services\Agronomy;
 
+use App\Models\CropType;
+use App\Models\Media;
 use App\Models\SchoolSetting;
 
 class AgronomicThresholdResolver
@@ -328,6 +330,210 @@ class AgronomicThresholdResolver
         }
 
         return $resolved;
+    }
+
+    /**
+     * Resolve authoritative thresholds with drawer context hierarchy:
+     * 1. CropType on active Media (or legacy plant name match)
+     * 2. SoilType on active Media (when substrate-only or parameter omitted by CropType)
+     * 3. SchoolSetting overrides
+     * 4. Safe ATPH application defaults
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function resolveForContext(?int $schoolId, ?Media $media = null, ?CropType $explicitCrop = null): array
+    {
+        $resolved = $this->resolveForSchool($schoolId);
+
+        if (! $media && ! $explicitCrop) {
+            return $resolved;
+        }
+
+        $soil = $media?->soilType;
+        $crop = $explicitCrop ?? $media?->cropType;
+
+        if (! $crop && $media) {
+            $plants = is_array($media->plants) ? $media->plants : [];
+            $firstPlant = ! empty($plants) ? trim((string) reset($plants)) : '';
+            if ($firstPlant !== '') {
+                $effectiveSchoolId = $schoolId ?? ($media->school_id ? (int) $media->school_id : null);
+                $crop = CropType::with('parent')
+                    ->forSchool($effectiveSchoolId)
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower($firstPlant, 'UTF-8')])
+                    ->orderByRaw('CASE WHEN is_global = false THEN 0 ELSE 1 END')
+                    ->first();
+            }
+        }
+
+        if ($soil) {
+            $soilLabel = "Substrat: {$soil->name}";
+            $this->applyContextualRange($resolved, 'ph', $soil->ideal_ph_min, $soil->ideal_ph_max, $soilLabel, $soil->name);
+            $this->applyContextualRange($resolved, 'moisture', $soil->ideal_moisture_min, $soil->ideal_moisture_max, $soilLabel, $soil->name);
+            $this->applyContextualRange($resolved, 'ec', $soil->ideal_ec_min, $soil->ideal_ec_max, $soilLabel, $soil->name);
+        }
+
+        if ($crop) {
+            $parent = $crop->parent;
+            $cropLabel = "Komoditas: {$crop->name}";
+
+            $this->applyContextualRange(
+                $resolved,
+                'ph',
+                $crop->optimal_ph_min ?? $parent?->optimal_ph_min,
+                $crop->optimal_ph_max ?? $parent?->optimal_ph_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+            $this->applyContextualRange(
+                $resolved,
+                'moisture',
+                $crop->optimal_moisture_min ?? $parent?->optimal_moisture_min,
+                $crop->optimal_moisture_max ?? $parent?->optimal_moisture_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+            $this->applyContextualRange(
+                $resolved,
+                'ec',
+                $crop->optimal_ec_min ?? $parent?->optimal_ec_min,
+                $crop->optimal_ec_max ?? $parent?->optimal_ec_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+            $this->applyContextualRange(
+                $resolved,
+                'temperature',
+                $crop->optimal_temp_min ?? $parent?->optimal_temp_min,
+                $crop->optimal_temp_max ?? $parent?->optimal_temp_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+            $this->applyContextualRange(
+                $resolved,
+                'nitrogen',
+                $crop->optimal_n_min ?? $parent?->optimal_n_min,
+                $crop->optimal_n_max ?? $parent?->optimal_n_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+            $this->applyContextualRange(
+                $resolved,
+                'phosphorus',
+                $crop->optimal_p_min ?? $parent?->optimal_p_min,
+                $crop->optimal_p_max ?? $parent?->optimal_p_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+            $this->applyContextualRange(
+                $resolved,
+                'potassium',
+                $crop->optimal_k_min ?? $parent?->optimal_k_min,
+                $crop->optimal_k_max ?? $parent?->optimal_k_max,
+                $cropLabel,
+                null,
+                $crop->name
+            );
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Describe the active threshold source for UI banners and audit clarity.
+     *
+     * @return array{mode: string, label: string, crop_name: string|null, soil_name: string|null}
+     */
+    public function describeContextSource(?int $schoolId, ?Media $media = null, ?CropType $explicitCrop = null): array
+    {
+        $soil = $media?->soilType;
+        $crop = $explicitCrop ?? $media?->cropType;
+        $cropName = $crop?->name ?? ($media?->primary_plant_name);
+
+        if ($cropName) {
+            return [
+                'mode' => 'crop',
+                'label' => "Acuan Komoditas: {$cropName}".($soil ? " (Substrat: {$soil->name})" : ''),
+                'crop_name' => $cropName,
+                'soil_name' => $soil?->name,
+            ];
+        }
+
+        if ($soil) {
+            return [
+                'mode' => 'substrate',
+                'label' => "Acuan Substrat: {$soil->name} (Uji Tanah Tanpa Tanaman)",
+                'crop_name' => null,
+                'soil_name' => $soil->name,
+            ];
+        }
+
+        if ($this->isCustomizedForSchool($schoolId)) {
+            return [
+                'mode' => 'school',
+                'label' => 'Standar Ambang Batas Sekolah',
+                'crop_name' => null,
+                'soil_name' => null,
+            ];
+        }
+
+        return [
+            'mode' => 'default',
+            'label' => 'Preset Acuan Standar ATPH 4.0',
+            'crop_name' => null,
+            'soil_name' => null,
+        ];
+    }
+
+    private function applyContextualRange(
+        array &$resolved,
+        string $key,
+        mixed $minVal,
+        mixed $maxVal,
+        string $sourceLabel,
+        ?string $growingMedium = null,
+        ?string $cropName = null
+    ): void {
+        if (! isset($resolved[$key]) || $minVal === null || $maxVal === null) {
+            return;
+        }
+
+        $min = (float) $minVal;
+        $max = (float) $maxVal;
+        if ($max <= $min) {
+            return;
+        }
+
+        $resolved[$key]['ideal_min'] = $min;
+        $resolved[$key]['ideal_max'] = $max;
+        $resolved[$key]['is_customized'] = true;
+        $resolved[$key]['source_label'] = $sourceLabel;
+
+        if ($growingMedium !== null) {
+            $resolved[$key]['growing_medium'] = $growingMedium;
+        }
+        if ($cropName !== null) {
+            $resolved[$key]['crop_applicability'] = $cropName;
+        }
+
+        $span = $max - $min;
+        $scaleMin = (float) ($resolved[$key]['scale_min'] ?? 0);
+        $scaleMax = (float) ($resolved[$key]['scale_max'] ?? ($max * 2));
+
+        [$critLow, $critHigh] = match ($key) {
+            'ph' => [max($scaleMin, round($min - 0.5, 2)), min($scaleMax, round($max + 0.8, 2))],
+            'moisture' => [max(0.0, round($min - 15.0, 1)), min(100.0, round($max + 15.0, 1))],
+            'temperature' => [max($scaleMin, round($min - 4.0, 1)), min($scaleMax, round($max + 4.0, 1))],
+            default => [max(0.0, round($min - ($span * 0.35), 1)), round($max + ($span * 0.35), 1)],
+        };
+
+        $resolved[$key]['critical_low'] = $critLow;
+        $resolved[$key]['critical_high'] = $critHigh;
     }
 
     /**
