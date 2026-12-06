@@ -508,8 +508,110 @@
 
         </div>
 
-        <!-- Col 3: Lifecycle Audit Trail Timeline -->
+        <!-- Col 3: QR Code Label & Lifecycle Audit Trail Timeline -->
         <div class="space-y-6">
+            @php
+                $qrSpecUrl = rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $inventory->serial_number], false);
+            @endphp
+            <div
+                x-data="{
+                    qrUrl: @js($qrSpecUrl),
+                    serial: @js($inventory->serial_number),
+                    model: @js($inventory->model_name),
+                    qrDataUrl: '',
+                    init() {
+                        const renderQr = () => {
+                            if (window.QRCode) {
+                                window.QRCode.toDataURL(this.qrUrl, {
+                                    width: 240,
+                                    margin: 1,
+                                    color: { dark: '#0c3c26', light: '#ffffff' }
+                                }).then(url => { this.qrDataUrl = url; });
+                            } else {
+                                setTimeout(renderQr, 80);
+                            }
+                        };
+                        renderQr();
+                    },
+                    printSticker() {
+                        if (!this.qrDataUrl) return;
+                        const w = window.open('', '_blank', 'width=420,height=420');
+                        if (!w) return;
+                        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${this.serial}</title><style>
+                            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
+                            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
+                            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
+                            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
+                            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
+                            .model { font-size: 11px; color: #475569; margin-top: 4px; }
+                            @media print { body { padding: 0; } }
+                        </style></head><body>
+                            <div class='label'>
+                                <div class='brand'>BITANIC TRAINER KIT</div>
+                                <img src='${this.qrDataUrl}' alt='QR ${this.serial}' />
+                                <div class='serial'>${this.serial}</div>
+                                <div class='model'>${this.model}</div>
+                            </div>
+                            <script>window.onload = () => { window.print(); };<\/script>
+                        </body></html>`);
+                        w.document.close();
+                    }
+                }"
+                class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4"
+            >
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                        <i data-lucide="qr-code" class="w-4 h-4 text-[#0c3c26]"></i>
+                        <span>Label QR Unit</span>
+                    </div>
+                    <a
+                        href="{{ $qrSpecUrl }}"
+                        target="_blank"
+                        class="text-[11px] font-semibold text-emerald-700 hover:underline"
+                    >
+                        Buka Kartu Spec ↗
+                    </a>
+                </div>
+
+                <div class="flex flex-col items-center text-center space-y-2.5">
+                    <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                        <img
+                            x-show="qrDataUrl"
+                            x-cloak
+                            :src="qrDataUrl"
+                            alt="QR Code {{ $inventory->serial_number }}"
+                            class="w-36 h-36 object-contain"
+                        >
+                        <div x-show="!qrDataUrl" class="w-36 h-36 flex items-center justify-center text-[11px] text-slate-400">
+                            Memuat QR...
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-mono text-xs font-bold text-slate-900">{{ $inventory->serial_number }}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Scan untuk melihat spesifikasi &amp; status garansi</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                    <a
+                        :href="qrDataUrl || '#'"
+                        :download="'QR-' + serial.replace(/\s+/g, '-') + '.png'"
+                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Unduh PNG</span>
+                    </a>
+                    <button
+                        type="button"
+                        @click="printSticker()"
+                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Cetak Stiker</span>
+                    </button>
+                </div>
+            </div>
+
             <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center gap-2 text-slate-900 font-bold text-sm">

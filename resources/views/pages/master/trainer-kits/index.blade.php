@@ -100,6 +100,48 @@
         this.modelName = this.defaultModelName;
         this.hardwareRevision = this.defaultHardwareRevision;
         this.notes = '';
+    },
+    qrModalOpen: false,
+    qrSerial: '',
+    qrModel: '',
+    qrUrl: '',
+    qrDataUrl: '',
+    openQrModal(serial, model, url) {
+        this.qrSerial = serial;
+        this.qrModel = model;
+        this.qrUrl = url;
+        this.qrDataUrl = '';
+        this.qrModalOpen = true;
+        if (window.QRCode) {
+            window.QRCode.toDataURL(url, {
+                width: 240,
+                margin: 1,
+                color: { dark: '#0c3c26', light: '#ffffff' }
+            }).then(dataUrl => { this.qrDataUrl = dataUrl; });
+        }
+    },
+    printQrSticker() {
+        if (!this.qrDataUrl) return;
+        const w = window.open('', '_blank', 'width=420,height=420');
+        if (!w) return;
+        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${this.qrSerial}</title><style>
+            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
+            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
+            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
+            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
+            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
+            .model { font-size: 11px; color: #475569; margin-top: 4px; }
+            @media print { body { padding: 0; } }
+        </style></head><body>
+            <div class='label'>
+                <div class='brand'>BITANIC TRAINER KIT</div>
+                <img src='${this.qrDataUrl}' alt='QR ${this.qrSerial}' />
+                <div class='serial'>${this.qrSerial}</div>
+                <div class='model'>${this.qrModel}</div>
+            </div>
+            <script>window.onload = () => { window.print(); };<\/script>
+        </body></html>`);
+        w.document.close();
     }
 }">
     <!-- Breadcrumb & Page Header -->
@@ -339,7 +381,6 @@
                     <tr>
                         <th class="py-3 px-3 w-10 text-center"></th>
                         <th class="py-3 px-4">Nomor Seri</th>
-                        <th class="py-3 px-4">Model / Versi</th>
                         @if($isFactoryStock)
                             <th class="py-3 px-4">Revisi &amp; Pendaftaran</th>
                         @else
@@ -398,11 +439,9 @@
                                 <a href="{{ route('master.trainer-kits.show', $item) }}" class="font-mono font-bold text-slate-900 hover:text-[#0c3c26] text-xs">
                                     {{ $item->serial_number }}
                                 </a>
-                            </td>
-
-                            <!-- Model / Versi -->
-                            <td class="py-3 px-4 whitespace-nowrap">
-                                <span class="text-xs font-medium text-slate-700">{{ $item->model_name }}</span>
+                                <div class="text-[11px] text-slate-500 font-medium mt-0.5">
+                                    {{ $item->model_name }}
+                                </div>
                             </td>
 
                             @if($isFactoryStock)
@@ -418,12 +457,11 @@
                                 <td class="py-3 px-4 {{ ! $item->school ? 'text-center' : '' }}">
                                     @if($item->school)
                                         <div class="font-semibold text-slate-900 text-left">{{ $item->school->name }}</div>
-                                        <div class="text-[11px] text-slate-400 text-left">
-                                            NPSN: {{ $item->school->npsn ?? '—' }}
-                                            @if($item->latestSaleRecord)
-                                                &bull; PO: {{ $item->latestSaleRecord->sale_reference }}
-                                            @endif
-                                        </div>
+                                        @if($item->latestSaleRecord)
+                                            <div class="text-[11px] text-slate-400 text-left">
+                                                PO: {{ $item->latestSaleRecord->sale_reference }}
+                                            </div>
+                                        @endif
                                     @else
                                         <span class="text-slate-400 font-mono text-xs inline-block text-center">—</span>
                                     @endif
@@ -500,13 +538,24 @@
 
                             <!-- Aksi -->
                             <td class="py-3 px-4 text-center whitespace-nowrap">
-                                <a
-                                    href="{{ route('master.trainer-kits.show', $item) }}"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors"
-                                >
-                                    <span>Kelola Unit</span>
-                                    <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-                                </a>
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)))"
+                                        class="inline-flex items-center justify-center p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                                        title="Lihat & Cetak QR Code"
+                                        aria-label="Lihat QR Code {{ $item->serial_number }}"
+                                    >
+                                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                                    </button>
+                                    <a
+                                        href="{{ route('master.trainer-kits.show', $item) }}"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors"
+                                    >
+                                        <span>Kelola Unit</span>
+                                        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -1236,6 +1285,68 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: QR Code Preview & Print Sticker -->
+    <div
+        x-show="qrModalOpen"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        @keydown.escape.window="qrModalOpen = false"
+    >
+        <div
+            @click.away="qrModalOpen = false"
+            class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden"
+        >
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-[#0c3c26]"></i>
+                    <h3 class="text-sm font-bold text-slate-900">Label QR Unit</h3>
+                </div>
+                <button type="button" @click="qrModalOpen = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 flex flex-col items-center text-center space-y-3">
+                <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                    <img x-show="qrDataUrl" x-cloak :src="qrDataUrl" alt="QR Code" class="w-44 h-44 object-contain">
+                    <div x-show="!qrDataUrl" class="w-44 h-44 flex items-center justify-center text-xs text-slate-400">
+                        Memuat QR...
+                    </div>
+                </div>
+                <div>
+                    <div class="font-mono text-xs font-bold text-slate-900" x-text="qrSerial"></div>
+                    <div class="text-[11px] text-slate-500 mt-0.5" x-text="qrModel"></div>
+                </div>
+                <a
+                    :href="qrUrl"
+                    target="_blank"
+                    class="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                    Buka Halaman Spesifikasi Publik ↗
+                </a>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
+                <a
+                    :href="qrDataUrl || '#'"
+                    :download="'QR-' + qrSerial.replace(/\s+/g, '-') + '.png'"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Unduh PNG</span>
+                </a>
+                <button
+                    type="button"
+                    @click="printQrSticker()"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] transition-colors cursor-pointer"
+                >
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span>Cetak Stiker</span>
+                </button>
             </div>
         </div>
     </div>

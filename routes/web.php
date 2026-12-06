@@ -28,6 +28,7 @@ use App\Http\Controllers\IoT\IrrigationController;
 use App\Http\Controllers\IoT\SerialDebuggerController;
 use App\Http\Controllers\IoT\TelemetryHistoryController;
 use App\Http\Controllers\IoT\TrainerKitManagerController;
+use App\Http\Controllers\IoT\TrainerKitSpecificationController;
 // LEGACY-01: SubscriptionCheckoutController import disabled — routes retired (BR-504)
 // use App\Http\Controllers\SubscriptionCheckoutController;
 use Illuminate\Support\Facades\Route;
@@ -243,6 +244,11 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
 Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
 Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
 
+// 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+Route::get('/unit/{serial}', [TrainerKitSpecificationController::class, 'show'])
+    ->where('serial', '[^/]+')
+    ->name('kit.spec');
+
 // 11. Pengaturan Laboratorium & Log Aktivitas (Audit Trail)
 Route::get('/settings', [SettingsAuditController::class, 'index'])
     ->middleware(['auth', 'role:superuser,admin'])
@@ -253,6 +259,12 @@ Route::post('/settings/school', [SettingsAuditController::class, 'updateSchool']
 Route::post('/settings/branding', [SettingsAuditController::class, 'updateBranding'])
     ->middleware(['auth', 'role:superuser'])
     ->name('settings.branding.update');
+Route::post('/settings/trainer-kit-config', [SettingsAuditController::class, 'updateTrainerKitConfig'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.trainer-kit-config.update');
+Route::post('/settings/clear-cache', [SettingsAuditController::class, 'clearCache'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.clear-cache');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
