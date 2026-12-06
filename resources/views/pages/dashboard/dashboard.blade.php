@@ -4,7 +4,6 @@
 <div class="space-y-6">
 
     @php
-        $isGuest = ! $user;
         $isSiswa = (bool) $user?->isSiswa();
         $isGuru = (bool) $user?->isGuru();
         $isSuperuser = (bool) $user?->isSuperuser();
@@ -18,15 +17,12 @@
             $isSuperuser => 'Superuser Platform',
             $isSchoolAdmin => 'Admin Sekolah',
             $isSiswa => 'Siswa Praktikan',
-            default => 'Pengunjung',
+            default => 'Pengguna Bitanic',
         };
 
-        $welcomeGreeting = $isGuest
-            ? 'Selamat datang di Bitanic.'
-            : 'Selamat datang, ' . ($user->name ?? 'Pengguna Bitanic') . '.';
+        $welcomeGreeting = 'Selamat datang, ' . ($user?->name ?? 'Pengguna Bitanic') . '.';
 
         $welcomeCondition = match (true) {
-            $isGuest => 'Informasi pembelajaran vokasi, jadwal praktikum, dan perangkat IoT pertanian presisi.',
             $totalKitsCount === 0 => 'Belum ada Trainer Kit terdaftar pada laboratorium.',
             $offlineKitsCount === $totalKitsCount => $offlineKitsCount . ' dari ' . $totalKitsCount . ' unit Trainer Kit belum mengirim telemetri. Periksa koneksi kit agar siap dipakai.',
             $offlineKitsCount > 0 => $offlineKitsCount . ' dari ' . $totalKitsCount . ' unit Trainer Kit sedang offline. Segera lakukan pengecekan unit.',
@@ -87,139 +83,7 @@
         @endif
     </header>
 
-    @if($isGuest)
-        {{-- GUEST DASHBOARD: Product Introduction & Public Workflows --}}
-        <section class="space-y-6" aria-labelledby="capabilities-heading">
-            {{-- Welcome Banner for Guest --}}
-            <div class="relative overflow-hidden rounded-2xl bg-white border border-slate-200 p-6 shadow-2xs">
-                <div class="max-w-2xl space-y-2">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        Smart Precision Agriculture LMS
-                    </span>
-                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                        {{ $welcomeGreeting }}
-                    </h2>
-                    <p class="text-sm text-slate-600 leading-relaxed">
-                        {{ $welcomeCondition }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 id="capabilities-heading" class="text-lg font-bold text-slate-900">Apa yang Bisa Dilakukan dengan Bitanic</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Kemampuan inti platform untuk siswa, guru, dan administrator lab.</p>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {{-- Capability 1: Learning Modules --}}
-                <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-emerald-300 transition-colors shadow-2xs">
-                    <div class="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
-                        <i data-lucide="book-open" class="w-5 h-5 text-emerald-700"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">12 Modul Praktikum Terstruktur</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Kurikulum lengkap pertanian presisi: sensor tanah, hidroponik, otomatisasi irigasi, analisis data, hingga laporan kompetensi.</p>
-                    </div>
-                    <a href="{{ url('/modules') }}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
-                        <span>Jelajahi Modul</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                </article>
-
-                {{-- Capability 2: IoT Trainer Kits --}}
-                <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-indigo-300 transition-colors shadow-2xs">
-                    <div class="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center">
-                        <i data-lucide="cpu" class="w-5 h-5 text-indigo-700"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">IoT Trainer Kit</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Perangkat keras 7-in-1 sensor tanah (pH, EC, N, P, K, suhu, kelembaban) + aktuator pompa irigasi, terhubung via serial Modbus.</p>
-                    </div>
-                    <a href="{{ url('/trainer-kits') }}" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 inline-flex items-center gap-1">
-                        <span>Armada Trainer Kit</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                </article>
-
-                {{-- Capability 3: Scheduling --}}
-                <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-amber-300 transition-colors shadow-2xs">
-                    <div class="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
-                        <i data-lucide="calendar" class="w-5 h-5 text-amber-700"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">Jadwal Praktikum &amp; Trainer Kit</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Penjadwalan terintegrasi: alokasi Trainer Kit, guru pengampu, kelompok siswa, dan agenda praktikum per pertemuan.</p>
-                    </div>
-                    <a href="{{ url('/schedules') }}" class="text-xs font-semibold text-amber-700 hover:text-amber-800 inline-flex items-center gap-1">
-                        <span>Lihat Jadwal</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                </article>
-
-                {{-- Capability 4: Laporan Praktikum & Assessment --}}
-                <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-rose-300 transition-colors shadow-2xs">
-                    <div class="w-10 h-10 rounded-lg bg-rose-50 flex items-center justify-center">
-                        <i data-lucide="file-check" class="w-5 h-5 text-rose-700"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">Laporan Praktikum</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Pengumpulan laporan praktikum digital dengan alur: kumpulkan → guru review → nilai/revisi → penguasaan kompetensi.</p>
-                    </div>
-                    <a href="{{ url('/reports') }}" class="text-xs font-semibold text-rose-700 hover:text-rose-800 inline-flex items-center gap-1">
-                        <span>Lihat Hub Laporan</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                </article>
-
-                {{-- Capability 5: Analytics --}}
-                <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-violet-300 transition-colors shadow-2xs">
-                    <div class="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center">
-                        <i data-lucide="line-chart" class="w-5 h-5 text-violet-700"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">Analitik Agronomi &amp; Telemetri</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Visualisasi tren sensor, deteksi anomali batas ambang (pH, EC, kelembaban), dan rekomendasi tindakan lapangan berbasis data.</p>
-                    </div>
-                    <a href="{{ url('/analytics') }}" class="text-xs font-semibold text-violet-700 hover:text-violet-800 inline-flex items-center gap-1">
-                        <span>Buka Analitik</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                </article>
-
-                {{-- Capability 6: Classes & Groups --}}
-                <article class="p-5 rounded-xl bg-white border border-slate-200 space-y-4 hover:border-slate-300 transition-colors shadow-2xs">
-                    <div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
-                        <i data-lucide="graduation-cap" class="w-5 h-5 text-slate-700"></i>
-                    </div>
-                    <div class="space-y-1">
-                        <h3 class="text-sm font-semibold text-slate-900">Kelas, Kelompok &amp; Profil Siswa</h3>
-                        <p class="text-xs text-slate-600 leading-relaxed">Manajemen kelas praktikum, pembagian kelompok, profil siswa (NISN, kehadiran, nilai), dan impor data massal.</p>
-                    </div>
-                    <a href="{{ url('/classes') }}" class="text-xs font-semibold text-slate-700 hover:text-slate-800 inline-flex items-center gap-1">
-                        <span>Lihat Kelas</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
-                </article>
-            </div>
-
-            {{-- CTA to Login --}}
-            <div class="p-6 rounded-2xl bg-white border border-slate-200 text-center shadow-2xs">
-                <h3 class="text-base font-bold text-slate-900">Siap Menggunakan Trainer Kit IoT?</h3>
-                <p class="text-xs text-slate-600 mt-1 max-w-xl mx-auto">Masuk menggunakan akun sekolah untuk mengakses telemetri Trainer Kit, pengisian laporan praktikum digital, dan evaluasi hasil belajar.</p>
-                <div class="flex flex-wrap items-center justify-center gap-3 mt-4">
-                    <a href="{{ url('/login') }}" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs">
-                        Masuk ke Bitanic
-                    </a>
-                    <a href="{{ url('/modules') }}" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors">
-                        Jelajahi Modul Publik
-                    </a>
-                </div>
-            </div>
-        </section>
-
-    @elseif($isSuperuser && ! $selectedSchoolId)
+    @if($isSuperuser && ! $selectedSchoolId)
         {{-- SUPERUSER MACRO PLATFORM OVERVIEW (HQ / NATIONAL LEVEL) --}}
         
         {{-- 1. WELCOME BANNER CARD WITH CONTOUR ARTWORK (hidden per design feedback) --}}
@@ -896,14 +760,14 @@
                         <dd class="text-sm font-bold text-slate-900 mt-1 line-clamp-2">
                             {{ $todaySchedule?->title ?? 'Tidak ada jadwal berikutnya' }}
                         </dd>
-                        @if($todaySchedule && ($todaySchedule->device || ($todaySchedule->classroom && !$isGuest)))
+                        @if($todaySchedule && ($todaySchedule->device || $todaySchedule->classroom))
                             <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
                                 @if($todaySchedule->device)
                                     <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">
                                         {{ $todaySchedule->device->code }}
                                     </span>
                                 @endif
-                                @if($todaySchedule->classroom && !$isGuest)
+                                @if($todaySchedule->classroom)
                                     <span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-medium text-emerald-800">
                                         {{ $todaySchedule->classroom->name }}
                                     </span>
@@ -916,7 +780,7 @@
                             <div class="font-tabular">
                                 {{ $todaySchedule->activity_date?->format('d/m/Y') }} · {{ substr($todaySchedule->start_time ?? '', 0, 5) }}–{{ substr($todaySchedule->end_time ?? '', 0, 5) }} WIB
                             </div>
-                            @if(!$isGuest && ($todaySchedule->device_id || $todaySchedule->module_practicum_id))
+                            @if($todaySchedule->device_id || $todaySchedule->module_practicum_id)
                                 <div class="flex items-center gap-3 pt-0.5 text-[11px] font-semibold">
                                     @if($todaySchedule->device_id)
                                         <a href="{{ url('/iot-monitoring?device_id=' . $todaySchedule->device_id) }}" class="text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
@@ -990,7 +854,7 @@
                 </div>
 
                 {{-- Fitur Rekap Kehadiran Siswa: Ditiadakan dari UI aktif dashboard per notulensi 23 Nov 2026 --}}
-                @if(!$isGuest && $attendanceDisplayPercent !== null)
+                @if($attendanceDisplayPercent !== null)
                     <div class="hidden" data-feature="kehadiran-ditiadakan" aria-hidden="true">
                         <span>{{ $isSiswa ? 'Kehadiran Praktikum Saya' : 'Rata-rata Kehadiran Siswa' }}</span>
                         <span>{{ number_format($attendanceDisplayPercent, 1) }}</span>
@@ -1096,14 +960,14 @@
                                         </div>
                                         <div class="font-medium text-slate-800 truncate">
                                             {{ $sched->title }}
-                                            @if(!$isGuest && $sched->classroom)
+                                            @if($sched->classroom)
                                                 <span class="text-slate-500 font-normal">
                                                     — {{ $sched->classroom->name }}@if($sched->studentGroup) ({{ $sched->studentGroup->name }})@endif
                                                 </span>
                                             @endif
                                         </div>
                                     </div>
-                                    @if(!$isGuest && ($sched->device_id || $sched->module_practicum_id))
+                                    @if($sched->device_id || $sched->module_practicum_id)
                                         <div class="flex items-center gap-2 shrink-0 text-[11px] font-semibold">
                                             @if($sched->device_id)
                                                 <a href="{{ url('/iot-monitoring?device_id=' . $sched->device_id) }}" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors">

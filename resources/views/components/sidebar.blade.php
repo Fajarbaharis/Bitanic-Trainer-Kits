@@ -1,7 +1,6 @@
 @php
     $user = Auth::user();
-    $isGuest = ! $user;
-    $role = $user?->role ?? 'guest';
+    $role = $user?->role ?? '';
 
     $isSuperuser = $role === 'superuser';
     $isGuru = $role === 'guru';
@@ -9,13 +8,13 @@
     $isSiswa = $role === 'siswa';
 
     // Role-aware navigation visibility (mirrors route middleware & POV levels)
-    $canViewDashboard = true; // public
-    $canViewIoT = ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
-    $canViewAnalytics = ! $isSuperuser && ! $isSiswa;
-    $canViewTelemetry = ! $isSuperuser;
+    $canViewDashboard = $user !== null;
+    $canViewIoT = $user !== null && ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
+    $canViewAnalytics = $user !== null && ! $isSuperuser && ! $isSiswa;
+    $canViewTelemetry = $user !== null && ! $isSuperuser;
     $canViewSerialDebugger = $user && $isSuperuser;
-    $canViewModules = true; // Vocational curriculum & national 12-module standard
-    $canViewTrainerKits = ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
+    $canViewModules = $user !== null; // Vocational curriculum & national 12-module standard
+    $canViewTrainerKits = $user !== null && ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
     $canViewSchoolLicense = $isSchoolAdmin; // Status Lisensi Sekolah (Admin Sekolah)
 
     $canViewSchedules = $user !== null && ! $isSuperuser; // School lab schedules
@@ -28,13 +27,13 @@
     $canViewAgronomicStandards = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser', 'siswa'], true);
 
     $currentRoute = Route::currentRouteName() ?? '';
-    $userInitials = $isGuest ? 'U' : strtoupper(substr($user->name ?? 'User', 0, 2));
+    $userInitials = strtoupper(substr($user?->name ?? 'User', 0, 2));
     $userRoleLabel = match ($role) {
         'guru' => 'Guru Pembimbing',
         'superuser' => 'Superuser Platform',
         'admin_sekolah', 'admin' => 'Admin Sekolah',
         'siswa' => 'Siswa Praktikan',
-        default => 'Pengunjung',
+        default => 'Pengguna Bitanic',
     };
 @endphp
 
@@ -977,7 +976,7 @@
                 </div>
                 <div class="min-w-0">
                     <p class="text-xs font-semibold text-slate-900 truncate">
-                        {{ $isGuest ? 'Pengunjung' : ($user->name ?? 'Pengguna Bitanic') }}
+                        {{ $user?->name ?? 'Pengguna Bitanic' }}
                     </p>
                     <p class="text-[11px] text-slate-500 truncate">
                         {{ $userRoleLabel }}
@@ -985,57 +984,35 @@
                 </div>
             </div>
 
-            @if(Auth::check())
-                <button
-                    type="button"
-                    @click.stop="showLogoutModal = true"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-                    title="Keluar"
-                    aria-label="Keluar dari Bitanic"
-                >
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                </button>
-            @else
-                <a
-                    href="{{ url('/login') }}"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors shrink-0"
-                    title="Masuk"
-                    aria-label="Masuk ke Bitanic"
-                >
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
-                </a>
-            @endif
+            <button
+                type="button"
+                @click.stop="showLogoutModal = true"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+                title="Keluar"
+                aria-label="Keluar dari Bitanic"
+            >
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
         </div>
 
         <!-- Collapsed Profile View -->
         <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2">
             <div
                 class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0"
-                title="{{ $isGuest ? 'Pengunjung' : ($user->name ?? 'Pengguna Bitanic') }} ({{ $userRoleLabel }})"
+                title="{{ $user?->name ?? 'Pengguna Bitanic' }} ({{ $userRoleLabel }})"
             >
                 {{ $userInitials }}
             </div>
 
-            @if(Auth::check())
-                <button
-                    type="button"
-                    @click.stop="showLogoutModal = true"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                    title="Keluar"
-                    aria-label="Keluar dari Bitanic"
-                >
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                </button>
-            @else
-                <a
-                    href="{{ url('/login') }}"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                    title="Masuk"
-                    aria-label="Masuk ke Bitanic"
-                >
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
-                </a>
-            @endif
+            <button
+                type="button"
+                @click.stop="showLogoutModal = true"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                title="Keluar"
+                aria-label="Keluar dari Bitanic"
+            >
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
         </div>
     </div>
 </aside>

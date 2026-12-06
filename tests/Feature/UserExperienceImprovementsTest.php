@@ -209,13 +209,11 @@ class UserExperienceImprovementsTest extends TestCase
         $response->assertDontSee('Debugger RS485');
     }
 
-    public function test_guest_dashboard_renders_serial_modbus(): void
+    public function test_guest_dashboard_redirects_to_login(): void
     {
         $response = $this->get('/');
 
-        $response->assertOk();
-        $response->assertSee('terhubung via serial Modbus');
-        $response->assertDontSee('terhubung via RS485 Modbus');
+        $response->assertRedirect(route('login'));
     }
 
     public function test_telemetry_history_table_uses_kelembapan_tanah_label(): void

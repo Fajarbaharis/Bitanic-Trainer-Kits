@@ -119,7 +119,7 @@ class SchoolLicenseEnforcementTest extends TestCase
         $response->assertStatus(200);
 
         $response = $this->get('/');
-        $response->assertStatus(200);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_enforcement_enabled_redirects_guru_and_siswa_to_expired_notice(): void

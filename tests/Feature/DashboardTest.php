@@ -65,18 +65,7 @@ class DashboardTest extends TestCase
 
         $response = $this->get('/');
 
-        $response->assertStatus(200);
-        // Guest dashboard is a product introduction, not an operational fleet view
-        $response->assertSee('Dashboard');
-        $response->assertSee('Apa yang Bisa Dilakukan dengan Bitanic');
-        $response->assertSee('Armada Trainer Kit');
-
-        // New shared layout: mobile header replaces old topbar
-        // On desktop the header is hidden (lg:hidden), so we check for sidebar presence instead
-        $content = (string) $response->getContent();
-        $this->assertStringNotContainsString('Live', $content);
-        $this->assertStringNotContainsString('-54 dBm', $content);
-        $this->assertStringNotContainsString('94%', $content);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_iot_monitoring_page_renders_real_time_workstation(): void
@@ -163,10 +152,7 @@ class DashboardTest extends TestCase
 
         $response = $this->get('/');
 
-        $response->assertStatus(200);
-        $response->assertSee('Dashboard');
-        $response->assertSee('Armada Trainer Kit');
-        $response->assertDontSee('Parameter Sensor Tanah 7-in-1');
+        $response->assertRedirect(route('login'));
     }
 
     public function test_practicum_reports_route_renders_report_hub(): void
@@ -179,7 +165,7 @@ class DashboardTest extends TestCase
 
     public function test_trainer_kits_route_renders_hardware_fleet(): void
     {
-        $response = $this->get('/trainer-kits');
+        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/trainer-kits');
 
         $response->assertStatus(200);
         $response->assertSee('Manajemen Armada Trainer Kit IoT');
@@ -196,7 +182,7 @@ class DashboardTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->get('/analytics?device_id='.$device->id);
+        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/analytics?device_id='.$device->id);
 
         $response->assertOk();
         $response->assertSee('TK-ANALYTICS');
@@ -213,7 +199,7 @@ class DashboardTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->get('/iot-monitoring?device_id=999999');
+        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/iot-monitoring?device_id=999999');
 
         $response->assertOk();
         $response->assertSee('TK-FIRST');
@@ -221,9 +207,10 @@ class DashboardTest extends TestCase
 
     public function test_empty_database_renders_all_separated_primary_pages(): void
     {
-        $this->get('/')->assertOk()->assertSee('Dashboard'); // Guest dashboard title
-        $this->get('/iot-monitoring')->assertOk()->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
-        $this->get('/analytics')->assertOk()->assertSee('Analitik Agronomi');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $this->actingAs($guru)->get('/')->assertOk()->assertSee('Dashboard');
+        $this->actingAs($guru)->get('/iot-monitoring')->assertOk()->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
+        $this->actingAs($guru)->get('/analytics')->assertOk()->assertSee('Analitik Agronomi');
     }
 
     public function test_relay_toggle_endpoint_rejects_unauthenticated_requests(): void
@@ -732,16 +719,9 @@ class DashboardTest extends TestCase
             'attendance_percent' => 88.0,
         ]);
 
-        // Guest access
+        // Guest access disabled — redirects to login
         $response = $this->get('/');
-        $response->assertOk();
-
-        // IP address must NOT be exposed to guests
-        $content = (string) $response->getContent();
-        $this->assertStringNotContainsString('192.168.10.50', $content);
-
-        // School-wide attendance aggregate must NOT be exposed to guests
-        $this->assertStringNotContainsString('Kehadiran:', $content);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_siswa_does_not_see_school_attendance_aggregate(): void

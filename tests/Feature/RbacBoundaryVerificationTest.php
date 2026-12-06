@@ -545,24 +545,17 @@ class RbacBoundaryVerificationTest extends TestCase
     }
 
     /**
-     * TEST J: Guest public access.
-     * Expected: Public pages return OK for default school, credentials and sensitive metadata stripped.
+     * TEST J: Guest access removed — unauthenticated users redirect to login.
      */
     public function test_j_guest_public_access_no_credentials_or_sensitive_metadata(): void
     {
-        // Public pages return 200
-        $this->get('/')->assertOk();
-        $this->get('/iot-monitoring')->assertOk();
-        $this->get('/analytics')->assertOk();
-        $this->get('/telemetry/history')->assertOk();
-        $this->get('/modules')->assertOk();
-        $this->get('/trainer-kits')->assertOk();
-
-        // Sensitive metadata stripped in trainer-kits
-        $kitsRes = $this->get('/trainer-kits');
-        $kitsRes->assertOk();
-        $kitsRes->assertDontSee('ip_address');
-        $kitsRes->assertDontSee('activeApiKey');
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/iot-monitoring')->assertRedirect(route('login'));
+        $this->get('/analytics')->assertRedirect(route('login'));
+        $this->get('/telemetry/history')->assertRedirect(route('login'));
+        $this->get('/modules')->assertRedirect(route('login'));
+        $this->get('/schedules')->assertRedirect(route('login'));
+        $this->get('/trainer-kits')->assertRedirect(route('login'));
 
         // Protected pages redirect to login
         $this->get('/users-data')->assertRedirect('/login');

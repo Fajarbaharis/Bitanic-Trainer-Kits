@@ -46,19 +46,33 @@ Route::middleware('auth')->group(function () {
 });
 
 // 1. Pusat Kendali Laboratorium Vokasi IoT (Dashboard Utama)
-Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/', [DashboardController::class, 'index'])
+    ->middleware('auth')
+    ->name('dashboard');
 
 // 2. Monitoring Stasiun Meja Praktik 7-in-1 Modbus & Kontrol Relai
-Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])->name('iot.index');
-Route::get('/iot', [IotMonitoringController::class, 'index'])->name('iot-monitoring.index');
+Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])
+    ->middleware('auth')
+    ->name('iot.index');
+Route::get('/iot', [IotMonitoringController::class, 'index'])
+    ->middleware('auth')
+    ->name('iot-monitoring.index');
 
 // 3. Analitik Agronomi & Dinamika Lahan (Korelasi pH-EC & Suhu-Lengas)
-Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
-Route::redirect('/telemetry/charts', '/analytics')->name('telemetry.charts');
+Route::get('/analytics', [AnalyticsController::class, 'index'])
+    ->middleware('auth')
+    ->name('analytics.index');
+Route::redirect('/telemetry/charts', '/analytics')
+    ->middleware('auth')
+    ->name('telemetry.charts');
 
 // 4. Riwayat Log Telemetri & Anomaly Alert Hub
-Route::get('/telemetry/history', [TelemetryHistoryController::class, 'index'])->name('telemetry.history');
-Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exportCsv'])->name('telemetry.history.export');
+Route::get('/telemetry/history', [TelemetryHistoryController::class, 'index'])
+    ->middleware('auth')
+    ->name('telemetry.history');
+Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exportCsv'])
+    ->middleware('auth')
+    ->name('telemetry.history.export');
 Route::post('/telemetry/history/simulate', [TelemetryHistoryController::class, 'simulate'])
     ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
     ->name('telemetry.history.simulate');
@@ -72,14 +86,18 @@ Route::middleware(['auth', 'role:superuser'])->prefix('serial-debugger')->name('
 });
 
 // 5. Kurikulum 12 Modul Praktikum Kurikulum Merdeka & Penilaian LKS
-Route::get('/modules', [ModulePracticumController::class, 'index'])->name('modules.index');
+Route::get('/modules', [ModulePracticumController::class, 'index'])
+    ->middleware('auth')
+    ->name('modules.index');
 Route::get('/modules/create', [ModulePracticumController::class, 'create'])
     ->middleware('auth')
     ->name('modules.create');
 Route::post('/modules', [ModulePracticumController::class, 'store'])
     ->middleware('auth')
     ->name('modules.store');
-Route::get('/modules/{id}', [ModulePracticumController::class, 'show'])->name('modules.show');
+Route::get('/modules/{id}', [ModulePracticumController::class, 'show'])
+    ->middleware('auth')
+    ->name('modules.show');
 Route::get('/modules/{id}/edit', [ModulePracticumController::class, 'edit'])
     ->middleware('auth')
     ->name('modules.edit');
@@ -106,7 +124,9 @@ Route::post('/modules/reports/{id}/request-revision', [ModulePracticumController
     ->name('modules.request-revision');
 
 // 6. Manajemen Jadwal Praktikum & Alokasi Meja Trainer Kit
-Route::get('/schedules', [ActivityScheduleController::class, 'index'])->name('schedules.index');
+Route::get('/schedules', [ActivityScheduleController::class, 'index'])
+    ->middleware('auth')
+    ->name('schedules.index');
 Route::get('/schedules/availability', [ActivityScheduleController::class, 'availability'])
     ->middleware('auth')
     ->name('schedules.availability');
@@ -194,7 +214,9 @@ Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(fu
 });
 
 // 10. Manajemen Armada Trainer Kit Hardware & Kalibrasi Sensor
-Route::get('/trainer-kits', [TrainerKitManagerController::class, 'index'])->name('kits.index');
+Route::get('/trainer-kits', [TrainerKitManagerController::class, 'index'])
+    ->middleware('auth')
+    ->name('kits.index');
 Route::post('/trainer-kits/workstations', [TrainerKitManagerController::class, 'storeWorkstation'])
     ->middleware(['auth', 'role:admin,superuser'])
     ->name('kits.workstations.store');
