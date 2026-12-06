@@ -96,20 +96,6 @@
                     <option value="uninitialized" {{ $statusFilter === 'uninitialized' ? 'selected' : '' }}>Belum Memiliki Lisensi</option>
                 </select>
             </div>
-
-            <div class="flex items-center shrink-0">
-                <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-600">
-                    <input
-                        type="checkbox"
-                        name="unentitled_only"
-                        value="1"
-                        {{ $unentitledOnly ? 'checked' : '' }}
-                        onchange="this.form.requestSubmit()"
-                        class="rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
-                    >
-                    <span>Tanpa Hak Aktif</span>
-                </label>
-            </div>
         </form>
     </div>
 
