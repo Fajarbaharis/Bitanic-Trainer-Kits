@@ -673,20 +673,17 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($superuser)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Pusat Kendali Eksekutif &amp; Infrastruktur Nasional', false);
-        $response->assertSee('Sebaran Geografis &amp; Status Lisensi Sekolah Mitra', false);
+        $response->assertSee('Kesiapan Armada Nasional Saat Ini');
+        $response->assertSee('Perlu Tindak Lanjut');
+        $response->assertSee('Ekosistem Sekolah &amp; Pengguna', false);
+        $response->assertSee('Status Lisensi LMS Nasional');
+        $response->assertSee('Inventori &amp; Aktivasi Trainer Kit', false);
         $response->assertSee('SMK Pertanian Nusantara Test');
-        $response->assertSee('NPSN: 20209999');
-        $response->assertSee('Buka Hub Sekolah');
+        $response->assertSee('NPSN 20209999');
+        $response->assertSee('TK-MACRO-01');
         $response->assertSee(route('master.schools.show', $school->id));
-        $response->assertSee('Ahmad Praktikan');
-        $response->assertSee('0012345678');
-        $response->assertSee('macro-distribution-map');
-        $response->assertSee('btn-map-zoom-in');
-        $response->assertSee('btn-map-zoom-out');
-        $response->assertSee('btn-map-fit-bounds');
-        $response->assertSee('btn-map-reset-indonesia');
-        $response->assertSee('focusSchoolOnDashboardMap');
+        $response->assertDontSee('macro-distribution-map');
+        $response->assertDontSee('focusSchoolOnDashboardMap');
     }
 
     public function test_guest_does_not_see_private_network_address_or_school_attendance(): void
