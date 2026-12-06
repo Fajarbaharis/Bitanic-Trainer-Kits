@@ -40,7 +40,10 @@ class MasterTrainerKitController extends Controller
         Gate::authorize('viewAny', TrainerKitInventory::class);
 
         $search = trim((string) $request->query('search', ''));
-        $tab = $request->query('tab', 'all');
+        $tab = $request->query('tab', 'factory_stock');
+        if (! in_array($tab, ['factory_stock', 'stock', 'school_owned', 'maintenance', 'decommissioned'], true)) {
+            $tab = 'factory_stock';
+        }
         $status = $request->query('status');
         $batch = $request->query('batch');
         $schoolId = $request->query('school_id');

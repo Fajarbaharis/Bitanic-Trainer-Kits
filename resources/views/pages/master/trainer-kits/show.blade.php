@@ -47,9 +47,6 @@
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
                 {{ $inventory->model_name }} • {{ $inventory->hardware_revision ?? 'rev1.0' }}
-                @if($inventory->batch_number)
-                    • <span class="font-mono">Batch {{ $inventory->batch_number }}</span>
-                @endif
             </p>
         </div>
 
@@ -74,7 +71,8 @@
         </div>
     </div>
 
-    <!-- Lifecycle Progress & Guided Action Card -->
+    <!-- Lifecycle Progress & Guided Action Card (hidden once all steps are complete) -->
+    @if(! ($inventory->status === 'activated' && ! empty($inventory->handover_date)))
     <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
         <!-- Progress Steps Bar -->
         <div class="border-b border-slate-100 pb-4">
@@ -163,9 +161,9 @@
                         <i data-lucide="building-2" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h4 class="text-xs font-bold text-blue-900">Dimiliki oleh {{ $inventory->school?->name }} (Menunggu Serah Terima Fisik)</h4>
+                        <h4 class="text-xs font-bold text-blue-900">Dimiliki oleh {{ $inventory->school?->name }} (Menunggu BAST Fisik)</h4>
                         <p class="text-xs text-blue-800/90 mt-0.5 leading-relaxed">
-                            Unit telah sah dimiliki sekolah. Langkah Superuser berikutnya adalah mencatat BAST serah terima fisik saat barang tiba di sekolah agar unit otomatis aktif dan siap pakai (plug-and-play) di akun sekolah.
+                            Unit telah sah dimiliki sekolah. Catat BAST serah terima fisik saat barang tiba di sekolah untuk memulai garansi 1 tahun sekaligus mengaktifkan unit secara otomatis (siap pakai).
                         </p>
                     </div>
                 </div>
@@ -177,13 +175,13 @@
                             class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-2xs transition-colors cursor-pointer"
                         >
                             <i data-lucide="file-check" class="w-4 h-4"></i>
-                            <span>Catat BAST &amp; Mulai Garansi</span>
+                            <span>Catat BAST &amp; Aktifkan Unit</span>
                         </button>
                     @endif
                 </div>
             </div>
         @elseif($inventory->status === 'assigned')
-            <!-- State 3: Assigned to operational unit but not yet activated -->
+            <!-- State 3: Assigned to operational unit (awaiting BAST or legacy activation) -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-indigo-50/50 border border-indigo-200">
                 <div class="flex items-start gap-3">
                     <div class="p-2 rounded-lg bg-indigo-100 text-indigo-700 shrink-0 mt-0.5">
@@ -192,7 +190,11 @@
                     <div>
                         <h4 class="text-xs font-bold text-indigo-900">Terhubung ke Unit Sekolah: {{ $inventory->device?->name }} ({{ $inventory->device?->code }})</h4>
                         <p class="text-xs text-indigo-800/90 mt-0.5 leading-relaxed">
-                            Unit telah tersinkron ke perangkat operasional sekolah. Pastikan BAST fisik telah tercatat untuk memicu garansi 1 tahun, lalu lakukan aktivasi unit untuk memulai operasional praktikum.
+                            @if(! $inventory->handover_date)
+                                Unit telah terhubung ke perangkat sekolah. Catat BAST serah terima fisik untuk memulai garansi 1 tahun sekaligus menandai unit aktif operasional.
+                            @else
+                                BAST fisik sudah tercatat. Klik Aktivasi Operasional untuk menyelaraskan status unit menjadi aktif operasional.
+                            @endif
                         </p>
                     </div>
                 </div>
@@ -204,17 +206,18 @@
                             class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-2xs transition-colors cursor-pointer"
                         >
                             <i data-lucide="file-check" class="w-4 h-4"></i>
-                            <span>Catat BAST &amp; Mulai Garansi</span>
+                            <span>Catat BAST &amp; Aktifkan Unit</span>
+                        </button>
+                    @else
+                        <button
+                            type="button"
+                            @click="activateModalOpen = true"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-2xs transition-colors cursor-pointer"
+                        >
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span>Aktivasi Operasional</span>
                         </button>
                     @endif
-                    <button
-                        type="button"
-                        @click="activateModalOpen = true"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-2xs transition-colors cursor-pointer"
-                    >
-                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                        <span>Aktivasi Operasional</span>
-                    </button>
                 </div>
             </div>
         @elseif($inventory->status === 'activated')
@@ -296,6 +299,7 @@
             </div>
         @endif
     </div>
+    @endif
 
     <!-- Information Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -323,10 +327,6 @@
                     <div>
                         <span class="text-slate-400 block text-[11px]">Revisi Hardware</span>
                         <span class="font-mono text-slate-800">{{ $inventory->hardware_revision ?? 'rev1.0' }}</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-400 block text-[11px]">Batch Produksi</span>
-                        <span class="font-mono text-slate-800">{{ $inventory->batch_number ?? '—' }}</span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">Waktu Pendaftaran</span>
@@ -453,13 +453,6 @@
                             <div>
                                 <span class="text-slate-400 block text-[11px]">Petugas Pencatat</span>
                                 <span class="text-slate-800">{{ $inventory->handover?->recordedBy?->name ?? 'Super Administrator' }}</span>
-                            </div>
-                        </div>
-
-                        <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200/70 text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
-                            <i data-lucide="info" class="w-4 h-4 shrink-0 text-amber-700 mt-0.5"></i>
-                            <div>
-                                <strong>Kontrak Garansi Hardware 1 Tahun:</strong> Garansi berlaku selama 1 tahun kalender terhitung sejak tanggal serah terima fisik (BAST) yang dikonfirmasi Superuser. Tanggal penjualan atau aktivasi platform tidak otomatis memicu masa garansi.
                             </div>
                         </div>
 
@@ -632,22 +625,12 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Batch Number</label>
-                            <input
-                                type="text"
-                                name="batch_number"
-                                value="{{ old('batch_number', $inventory->batch_number) }}"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
-                            >
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Operasional</label>
-                            <select
-                                name="status"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-                            >
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status Operasional</label>
+                        <select
+                            name="status"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                        >
                                 <option value="registered" {{ $inventory->status === 'registered' ? 'selected' : '' }}>Stok Pabrik (Registered)</option>
                                 <option value="sold" {{ $inventory->status === 'sold' ? 'selected' : '' }}>Terjual (Sold)</option>
                                 <option value="assigned" {{ $inventory->status === 'assigned' ? 'selected' : '' }}>Terhubung Unit Aktif (Assigned)</option>
@@ -656,7 +639,6 @@
                                 <option value="decommissioned" {{ $inventory->status === 'decommissioned' ? 'selected' : '' }}>Dipensiunkan (Decommissioned)</option>
                             </select>
                         </div>
-                    </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tambahan</label>

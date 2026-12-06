@@ -18,7 +18,6 @@
     serialPrefix: '{{ addslashes($trainerKitConfig['serial_prefix']) }}',
     serialDigits: {{ $trainerKitConfig['serial_digits'] }},
     serialNumber: '{{ old('serial_number', $suggestedSerialNumber) }}',
-    batchNumber: '{{ old('batch_number', $suggestedBatchNumber) }}',
     modelName: '{{ old('model_name', $trainerKitConfig['model_name']) }}',
     hardwareRevision: '{{ old('hardware_revision', $trainerKitConfig['hardware_revision']) }}',
     notes: '',
@@ -98,7 +97,6 @@
         this.registerTab = 'single';
         this.batchQuantity = 5;
         this.resetSerial();
-        this.batchNumber = '{{ $suggestedBatchNumber }}';
         this.modelName = this.defaultModelName;
         this.hardwareRevision = this.defaultHardwareRevision;
         this.notes = '';
@@ -145,18 +143,10 @@
     <!-- Operational Filter Tabs -->
     <div class="flex items-center gap-1.5 border-b border-slate-200 overflow-x-auto pb-1">
         <a
-            href="{{ route('master.trainer-kits.index', array_merge(request()->except('tab', 'page'), ['tab' => 'all'])) }}"
-            title="Tampilkan seluruh inventaris unit fisik"
-            class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap
-                {{ ($tab ?? 'all') === 'all' ? 'border-[#0c3c26] text-[#0c3c26]' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
-        >
-            Semua Unit ({{ $totalCount }})
-        </a>
-        <a
             href="{{ route('master.trainer-kits.index', array_merge(request()->except('tab', 'page'), ['tab' => 'factory_stock'])) }}"
             title="Unit di gudang pusat yang belum dialokasikan ke sekolah"
             class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap
-                {{ ($tab ?? '') === 'factory_stock' ? 'border-[#0c3c26] text-[#0c3c26]' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
+                {{ in_array($tab ?? 'factory_stock', ['factory_stock', 'stock'], true) ? 'border-[#0c3c26] text-[#0c3c26]' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
         >
             Stok Pabrik ({{ $registeredStockCount }})
         </a>
@@ -232,35 +222,41 @@
                 </button>
             </div>
 
-            {{-- Filter Sekolah Pemilik --}}
-            <div class="sm:w-52">
-                <select
-                    name="school_id"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
-                    onchange="this.form.requestSubmit()"
-                >
-                    <option value="">Semua Sekolah Pemilik</option>
-                    @foreach($schools as $school)
-                        <option value="{{ $school->id }}" {{ (string)$schoolId === (string)$school->id ? 'selected' : '' }}>
-                            {{ $school->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            @php
+                $isFactoryStock = in_array($tab ?? 'factory_stock', ['factory_stock', 'stock'], true);
+            @endphp
 
-            {{-- Filter Status Garansi --}}
-            <div class="sm:w-48">
-                <select
-                    name="warranty_status"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
-                    onchange="this.form.requestSubmit()"
-                >
-                    <option value="">Semua Status Garansi</option>
-                    <option value="active" {{ $warrantyStatus === 'active' ? 'selected' : '' }}>Garansi Aktif</option>
-                    <option value="expired" {{ $warrantyStatus === 'expired' ? 'selected' : '' }}>Garansi Kedaluwarsa</option>
-                    <option value="not_recorded" {{ $warrantyStatus === 'not_recorded' ? 'selected' : '' }}>Garansi Belum Dicatat</option>
-                </select>
-            </div>
+            @unless($isFactoryStock)
+                {{-- Filter Sekolah Pemilik --}}
+                <div class="sm:w-52">
+                    <select
+                        name="school_id"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        onchange="this.form.requestSubmit()"
+                    >
+                        <option value="">Semua Sekolah Pemilik</option>
+                        @foreach($schools as $school)
+                            <option value="{{ $school->id }}" {{ (string)$schoolId === (string)$school->id ? 'selected' : '' }}>
+                                {{ $school->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- Filter Status Garansi --}}
+                <div class="sm:w-48">
+                    <select
+                        name="warranty_status"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        onchange="this.form.requestSubmit()"
+                    >
+                        <option value="">Semua Status Garansi</option>
+                        <option value="active" {{ $warrantyStatus === 'active' ? 'selected' : '' }}>Garansi Aktif</option>
+                        <option value="expired" {{ $warrantyStatus === 'expired' ? 'selected' : '' }}>Garansi Kedaluwarsa</option>
+                        <option value="not_recorded" {{ $warrantyStatus === 'not_recorded' ? 'selected' : '' }}>Garansi Belum Dicatat</option>
+                    </select>
+                </div>
+            @endunless
         </form>
     </div>
 
@@ -342,11 +338,18 @@
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
                     <tr>
                         <th class="py-3 px-3 w-10 text-center"></th>
-                        <th class="py-3 px-4">Serial / Model</th>
-                        <th class="py-3 px-4">Sekolah Pemilik</th>
+                        <th class="py-3 px-4">Nomor Seri</th>
+                        <th class="py-3 px-4">Model / Versi</th>
+                        @if($isFactoryStock)
+                            <th class="py-3 px-4">Revisi &amp; Pendaftaran</th>
+                        @else
+                            <th class="py-3 px-4">Sekolah Pemilik</th>
+                        @endif
                         <th class="py-3 px-4 text-center">Status Operasional</th>
-                        <th class="py-3 px-4">Serah Terima / BAST</th>
-                        <th class="py-3 px-4 text-center">Status Garansi</th>
+                        @unless($isFactoryStock)
+                            <th class="py-3 px-4">Serah Terima / BAST</th>
+                            <th class="py-3 px-4 text-center">Status Garansi</th>
+                        @endunless
                         <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -390,33 +393,42 @@
                                 @endif
                             </td>
 
-                            <!-- Serial / Model -->
+                            <!-- Nomor Seri -->
                             <td class="py-3 px-4 whitespace-nowrap">
                                 <a href="{{ route('master.trainer-kits.show', $item) }}" class="font-mono font-bold text-slate-900 hover:text-[#0c3c26] text-xs">
                                     {{ $item->serial_number }}
                                 </a>
-                                <div class="text-[11px] text-slate-500 font-medium mt-0.5">
-                                    {{ $item->model_name }}
-                                    @if($item->batch_number)
-                                        &bull; <span class="font-mono text-slate-400">Batch {{ $item->batch_number }}</span>
-                                    @endif
-                                </div>
                             </td>
 
-                            <!-- Sekolah Pemilik -->
-                            <td class="py-3 px-4 {{ ! $item->school ? 'text-center' : '' }}">
-                                @if($item->school)
-                                    <div class="font-semibold text-slate-900 text-left">{{ $item->school->name }}</div>
-                                    <div class="text-[11px] text-slate-400 text-left">
-                                        NPSN: {{ $item->school->npsn ?? '—' }}
-                                        @if($item->latestSaleRecord)
-                                            &bull; PO: {{ $item->latestSaleRecord->sale_reference }}
-                                        @endif
-                                    </div>
-                                @else
-                                    <span class="text-slate-400 font-mono text-xs inline-block text-center">—</span>
-                                @endif
+                            <!-- Model / Versi -->
+                            <td class="py-3 px-4 whitespace-nowrap">
+                                <span class="text-xs font-medium text-slate-700">{{ $item->model_name }}</span>
                             </td>
+
+                            @if($isFactoryStock)
+                                <!-- Revisi & Pendaftaran (Stok Pabrik) -->
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    <div class="font-mono text-xs font-semibold text-slate-800">{{ $item->hardware_revision ?? 'rev1.0' }}</div>
+                                    <div class="text-[11px] text-slate-400 font-tabular mt-0.5">
+                                        {{ $item->registered_at?->translatedFormat('d M Y, H:i') ?? '—' }}
+                                    </div>
+                                </td>
+                            @else
+                                <!-- Sekolah Pemilik -->
+                                <td class="py-3 px-4 {{ ! $item->school ? 'text-center' : '' }}">
+                                    @if($item->school)
+                                        <div class="font-semibold text-slate-900 text-left">{{ $item->school->name }}</div>
+                                        <div class="text-[11px] text-slate-400 text-left">
+                                            NPSN: {{ $item->school->npsn ?? '—' }}
+                                            @if($item->latestSaleRecord)
+                                                &bull; PO: {{ $item->latestSaleRecord->sale_reference }}
+                                            @endif
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400 font-mono text-xs inline-block text-center">—</span>
+                                    @endif
+                                </td>
+                            @endif
 
                             <!-- Status Operasional (Lifecycle) -->
                             <td class="py-3 px-4 whitespace-nowrap text-center">
@@ -446,43 +458,45 @@
                                 </span>
                             </td>
 
-                            <!-- Serah Terima / BAST -->
-                            <td class="py-3 px-4 whitespace-nowrap">
-                                @if($item->handover_date && $item->handover)
-                                    <div class="font-mono font-medium text-slate-800 text-[11px]">
-                                        {{ $item->handover->bast_number }}
-                                    </div>
-                                    <div class="text-[10px] text-slate-400 font-tabular">
-                                        {{ $item->handover_date->translatedFormat('d M Y') }}
-                                    </div>
-                                @elseif($item->handover_date)
-                                    <div class="text-[11px] text-slate-700 font-tabular">
-                                        {{ $item->handover_date->translatedFormat('d M Y') }}
-                                    </div>
-                                @elseif($item->status === 'registered')
-                                    <span class="text-slate-300 text-[11px]" title="Unit stok gudang, belum dilakukan transaksi penjualan">—</span>
-                                @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                        Menunggu BAST
-                                    </span>
-                                @endif
-                            </td>
-
-                            <!-- Status Garansi Hardware -->
-                            <td class="py-3 px-4 whitespace-nowrap text-center">
-                                @if($item->status === 'registered')
-                                    <span class="text-slate-300 text-[11px]" title="Menunggu penjualan & serah terima fisik (BAST)">—</span>
-                                @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border {{ $item->warranty_status_badge_class }}">
-                                        {{ $item->warranty_status_label }}
-                                    </span>
-                                    @if($item->warranty_expiration_date)
-                                        <div class="text-[10px] text-slate-400 font-tabular mt-0.5">
-                                            Hingga {{ $item->warranty_expiration_date->translatedFormat('d M Y') }}
+                            @unless($isFactoryStock)
+                                <!-- Serah Terima / BAST -->
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    @if($item->handover_date && $item->handover)
+                                        <div class="font-mono font-medium text-slate-800 text-[11px]">
+                                            {{ $item->handover->bast_number }}
                                         </div>
+                                        <div class="text-[10px] text-slate-400 font-tabular">
+                                            {{ $item->handover_date->translatedFormat('d M Y') }}
+                                        </div>
+                                    @elseif($item->handover_date)
+                                        <div class="text-[11px] text-slate-700 font-tabular">
+                                            {{ $item->handover_date->translatedFormat('d M Y') }}
+                                        </div>
+                                    @elseif($item->status === 'registered')
+                                        <span class="text-slate-300 text-[11px]" title="Unit stok gudang, belum dilakukan transaksi penjualan">—</span>
+                                    @else
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                            Menunggu BAST
+                                        </span>
                                     @endif
-                                @endif
-                            </td>
+                                </td>
+
+                                <!-- Status Garansi Hardware -->
+                                <td class="py-3 px-4 whitespace-nowrap text-center">
+                                    @if($item->status === 'registered')
+                                        <span class="text-slate-300 text-[11px]" title="Menunggu penjualan & serah terima fisik (BAST)">—</span>
+                                    @else
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border {{ $item->warranty_status_badge_class }}">
+                                            {{ $item->warranty_status_label }}
+                                        </span>
+                                        @if($item->warranty_expiration_date)
+                                            <div class="text-[10px] text-slate-400 font-tabular mt-0.5">
+                                                Hingga {{ $item->warranty_expiration_date->translatedFormat('d M Y') }}
+                                            </div>
+                                        @endif
+                                    @endif
+                                </td>
+                            @endunless
 
                             <!-- Aksi -->
                             <td class="py-3 px-4 text-center whitespace-nowrap">
@@ -628,23 +642,6 @@
                     </div>
 
                     <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="block text-xs font-semibold text-slate-700">Nomor Batch Produksi</label>
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                                Opsional / Otomatis Kuartal
-                            </span>
-                        </div>
-                        <input
-                            type="text"
-                            name="batch_number"
-                            x-model="batchNumber"
-                            placeholder="Contoh: {{ $suggestedBatchNumber }}"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                        >
-                        <p class="text-[11px] text-slate-400 mt-1">Grup gelombang perakitan/QC (otomatis kuartal berjalan, opsional).</p>
-                    </div>
-
-                    <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>
                         <textarea
                             name="notes"
@@ -729,21 +726,6 @@
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             >
                         </div>
-                    </div>
-
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="block text-xs font-semibold text-slate-700">Nomor Batch Produksi</label>
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                                Otomatis Kuartal
-                            </span>
-                        </div>
-                        <input
-                            type="text"
-                            name="batch_number"
-                            x-model="batchNumber"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                        >
                     </div>
 
                     <div>

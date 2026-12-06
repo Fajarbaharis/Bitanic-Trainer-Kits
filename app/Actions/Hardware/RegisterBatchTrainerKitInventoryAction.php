@@ -58,9 +58,7 @@ class RegisterBatchTrainerKitInventoryAction
 
             $modelName = ! empty($data['model_name']) ? trim($data['model_name']) : $config['model_name'];
             $hardwareRevision = ! empty($data['hardware_revision']) ? trim($data['hardware_revision']) : $config['hardware_revision'];
-            $currentYear = now()->year;
-            $currentQuarter = (int) ceil(now()->month / 3);
-            $batchNumber = $data['batch_number'] ?? sprintf('BATCH-%d-Q%d', $currentYear, $currentQuarter);
+            $batchNumber = $data['batch_number'] ?? null;
             $registeredBy = $data['registered_by'] ?? auth()->id();
             $notes = $data['notes'] ?? null;
 

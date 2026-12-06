@@ -634,7 +634,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
 
         // Header & operational filter tabs
         $response->assertSee('Inventaris Trainer Kit');
-        $response->assertSee('Semua Unit (');
+        $response->assertDontSee('Semua Unit (');
         $response->assertSee('Stok Pabrik (');
         $response->assertSee('Milik Sekolah (');
 
