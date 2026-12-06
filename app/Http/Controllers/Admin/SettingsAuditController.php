@@ -3,18 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Admin\UpdatePlatformBrandingAction;
+use App\Actions\Hardware\UpdateTrainerKitConfigAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\SchoolLicense;
 use App\Models\SchoolSetting;
 use App\Services\Agronomy\AgronomicThresholdResolver;
+use App\Services\Hardware\TrainerKitConfigService;
 use App\Services\System\PlatformBrandingService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -62,18 +66,6 @@ class SettingsAuditController extends Controller
                     'schools' => $schools,
                     'isSuperuser' => true,
                 ];
-            }
-
-            if ($user->school_id) {
-                $ownSchool = $user->school;
-                if ($ownSchool && $ownSchool->status === 'active') {
-                    return [
-                        'schoolId' => (int) $ownSchool->id,
-                        'needsSelection' => false,
-                        'schools' => $schools,
-                        'isSuperuser' => true,
-                    ];
-                }
             }
 
             return [
@@ -193,9 +185,44 @@ class SettingsAuditController extends Controller
         $platformBranding = $context['isSuperuser'] ? app(PlatformBrandingService::class)->get() : null;
 
         if ($context['needsSelection']) {
+            $kitConfigService = app(TrainerKitConfigService::class);
+            $trainerKitConfig = $kitConfigService->get();
+            $suggestedSerialNumber = $kitConfigService->suggestNextSerialNumber();
+
+            $auditSearch = trim((string) $request->query('search', ''));
+            $auditRole = trim((string) $request->query('role', ''));
+
+            $auditQuery = AuditLog::with(['user:id,name', 'school:id,name'])
+                ->latest('id');
+
+            if ($auditSearch !== '') {
+                $like = '%'.mb_strtolower($auditSearch, 'UTF-8').'%';
+                $auditQuery->where(function ($q) use ($like): void {
+                    $q->whereRaw('LOWER(COALESCE(actor_name, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(action, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(details, \'\')) LIKE ?', [$like]);
+                });
+            }
+
+            if ($auditRole !== '') {
+                $auditQuery->where('actor_role', $auditRole);
+            }
+
+            $globalAuditLogs = $auditQuery
+                ->paginate($this->resolvePerPage($request, 12))
+                ->withQueryString();
+
+            $superuserStats = [
+                'schools_total' => School::count(),
+                'schools_active' => School::where('status', 'active')->count(),
+                'devices_total' => Device::count(),
+                'audit_total' => AuditLog::count(),
+                'audit_24h' => AuditLog::where('created_at', '>=', now()->subHours(24))->count(),
+            ];
+
             $setting = (object) [
                 'school_id' => null,
-                'school_name' => 'Pilih sekolah',
+                'school_name' => 'Platform Pusat',
                 'academic_year' => '2026/2027',
                 'semester' => 'Ganjil',
                 'course_name' => 'Agribisnis Tanaman Pangan & Hortikultura (ATPH)',
@@ -208,14 +235,20 @@ class SettingsAuditController extends Controller
 
             return view('pages.settings.settings', [
                 'setting' => $setting,
-                'auditLogs' => $this->emptyAuditLogs($request),
-                'isSuperuser' => $context['isSuperuser'],
+                'auditLogs' => $globalAuditLogs,
+                'isSuperuser' => true,
+                'isSuperuserGlobalMode' => true,
                 'schools' => $context['schools'],
                 'selectedSchoolId' => null,
                 'license' => null,
                 'customModuleCount' => 0,
                 'needsSchoolSelection' => true,
                 'platformBranding' => $platformBranding,
+                'trainerKitConfig' => $trainerKitConfig,
+                'suggestedSerialNumber' => $suggestedSerialNumber,
+                'superuserStats' => $superuserStats,
+                'auditSearch' => $auditSearch,
+                'auditRole' => $auditRole,
             ]);
         }
 
@@ -418,6 +451,71 @@ class SettingsAuditController extends Controller
 
         return redirect()->route('settings.index', $redirectParams)
             ->with('success', 'Identitas branding, versi, dan copyright platform berhasil diperbarui.');
+    }
+
+    /**
+     * Update global Trainer Kit serial format & default hardware config (superuser only).
+     */
+    public function updateTrainerKitConfig(Request $request, UpdateTrainerKitConfigAction $action): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isSuperuser(), 403, 'Akses ditolak: hanya Superuser yang dapat mengubah standar format Trainer Kit.');
+
+        $validated = $request->validate([
+            'model_name' => ['nullable', 'string', 'max:120'],
+            'hardware_revision' => ['nullable', 'string', 'max:40'],
+            'serial_prefix' => ['nullable', 'string', 'max:60'],
+            'serial_digits' => ['nullable', 'integer', 'min:2', 'max:6'],
+            'reset_to_default' => ['nullable', 'boolean'],
+        ]);
+
+        $action->execute([
+            'model_name' => $validated['model_name'] ?? null,
+            'hardware_revision' => $validated['hardware_revision'] ?? null,
+            'serial_prefix' => $validated['serial_prefix'] ?? null,
+            'serial_digits' => $validated['serial_digits'] ?? null,
+            'reset_to_default' => $request->boolean('reset_to_default'),
+        ], $user, $request->ip());
+
+        $message = $request->boolean('reset_to_default')
+            ? 'Standar format Trainer Kit berhasil dikembalikan ke bawaan pabrik.'
+            : 'Standar format Trainer Kit berhasil diperbarui.';
+
+        return redirect()->route('settings.index', ['tab' => 'kit-format'])
+            ->with('success', $message);
+    }
+
+    /**
+     * Clear platform branding, trainer kit config, view, and route caches (superuser only).
+     */
+    public function clearCache(
+        Request $request,
+        PlatformBrandingService $brandingService,
+        TrainerKitConfigService $kitConfigService
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user && $user->isSuperuser(), 403, 'Akses ditolak: hanya Superuser yang dapat membersihkan cache platform.');
+
+        $brandingService->clearCache();
+        $kitConfigService->clearCache();
+        Artisan::call('view:clear');
+
+        AuditLog::create([
+            'school_id' => null,
+            'user_id' => $user->id,
+            'actor_name' => $user->name,
+            'actor_role' => $user->role,
+            'action' => 'platform.cache_cleared',
+            'target_type' => 'system_cache',
+            'target_id' => 'global',
+            'diff' => ['caches' => ['platform_branding', 'trainer_kit_config', 'compiled_views']],
+            'correlation_id' => (string) Str::uuid(),
+            'details' => 'Membersihkan cache branding platform, konfigurasi Trainer Kit, dan view terkompilasi.',
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        return redirect()->route('settings.index', ['tab' => $request->input('tab', 'branding')])
+            ->with('success', 'Cache branding, konfigurasi perangkat, dan tampilan platform berhasil dibersihkan.');
     }
 
     /**
