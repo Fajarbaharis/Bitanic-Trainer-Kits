@@ -168,6 +168,7 @@ class StudentMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
             'name' => 'Siswa Infiltrasi',
             'email' => 'infiltrasi@smk.id',
+            'identifier_number' => '10099',
             'classroom_id' => $this->classB->id, // Milik sekolah B
         ]);
 
@@ -180,6 +181,7 @@ class StudentMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->put(route('master.students.update', $this->siswaB->id), [
             'name' => 'Hacked Student',
             'email' => 'siswa.b@smk.id',
+            'identifier_number' => '20001',
         ]);
 
         $response->assertStatus(403);
@@ -315,6 +317,7 @@ class StudentMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
             'name' => 'Siswa Jurusan ATPH',
             'email' => 'siswa.atph@smk.id',
+            'identifier_number' => '20261001',
             'department_id' => $dept->id,
             'classroom_id' => $this->classA->id,
         ]);
@@ -338,6 +341,7 @@ class StudentMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
             'name' => 'Siswa Jurusan Tanpa Kelas',
             'email' => 'siswa.tanpakelas@smk.id',
+            'identifier_number' => '20261002',
             'department_id' => $dept->id,
             'classroom_id' => null,
         ]);
@@ -347,5 +351,99 @@ class StudentMasterTest extends TestCase
         $this->assertNotNull($user);
         $this->assertEquals($dept->name, $user->profile?->department);
         $this->assertNull($user->profile?->classroom_id);
+    }
+
+    public function test_create_student_without_password_uses_nis_as_default_password(): void
+    {
+        $nis = '20261003';
+
+        $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
+            'name' => 'Siswa Default NIS',
+            'email' => 'siswa.nis@smk.id',
+            'identifier_number' => $nis,
+        ]);
+
+        $response->assertRedirect(route('master.students.index'));
+        $response->assertSessionHasNoErrors();
+
+        $user = User::where('email', 'siswa.nis@smk.id')->firstOrFail();
+        $this->assertTrue(Hash::check($nis, $user->password));
+        $this->assertTrue($user->must_change_password);
+    }
+
+    public function test_create_student_with_custom_password_uses_custom_password(): void
+    {
+        $superuser = User::create([
+            'name' => 'Superuser Test',
+            'email' => 'su.student@bitanic.id',
+            'password' => Hash::make('Secret123456!'),
+            'role' => 'superuser',
+            'school_id' => null,
+            'is_active' => true,
+        ]);
+
+        $customPassword = 'CustomStudentPass123!';
+
+        $response = $this->actingAs($superuser)->post(route('master.students.store'), [
+            'school_id' => $this->schoolA->id,
+            'name' => 'Siswa Custom Password',
+            'email' => 'siswa.custom@smk.id',
+            'identifier_number' => '20261004',
+            'password' => $customPassword,
+        ]);
+
+        $response->assertRedirect(route('master.students.index', ['school_id' => $this->schoolA->id]));
+        $response->assertSessionHasNoErrors();
+
+        $user = User::where('email', 'siswa.custom@smk.id')->firstOrFail();
+        $this->assertTrue(Hash::check($customPassword, $user->password));
+        $this->assertFalse(Hash::check('20261004', $user->password));
+        $this->assertTrue($user->must_change_password);
+    }
+
+    public function test_create_student_requires_identifier_number(): void
+    {
+        $response = $this->actingAs($this->adminA)->post(route('master.students.store'), [
+            'name' => 'Siswa Tanpa NIS',
+            'email' => 'siswa.nonis@smk.id',
+        ]);
+
+        $response->assertSessionHasErrors('identifier_number');
+        $this->assertDatabaseMissing('users', ['email' => 'siswa.nonis@smk.id']);
+    }
+
+    public function test_update_student_without_password_preserves_existing_password(): void
+    {
+        $response = $this->actingAs($this->adminA)->put(route('master.students.update', $this->siswaA->id), [
+            'name' => 'Siswa A Tetap Password',
+            'email' => 'siswa.a@smk.id',
+            'identifier_number' => '10001',
+            'password' => '',
+        ]);
+
+        $response->assertRedirect(route('master.students.index'));
+        $response->assertSessionHasNoErrors();
+
+        $this->siswaA->refresh();
+        $this->assertTrue(Hash::check('Secret123456!', $this->siswaA->password));
+    }
+
+    public function test_update_student_with_new_password_changes_password(): void
+    {
+        $newPassword = 'NewStudentPass99!';
+
+        $response = $this->actingAs($this->adminA)->put(route('master.students.update', $this->siswaA->id), [
+            'name' => 'Siswa A Password Baru',
+            'email' => 'siswa.a@smk.id',
+            'identifier_number' => '10001',
+            'password' => $newPassword,
+        ]);
+
+        $response->assertRedirect(route('master.students.index'));
+        $response->assertSessionHasNoErrors();
+
+        $this->siswaA->refresh();
+        $this->assertTrue(Hash::check($newPassword, $this->siswaA->password));
+        $this->assertFalse(Hash::check('Secret123456!', $this->siswaA->password));
     }
 }

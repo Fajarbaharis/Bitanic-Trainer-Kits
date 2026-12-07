@@ -454,6 +454,8 @@
         'boardClassrooms' => $boardClassrooms,
         'filterDepartmentId' => $filterDepartmentId,
         'restrictPastSchedule' => $restrictPastSchedule,
+        'isGuru' => $isGuru ?? false,
+        'ownedClassroomIds' => $ownedClassroomIds ?? [],
         'boardBaseParams' => array_filter([
             'school_id' => !empty($isSuperuser) && !empty($selectedSchoolId) ? $selectedSchoolId : null,
         ]),

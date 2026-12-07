@@ -17,7 +17,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -173,7 +172,8 @@ class StudentMasterController extends Controller
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'identifier_number' => ['required', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:50'],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $targetSchoolId)],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
@@ -181,9 +181,9 @@ class StudentMasterController extends Controller
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $initialPassword = ! empty($validated['identifier_number'])
-            ? trim($validated['identifier_number'])
-            : Str::random(16);
+        $initialPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : trim($validated['identifier_number']);
 
         DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -205,7 +205,7 @@ class StudentMasterController extends Controller
             UserProfile::create([
                 'user_id' => $user->id,
                 'type' => 'siswa',
-                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'identifier_number' => trim($validated['identifier_number']),
                 'department' => $departmentName,
                 'class_grade' => $classroom?->name,
                 'classroom_id' => $classroom?->id,
@@ -262,7 +262,8 @@ class StudentMasterController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'identifier_number' => ['required', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:50'],
             'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')->where('school_id', $targetSchoolId)],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
@@ -285,6 +286,10 @@ class StudentMasterController extends Controller
                 $userData['is_active'] = (bool) $validated['is_active'];
             }
 
+            if (! empty($validated['password'])) {
+                $userData['password'] = Hash::make($validated['password']);
+            }
+
             $user->update($userData);
 
             $department = ! empty($validated['department_id']) ? Department::find($validated['department_id']) : null;
@@ -296,7 +301,7 @@ class StudentMasterController extends Controller
 
             $profile->update([
                 'type' => 'siswa',
-                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'identifier_number' => trim($validated['identifier_number']),
                 'department' => $departmentName,
                 'class_grade' => $classroom?->name ?? $profile->class_grade,
                 'classroom_id' => $classroom?->id,

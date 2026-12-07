@@ -103,13 +103,19 @@ class ActivityScheduleController extends Controller
         $filterDepartmentId = $request->query('department_id');
         $filterClassroomId = $request->query('classroom_id');
         $filterDeviceId = $request->query('device_id');
+        $isGuru = (bool) ($user && $user->isGuru());
 
         $departments = Department::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($isGuru, fn ($q) => $q->whereHas('classrooms', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id)))
             ->orderBy('name')
             ->get();
         $classrooms = Classroom::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($isGuru, fn ($q) => $q->where('homeroom_teacher_id', $user->id))
             ->orderBy('name')
             ->get();
+        $ownedClassroomIds = $isGuru
+            ? $classrooms->pluck('id')->map(fn ($id): int => (int) $id)->all()
+            : [];
 
         $boardClassrooms = $filterDepartmentId
             ? $classrooms->where('department_id', (int) $filterDepartmentId)->values()
@@ -159,6 +165,7 @@ class ActivityScheduleController extends Controller
             ->orderBy('code')
             ->get();
         $studentGroups = StudentGroup::when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId))
+            ->when($isGuru, fn ($q) => $q->whereIn('classroom_id', $ownedClassroomIds !== [] ? $ownedClassroomIds : [-1]))
             ->orderBy('name')
             ->get();
         $modules = ModulePracticum::forSchool($targetSchoolId)->orderBy('meeting_number')->get();
@@ -276,6 +283,8 @@ class ActivityScheduleController extends Controller
             'filterDeviceId' => $filterDeviceId,
             'canManageSchedules' => $canManageSchedules,
             'restrictPastSchedule' => $restrictPastSchedule,
+            'isGuru' => $isGuru,
+            'ownedClassroomIds' => $ownedClassroomIds,
         ]);
     }
 
@@ -299,6 +308,13 @@ class ActivityScheduleController extends Controller
         }
 
         $this->authorize('manage', ActivitySchedule::class);
+
+        if ($creator->isGuru()) {
+            $owned = Classroom::whereKey($validated['classroom_id'])
+                ->where('homeroom_teacher_id', $creator->id)
+                ->exists();
+            abort_unless($owned, 403, 'Anda hanya dapat menjadwalkan kelas yang ditugaskan kepada Anda.');
+        }
 
         $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
         if ($creator->isGuru() && Carbon::parse($validated['activity_date'])->toDateString() < $todayWib) {
@@ -347,6 +363,13 @@ class ActivityScheduleController extends Controller
         $this->authorize('manage', $schedule);
 
         $validated = $this->validateScheduleRequest($request, $schoolId, $isSuperuser, false);
+
+        if ($user && $user->isGuru()) {
+            $owned = Classroom::whereKey($validated['classroom_id'])
+                ->where('homeroom_teacher_id', $user->id)
+                ->exists();
+            abort_unless($owned, 403, 'Anda hanya dapat menjadwalkan kelas yang ditugaskan kepada Anda.');
+        }
 
         $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
         $existingDate = $schedule->activity_date?->format('Y-m-d');
@@ -423,7 +446,7 @@ class ActivityScheduleController extends Controller
             ],
             'media_slot' => 'nullable|integer|in:1,2,3',
             'classroom_id' => [
-                'nullable',
+                $request->user()?->isGuru() ? 'required' : 'nullable',
                 'integer',
                 'exists:classrooms,id',
                 function ($attribute, $value, $fail) use ($schoolId, $isSuperuser): void {

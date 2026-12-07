@@ -25,7 +25,29 @@
         </div>
     @endif
 
-    @if($deviceCards->isEmpty())
+    @if(!empty($isGuruScheduleLocked))
+        <div class="bg-white border border-slate-200 rounded-xl py-14 px-6 text-center space-y-3">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-amber-600"></i>
+                <span>Pengaturan Laci Berbasis Jadwal</span>
+            </div>
+            <div class="space-y-1">
+                <h3 class="text-sm font-bold text-slate-900">Jadwal Praktikum Belum Aktif / Sudah Habis</h3>
+                <p class="text-xs text-slate-500 max-w-md mx-auto">
+                    Pengaturan media tanam pada laci Trainer Kit untuk Guru hanya tersedia selama jadwal praktikum kelas bimbingan Anda sedang berlangsung.
+                </p>
+            </div>
+            <div class="pt-1">
+                <a
+                    href="{{ route('schedules.index') }}"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold transition-colors"
+                >
+                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                    <span>Buka Jadwal Praktikum</span>
+                </a>
+            </div>
+        </div>
+    @elseif($deviceCards->isEmpty())
         <div class="bg-white border border-slate-200 rounded-xl py-14 px-6 text-center space-y-3">
             <div class="space-y-1">
                 <h3 class="text-sm font-bold text-slate-900">Belum ada unit Trainer Kit aktif</h3>

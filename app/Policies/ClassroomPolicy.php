@@ -24,7 +24,19 @@ class ClassroomPolicy
             return true;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $classroom->school_id;
+        if ($user->school_id === null || (int) $user->school_id !== (int) $classroom->school_id) {
+            return false;
+        }
+
+        if ($user->isGuru()) {
+            return (int) $classroom->homeroom_teacher_id === (int) $user->id;
+        }
+
+        if ($user->isSiswa()) {
+            return (int) ($user->profile?->classroom_id ?? 0) === (int) $classroom->id;
+        }
+
+        return true;
     }
 
     /**
@@ -36,7 +48,7 @@ class ClassroomPolicy
             return true;
         }
 
-        return ($user->isTeacher() || $user->isAdmin()) && $user->school_id !== null;
+        return $user->isAdmin() && $user->school_id !== null;
     }
 
     /**
@@ -48,7 +60,7 @@ class ClassroomPolicy
             return true;
         }
 
-        return ($user->isTeacher() || $user->isAdmin())
+        return $user->isAdmin()
             && $user->school_id !== null
             && (int) $user->school_id === (int) $classroom->school_id;
     }
@@ -62,7 +74,7 @@ class ClassroomPolicy
             return true;
         }
 
-        return ($user->isTeacher() || $user->isAdmin())
+        return $user->isAdmin()
             && $user->school_id !== null
             && (int) $user->school_id === (int) $classroom->school_id;
     }

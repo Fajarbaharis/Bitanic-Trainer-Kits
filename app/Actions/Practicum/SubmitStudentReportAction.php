@@ -77,6 +77,22 @@ class SubmitStudentReportAction
                 : Device::where('code', (string) $assignedKitCode)->first();
         }
 
+        $nowWib = $this->scheduleResolver->nowWib();
+        $todayStr = $nowWib->toDateString();
+
+        // Cek apakah modul sudah pernah / sedang dijadwalkan untuk kelas atau kelompok siswa
+        if ($user->isSiswa()) {
+            $hasScheduledModule = ActivitySchedule::where('module_practicum_id', $module->id)
+                ->whereDate('activity_date', '<=', $todayStr);
+            $this->scheduleResolver->scopeQueryForStudent($hasScheduledModule, $user);
+
+            if (! $hasScheduledModule->exists()) {
+                throw ValidationException::withMessages([
+                    'lks_answers' => 'Modul ini belum dijadwalkan untuk kelas Anda sehingga pengisian laporan belum dibuka.',
+                ]);
+            }
+        }
+
         // Cek apakah siswa memiliki jadwal praktikum aktif saat ini (WIB)
         $activeScheduleToday = $user->isSiswa()
             ? $this->scheduleResolver->findActiveNowForStudent($user, $module->id)
@@ -104,9 +120,9 @@ class SubmitStudentReportAction
                 ]);
             }
 
-            if ($user->isSiswa() && $this->scheduleResolver->resolveSessionStatus($schedule) !== 'running') {
+            if ($user->isSiswa() && $schedule->activity_date && $schedule->activity_date->toDateString() > $todayStr) {
                 throw ValidationException::withMessages([
-                    'activity_schedule_id' => 'Sesi praktikum pada jadwal ini belum dimulai atau telah berakhir.',
+                    'activity_schedule_id' => 'Sesi praktikum pada jadwal ini belum dimulai.',
                 ]);
             }
         }

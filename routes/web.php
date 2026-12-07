@@ -55,6 +55,9 @@ Route::get('/', [DashboardController::class, 'index'])
 Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])
     ->middleware('auth')
     ->name('iot.index');
+Route::get('/iot-monitoring/live', [IotMonitoringController::class, 'liveTelemetry'])
+    ->middleware('auth')
+    ->name('iot.live');
 Route::get('/iot', [IotMonitoringController::class, 'index'])
     ->middleware('auth')
     ->name('iot-monitoring.index');
@@ -146,8 +149,20 @@ Route::get('/reports', [PracticumReportController::class, 'index'])
     ->middleware('auth')
     ->name('reports.index');
 Route::get('/reports/export', [PracticumReportController::class, 'exportCsv'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
     ->name('reports.export');
+Route::get('/reports/{report}', [PracticumReportController::class, 'show'])
+    ->whereNumber('report')
+    ->middleware('auth')
+    ->name('reports.show');
+Route::post('/reports/{report}/grade', [PracticumReportController::class, 'grade'])
+    ->whereNumber('report')
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
+    ->name('reports.grade');
+Route::post('/reports/{report}/request-revision', [PracticumReportController::class, 'requestRevision'])
+    ->whereNumber('report')
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
+    ->name('reports.request-revision');
 
 // 8. Rapor Capaian Kompetensi Siswa (Underlying Controller - Hidden from primary UI navigation)
 Route::get('/assessment', [CompetencyAssessmentController::class, 'index'])
@@ -192,10 +207,13 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::post('/users/import/execute', [UserImportController::class, 'execute'])->name('users.import.execute');
 });
 
-Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
+Route::middleware(['auth', 'role:siswa,guru,admin_sekolah,admin,superuser'])->group(function () {
     Route::get('/classes', [ClassroomController::class, 'index'])->name('classes.index');
-    Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
     Route::get('/classes/{classroom}', [ClassroomController::class, 'show'])->name('classes.show');
+});
+
+Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
+    Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
     Route::put('/classes/{classroom}', [ClassroomController::class, 'update'])->name('classes.update');
     Route::delete('/classes/{classroom}', [ClassroomController::class, 'destroy'])->name('classes.destroy');
     Route::post('/classes/{classroom}/homeroom', [ClassroomController::class, 'updateHomeroom'])->name('classes.homeroom.update');
@@ -265,6 +283,9 @@ Route::post('/settings/trainer-kit-config', [SettingsAuditController::class, 'up
 Route::post('/settings/clear-cache', [SettingsAuditController::class, 'clearCache'])
     ->middleware(['auth', 'role:superuser'])
     ->name('settings.clear-cache');
+Route::post('/settings/simulation-mode', [SettingsAuditController::class, 'toggleSimulationMode'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.simulation.toggle');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
@@ -341,7 +362,7 @@ Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru,siswa'])->pr
     Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
 });
 
-Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('master')->name('master.')->group(function () {
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah'])->prefix('master')->name('master.')->group(function () {
     Route::post('/soil-types', [SoilTypeMasterController::class, 'store'])->name('soil-types.store');
     Route::put('/soil-types/{soilType}', [SoilTypeMasterController::class, 'update'])->name('soil-types.update');
     Route::delete('/soil-types/{soilType}', [SoilTypeMasterController::class, 'destroy'])->name('soil-types.destroy');

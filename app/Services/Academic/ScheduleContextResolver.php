@@ -137,6 +137,32 @@ class ScheduleContextResolver
     }
 
     /**
+     * Find all currently running practicum sessions assigned to classrooms mentored by the given teacher.
+     *
+     * @return Collection<int, ActivitySchedule>
+     */
+    public function findActiveSchedulesForTeacher(User $teacher, ?Carbon $reference = null): Collection
+    {
+        if (! $teacher->school_id) {
+            return collect();
+        }
+
+        $nowWib = $this->nowWib($reference);
+        $todayStr = $nowWib->toDateString();
+        $timeStr = $nowWib->format('H:i:s');
+
+        return ActivitySchedule::with(['classroom', 'studentGroup', 'modulePracticum', 'device'])
+            ->where('school_id', $teacher->school_id)
+            ->whereNotNull('device_id')
+            ->whereDate('activity_date', $todayStr)
+            ->where('start_time', '<=', $timeStr)
+            ->where('end_time', '>=', $timeStr)
+            ->whereHas('classroom', fn (Builder $q) => $q->where('homeroom_teacher_id', $teacher->id))
+            ->orderBy('start_time')
+            ->get();
+    }
+
+    /**
      * Find the currently running practicum session for a specific student (with an assigned device).
      */
     public function findActiveNowForStudent(User $student, ?int $moduleId = null, ?Carbon $reference = null): ?ActivitySchedule

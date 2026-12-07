@@ -367,6 +367,17 @@
                 </div>
             @endif
 
+            @if(Auth::user()?->isSiswa() && empty($canStudentSubmitLks))
+                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2.5">
+                    <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mx-auto shadow-2xs">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <h4 class="text-sm font-bold text-slate-900">Pengisian Laporan Belum Dibuka</h4>
+                    <p class="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                        Modul praktikum ini belum dijadwalkan untuk kelas atau kelompok Anda. Pengisian LKS dan pengumpulan laporan akan otomatis terbuka setelah modul dijadwalkan oleh Guru atau Admin Sekolah.
+                    </p>
+                </div>
+            @else
             <form method="POST" action="{{ route('modules.submit-lks', $module->id) }}" class="space-y-5">
                 @csrf
 
@@ -498,6 +509,7 @@
                     </div>
                 @endif
             </form>
+            @endif
         </div>
     </div>
 

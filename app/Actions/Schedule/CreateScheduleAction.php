@@ -59,6 +59,12 @@ class CreateScheduleAction
                 }
             }
 
+            if ($creator && $creator->isGuru() && ! $classroomId) {
+                throw ValidationException::withMessages([
+                    'classroom_id' => 'Guru pembimbing wajib memilih kelas bimbingan untuk jadwal praktikum.',
+                ]);
+            }
+
             $classroom = null;
             if ($classroomId) {
                 $classroom = Classroom::whereKey($classroomId)->lockForUpdate()->firstOrFail();
@@ -66,6 +72,12 @@ class CreateScheduleAction
                     && (! $creator->school_id || (int) $classroom->school_id !== (int) $creator->school_id)) {
                     throw ValidationException::withMessages([
                         'classroom_id' => 'Kelas tersebut bukan milik sekolah Anda.',
+                    ]);
+                }
+
+                if ($creator && $creator->isGuru() && (int) $classroom->homeroom_teacher_id !== (int) $creator->id) {
+                    throw ValidationException::withMessages([
+                        'classroom_id' => 'Anda hanya dapat menjadwalkan kelas yang ditugaskan kepada Anda.',
                     ]);
                 }
             }

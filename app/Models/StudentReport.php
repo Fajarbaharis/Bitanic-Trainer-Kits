@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class StudentReport extends Model
 {
@@ -73,6 +74,11 @@ class StudentReport extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(StudentReportAttempt::class, 'student_report_id')->orderBy('attempt_number');
+    }
+
+    public function latestAttempt(): HasOne
+    {
+        return $this->hasOne(StudentReportAttempt::class, 'student_report_id')->latestOfMany('attempt_number');
     }
 
     public function gradeHistory(): HasMany

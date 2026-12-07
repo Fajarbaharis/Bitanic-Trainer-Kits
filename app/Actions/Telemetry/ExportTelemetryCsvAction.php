@@ -64,6 +64,7 @@ class ExportTelemetryCsvAction
                 'Nitrogen (mg/kg)',
                 'Fosfor (mg/kg)',
                 'Kalium (mg/kg)',
+                'Debit Air (L/min)',
                 'Status Kondisi',
                 'Detail Peringatan',
             ]);
@@ -103,6 +104,7 @@ class ExportTelemetryCsvAction
                     $row->nitrogen !== null ? number_format((float) $row->nitrogen, 1, '.', '') : '—',
                     $row->phosphorus !== null ? number_format((float) $row->phosphorus, 1, '.', '') : '—',
                     $row->potassium !== null ? number_format((float) $row->potassium, 1, '.', '') : '—',
+                    $row->flow_rate !== null ? number_format((float) $row->flow_rate, 1, '.', '') : '—',
                     $statusLabel,
                     $this->sanitizeCsvCell($deviationString),
                 ]);

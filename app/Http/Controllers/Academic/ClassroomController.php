@@ -25,10 +25,28 @@ use Illuminate\View\View;
 
 class ClassroomController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $this->authorize('viewAny', Classroom::class);
         $user = $request->user();
+
+        if ($user && $user->isSiswa()) {
+            $schoolId = $user->school_id;
+            if (! $schoolId) {
+                abort(403, 'Akses kelas memerlukan asosiasi sekolah yang valid.');
+            }
+
+            $user->loadMissing('profile');
+            $classroomId = $user->profile?->classroom_id;
+
+            if ($classroomId && Classroom::where('school_id', $schoolId)->whereKey($classroomId)->exists()) {
+                return redirect()->route('classes.show', $classroomId);
+            }
+
+            return view('pages.classrooms.student-unassigned', [
+                'schoolName' => $user->school?->name ?? 'Sekolah Saya',
+            ]);
+        }
 
         if ($user && $user->isSuperuser()) {
             /** @var SchoolContextResolver $resolver */
@@ -62,12 +80,18 @@ class ClassroomController extends Controller
             $viewMode = 'card';
         }
 
-        // LEVEL 2: DAFTAR KELAS DI DALAM JURUSAN TERPILIH
-        if ($departmentId) {
-            $selectedDepartment = Department::where('school_id', $schoolId)->findOrFail($departmentId);
+        $isGuru = (bool) $user?->isGuru();
+        $canManageMasterClass = ! $isGuru;
+
+        // LEVEL 2: DAFTAR KELAS (Langsung untuk Guru, atau di dalam Jurusan Terpilih untuk Admin/Superuser)
+        if ($departmentId || $isGuru) {
+            $selectedDepartment = $departmentId
+                ? Department::where('school_id', $schoolId)->findOrFail($departmentId)
+                : null;
             $academicYearFilter = $request->query('academic_year');
 
             $query = Classroom::with([
+                'departmentProgram:id,code,name',
                 'groups.device',
                 'groups.leader',
                 'groups.profiles.user',
@@ -76,7 +100,8 @@ class ClassroomController extends Controller
             ])
                 ->withCount('profiles')
                 ->where('school_id', $schoolId)
-                ->where('department_id', $selectedDepartment->id)
+                ->when($selectedDepartment, fn ($q) => $q->where('department_id', $selectedDepartment->id))
+                ->when($isGuru, fn ($q) => $q->where('homeroom_teacher_id', $user->id))
                 ->when($academicYearFilter, fn ($q) => $q->where('academic_year', $academicYearFilter))
                 ->orderBy('academic_year', 'desc')
                 ->orderBy('name');
@@ -86,18 +111,21 @@ class ClassroomController extends Controller
 
             $setting = SchoolSetting::where('school_id', $schoolId)->first();
             $availableYears = Classroom::where('school_id', $schoolId)
-                ->where('department_id', $selectedDepartment->id)
+                ->when($selectedDepartment, fn ($q) => $q->where('department_id', $selectedDepartment->id))
+                ->when($isGuru, fn ($q) => $q->where('homeroom_teacher_id', $user->id))
                 ->distinct()
                 ->pluck('academic_year')
                 ->filter()
                 ->values();
 
-            $teachers = User::where('school_id', $schoolId)
-                ->where('role', 'guru')
-                ->where('is_active', true)
-                ->with(['homeroomClassrooms:id,name,homeroom_teacher_id'])
-                ->orderBy('name')
-                ->get();
+            $teachers = $canManageMasterClass
+                ? User::where('school_id', $schoolId)
+                    ->where('role', 'guru')
+                    ->where('is_active', true)
+                    ->with(['homeroomClassrooms:id,name,homeroom_teacher_id'])
+                    ->orderBy('name')
+                    ->get()
+                : collect();
 
             return view('pages.classrooms.department-classes', [
                 'department' => $selectedDepartment,
@@ -108,6 +136,8 @@ class ClassroomController extends Controller
                 'availableYears' => $availableYears,
                 'academicYearFilter' => $academicYearFilter,
                 'isSuperuser' => $isSuperuser,
+                'isGuru' => $isGuru,
+                'canManageMasterClass' => $canManageMasterClass,
                 'schools' => $schools,
                 'selectedSchoolId' => $selectedSchoolId,
                 'schoolName' => $schoolName,
@@ -117,15 +147,19 @@ class ClassroomController extends Controller
 
         // LEVEL 1: KATALOG JURUSAN / PROGRAM KEAHLIAN
         $departmentPerPage = $this->resolvePerPage($request, $viewMode === 'table' ? 10 : 12);
-        $paginatedDepartments = Department::withCount('classrooms')
+        $paginatedDepartments = Department::withCount([
+            'classrooms' => fn ($q) => $q->when($isGuru, fn ($cq) => $cq->where('homeroom_teacher_id', $user->id)),
+        ])
             ->where('school_id', $schoolId)
+            ->when($isGuru, fn ($q) => $q->whereHas('classrooms', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id)))
             ->orderBy('name')
             ->paginate($departmentPerPage)
             ->withQueryString();
 
-        $paginatedDepartments->getCollection()->transform(function ($dept) use ($schoolId) {
+        $paginatedDepartments->getCollection()->transform(function ($dept) use ($schoolId, $isGuru, $user) {
             $classIds = Classroom::where('school_id', $schoolId)
                 ->where('department_id', $dept->id)
+                ->when($isGuru, fn ($q) => $q->where('homeroom_teacher_id', $user->id))
                 ->pluck('id');
             $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)
                 ->where('type', 'siswa')
@@ -134,12 +168,20 @@ class ClassroomController extends Controller
             return $dept;
         });
 
-        $totalClasses = Classroom::where('school_id', $schoolId)->count();
-        $totalStudentsInClasses = UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('role', 'siswa'))
-            ->whereNotNull('classroom_id')
-            ->count();
+        $scopedClassIds = Classroom::where('school_id', $schoolId)
+            ->when($isGuru, fn ($q) => $q->where('homeroom_teacher_id', $user->id))
+            ->pluck('id');
+
+        $totalClasses = $scopedClassIds->count();
+        $totalStudentsInClasses = $isGuru
+            ? UserProfile::whereIn('classroom_id', $scopedClassIds)->where('type', 'siswa')->count()
+            : UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('role', 'siswa'))
+                ->whereNotNull('classroom_id')
+                ->count();
+
         $unassignedClassrooms = Classroom::where('school_id', $schoolId)
             ->whereNull('department_id')
+            ->when($isGuru, fn ($q) => $q->where('homeroom_teacher_id', $user->id))
             ->orderBy('name')
             ->get();
 
@@ -149,6 +191,8 @@ class ClassroomController extends Controller
             'totalStudentsInClasses' => $totalStudentsInClasses,
             'unassignedClassrooms' => $unassignedClassrooms,
             'isSuperuser' => $isSuperuser,
+            'isGuru' => $isGuru,
+            'canManageMasterClass' => $canManageMasterClass,
             'schools' => $schools,
             'selectedSchoolId' => $selectedSchoolId,
             'schoolName' => $schoolName,
@@ -431,16 +475,23 @@ class ClassroomController extends Controller
             ->paginate($studentPerPage)
             ->withQueryString();
 
-        $unassignedStudents = User::where('school_id', $schoolId)
-            ->where('role', 'siswa')
-            ->where('is_active', true)
-            ->where(function ($q) {
-                $q->whereDoesntHave('profile')
-                    ->orWhereHas('profile', fn ($pq) => $pq->whereNull('classroom_id'));
-            })
-            ->with('profile')
-            ->orderBy('name')
-            ->get();
+        $isGuru = (bool) $request->user()?->isGuru();
+        $isSiswa = (bool) $request->user()?->isSiswa();
+        $canManageMasterClass = ! $isGuru && ! $isSiswa;
+        $canManageGroups = ! $isSiswa;
+
+        $unassignedStudents = $canManageMasterClass
+            ? User::where('school_id', $schoolId)
+                ->where('role', 'siswa')
+                ->where('is_active', true)
+                ->where(function ($q) {
+                    $q->whereDoesntHave('profile')
+                        ->orWhereHas('profile', fn ($pq) => $pq->whereNull('classroom_id'));
+                })
+                ->with('profile')
+                ->orderBy('name')
+                ->get()
+            : collect();
 
         $classroomWeekSchedules = $scheduleResolver->getClassroomWeekSchedules($classroom);
 
@@ -456,6 +507,10 @@ class ClassroomController extends Controller
             'classroomWeekSchedules' => $classroomWeekSchedules,
             'schoolName' => $classroom->school?->name ?? 'Sekolah Saya',
             'isSuperuser' => (bool) $request->user()?->isSuperuser(),
+            'isGuru' => $isGuru,
+            'isSiswa' => $isSiswa,
+            'canManageMasterClass' => $canManageMasterClass,
+            'canManageGroups' => $canManageGroups,
             'search' => $search,
             'currentStatus' => $status,
             'currentGroup' => $groupFilter,
@@ -467,6 +522,7 @@ class ClassroomController extends Controller
      */
     public function updateHomeroom(Request $request, Classroom $classroom): RedirectResponse
     {
+        $this->denyMasterMutationForGuru($request);
         $this->authorizeClassroom($request, $classroom);
         $schoolId = $classroom->school_id;
         $currentUser = $request->user();
@@ -505,6 +561,7 @@ class ClassroomController extends Controller
      */
     public function storeStudentDirect(Request $request, Classroom $classroom): RedirectResponse
     {
+        $this->denyMasterMutationForGuru($request);
         $this->authorizeClassroom($request, $classroom);
         $schoolId = $classroom->school_id;
         $currentUser = $request->user();
@@ -567,6 +624,7 @@ class ClassroomController extends Controller
      */
     public function removeStudentFromClass(Request $request, Classroom $classroom, User $student): RedirectResponse
     {
+        $this->denyMasterMutationForGuru($request);
         $this->authorizeClassroom($request, $classroom);
         $schoolId = $classroom->school_id;
 
@@ -667,6 +725,10 @@ class ClassroomController extends Controller
         }
 
         $group->update(['leader_id' => $data['leader_id'] ?: null]);
+
+        if ($request->filled('redirect_to')) {
+            return redirect($request->input('redirect_to'))->with('success', "Ketua kelompok \"{$group->name}\" berhasil diperbarui.");
+        }
 
         return back()->with('success', "Ketua kelompok \"{$group->name}\" berhasil diperbarui.");
     }
@@ -792,6 +854,11 @@ class ClassroomController extends Controller
         abort_unless($student->role === 'siswa', 422);
 
         $profile = $student->profile;
+        if ($user && $user->isGuru()) {
+            $studentClassroom = $profile?->classroom_id ? Classroom::find($profile->classroom_id) : null;
+            abort_unless($studentClassroom && (int) $studentClassroom->homeroom_teacher_id === (int) $user->id, 403, 'Anda hanya dapat mengelola siswa di kelas bimbingan Anda.');
+        }
+
         if ($profile) {
             $oldGroupId = $profile->student_group_id;
             $oldGroupName = $profile->group_name ?? 'kelompok';
@@ -855,6 +922,13 @@ class ClassroomController extends Controller
         ]);
 
         $classroom = Classroom::findOrFail($data['classroom_id']);
+        $this->authorizeClassroom($request, $classroom);
+
+        if ($user && $user->isGuru()) {
+            $currentStudentClassroomId = $student->profile?->classroom_id;
+            abort_unless($currentStudentClassroomId && (int) $currentStudentClassroomId === (int) $classroom->id, 403, 'Guru tidak dapat memindahkan siswa dari luar kelas bimbingannya.');
+        }
+
         $group = empty($data['student_group_id']) ? null : StudentGroup::findOrFail($data['student_group_id']);
 
         $kitCode = trim((string) ($data['assigned_kit_id'] ?? ''));
@@ -1010,6 +1084,7 @@ class ClassroomController extends Controller
 
     public function updateAcademicSettings(Request $request): RedirectResponse
     {
+        $this->denyMasterMutationForGuru($request);
         $user = $request->user();
 
         if ($user && $user->isSuperuser()) {
@@ -1053,6 +1128,7 @@ class ClassroomController extends Controller
 
     public function storeDepartment(Request $request): RedirectResponse
     {
+        $this->denyMasterMutationForGuru($request);
         $user = $request->user();
         if ($user && $user->isSuperuser()) {
             $schoolId = $request->input('school_id') ?? $request->query('school_id');
@@ -1099,6 +1175,7 @@ class ClassroomController extends Controller
 
     public function updateDepartment(Request $request, Department $department): RedirectResponse
     {
+        $this->denyMasterMutationForGuru($request);
         $this->authorizeDepartment($request, $department);
 
         $schoolId = $department->school_id;
@@ -1234,6 +1311,15 @@ class ClassroomController extends Controller
 
         $schoolId = $user?->school_id;
         abort_unless($schoolId && (int) $classroom->school_id === (int) $schoolId, 404);
+
+        if ($user && $user->isGuru()) {
+            abort_unless((int) $classroom->homeroom_teacher_id === (int) $user->id, 403, 'Anda hanya dapat mengakses kelas yang ditugaskan kepada Anda.');
+        }
+
+        if ($user && $user->isSiswa()) {
+            $user->loadMissing('profile');
+            abort_unless((int) ($user->profile?->classroom_id ?? 0) === (int) $classroom->id, 403, 'Anda hanya dapat mengakses kelas Anda sendiri.');
+        }
     }
 
     private function authorizeGroup(Request $request, StudentGroup $group): void
@@ -1245,5 +1331,17 @@ class ClassroomController extends Controller
 
         $schoolId = $user?->school_id;
         abort_unless($schoolId && (int) $group->school_id === (int) $schoolId, 404);
+
+        if ($user && $user->isGuru()) {
+            $groupClassroom = $group->classroom;
+            abort_unless($groupClassroom && (int) $groupClassroom->homeroom_teacher_id === (int) $user->id, 403, 'Anda hanya dapat mengelola kelompok pada kelas bimbingan Anda.');
+        }
+    }
+
+    private function denyMasterMutationForGuru(Request $request): void
+    {
+        if ($request->user()?->isGuru()) {
+            abort(403, 'Guru tidak memiliki akses untuk mengubah data master kelas, jurusan, atau anggota siswa.');
+        }
     }
 }

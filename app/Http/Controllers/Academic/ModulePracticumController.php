@@ -115,9 +115,36 @@ class ModulePracticumController extends Controller
         // User reports for completion badges if student
         $userReports = $user ? StudentReport::where('user_id', $user->id)->get()->keyBy('module_id') : collect();
 
+        $scheduledModuleIds = [];
+        $studentSchedulesByModule = collect();
+        if ($user && $user->isSiswa()) {
+            $scheduleResolver = app(ScheduleContextResolver::class);
+            $todayStr = $scheduleResolver->nowWib()->toDateString();
+
+            $studentSchedulesQuery = ActivitySchedule::with(['device', 'classroom', 'studentGroup'])
+                ->whereNotNull('module_practicum_id')
+                ->orderByDesc('activity_date')
+                ->orderByDesc('start_time');
+            $scheduleResolver->scopeQueryForStudent($studentSchedulesQuery, $user);
+
+            $allStudentSchedules = $studentSchedulesQuery->get();
+            $scheduledModuleIds = $allStudentSchedules
+                ->filter(fn (ActivitySchedule $s) => $s->activity_date && $s->activity_date->toDateString() <= $todayStr)
+                ->pluck('module_practicum_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $studentSchedulesByModule = $allStudentSchedules->groupBy('module_practicum_id');
+        }
+
         return view('pages.modules.index', [
             'modules' => $modules,
             'userReports' => $userReports,
+            'scheduledModuleIds' => $scheduledModuleIds,
+            'studentSchedulesByModule' => $studentSchedulesByModule,
             'tab' => $tab,
             'usesNationalModules' => $usesNationalModules,
             'nationalCount' => $nationalCount,
@@ -220,6 +247,8 @@ class ModulePracticumController extends Controller
 
             if ($user->isSiswa()) {
                 $scheduleResolver->scopeQueryForStudent($scheduleQuery, $user);
+            } elseif ($user->isGuru()) {
+                $scheduleQuery->whereHas('classroom', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id));
             }
 
             $activeSchedules = $scheduleQuery->take(10)->get();
@@ -251,13 +280,19 @@ class ModulePracticumController extends Controller
         $selectedClassroomId = $request->query('classroom_id');
 
         if ($canGrade && $schoolId) {
-            $classrooms = Classroom::where('school_id', $schoolId)->orderBy('name')->get();
+            $classrooms = Classroom::where('school_id', $schoolId)
+                ->when($user->isGuru(), fn ($q) => $q->where('homeroom_teacher_id', $user->id))
+                ->orderBy('name')
+                ->get();
         }
 
         $allReportsQuery = $canGrade
             ? StudentReport::with(['user.profile.classroom', 'schedule.classroom', 'device'])
                 ->where('module_id', $module->id)
                 ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->school_id)))
+                ->when($user->isGuru(), function ($q) use ($user) {
+                    $q->whereHas('user.profile.classroom', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id));
+                })
                 ->when(! empty($selectedClassroomId), function ($q) use ($selectedClassroomId) {
                     $q->whereHas('user.profile', fn ($pq) => $pq->where('classroom_id', (int) $selectedClassroomId));
                 })
@@ -265,6 +300,15 @@ class ModulePracticumController extends Controller
             : null;
 
         $allReports = $allReportsQuery ? $allReportsQuery->get() : collect();
+
+        $canStudentSubmitLks = true;
+        if ($user && $user->isSiswa()) {
+            $todayStr = $scheduleResolver->nowWib()->toDateString();
+            $studentModuleScheduleQuery = ActivitySchedule::where('module_practicum_id', $module->id)
+                ->whereDate('activity_date', '<=', $todayStr);
+            $scheduleResolver->scopeQueryForStudent($studentModuleScheduleQuery, $user);
+            $canStudentSubmitLks = $studentModuleScheduleQuery->exists();
+        }
 
         return view('pages.modules.show', [
             'module' => $module,
@@ -275,6 +319,7 @@ class ModulePracticumController extends Controller
             'classrooms' => $classrooms,
             'selectedClassroomId' => $selectedClassroomId,
             'studentKitInfo' => $studentKitInfo,
+            'canStudentSubmitLks' => $canStudentSubmitLks,
         ]);
     }
 

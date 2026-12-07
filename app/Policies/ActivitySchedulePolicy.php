@@ -33,7 +33,16 @@ class ActivitySchedulePolicy
         }
 
         if ($schedule !== null) {
-            return (int) $user->school_id === (int) $schedule->school_id;
+            if ((int) $user->school_id !== (int) $schedule->school_id) {
+                return false;
+            }
+
+            if ($user->isGuru()) {
+                return $schedule->classroom !== null
+                    && (int) $schedule->classroom->homeroom_teacher_id === (int) $user->id;
+            }
+
+            return true;
         }
 
         return true;

@@ -24,7 +24,7 @@ class SoilTypePolicy
             return true;
         }
 
-        if (($user->isAdmin() || $user->isTeacher()) && ! empty($user->school_id)) {
+        if ($user->isAdmin() && ! empty($user->school_id)) {
             return true;
         }
 
@@ -45,8 +45,8 @@ class SoilTypePolicy
             return false;
         }
 
-        // School users can only edit items belonging to their own school
-        if (($user->isAdmin() || $user->isTeacher()) && ! empty($user->school_id)) {
+        // School admins can only edit items belonging to their own school (guru is read-only)
+        if ($user->isAdmin() && ! empty($user->school_id)) {
             return (int) $user->school_id === (int) $soilType->school_id;
         }
 
@@ -67,8 +67,8 @@ class SoilTypePolicy
             return false;
         }
 
-        // School users can only delete items belonging to their own school
-        if (($user->isAdmin() || $user->isTeacher()) && ! empty($user->school_id)) {
+        // School admins can only delete items belonging to their own school (guru is read-only)
+        if ($user->isAdmin() && ! empty($user->school_id)) {
             return (int) $user->school_id === (int) $soilType->school_id;
         }
 
