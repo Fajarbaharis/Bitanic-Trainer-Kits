@@ -14,6 +14,7 @@ use App\Models\SchoolSetting;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\TrainerKitConfigService;
 use App\Services\System\PlatformBrandingService;
+use App\Services\System\PlatformSimulationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -247,6 +248,7 @@ class SettingsAuditController extends Controller
                 'trainerKitConfig' => $trainerKitConfig,
                 'suggestedSerialNumber' => $suggestedSerialNumber,
                 'superuserStats' => $superuserStats,
+                'simulationStats' => app(PlatformSimulationService::class)->stats(),
                 'auditSearch' => $auditSearch,
                 'auditRole' => $auditRole,
             ]);
@@ -516,6 +518,36 @@ class SettingsAuditController extends Controller
 
         return redirect()->route('settings.index', ['tab' => $request->input('tab', 'branding')])
             ->with('success', 'Cache branding, konfigurasi perangkat, dan tampilan platform berhasil dibersihkan.');
+    }
+
+    /**
+     * Toggle global platform simulation mode (superuser only).
+     * Enabling seeds initial simulation readings; disabling purges only 'simulation' telemetry rows.
+     */
+    public function toggleSimulationMode(
+        Request $request,
+        PlatformSimulationService $simulationService
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user && $user->isSuperuser(), 403, 'Akses ditolak: hanya Superuser yang dapat mengubah mode simulasi platform.');
+
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+        ]);
+
+        $enable = (bool) $validated['enabled'];
+        $ip = $request->ip() ?? '127.0.0.1';
+
+        if ($enable) {
+            $result = $simulationService->enable($user, $ip);
+            $message = "Mode Simulasi Global diaktifkan ({$result['seeded']} data awal dibuat dan pemantauan otomatis berjalan).";
+        } else {
+            $result = $simulationService->disable($user, $ip);
+            $message = "Mode Simulasi Global dimatikan dan {$result['deleted_readings']} baris telemetri simulasi telah dibersihkan.";
+        }
+
+        return redirect()->route('settings.index')
+            ->with('success', $message);
     }
 
     /**

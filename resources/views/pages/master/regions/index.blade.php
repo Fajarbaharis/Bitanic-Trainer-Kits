@@ -66,68 +66,13 @@
 
     <!-- Toolbar Filters -->
     <div class="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <!-- Status Filter Tabs -->
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-            <a
-                href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'all'])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
-                    {{ ($distribution['filters']['status'] ?? 'all') === 'all' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
-            >
-                Semua Mitra ({{ $distribution['summary']['total_partner_schools'] }})
-            </a>
-            <a
-                href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'active'])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
-                    {{ ($distribution['filters']['status'] ?? '') === 'active' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
-            >
-                Lisensi Aktif ({{ $distribution['summary']['active_license_count'] }})
-            </a>
-            <a
-                href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'pending'])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
-                    {{ ($distribution['filters']['status'] ?? '') === 'pending' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
-            >
-                Menunggu Efektif ({{ $distribution['summary']['pending_license_count'] }})
-            </a>
-            <a
-                href="{{ route('master.regions.index', array_merge(request()->query(), ['status' => 'expired'])) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors font-tabular
-                    {{ ($distribution['filters']['status'] ?? '') === 'expired' ? 'bg-[#0c3c26] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900' }}"
-            >
-                Kedaluwarsa ({{ $distribution['summary']['expired_license_count'] }})
-            </a>
-
-            <!-- Archived Schools Toggle -->
-            <div class="h-4 w-px bg-slate-200 mx-1 hidden sm:block"></div>
-            @if(!empty($distribution['filters']['show_archived']))
-                <a
-                    href="{{ route('master.regions.index', array_diff_key(request()->query(), ['show_archived' => ''])) }}"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 bg-amber-100 text-amber-900 hover:bg-amber-200"
-                    title="Sekolah diarsipkan sedang ditampilkan. Klik untuk menyembunyikan."
-                >
-                    <i data-lucide="archive" class="w-3.5 h-3.5 text-amber-700"></i>
-                    <span>Termasuk Arsip</span>
-                    <i data-lucide="x" class="w-3 h-3 text-amber-600"></i>
-                </a>
-            @else
-                <a
-                    href="{{ route('master.regions.index', array_merge(request()->query(), ['show_archived' => '1'])) }}"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                    title="Klik untuk menyertakan sekolah yang diarsipkan pada peta"
-                >
-                    <i data-lucide="archive" class="w-3.5 h-3.5 text-slate-500"></i>
-                    <span>Tampilkan Arsip</span>
-                </a>
-            @endif
-        </div>
-
-        <!-- Search Bar -->
+        <!-- Search Bar (Left) -->
         <form
             method="GET"
             action="{{ route('master.regions.index') }}"
             data-turbo-frame="regions_distribution_table"
             data-turbo-action="advance"
-            class="flex items-center gap-2"
+            class="flex items-center gap-2 flex-1 md:max-w-md"
             x-data="{
                 search: '{{ addslashes($distribution['filters']['search'] ?? '') }}',
                 isSearching: false,
@@ -153,7 +98,7 @@
             @if(!empty($distribution['filters']['show_archived']))
                 <input type="hidden" name="show_archived" value="1">
             @endif
-            <div class="relative w-full md:w-72">
+            <div class="relative w-full">
                 <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -180,6 +125,79 @@
                 </button>
             </div>
         </form>
+
+        <!-- Status Filter Dropdown & Archive Toggle (Right) -->
+        <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            @php
+                $currentStatus = $distribution['filters']['status'] ?? 'all';
+            @endphp
+            <form
+                method="GET"
+                action="{{ route('master.regions.index') }}"
+                data-turbo-frame="regions_distribution_table"
+                data-turbo-action="advance"
+            >
+                @if(!empty($distribution['filters']['search']))
+                    <input type="hidden" name="search" value="{{ $distribution['filters']['search'] }}">
+                @endif
+                @if(!empty($distribution['filters']['province_code']))
+                    <input type="hidden" name="province_code" value="{{ $distribution['filters']['province_code'] }}">
+                @endif
+                @if(!empty($distribution['filters']['regency_code']))
+                    <input type="hidden" name="regency_code" value="{{ $distribution['filters']['regency_code'] }}">
+                @endif
+                @if(!empty($distribution['filters']['district_code']))
+                    <input type="hidden" name="district_code" value="{{ $distribution['filters']['district_code'] }}">
+                @endif
+                @if(!empty($distribution['filters']['show_archived']))
+                    <input type="hidden" name="show_archived" value="1">
+                @endif
+                <select
+                    name="status"
+                    aria-label="Filter status lisensi sekolah"
+                    onchange="this.form.requestSubmit()"
+                    class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] font-tabular cursor-pointer"
+                >
+                    <option value="all" @selected($currentStatus === 'all')>
+                        Semua Mitra ({{ $distribution['summary']['total_partner_schools'] }})
+                    </option>
+                    <option value="active" @selected($currentStatus === 'active')>
+                        Lisensi Aktif ({{ $distribution['summary']['active_license_count'] }})
+                    </option>
+                    <option value="pending" @selected($currentStatus === 'pending')>
+                        Menunggu Efektif ({{ $distribution['summary']['pending_license_count'] }})
+                    </option>
+                    <option value="expired" @selected($currentStatus === 'expired')>
+                        Kedaluwarsa ({{ $distribution['summary']['expired_license_count'] }})
+                    </option>
+                    <option value="unlicensed" @selected($currentStatus === 'unlicensed')>
+                        Belum Diaktivasi ({{ $distribution['summary']['unlicensed_license_count'] ?? 0 }})
+                    </option>
+                </select>
+            </form>
+
+            <!-- Archived Schools Toggle -->
+            @if(!empty($distribution['filters']['show_archived']))
+                <a
+                    href="{{ route('master.regions.index', array_diff_key(request()->query(), ['show_archived' => ''])) }}"
+                    class="px-2.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 bg-amber-100 text-amber-900 hover:bg-amber-200"
+                    title="Sekolah diarsipkan sedang ditampilkan. Klik untuk menyembunyikan."
+                >
+                    <i data-lucide="archive" class="w-3.5 h-3.5 text-amber-700"></i>
+                    <span>Termasuk Arsip</span>
+                    <i data-lucide="x" class="w-3 h-3 text-amber-600"></i>
+                </a>
+            @else
+                <a
+                    href="{{ route('master.regions.index', array_merge(request()->query(), ['show_archived' => '1'])) }}"
+                    class="px-2.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                    title="Klik untuk menyertakan sekolah yang diarsipkan pada peta"
+                >
+                    <i data-lucide="archive" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Tampilkan Arsip</span>
+                </a>
+            @endif
+        </div>
     </div>
 
     @if($distribution['selected_region']['has_selection'] ?? false)
@@ -230,13 +248,8 @@
                     <span>Peta Sebaran Sekolah Mitra</span>
                 </h2>
 
-                <!-- Legend and Center Map Button -->
+                <!-- Center Map Button -->
                 <div class="flex items-center gap-2 text-xs shrink-0">
-                    <div class="hidden sm:flex items-center gap-2.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
-                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-600"></span> Aktif</span>
-                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Menunggu</span>
-                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-600"></span> Kedaluwarsa</span>
-                    </div>
                     <button
                         type="button"
                         @click="resetMapZoom()"
@@ -250,12 +263,52 @@
             </div>
 
             <!-- Leaflet Map Container -->
-            <div class="relative w-full h-[420px] sm:h-[460px] xl:h-[580px] bg-slate-100" id="school-distribution-map" x-ref="mapContainer">
-                <!-- Non-map fallback while loading / if offline -->
-                <div x-show="!mapLoaded" class="absolute inset-0 flex items-center justify-center bg-slate-50 text-slate-400">
-                    <div class="flex flex-col items-center">
-                        <i data-lucide="loader-2" class="w-8 h-8 animate-spin text-emerald-600 mb-2"></i>
-                        <p class="text-xs font-medium text-slate-600">Memuat peta sebaran sekolah mitra...</p>
+            <div class="relative w-full h-[420px] sm:h-[460px] xl:h-[580px] bg-slate-100">
+                <div class="w-full h-full" id="school-distribution-map" x-ref="mapContainer">
+                    <!-- Non-map fallback while loading / if offline -->
+                    <div x-show="!mapLoaded" class="absolute inset-0 flex items-center justify-center bg-slate-50 text-slate-400">
+                        <div class="flex flex-col items-center">
+                            <i data-lucide="loader-2" class="w-8 h-8 animate-spin text-emerald-600 mb-2"></i>
+                            <p class="text-xs font-medium text-slate-600">Memuat peta sebaran sekolah mitra...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pinned Collapsible Map Legend (Top-Right) -->
+                <div x-data="{ legendOpen: true }" style="z-index: 1000;" class="absolute top-3 right-3 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-lg shadow-sm text-[11px] text-slate-700 min-w-[155px] pointer-events-auto">
+                    <button
+                        type="button"
+                        @click="legendOpen = !legendOpen"
+                        class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
+                        :aria-expanded="legendOpen"
+                    >
+                        <span>Legenda Peta</span>
+                        <svg
+                            class="w-3.5 h-3.5 text-slate-500 transition-transform duration-150"
+                            :class="legendOpen ? 'rotate-180' : ''"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        >
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div x-show="legendOpen" x-transition.opacity.duration.150ms class="px-2.5 pb-2 pt-1 border-t border-slate-100 space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="#15803d" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3" fill="white"></circle></svg>
+                            <span>Aktif</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="#d97706" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3" fill="white"></circle></svg>
+                            <span>Menunggu Efektif</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="#e11d48" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3" fill="white"></circle></svg>
+                            <span>Kedaluwarsa</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="#64748b" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3" fill="white"></circle></svg>
+                            <span>Belum Diaktivasi</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -315,6 +368,11 @@
                                             @if(!empty($s['start_date']))
                                                 <div class="text-[10px] text-slate-400 font-tabular mt-1">{{ \Carbon\Carbon::parse($s['start_date'])->format('d M Y') }}</div>
                                             @endif
+                                        @elseif($s['license_status'] === 'unlicensed')
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                                                <span>Belum Diaktivasi</span>
+                                            </span>
                                         @else
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
@@ -421,7 +479,7 @@ function schoolDistributionApp(markersData) {
             this.markers.forEach(item => {
                 if (!item.lat || !item.lng) return;
 
-                const pinColor = item.status === 'archived' ? '#64748b' : (item.status === 'active' ? '#15803d' : (item.status === 'pending' ? '#d97706' : '#e11d48'));
+                const pinColor = (item.status === 'archived' || item.status === 'unlicensed') ? '#64748b' : (item.status === 'active' ? '#15803d' : (item.status === 'pending' ? '#d97706' : '#e11d48'));
 
                 const customIcon = L.divIcon({
                     className: 'custom-school-marker',
@@ -472,7 +530,7 @@ function schoolDistributionApp(markersData) {
                 statusBadge.style.fontWeight = '600';
                 statusBadge.style.padding = '2px 8px';
                 statusBadge.style.borderRadius = '9999px';
-                if (item.status === 'archived') {
+                if (item.status === 'archived' || item.status === 'unlicensed') {
                     statusBadge.style.background = '#f1f5f9';
                     statusBadge.style.color = '#475569';
                     statusBadge.style.border = '1px solid #cbd5e1';

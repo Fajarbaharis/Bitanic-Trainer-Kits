@@ -1,14 +1,12 @@
 @php
     $suKpi = $superuserData['kpi'];
     $suFleetCards = $superuserData['fleet_cards'];
-    $suFleetTable = $superuserData['fleet_table'];
     $suAlerts = $superuserData['action_alerts'];
     $suTelemetryChart = $superuserData['telemetry_7d_chart'];
     $suLicenseChart = $superuserData['license_donut_chart'];
     $suActivityChart = $superuserData['school_activity_7d_chart'];
     $suInventoryChart = $superuserData['inventory_status_chart'];
     $suLicenseAttention = $superuserData['license_attention_list'];
-    $suSchools = $superuserData['school_summaries'];
     $suAuditLogs = $superuserData['recent_audit_logs'];
 
     $totalSchools = max(0, (int) $suKpi['total_schools']);
@@ -335,211 +333,10 @@
     </div>
 </section>
 
-{{-- ZONA 4: PERHATIAN LISENSI SEKOLAH & TABEL ARMADA TRAINER KIT GLOBAL --}}
-<section class="space-y-5" aria-label="Perhatian Lisensi dan Tabel Status Armada Global">
-    {{-- Daftar Sekolah Membutuhkan Perhatian Lisensi --}}
+{{-- ZONA 4: AUDIT TRAIL PLATFORM GLOBAL --}}
+<section class="space-y-5" aria-label="Audit Trail Aktivitas Platform Global">
+    {{-- Audit Trail Aktivitas Platform Global --}}
     <div class="rounded-xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-                <h2 class="text-base font-bold text-slate-900">Sekolah yang Membutuhkan Perhatian Lisensi</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Sekolah dengan lisensi kedaluwarsa, berakhir ≤ 30 hari, menunggu aktivasi, atau belum diinisialisasi.</p>
-            </div>
-            <a href="{{ route('master.licenses.index') }}" class="text-xs font-semibold text-emerald-700 hover:underline shrink-0">
-                Kelola Semua Lisensi
-            </a>
-        </div>
-
-        <div class="overflow-x-auto border border-slate-200 rounded-lg">
-            <table class="w-full text-xs min-w-[640px]">
-                <thead>
-                    <tr class="text-left font-semibold text-slate-600 bg-slate-50 border-b border-slate-200 whitespace-nowrap">
-                        <th class="py-2.5 px-3.5">Sekolah &amp; Wilayah</th>
-                        <th class="py-2.5 px-3">Nomor Lisensi</th>
-                        <th class="py-2.5 px-3">Status Lisensi</th>
-                        <th class="py-2.5 px-3 text-right">Sisa Masa Berlaku</th>
-                        <th class="py-2.5 px-3.5 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse($suLicenseAttention as $licRow)
-                        @php
-                            $badgeClass = match (true) {
-                                $licRow['license_status'] === 'expired' => 'bg-rose-50 text-rose-700 border-rose-200',
-                                $licRow['is_expiring_soon'] || $licRow['license_status'] === 'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
-                                default => 'bg-slate-100 text-slate-700 border-slate-200',
-                            };
-                        @endphp
-                        <tr class="hover:bg-slate-50/70 transition-colors">
-                            <td class="py-2.5 px-3.5">
-                                <div class="font-bold text-slate-900">{{ $licRow['name'] }}</div>
-                                <div class="text-[11px] text-slate-500">{{ $licRow['city'] }}, {{ $licRow['province'] }}</div>
-                            </td>
-                            <td class="py-2.5 px-3 font-mono text-slate-700">{{ $licRow['license_number'] }}</td>
-                            <td class="py-2.5 px-3">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border {{ $badgeClass }}">
-                                    {{ $licRow['is_expiring_soon'] ? 'Segera Habis' : $licRow['license_status_label'] }}
-                                </span>
-                            </td>
-                            <td class="py-2.5 px-3 text-right font-tabular font-semibold text-slate-800">
-                                @if($licRow['days_remaining'] !== null)
-                                    {{ $licRow['days_remaining'] > 0 ? $licRow['days_remaining'].' hari' : '0 hari' }}
-                                @else
-                                    —
-                                @endif
-                            </td>
-                            <td class="py-2.5 px-3.5 text-right">
-                                <a href="{{ route('master.licenses.index') }}" class="inline-flex items-center px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700">
-                                    Kelola
-                                </a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="py-8 text-center text-slate-500">
-                                Seluruh sekolah mitra memiliki lisensi aktif dengan masa berlaku &gt; 30 hari.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- Tabel Kesehatan Armada Trainer Kit Global --}}
-    <div class="rounded-xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-                <h2 class="text-base font-bold text-slate-900">Status Armada Trainer Kit Global</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Koneksi perangkat lintas sekolah, nomor seri inventori, masa garansi, dan sumber telemetri terakhir.</p>
-            </div>
-            <a href="{{ route('master.trainer-kits.index') }}" class="text-xs font-semibold text-emerald-700 hover:underline shrink-0">
-                Buka Master Trainer Kit
-            </a>
-        </div>
-
-        <div class="overflow-x-auto border border-slate-200 rounded-lg">
-            <table class="w-full text-xs min-w-[700px]">
-                <thead>
-                    <tr class="text-left font-semibold text-slate-600 bg-slate-50 border-b border-slate-200 whitespace-nowrap">
-                        <th class="py-2.5 px-3.5">Unit &amp; Serial</th>
-                        <th class="py-2.5 px-3">Sekolah Pemilik</th>
-                        <th class="py-2.5 px-3">Status Koneksi</th>
-                        <th class="py-2.5 px-3">Status Inventori</th>
-                        <th class="py-2.5 px-3">Akhir Garansi</th>
-                        <th class="py-2.5 px-3.5 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse(array_slice($suFleetTable, 0, 10) as $kit)
-                        <tr class="hover:bg-slate-50/70 transition-colors">
-                            <td class="py-2.5 px-3.5">
-                                <div class="font-mono font-bold text-slate-900">{{ $kit['code'] }}</div>
-                                <div class="text-[11px] text-slate-500 font-mono">SN: {{ $kit['serial_number'] }}</div>
-                            </td>
-                            <td class="py-2.5 px-3 text-slate-700">{{ $kit['school_name'] }}</td>
-                            <td class="py-2.5 px-3">
-                                <div class="inline-flex items-center gap-1.5 font-semibold {{ $kit['is_online'] ? 'text-emerald-700' : 'text-slate-600' }}">
-                                    <span class="w-1.5 h-1.5 rounded-full {{ $kit['is_online'] ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
-                                    {{ $kit['is_online'] ? 'Online' : 'Offline' }}
-                                </div>
-                                <div class="text-[11px] text-slate-400">{{ $kit['last_seen_human'] }}</div>
-                            </td>
-                            <td class="py-2.5 px-3">
-                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium capitalize">
-                                    {{ $kit['inventory_status'] }}
-                                </span>
-                            </td>
-                            <td class="py-2.5 px-3 font-tabular text-slate-700">{{ $kit['warranty_date'] }}</td>
-                            <td class="py-2.5 px-3.5 text-right">
-                                <a href="{{ route('master.trainer-kits.index') }}" class="inline-flex items-center px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700">
-                                    Detail
-                                </a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-500">
-                                Belum ada perangkat Trainer Kit terdaftar di platform.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-</section>
-
-{{-- ZONA 5: REKAP SEKOLAH MITRA & AUDIT TRAIL PLATFORM GLOBAL (7/5) --}}
-<section class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Rekap Sekolah Mitra dan Audit Trail Global">
-    {{-- Kiri: Tabel Rekap Sekolah Mitra --}}
-    <div class="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-            <div>
-                <h2 class="text-base font-bold text-slate-900">Rekap Sekolah Mitra</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Admin sekolah, sebaran SDM, unit Trainer Kit, serta status lisensi.</p>
-            </div>
-            <a href="{{ route('master.schools.index') }}" class="text-xs font-semibold text-emerald-700 hover:underline shrink-0">Kelola Sekolah</a>
-        </div>
-
-        <div class="overflow-x-auto border border-slate-200 rounded-lg">
-            <table class="w-full text-xs min-w-[580px]">
-                <thead>
-                    <tr class="text-left font-semibold text-slate-600 bg-slate-50 border-b border-slate-200 whitespace-nowrap">
-                        <th class="py-2.5 px-3.5">Sekolah &amp; NPSN</th>
-                        <th class="py-2.5 px-3">Admin</th>
-                        <th class="py-2.5 px-3 text-right">Guru / Siswa</th>
-                        <th class="py-2.5 px-3 text-right">Kit</th>
-                        <th class="py-2.5 px-3">Lisensi</th>
-                        <th class="py-2.5 px-3.5 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse($suSchools as $sch)
-                        @php
-                            $schLicClass = match ($sch['license_status']) {
-                                'active' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                                'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
-                                'expired' => 'bg-rose-50 text-rose-700 border-rose-200',
-                                default => 'bg-slate-100 text-slate-700 border-slate-200',
-                            };
-                        @endphp
-                        <tr class="hover:bg-slate-50/70 transition-colors">
-                            <td class="py-2.5 px-3.5">
-                                <div class="font-bold text-slate-900">{{ $sch['name'] }}</div>
-                                <div class="text-[11px] text-slate-500 font-tabular">NPSN {{ $sch['npsn'] }} · {{ $sch['city'] }}</div>
-                            </td>
-                            <td class="py-2.5 px-3 {{ $sch['has_admin'] ? 'text-slate-700' : 'text-amber-700 font-medium' }}">
-                                {{ $sch['admin_name'] }}
-                            </td>
-                            <td class="py-2.5 px-3 text-right font-tabular text-slate-800">
-                                <span class="font-semibold">{{ $sch['teachers_count'] }}</span> / {{ $sch['students_count'] }}
-                            </td>
-                            <td class="py-2.5 px-3 text-right font-tabular">
-                                <span class="font-semibold text-emerald-700">{{ $sch['devices_online'] }}</span>
-                                <span class="text-slate-400">/ {{ $sch['devices_total'] }}</span>
-                            </td>
-                            <td class="py-2.5 px-3">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border {{ $schLicClass }}">
-                                    {{ $sch['license_status_label'] }}
-                                </span>
-                            </td>
-                            <td class="py-2.5 px-3.5 text-right whitespace-nowrap">
-                                <a href="{{ $sch['dashboard_url'] }}" class="text-emerald-700 hover:underline font-semibold mr-2">Pantau</a>
-                                <a href="{{ $sch['workspace_url'] }}" class="text-slate-600 hover:text-slate-900 font-semibold">Detail</a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="py-8 text-center text-slate-500">Belum ada sekolah mitra terdaftar di platform.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- Kanan: Audit Trail Aktivitas Platform Global --}}
-    <div class="lg:col-span-5 rounded-xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div>
                 <h2 class="text-base font-bold text-slate-900">Audit Trail Aktivitas Platform</h2>

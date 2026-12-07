@@ -32,7 +32,7 @@ class SchoolDistributionService
     ): array {
         $today = Carbon::today('Asia/Jakarta');
 
-        // 1. Query real schools that have at least one authorized entitlement term.
+        // 1. Query all registered schools (including those without any license/activation yet).
         // Inactive / archived schools are hidden by default to keep distribution KPIs and map pins honest.
         $schoolsQuery = School::with([
             'license.terms',
@@ -40,7 +40,7 @@ class SchoolDistributionService
             'regencyRelation',
             'districtRelation',
             'trainerKitInventories',
-        ])->whereHas('license.terms');
+        ]);
 
         if (! $includeArchived) {
             $schoolsQuery->where('status', 'active');
@@ -48,26 +48,42 @@ class SchoolDistributionService
 
         $allPartnerSchools = $schoolsQuery->orderBy('name')->get();
 
-        // 2. Evaluate each partner school using SchoolLicenseResolver
+        // 2. Evaluate each partner school using SchoolLicenseResolver (or mark as unlicensed)
         $resolvedSchools = $allPartnerSchools->map(function (School $school) use ($today) {
             $license = $school->license;
-            $resolution = $this->licenseResolver->resolve($license, $today);
+            $hasTerms = $license !== null && $license->terms->isNotEmpty();
 
-            $status = $resolution['status']; // 'active', 'pending', 'expired'
-            $statusLabel = match ($status) {
-                SchoolLicense::STATUS_ACTIVE => 'Aktif',
-                SchoolLicense::STATUS_PENDING => 'Menunggu Efektif',
-                SchoolLicense::STATUS_EXPIRED => 'Kedaluwarsa',
-                default => 'Belum Diaktivasi',
-            };
+            if ($hasTerms) {
+                $resolution = $this->licenseResolver->resolve($license, $today);
+                $status = $resolution['status']; // 'active', 'pending', 'expired'
+                $statusLabel = match ($status) {
+                    SchoolLicense::STATUS_ACTIVE => 'Aktif',
+                    SchoolLicense::STATUS_PENDING => 'Menunggu Efektif',
+                    SchoolLicense::STATUS_EXPIRED => 'Kedaluwarsa',
+                    default => 'Belum Diaktivasi',
+                };
 
-            $activeTerm = $resolution['active_term'];
-            $termType = $activeTerm?->term_type ?? ($license->terms->last()?->term_type ?? '—');
-            $termTypeLabel = match ($termType) {
-                'initial_included' => 'Tahun Pertama (Bundling)',
-                'annual_renewal' => 'Perpanjangan Tahunan',
-                default => '—',
-            };
+                $activeTerm = $resolution['active_term'];
+                $termType = $activeTerm?->term_type ?? ($license->terms->last()?->term_type ?? '—');
+                $termTypeLabel = match ($termType) {
+                    'initial_included' => 'Tahun Pertama (Bundling)',
+                    'annual_renewal' => 'Perpanjangan Tahunan',
+                    default => '—',
+                };
+
+                $licenseNumber = $license->license_number ?? '—';
+                $daysRemaining = $resolution['days_remaining'];
+                $startDate = $license->start_date;
+                $expirationDate = $resolution['continuous_expiration_date']?->toDateString() ?? $license->expiration_date;
+            } else {
+                $status = 'unlicensed';
+                $statusLabel = 'Belum Diaktivasi';
+                $termTypeLabel = '—';
+                $licenseNumber = '—';
+                $daysRemaining = null;
+                $startDate = null;
+                $expirationDate = null;
+            }
 
             $isVerified = $school->hasVerifiedCoordinates();
             $coordStatus = $isVerified
@@ -94,13 +110,13 @@ class SchoolDistributionService
                 'coordinate_status' => $coordStatus,
                 'coordinate_source' => $school->coordinate_source,
                 'coordinate_verified_at' => $school->coordinate_verified_at,
-                'license_number' => $license->license_number,
+                'license_number' => $licenseNumber,
                 'license_status' => $status,
                 'license_status_label' => $statusLabel,
                 'license_term_type' => $termTypeLabel,
-                'days_remaining' => $resolution['days_remaining'],
-                'start_date' => $license->start_date,
-                'expiration_date' => $resolution['continuous_expiration_date']?->toDateString() ?? $license->expiration_date,
+                'days_remaining' => $daysRemaining,
+                'start_date' => $startDate,
+                'expiration_date' => $expirationDate,
                 'trainer_kits_count' => $school->trainerKitInventories->count(),
                 'school_status' => $school->status,
                 'is_archived' => $school->status !== 'active',
@@ -112,12 +128,14 @@ class SchoolDistributionService
         $activeSchoolsCount = $resolvedSchools->where('license_status', SchoolLicense::STATUS_ACTIVE)->count();
         $pendingSchoolsCount = $resolvedSchools->where('license_status', SchoolLicense::STATUS_PENDING)->count();
         $expiredSchoolsCount = $resolvedSchools->where('license_status', SchoolLicense::STATUS_EXPIRED)->count();
+        $unlicensedSchoolsCount = $resolvedSchools->where('license_status', 'unlicensed')->count();
 
         // 4. Apply status filter
         $statusFilteredSchools = match ($statusFilter) {
             'active' => $resolvedSchools->where('license_status', SchoolLicense::STATUS_ACTIVE),
             'pending' => $resolvedSchools->where('license_status', SchoolLicense::STATUS_PENDING),
             'expired' => $resolvedSchools->where('license_status', SchoolLicense::STATUS_EXPIRED),
+            'unlicensed' => $resolvedSchools->where('license_status', 'unlicensed'),
             default => $resolvedSchools,
         };
 
@@ -220,6 +238,7 @@ class SchoolDistributionService
                 : match ($s['license_status']) {
                     'active' => 'emerald',
                     'pending' => 'amber',
+                    'unlicensed' => 'slate',
                     default => 'rose',
                 };
 
@@ -300,6 +319,7 @@ class SchoolDistributionService
                 'active_license_count' => $activeSchoolsCount,
                 'pending_license_count' => $pendingSchoolsCount,
                 'expired_license_count' => $expiredSchoolsCount,
+                'unlicensed_license_count' => $unlicensedSchoolsCount,
                 'covered_provinces_count' => $coveredProvincesCount,
                 'covered_regencies_count' => $coveredRegenciesCount,
                 'unmapped_schools_count' => $unmappedCount,

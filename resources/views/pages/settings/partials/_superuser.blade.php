@@ -147,6 +147,122 @@
         </div>
     </section>
 
+    {{-- ZONA 2B: SAKELAR MODE SIMULASI GLOBAL (SUPERUSER) --}}
+    @php
+        $simEnabled = (bool) ($simulationStats['enabled'] ?? false);
+        $simCount = (int) ($simulationStats['simulation_count'] ?? 0);
+        $hwCount = (int) ($simulationStats['hardware_count'] ?? 0);
+    @endphp
+    <section
+        class="rounded-xl bg-white border {{ $simEnabled ? 'border-indigo-300' : 'border-slate-200' }} p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        x-data="{ confirmDisableSimOpen: false }"
+        aria-label="Kontrol Mode Simulasi Platform"
+    >
+        <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-sm font-bold text-slate-900">Mode Simulasi Platform (IoT &amp; Praktikum)</h2>
+                @if($simEnabled)
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-semibold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+                        Sedang Aktif
+                    </span>
+                @else
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
+                        Nonaktif (Data Alat Asli)
+                    </span>
+                @endif
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed max-w-2xl">
+                @if($simEnabled)
+                    Seluruh halaman Monitoring IoT otomatis menghasilkan data sensor simulasi dan mengizinkan uji kontrol relai tanpa alat fisik. Saat dimatikan, semua data simulasi dihapus otomatis agar tidak tercampur dengan data perangkat asli.
+                @else
+                    Nyalakan untuk menjalankan demo atau praktikum tanpa perangkat fisik terhubung. Saat dimatikan kembali, seluruh rekaman simulasi akan dibersihkan otomatis.
+                @endif
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-500 font-tabular">
+                <span>Tersimpan: <strong class="text-slate-700">{{ number_format($simCount, 0, ',', '.') }}</strong> data simulasi</span>
+                <span aria-hidden="true">·</span>
+                <span><strong class="text-slate-700">{{ number_format($hwCount, 0, ',', '.') }}</strong> data perangkat asli</span>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+                href="{{ route('iot.index') }}"
+                class="inline-flex items-center justify-center min-h-[40px] px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors"
+            >
+                Buka Monitoring IoT
+            </a>
+
+            @if($simEnabled)
+                <button
+                    type="button"
+                    @click="confirmDisableSimOpen = true"
+                    class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                    <i data-lucide="power-off" class="w-3.5 h-3.5"></i>
+                    <span>Matikan &amp; Hapus Data Simulasi</span>
+                </button>
+            @else
+                <form method="POST" action="{{ route('settings.simulation.toggle') }}">
+                    @csrf
+                    <input type="hidden" name="enabled" value="1">
+                    <button
+                        type="submit"
+                        class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+                        <span>Nyalakan Mode Simulasi</span>
+                    </button>
+                </form>
+            @endif
+        </div>
+
+        {{-- Modal Konfirmasi Penghapusan Data Simulasi --}}
+        @if($simEnabled)
+            <div
+                x-show="confirmDisableSimOpen"
+                x-cloak
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+                @keydown.escape.window="confirmDisableSimOpen = false"
+            >
+                <div
+                    class="w-full max-w-md rounded-xl bg-white border border-slate-200 p-6 shadow-xl space-y-4"
+                    @click.outside="confirmDisableSimOpen = false"
+                >
+                    <div class="space-y-1.5">
+                        <h3 class="text-base font-bold text-slate-900">Matikan Mode Simulasi &amp; Bersihkan Data?</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Sistem akan menonaktifkan Mode Simulasi Global dan menghapus <strong class="font-tabular text-slate-900">{{ number_format($simCount, 0, ',', '.') }} baris</strong> telemetri berlabel simulasi agar tidak tercampur dengan data nyata.
+                        </p>
+                        <p class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                            Data sensor perangkat asli (<strong class="font-tabular">{{ number_format($hwCount, 0, ',', '.') }} baris</strong>) tidak akan dihapus.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-end gap-2.5 pt-2">
+                        <button
+                            type="button"
+                            @click="confirmDisableSimOpen = false"
+                            class="min-h-[38px] px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <form method="POST" action="{{ route('settings.simulation.toggle') }}">
+                            @csrf
+                            <input type="hidden" name="enabled" value="0">
+                            <button
+                                type="submit"
+                                class="min-h-[38px] px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                            >
+                                Ya, Matikan &amp; Hapus Simulasi
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </section>
+
     {{-- ZONA 3: TAB OPERASIONAL SUPERUSER --}}
     <div class="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
         <button

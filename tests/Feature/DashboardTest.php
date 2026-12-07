@@ -95,7 +95,8 @@ class DashboardTest extends TestCase
             'humidity' => 45.0,
         ]);
 
-        $response = $this->get('/iot-monitoring');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
         $response->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
@@ -107,7 +108,8 @@ class DashboardTest extends TestCase
 
     public function test_iot_monitoring_empty_state_shows_honest_copy(): void
     {
-        $response = $this->get('/iot-monitoring');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
         $response->assertSee('Belum Ada Transmisi Data');
@@ -125,7 +127,8 @@ class DashboardTest extends TestCase
             'last_seen_at' => now()->subMinutes(20),
         ]);
 
-        $response = $this->get('/iot-monitoring');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
         $response->assertSee('Offline');

@@ -89,8 +89,31 @@
     @elseif(! empty($schoolAdminData))
         @include('pages.dashboard.partials._school-admin')
 
+    @elseif(! empty($guruData))
+        @include('pages.dashboard.partials._guru')
+
+    @elseif($isSiswa)
+        <section class="rounded-2xl bg-white border border-slate-200/90 p-8 sm:p-12 shadow-2xs text-center">
+            <div class="max-w-md mx-auto space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center mx-auto">
+                    <i data-lucide="wrench" class="w-6 h-6"></i>
+                </div>
+                <div class="space-y-1.5">
+                    <span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                        Dalam Pengembangan
+                    </span>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                        Dashboard Siswa Masih Dikembangkan
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                        Halo <strong class="text-slate-700">{{ $user?->name ?? 'Siswa' }}</strong>, halaman dashboard khusus siswa saat ini sedang dalam tahap pengembangan.
+                    </p>
+                </div>
+            </div>
+        </section>
+
     @else
-        {{-- AUTHENTICATED DASHBOARD (Teacher, Student) --}}
+        {{-- AUTHENTICATED DASHBOARD (Fallback) --}}
 
         {{-- 1. WELCOME BANNER CARD WITH CONTOUR ARTWORK --}}
         <section class="relative overflow-hidden rounded-2xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-2xs" aria-labelledby="welcome-heading">
