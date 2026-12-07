@@ -258,9 +258,9 @@
 
         <div class="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                        <tr>
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-200/80 bg-slate-50/80 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
                             <th class="py-3 px-3 w-10 text-center">
                                 <input
                                     type="checkbox"
@@ -270,20 +270,22 @@
                                     title="Pilih semua siswa di halaman ini"
                                 >
                             </th>
+                            <th class="py-3 px-4 w-12 text-center">No</th>
                             <th class="py-3 px-4">Nama Siswa</th>
-                            <th class="py-3 px-4">NIS / Identitas</th>
-                            <th class="py-3 px-4">Email Login</th>
-                            <th class="py-3 px-4 text-center">Kelompok Praktikum</th>
-                            <th class="py-3 px-4 text-center">Aksi</th>
+                            <th class="py-3 px-4">NISN / NIS</th>
+                            <th class="py-3 px-4">Kontak (WA)</th>
+                            <th class="py-3 px-4">Kelompok Praktikum</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 text-slate-700">
-                        @forelse($classroomStudents as $profile)
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($classroomStudents as $idx => $profile)
                             @php
                                 $studentUser = $profile->user;
                                 $group = $profile->studentGroup;
                             @endphp
-                            <tr class="hover:bg-slate-50/80 transition-colors">
+                            <tr class="hover:bg-slate-50/70 transition-colors">
                                 <td class="py-3 px-3 text-center">
                                     @if($studentUser)
                                         <input
@@ -294,119 +296,154 @@
                                         >
                                     @endif
                                 </td>
-                                <td class="py-3 px-4 font-semibold text-slate-900">
-                                    {{ $studentUser?->name ?? '—' }}
+                                <td class="py-3 px-4 text-center text-slate-400 font-tabular">
+                                    {{ $classroomStudents->firstItem() + $idx }}
                                 </td>
-                                <td class="py-3 px-4 font-mono text-slate-600">
+                                <td class="py-3 px-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 rounded-full bg-emerald-100 text-[#0c3c26] font-bold flex items-center justify-center text-xs shrink-0">
+                                            {{ strtoupper(substr($studentUser?->name ?? 'S', 0, 2)) }}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <p class="font-semibold text-slate-900 truncate">{{ $studentUser?->name ?? '—' }}</p>
+                                            <p class="text-[11px] text-slate-500 font-mono truncate">{{ $studentUser?->email ?? '—' }}</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-3 px-4 font-mono text-slate-700">
                                     {{ $profile->identifier_number ?: '—' }}
                                 </td>
-                                <td class="py-3 px-4 font-mono text-slate-600 text-[11px]">
-                                    {{ $studentUser?->email ?? '—' }}
+                                <td class="py-3 px-4 font-mono text-slate-600">
+                                    {{ $profile->phone ?: '—' }}
                                 </td>
-                                <td class="py-3 px-4 text-center">
+                                <td class="py-3 px-4">
                                     @if($group)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200/60">
+                                            <i data-lucide="boxes" class="w-3 h-3 text-blue-500"></i>
                                             {{ $group->name }}
                                         </span>
                                     @else
-                                        <span class="text-slate-400 italic text-[11px]">Belum Berkelompok</span>
+                                        <span class="text-slate-400 italic text-[11px]">Belum masuk kelompok</span>
                                     @endif
                                 </td>
-                                <td class="py-3 px-4 text-center">
-                                    <div class="flex items-center justify-center gap-1.5">
-                                        @if($studentUser)
-                                            <!-- Tombol Alokasi Kelompok -->
+                                <td class="py-3 px-4">
+                                    @if($studentUser?->is_active)
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            Aktif
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                            Nonaktif
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    @if($studentUser)
+                                        <div class="flex items-center justify-end gap-1.5">
                                             <button
                                                 type="button"
-                                                @click="allocateStudentData.student_id = '{{ $studentUser->id }}'; showAllocateStudentModal = true"
-                                                class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-                                                title="Alokasikan ke Kelompok"
+                                                @click="openEditStudent(
+                                                    {{ \Illuminate\Support\Js::from(['id' => $studentUser->id, 'name' => $studentUser->name, 'email' => $studentUser->email, 'is_active' => (bool) $studentUser->is_active]) }},
+                                                    {{ \Illuminate\Support\Js::from(['identifier_number' => $profile->identifier_number, 'phone' => $profile->phone, 'classroom_id' => $profile->classroom_id, 'student_group_id' => $profile->student_group_id, 'assigned_kit_id' => $profile->assigned_kit_id, 'classroom' => ['department_id' => $selectedClassroom->department_id]]) }}
+                                                )"
+                                                class="p-1.5 rounded-lg text-slate-400 hover:text-[#0c3c26] hover:bg-emerald-50 transition-colors cursor-pointer"
+                                                title="Edit Siswa"
                                             >
-                                                {{ $group ? 'Ganti Kelompok' : 'Pilih Kelompok' }}
+                                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                             </button>
-
-                                            <!-- Tombol Lepas dari Kelas dengan Modal Kustom -->
                                             <button
                                                 type="button"
                                                 @click="$dispatch('open-confirm-modal', {
-                                                    actionUrl: '{{ route('classes.students.remove', ['classroom' => $selectedClassroom->id, 'student' => $studentUser->id]) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id])) }}',
+                                                    actionUrl: '{{ route('classes.students.remove', ['classroom' => $selectedClassroom->id, 'student' => $studentUser->id]) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'students'], false)) }}',
                                                     method: 'DELETE',
                                                     theme: 'warning',
                                                     countdown: 0,
                                                     title: 'Keluarkan Siswa dari Kelas',
                                                     badge: 'Pelepasan Anggota',
                                                     itemName: '{{ $studentUser->name }} ({{ $selectedClassroom->name }})',
-                                                    itemDetails: 'Siswa akan dikeluarkan dari daftar rombel kelas ini. Akun siswa TETAP AMAN dan tidak terhapus dari sekolah.',
+                                                    itemDetails: 'Siswa akan dikeluarkan dari rombel kelas ini. Akun siswa TETAP AMAN dan tidak terhapus dari sekolah.',
                                                     confirmText: 'Ya, Keluarkan Siswa'
                                                 })"
-                                                class="p-1 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
-                                                title="Keluarkan dari Kelas"
+                                                class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                title="Keluarkan dari kelas"
                                             >
-                                                <i data-lucide="user-x" class="w-3.5 h-3.5"></i>
+                                                <i data-lucide="user-minus" class="w-3.5 h-3.5"></i>
                                             </button>
-                                        @endif
-                                    </div>
+                                        </div>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-slate-400 italic">
-                                    Belum ada siswa praktikan yang terdaftar di kelas ini.
+                                <td colspan="8" class="py-12 text-center text-slate-400">
+                                    <i data-lucide="users" class="w-8 h-8 mx-auto text-slate-300 mb-2"></i>
+                                    @if(!empty($studentQ) || !empty($studentStatus) || !empty($studentGroupFilter))
+                                        <p class="font-medium text-slate-600">Tidak ada siswa yang cocok</p>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">Coba ubah kata kunci pencarian atau filter.</p>
+                                    @else
+                                        <p class="font-medium text-slate-600">Belum ada siswa di kelas {{ $selectedClassroom->name }}</p>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">Klik tombol "+ Tambah Siswa ke Kelas Ini" di atas untuk mendaftarkan siswa pertama.</p>
+                                    @endif
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
 
-        @if($classroomStudents)
-            <x-table-pagination
-                :paginator="$classroomStudents"
-                class="rounded-xl border border-slate-200/80 shadow-2xs bg-white"
-            />
-        @endif
+            @if($classroomStudents)
+                <x-table-pagination :paginator="$classroomStudents" />
+            @endif
+        </div>
         </turbo-frame>
     </div>
 
     <!-- SUB-TAB 2: KELOMPOK PRAKTIKUM -->
-    <div x-show="classWorkspaceTab === 'groups'" class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+    <div x-show="classWorkspaceTab === 'groups'" x-cloak class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
             <div>
-                <h3 class="text-xs font-semibold text-slate-800">Daftar Kelompok Kerja Laboratorium</h3>
-                <p class="text-[11px] text-slate-500">Pembagian regu praktikan per kelas (alokasi Unit Trainer Kit diatur di Jadwal Praktikum).</p>
+                <h3 class="text-sm font-bold text-slate-900">Kelompok Kerja Laboratorium</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Bagi siswa kelas {{ $selectedClassroom->name }} ke dalam kelompok kerja praktikum (alokasi Unit Trainer Kit diatur di Jadwal Praktikum).</p>
             </div>
             <button
                 type="button"
                 @click="showGroupModal = true"
-                class="px-3.5 py-1.5 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                class="px-3.5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-2xs self-start sm:self-auto cursor-pointer"
             >
                 <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>+ Buat Kelompok Baru</span>
+                <span>Tambah Kelompok Praktikum</span>
             </button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             @forelse($selectedClassroom->groups as $group)
-                <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between overflow-hidden">
-                    <div class="p-5 space-y-3.5">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <h4 class="text-base font-bold text-slate-900">{{ $group->name }}</h4>
+                @php
+                    $groupMembers = $group->profiles
+                        ->filter(fn ($p) => $p->user !== null)
+                        ->map(fn ($p) => ['id' => $p->user_id, 'name' => $p->user->name])
+                        ->values();
+                @endphp
+                <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-4 sm:p-5 space-y-4 flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-slate-900 text-sm sm:text-base truncate">{{ $group->name }}</h4>
                             </div>
-                            <div class="flex items-center gap-1">
+                            <div class="flex items-center gap-1 shrink-0">
                                 <button
                                     type="button"
                                     @click="openEditGroup({{ json_encode($group) }})"
-                                    class="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                     title="Edit Kelompok"
                                 >
-                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
                                 </button>
                                 <button
                                     type="button"
                                     @click="$dispatch('open-confirm-modal', {
-                                        actionUrl: '{{ route('groups.destroy', $group) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id])) }}',
+                                        actionUrl: '{{ route('groups.destroy', $group) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'groups'], false)) }}',
                                         method: 'DELETE',
                                         theme: 'warning',
                                         countdown: 0,
@@ -416,72 +453,63 @@
                                         itemDetails: '{{ $group->schedules_count > 0 ? "Kelompok ini terhubung ke {$group->schedules_count} jadwal; jadwal akan dilepaskan dari kelompok. " : "" }}Seluruh siswa anggota kelompok akan otomatis dilepaskan dan tetap berada di dalam kelas ini.',
                                         confirmText: 'Ya, Hapus Kelompok'
                                     })"
-                                    class="p-1 rounded-md text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    class="p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                     title="Hapus Kelompok"
                                 >
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- Leader Info -->
-                        <div class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1">
-                            <div class="text-[10px] uppercase font-semibold text-slate-400">Ketua Kelompok</div>
-                            <div class="font-semibold text-slate-800 flex items-center gap-1.5">
-                                <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-600"></i>
-                                <span>{{ $group->leader->name ?? 'Belum Ditentukan' }}</span>
+                        <!-- Ringkasan Ketua & Anggota Kelompok -->
+                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                            <div class="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                                <span class="text-slate-500 font-medium shrink-0">Ketua</span>
+                                @if($group->leader)
+                                    <span class="font-semibold text-slate-800 truncate">{{ $group->leader->name }}</span>
+                                @else
+                                    <span class="text-slate-400 italic">Belum dipilih</span>
+                                @endif
                             </div>
-                        </div>
 
-                        <!-- Member List -->
-                        <div class="space-y-1.5">
-                            <div class="flex items-center justify-between text-xs text-slate-500">
-                                <span>Anggota Kelompok ({{ $group->profiles->count() }} Siswa):</span>
-                            </div>
-                            <div class="space-y-1 max-h-36 overflow-y-auto pr-1">
-                                @forelse($group->profiles as $memberProfile)
-                                    <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 text-xs">
-                                        <span class="font-medium text-slate-800 truncate">{{ $memberProfile->user?->name ?? 'Siswa' }}</span>
-                                        <button
-                                            type="button"
-                                            @click="$dispatch('open-confirm-modal', {
-                                                actionUrl: '{{ route('students.unassign-group', $memberProfile->user_id) }}?redirect_to={{ urlencode(route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id])) }}',
-                                                method: 'POST',
-                                                theme: 'warning',
-                                                countdown: 0,
-                                                title: 'Keluarkan Siswa dari Kelompok',
-                                                badge: 'Pelepasan Anggota',
-                                                itemName: '{{ $memberProfile->user?->name ?? 'Siswa' }} ({{ $group->name }})',
-                                                itemDetails: 'Siswa akan dikeluarkan dari kelompok kerja ini dan statusnya menjadi belum teralokasi ke kelompok manapun di kelas.',
-                                                confirmText: 'Ya, Lepas dari Kelompok'
-                                            })"
-                                            class="text-slate-400 hover:text-rose-600 text-[11px] p-0.5 cursor-pointer"
-                                            title="Lepas dari kelompok"
-                                        >
-                                            <i data-lucide="x" class="w-3 h-3"></i>
-                                        </button>
-                                    </div>
-                                @empty
-                                    <div class="text-[11px] text-slate-400 italic py-1">Belum ada siswa di kelompok ini.</div>
-                                @endforelse
-                            </div>
+                            <button
+                                type="button"
+                                @click="openMembersModal({{ $group->id }}, @js($group->name), {{ $group->leader_id ?: 'null' }}, @js($groupMembers))"
+                                class="w-full flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/80 text-slate-700 transition-colors cursor-pointer"
+                            >
+                                <span class="font-medium flex items-center gap-1.5">
+                                    <i data-lucide="users" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    <span>Anggota ({{ $group->profiles->count() }} Siswa)</span>
+                                </span>
+                                <span class="text-[11px] font-semibold text-emerald-700">Lihat</span>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Footer Action: Tambahkan Siswa ke Kelompok Ini -->
-                    <div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end">
+                    <div class="space-y-2 pt-1">
+                        <button
+                            type="button"
+                            @click="openLeaderModal({{ $group->id }}, @js($group->name), {{ $group->leader_id ?: 'null' }}, @js($groupMembers))"
+                            @disabled($groupMembers->isEmpty())
+                            class="w-full py-2 px-3 rounded-xl text-xs font-semibold border transition-colors text-center flex items-center justify-center gap-1.5 shadow-2xs {{ $groupMembers->isEmpty() ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed' : 'text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200/80 cursor-pointer' }}"
+                            title="{{ $groupMembers->isEmpty() ? 'Tambahkan anggota terlebih dahulu untuk memilih ketua' : 'Pilih atau ganti ketua dari anggota kelompok ini' }}"
+                        >
+                            <i data-lucide="crown" class="w-3.5 h-3.5"></i>
+                            <span>{{ $group->leader_id ? 'Ganti Ketua Kelompok' : 'Pilih Ketua Kelompok' }}</span>
+                        </button>
+
                         <button
                             type="button"
                             @click="openAllocateModal('{{ $group->id }}', '{{ $group->name }}')"
                             class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-[#0c3c26] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-colors text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                         >
                             <i data-lucide="check-square" class="w-4 h-4 text-emerald-700"></i>
-                            <span>+ Tambah Anggota (Pilih Massal Checkbox)</span>
+                            <span>Tambah Anggota</span>
                         </button>
                     </div>
                 </div>
             @empty
-                <div class="col-span-full py-10 px-6 rounded-2xl bg-white border border-slate-200/80 text-center space-y-3">
+                <div class="col-span-full py-12 px-6 rounded-2xl bg-white border border-slate-200/80 text-center space-y-3">
                     <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-500">
                         <i data-lucide="boxes" class="w-6 h-6"></i>
                     </div>

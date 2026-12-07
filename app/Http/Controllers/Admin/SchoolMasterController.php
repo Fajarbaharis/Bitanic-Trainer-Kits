@@ -331,10 +331,17 @@ class SchoolMasterController extends Controller
         // Teachers & School Admins
         $adminsQ = trim((string) $request->query('admins_q', ''));
         $teachersQ = trim((string) $request->query('teachers_q', ''));
+        $teachersStatus = (string) $request->query('teachers_status', '');
 
         $teachersQuery = User::where('school_id', $school->id)
             ->where('role', 'guru')
             ->with(['profile', 'homeroomClassrooms']);
+
+        if ($teachersStatus === 'active') {
+            $teachersQuery->where('is_active', true);
+        } elseif ($teachersStatus === 'inactive') {
+            $teachersQuery->where('is_active', false);
+        }
 
         if ($teachersQ !== '') {
             $tokens = array_filter(preg_split('/\s+/', $teachersQ));
@@ -386,7 +393,7 @@ class SchoolMasterController extends Controller
 
         // Trainer Kits with Availability
         $allDevices = Device::where('school_id', $school->id)
-            ->with(['calibrationProfiles'])
+            ->with(['calibrationProfiles', 'trainerKitInventory.handover', 'activeMedia.recipe', 'activeApiKey'])
             ->orderBy('code')
             ->get();
         $allDevices = $availability->applyToCollection($allDevices);
@@ -665,6 +672,7 @@ class SchoolMasterController extends Controller
             'schoolAdmins',
             'adminsQ',
             'teachersQ',
+            'teachersStatus',
             'devices',
             'devicesTotal',
             'devicesOnlineCount',
@@ -793,7 +801,7 @@ class SchoolMasterController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'npsn' => ['nullable', 'digits:8', Rule::unique('schools', 'npsn')->ignore($school->id)],
-            'slug' => ['required', 'string', 'max:100', Rule::unique('schools', 'slug')->ignore($school->id)],
+            'slug' => ['nullable', 'string', 'max:100', Rule::unique('schools', 'slug')->ignore($school->id)],
             'province_code' => ['required', 'string', 'exists:provinces,code'],
             'regency_code' => ['required', 'string', 'exists:regencies,code'],
             'district_code' => ['nullable', 'string', 'exists:districts,code'],
@@ -807,7 +815,6 @@ class SchoolMasterController extends Controller
             'name.required' => 'Nama sekolah wajib diisi.',
             'npsn.digits' => 'NPSN harus berupa 8 digit angka.',
             'npsn.unique' => 'NPSN sudah terdaftar pada sekolah lain.',
-            'slug.required' => 'Slug sekolah wajib diisi.',
             'slug.unique' => 'Slug sekolah sudah digunakan.',
             'province_code.required' => 'Provinsi wajib dipilih.',
             'regency_code.required' => 'Kabupaten/Kota wajib dipilih.',
@@ -815,6 +822,10 @@ class SchoolMasterController extends Controller
             'phone.min' => 'Nomor telepon minimal 7 karakter.',
             'phone.max' => 'Nomor telepon maksimal 20 karakter.',
         ]);
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = $school->slug;
+        }
 
         // Hierarchical validation: Regency must belong to Province
         $regency = Regency::where('code', $validated['regency_code'])
