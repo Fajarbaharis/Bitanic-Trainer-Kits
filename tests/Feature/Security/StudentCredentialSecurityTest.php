@@ -521,4 +521,123 @@ class StudentCredentialSecurityTest extends TestCase
             @rmdir($tempDir);
         }
     }
+
+    public function test_known_good_ip_can_still_login_after_distributed_wrong_attempts_from_other_ips(): void
+    {
+        $school = $this->createActiveSchool('SMK Trusted IP', '10000016');
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'siswa.trusted@smk.test',
+            'role' => 'siswa',
+            'password' => Hash::make('TrustedStudent99!'),
+            'must_change_password' => false,
+            'is_active' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'identifier_number' => '20267788',
+        ]);
+
+        // 1. Legitimate student logs in successfully from school lab IP (becomes known-good IP), then logs out
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->post('/login', [
+                'login' => '20267788',
+                'password' => 'TrustedStudent99!',
+            ])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($student);
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+
+        // 2. Attackers from 10 distinct foreign IPs attempt wrong passwords against student's NIS
+        for ($i = 1; $i <= 10; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"])
+                ->post('/login', [
+                    'login' => '20267788',
+                    'password' => 'WrongPassword1!',
+                ])
+                ->assertSessionHasErrors('email');
+        }
+
+        // 3. Another untrusted IP is blocked by global identifier limiter (10/15m) and recorded in AuditLog
+        $blocked = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.99'])
+            ->post('/login', [
+                'login' => '20267788',
+                'password' => 'TrustedStudent99!',
+            ]);
+        $blocked->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Terlalu banyak percobaan login', session('errors')->get('email')[0]);
+        $this->assertGuest();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'school_id' => $school->id,
+            'user_id' => $student->id,
+            'action' => 'auth.login_lockout',
+            'ip_address' => '198.51.100.99',
+        ]);
+
+        // 4. Legitimate student on known-good IP 203.0.113.10 can still log in seamlessly
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->post('/login', [
+                'login' => '20267788',
+                'password' => 'TrustedStudent99!',
+            ])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($student);
+    }
+
+    public function test_excessive_wrong_attempts_even_from_trusted_ip_still_trigger_per_ip_lockout(): void
+    {
+        $school = $this->createActiveSchool('SMK Trusted Abuse', '10000017');
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'siswa.abuse@smk.test',
+            'role' => 'siswa',
+            'password' => Hash::make('TrustedAbuse99!'),
+            'must_change_password' => false,
+            'is_active' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'identifier_number' => '20267799',
+        ]);
+
+        // Register 203.0.113.20 as trusted IP first
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])
+            ->post('/login', [
+                'login' => '20267799',
+                'password' => 'TrustedAbuse99!',
+            ])
+            ->assertRedirect(route('dashboard'));
+        $this->post('/logout');
+
+        // 5 wrong attempts from the same trusted IP still trigger per-(identifier|IP) lockout
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])
+                ->post('/login', [
+                    'login' => '20267799',
+                    'password' => 'BadAttempt1!',
+                ])
+                ->assertSessionHasErrors('email');
+        }
+
+        $blocked = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])
+            ->post('/login', [
+                'login' => '20267799',
+                'password' => 'TrustedAbuse99!',
+            ]);
+        $blocked->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Terlalu banyak percobaan login', session('errors')->get('email')[0]);
+        $this->assertGuest();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'school_id' => $school->id,
+            'user_id' => $student->id,
+            'action' => 'auth.login_lockout',
+            'ip_address' => '203.0.113.20',
+        ]);
+    }
 }

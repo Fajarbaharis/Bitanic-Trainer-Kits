@@ -222,7 +222,7 @@ Execute this verification script prior to routing user traffic:
 ### 7.1 Strict Credential Authentication
 - **Zero Alternate Password Matching**: `AuthController::login()` strictly uses standard Laravel `Auth::attempt()`. All developer fallback passwords (`password123`, `Password123!`, `password`) and silent hash updates are eradicated.
 - **Credential Immutability**: Successful logins never modify or re-hash stored user credentials without user initiation.
-- **Uncompromised Security Gates**: Rate limiting (5 attempts/min per IP + email), initial password change requirements (`must_change_password`), and tenant status verification remain fail-closed.
+- **Uncompromised Security Gates**: Rate limiting (25 attempts/5m per IP, 5 attempts/15m per identifier+IP, and 10 attempts/15m global with trusted known-good IP protection + lockout `AuditLog`), initial password change requirements (`must_change_password`), and tenant status verification remain fail-closed.
 
 ### 7.2 Production Seeder Isolation
 Bitanic strictly distinguishes authoritative institutional reference data from ephemeral development fixtures:
