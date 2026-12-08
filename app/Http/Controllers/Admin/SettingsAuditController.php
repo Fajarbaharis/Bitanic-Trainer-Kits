@@ -15,16 +15,20 @@ use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\TrainerKitConfigService;
 use App\Services\System\PlatformBrandingService;
 use App\Services\System\PlatformSimulationService;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SettingsAuditController extends Controller
 {
@@ -77,7 +81,7 @@ class SettingsAuditController extends Controller
             ];
         }
 
-        if (! $user->school_id) {
+        if (! $user->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: akun Anda belum terasosiasi ke sekolah aktif. Hubungi superuser untuk penugasan sekolah.');
         }
 
@@ -87,12 +91,12 @@ class SettingsAuditController extends Controller
                 abort(403, 'Akses ditolak: Parameter sekolah tidak valid.');
             }
 
-            if ((int) $requestedSchoolId !== (int) $user->school_id) {
+            if ((int) $requestedSchoolId !== (int) $user->effectiveSchoolId()) {
                 abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses pengaturan sekolah lain.');
             }
         }
 
-        $school = $user->school;
+        $school = $user->effectiveSchool();
         if (! $school || $school->status !== 'active') {
             abort(403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
         }
@@ -131,8 +135,8 @@ class SettingsAuditController extends Controller
                 return (int) $school->id;
             }
 
-            if ($user->school_id) {
-                $school = $user->school;
+            if ($user->effectiveSchoolId()) {
+                $school = $user->effectiveSchool();
                 if ($school && $school->status === 'active') {
                     return (int) $school->id;
                 }
@@ -141,7 +145,7 @@ class SettingsAuditController extends Controller
             abort(403, 'Akses ditolak: pilih sekolah aktif sebelum menyimpan pengaturan.');
         }
 
-        if (! $user->school_id) {
+        if (! $user->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: akun Anda belum terasosiasi ke sekolah aktif. Hubungi superuser untuk penugasan sekolah.');
         }
 
@@ -151,12 +155,12 @@ class SettingsAuditController extends Controller
                 abort(403, 'Akses ditolak: Parameter sekolah tidak valid.');
             }
 
-            if ((int) $requestedSchoolId !== (int) $user->school_id) {
+            if ((int) $requestedSchoolId !== (int) $user->effectiveSchoolId()) {
                 abort(403, 'Akses ditolak: Anda tidak memiliki izin untuk mengakses pengaturan sekolah lain.');
             }
         }
 
-        $school = $user->school;
+        $school = $user->effectiveSchool();
         if (! $school || $school->status !== 'active') {
             abort(403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
         }
@@ -177,6 +181,179 @@ class SettingsAuditController extends Controller
     }
 
     /**
+     * Normalize superuser global audit trail query filters.
+     *
+     * @return array{
+     *     search: string,
+     *     role: string,
+     *     school_id: string,
+     *     action: string,
+     *     correlation_id: string,
+     *     date_from: string,
+     *     date_to: string,
+     *     all_time: bool
+     * }
+     */
+    private function resolveGlobalAuditFilters(Request $request): array
+    {
+        $allTime = $request->boolean('all_time');
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
+        $correlationId = trim((string) $request->query('correlation_id', ''));
+
+        // Default to trailing N days unless explicit date bounds, correlation_id, or all_time is requested.
+        if (! $allTime && $dateFrom === '' && $dateTo === '' && $correlationId === '') {
+            $defaultDays = max(1, (int) config('audit.default_ui_days', 30));
+            $dateFrom = now('Asia/Jakarta')->subDays($defaultDays)->toDateString();
+        }
+
+        return [
+            'search' => trim((string) $request->query('search', '')),
+            'role' => trim((string) $request->query('role', '')),
+            'school_id' => trim((string) $request->query('audit_school_id', '')),
+            'action' => trim((string) $request->query('action', '')),
+            'correlation_id' => $correlationId,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'all_time' => $allTime,
+        ];
+    }
+
+    /**
+     * Build the filtered Eloquent query for the Superuser Global Audit Trail.
+     *
+     * @param  array{
+     *     search: string,
+     *     role: string,
+     *     school_id: string,
+     *     action: string,
+     *     correlation_id: string,
+     *     date_from: string,
+     *     date_to: string,
+     *     all_time: bool
+     * }  $filters
+     */
+    private function buildGlobalAuditQuery(array $filters): Builder
+    {
+        $query = AuditLog::with(['user:id,name', 'school:id,name'])
+            ->latest('id');
+
+        if ($filters['search'] !== '') {
+            $like = '%'.mb_strtolower($filters['search'], 'UTF-8').'%';
+            $query->where(function (Builder $q) use ($like): void {
+                $q->whereRaw('LOWER(COALESCE(actor_name, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(action, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(details, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(target_type, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(target_id, \'\')) LIKE ?', [$like]);
+            });
+        }
+
+        if ($filters['role'] !== '') {
+            $query->where('actor_role', $filters['role']);
+        }
+
+        if ($filters['school_id'] === 'global') {
+            $query->whereNull('school_id');
+        } elseif ($filters['school_id'] !== '' && is_numeric($filters['school_id'])) {
+            $query->where('school_id', (int) $filters['school_id']);
+        }
+
+        if ($filters['action'] !== '') {
+            $query->where('action', $filters['action']);
+        }
+
+        if ($filters['correlation_id'] !== '' && Str::isUuid($filters['correlation_id'])) {
+            $query->where('correlation_id', $filters['correlation_id']);
+        }
+
+        if (! $filters['all_time']) {
+            if ($filters['date_from'] !== '') {
+                try {
+                    $fromUtc = Carbon::parse($filters['date_from'], 'Asia/Jakarta')->startOfDay()->utc();
+                    $query->where('created_at', '>=', $fromUtc);
+                } catch (\Throwable) {
+                    // Ignore malformed date input safely
+                }
+            }
+
+            if ($filters['date_to'] !== '') {
+                try {
+                    $toUtc = Carbon::parse($filters['date_to'], 'Asia/Jakarta')->endOfDay()->utc();
+                    $query->where('created_at', '<=', $toUtc);
+                } catch (\Throwable) {
+                    // Ignore malformed date input safely
+                }
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * Stream filtered Global Audit Trail logs as CSV for superuser compliance/export.
+     */
+    public function exportAudit(Request $request): StreamedResponse
+    {
+        $user = Auth::user();
+        if (! $user || ! $user->isSuperuser()) {
+            abort(403, 'Akses ditolak: hanya Superuser yang dapat mengekspor audit trail global.');
+        }
+
+        $filters = $this->resolveGlobalAuditFilters($request);
+        $query = $this->buildGlobalAuditQuery($filters);
+        $filename = 'bitanic_audit_trail_'.now('Asia/Jakarta')->format('Ymd_His').'.csv';
+
+        return response()->streamDownload(function () use ($query): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            // UTF-8 BOM for Excel compatibility
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'ID',
+                'Waktu (WIB)',
+                'Aktor',
+                'Peran',
+                'Sekolah / Lingkup',
+                'Aksi',
+                'Target Type',
+                'Target ID',
+                'IP Address',
+                'Correlation ID',
+                'Rincian',
+                'Diff (JSON)',
+            ]);
+
+            $query->chunk(500, function ($logs) use ($handle): void {
+                foreach ($logs as $log) {
+                    fputcsv($handle, [
+                        $log->id,
+                        $log->created_at?->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
+                        $log->actor_name ?: ($log->user?->name ?? 'Sistem'),
+                        $log->actor_role ?: 'system',
+                        $log->school?->name ?? 'Global Platform',
+                        $log->action,
+                        $log->target_type ?? '',
+                        $log->target_id ?? '',
+                        $log->ip_address ?? '',
+                        $log->correlation_id ?? '',
+                        $log->details ?? '',
+                        $log->diff ? json_encode($log->diff, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '',
+                    ]);
+                }
+            });
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
      * Display the laboratory settings and audit trail view.
      */
     public function index(Request $request): View
@@ -190,35 +367,33 @@ class SettingsAuditController extends Controller
             $trainerKitConfig = $kitConfigService->get();
             $suggestedSerialNumber = $kitConfigService->suggestNextSerialNumber();
 
-            $auditSearch = trim((string) $request->query('search', ''));
-            $auditRole = trim((string) $request->query('role', ''));
-
-            $auditQuery = AuditLog::with(['user:id,name', 'school:id,name'])
-                ->latest('id');
-
-            if ($auditSearch !== '') {
-                $like = '%'.mb_strtolower($auditSearch, 'UTF-8').'%';
-                $auditQuery->where(function ($q) use ($like): void {
-                    $q->whereRaw('LOWER(COALESCE(actor_name, \'\')) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(action, \'\')) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(details, \'\')) LIKE ?', [$like]);
-                });
-            }
-
-            if ($auditRole !== '') {
-                $auditQuery->where('actor_role', $auditRole);
-            }
-
-            $globalAuditLogs = $auditQuery
+            $auditFilters = $this->resolveGlobalAuditFilters($request);
+            $globalAuditLogs = $this->buildGlobalAuditQuery($auditFilters)
                 ->paginate($this->resolvePerPage($request, 12))
                 ->withQueryString();
+
+            $auditActionOptions = Cache::remember('superuser.audit_action_options', now()->addMinutes(5), function () {
+                return AuditLog::query()
+                    ->select('action')
+                    ->distinct()
+                    ->orderBy('action')
+                    ->limit(100)
+                    ->pluck('action');
+            });
+
+            $auditStats = Cache::remember('superuser.audit_stats', now()->addMinutes(5), function (): array {
+                return [
+                    'audit_total' => AuditLog::count(),
+                    'audit_24h' => AuditLog::where('created_at', '>=', now()->subHours(24))->count(),
+                ];
+            });
 
             $superuserStats = [
                 'schools_total' => School::count(),
                 'schools_active' => School::where('status', 'active')->count(),
                 'devices_total' => Device::count(),
-                'audit_total' => AuditLog::count(),
-                'audit_24h' => AuditLog::where('created_at', '>=', now()->subHours(24))->count(),
+                'audit_total' => $auditStats['audit_total'],
+                'audit_24h' => $auditStats['audit_24h'],
             ];
 
             $setting = (object) [
@@ -249,8 +424,10 @@ class SettingsAuditController extends Controller
                 'suggestedSerialNumber' => $suggestedSerialNumber,
                 'superuserStats' => $superuserStats,
                 'simulationStats' => app(PlatformSimulationService::class)->stats(),
-                'auditSearch' => $auditSearch,
-                'auditRole' => $auditRole,
+                'auditSearch' => $auditFilters['search'],
+                'auditRole' => $auditFilters['role'],
+                'auditFilters' => $auditFilters,
+                'auditActionOptions' => $auditActionOptions,
             ]);
         }
 

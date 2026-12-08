@@ -403,53 +403,199 @@
     </div>
 
     {{-- Tab 3: Audit Trail Platform Global --}}
-    <div x-show="suTab === 'audit'" x-cloak class="space-y-4">
+    @php
+        $af = $auditFilters ?? [
+            'search' => $auditSearch ?? '',
+            'role' => $auditRole ?? '',
+            'school_id' => '',
+            'action' => '',
+            'correlation_id' => '',
+            'date_from' => '',
+            'date_to' => '',
+            'all_time' => false,
+        ];
+    @endphp
+    <div x-show="suTab === 'audit'" x-cloak x-data="{ detailLog: null }" class="space-y-4">
         <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
-            <form method="GET" action="{{ route('settings.index') }}" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <input type="hidden" name="tab" value="audit">
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <input
-                        type="text"
-                        name="search"
-                        value="{{ $auditSearch ?? '' }}"
-                        placeholder="Cari nama aktor, jenis aksi, atau keterangan log..."
-                        class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    >
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900">Audit Trail Platform Global</h3>
+                    <p class="text-xs text-slate-500">
+                        Jejak aktivitas lintas sekolah &amp; platform.
+                        @if(!($af['all_time'] ?? false) && ($af['date_from'] ?? '') !== '')
+                            Menampilkan periode mulai <span class="font-tabular font-medium text-slate-700">{{ $af['date_from'] }}</span>{{ ($af['date_to'] ?? '') !== '' ? ' s.d. ' . $af['date_to'] : '' }}.
+                        @elseif($af['all_time'] ?? false)
+                            Menampilkan seluruh rentang waktu.
+                        @endif
+                    </p>
                 </div>
-                <div class="sm:w-48">
-                    <select
-                        name="role"
-                        onchange="this.form.submit()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                    >
-                        <option value="">Semua Peran Aktor</option>
-                        <option value="superuser" @selected(($auditRole ?? '') === 'superuser')>Superuser</option>
-                        <option value="admin_sekolah" @selected(($auditRole ?? '') === 'admin_sekolah')>Admin Sekolah</option>
-                        <option value="admin" @selected(($auditRole ?? '') === 'admin')>Admin</option>
-                        <option value="guru" @selected(($auditRole ?? '') === 'guru')>Guru</option>
-                    </select>
-                </div>
-                <button
-                    type="submit"
-                    class="px-4 py-2 rounded-lg bg-[#0c3c26] hover:bg-[#092d1c] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                <a
+                    href="{{ route('settings.audit.export', request()->query()) }}"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors shrink-0"
                 >
-                    Filter Log
-                </button>
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Export CSV</span>
+                </a>
+            </div>
+
+            <form method="GET" action="{{ route('settings.index') }}" class="space-y-3">
+                <input type="hidden" name="tab" value="audit">
+                @if(($af['correlation_id'] ?? '') !== '')
+                    <input type="hidden" name="correlation_id" value="{{ $af['correlation_id'] }}">
+                @endif
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <div class="relative sm:col-span-2 lg:col-span-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input
+                            type="text"
+                            name="search"
+                            value="{{ $af['search'] ?? '' }}"
+                            placeholder="Cari aktor, aksi, target, atau detail..."
+                            class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                    </div>
+
+                    <div>
+                        <select
+                            name="audit_school_id"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                            <option value="">Semua Lingkup / Sekolah</option>
+                            <option value="global" @selected(($af['school_id'] ?? '') === 'global')>Global Platform (Tanpa Sekolah)</option>
+                            @foreach($schools as $schoolOption)
+                                <option value="{{ $schoolOption->id }}" @selected((string) ($af['school_id'] ?? '') === (string) $schoolOption->id)>
+                                    {{ $schoolOption->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <select
+                            name="role"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                            <option value="">Semua Peran Aktor</option>
+                            <option value="superuser" @selected(($af['role'] ?? '') === 'superuser')>Superuser</option>
+                            <option value="admin_sekolah" @selected(($af['role'] ?? '') === 'admin_sekolah')>Admin Sekolah</option>
+                            <option value="super_admin_sekolah" @selected(($af['role'] ?? '') === 'super_admin_sekolah')>Super Admin Sekolah</option>
+                            <option value="admin" @selected(($af['role'] ?? '') === 'admin')>Admin</option>
+                            <option value="guru" @selected(($af['role'] ?? '') === 'guru')>Guru</option>
+                            <option value="system" @selected(($af['role'] ?? '') === 'system')>Sistem</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <select
+                            name="action"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                            <option value="">Semua Jenis Aksi</option>
+                            @foreach(($auditActionOptions ?? collect()) as $actionOption)
+                                <option value="{{ $actionOption }}" @selected(($af['action'] ?? '') === $actionOption)>
+                                    {{ $actionOption }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex items-center gap-1.5">
+                        <label for="audit-date-from" class="text-[11px] font-medium text-slate-500">Dari</label>
+                        <input
+                            id="audit-date-from"
+                            type="date"
+                            name="date_from"
+                            value="{{ $af['date_from'] ?? '' }}"
+                            class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-tabular focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label for="audit-date-to" class="text-[11px] font-medium text-slate-500">Sampai</label>
+                        <input
+                            id="audit-date-to"
+                            type="date"
+                            name="date_to"
+                            value="{{ $af['date_to'] ?? '' }}"
+                            class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-tabular focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        >
+                    </div>
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none px-1">
+                        <input
+                            type="checkbox"
+                            name="all_time"
+                            value="1"
+                            @checked($af['all_time'] ?? false)
+                            class="rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
+                        >
+                        <span>Semua Waktu</span>
+                    </label>
+
+                    <div class="flex items-center gap-2 ml-auto">
+                        <a
+                            href="{{ route('settings.index', ['tab' => 'audit']) }}"
+                            class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-colors"
+                        >
+                            Reset
+                        </a>
+                        <button
+                            type="submit"
+                            class="px-4 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#092d1c] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                        >
+                            Filter Log
+                        </button>
+                    </div>
+                </div>
+
+                @if(($af['correlation_id'] ?? '') !== '')
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                        <div>
+                            Filter Correlation ID: <span class="font-mono font-semibold">{{ $af['correlation_id'] }}</span>
+                        </div>
+                        <a
+                            href="{{ route('settings.index', ['tab' => 'audit']) }}"
+                            class="text-emerald-700 hover:text-emerald-900 font-semibold underline"
+                        >
+                            Hapus Filter Correlation
+                        </a>
+                    </div>
+                @endif
             </form>
 
             <div class="overflow-x-auto border border-slate-200 rounded-lg">
-                <table class="w-full text-left text-xs min-w-[700px]">
+                <table class="w-full text-left text-xs min-w-[760px]">
                     <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                         <tr>
                             <th class="py-2.5 px-3.5">Waktu (WIB)</th>
                             <th class="py-2.5 px-3">Aktor &amp; Peran</th>
                             <th class="py-2.5 px-3">Sekolah / Lingkup</th>
                             <th class="py-2.5 px-3">Aksi &amp; Rincian</th>
+                            <th class="py-2.5 px-3 text-right">Inspeksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-slate-700">
                         @forelse($auditLogs as $log)
+                            @php
+                                $logPayload = [
+                                    'id' => $log->id,
+                                    'waktu' => $log->created_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i:s'),
+                                    'actor_name' => $log->actor_name ?: ($log->user?->name ?? 'Sistem'),
+                                    'actor_role' => $log->actor_role ?: 'system',
+                                    'school' => $log->school?->name ?? 'Global Platform',
+                                    'action' => $log->action,
+                                    'target_type' => $log->target_type,
+                                    'target_id' => $log->target_id,
+                                    'ip_address' => $log->ip_address,
+                                    'correlation_id' => $log->correlation_id,
+                                    'details' => $log->details,
+                                    'diff' => $log->diff,
+                                    'correlation_url' => $log->correlation_id
+                                        ? route('settings.index', ['tab' => 'audit', 'correlation_id' => $log->correlation_id])
+                                        : null,
+                                ];
+                            @endphp
                             <tr class="hover:bg-slate-50/70 transition-colors">
                                 <td class="py-2.5 px-3.5 font-tabular text-slate-500 whitespace-nowrap">
                                     {{ $log->created_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}
@@ -466,15 +612,34 @@
                                     @endif
                                 </td>
                                 <td class="py-2.5 px-3">
-                                    <div class="font-mono text-[11px] font-semibold text-slate-800">{{ $log->action }}</div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-mono text-[11px] font-semibold text-slate-800">{{ $log->action }}</span>
+                                        @if($log->diff)
+                                            <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-medium">Diff</span>
+                                        @endif
+                                        @if($log->target_type)
+                                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">
+                                                {{ class_basename($log->target_type) }}{{ $log->target_id ? '#' . $log->target_id : '' }}
+                                            </span>
+                                        @endif
+                                    </div>
                                     @if($log->details)
                                         <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{{ $log->details }}</div>
                                     @endif
                                 </td>
+                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <button
+                                        type="button"
+                                        x-on:click='detailLog = @json($logPayload)'
+                                        class="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                                    >
+                                        Detail
+                                    </button>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="py-8 text-center text-slate-500">
+                                <td colspan="5" class="py-8 text-center text-slate-500">
                                     Tidak ada catatan audit yang sesuai filter.
                                 </td>
                             </tr>
@@ -488,6 +653,85 @@
                     {{ $auditLogs->links() }}
                 </div>
             @endif
+        </div>
+
+        {{-- Modal Detail Inspector Audit Log --}}
+        <div
+            x-show="detailLog !== null"
+            x-cloak
+            x-on:keydown.escape.window="detailLog = null"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Detail Catatan Audit"
+        >
+            <div
+                x-on:click.outside="detailLog = null"
+                class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto"
+            >
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+                    <div>
+                        <h4 class="text-sm font-semibold text-slate-900" x-text="detailLog?.action"></h4>
+                        <p class="text-[11px] text-slate-500 font-tabular" x-text="'ID #' + (detailLog?.id ?? '') + ' • ' + (detailLog?.waktu ?? '') + ' WIB'"></p>
+                    </div>
+                    <button
+                        type="button"
+                        x-on:click="detailLog = null"
+                        class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                        aria-label="Tutup modal detail"
+                    >
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 rounded-lg p-3.5 border border-slate-200">
+                        <div>
+                            <div class="text-[11px] text-slate-500">Aktor &amp; Peran</div>
+                            <div class="font-semibold text-slate-900" x-text="detailLog?.actor_name"></div>
+                            <div class="font-mono text-[11px] text-slate-500" x-text="detailLog?.actor_role"></div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-500">Lingkup Sekolah</div>
+                            <div class="font-semibold text-slate-900" x-text="detailLog?.school"></div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-500">IP Address</div>
+                            <div class="font-mono text-slate-800" x-text="detailLog?.ip_address || '—'"></div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-500">Target Entitas</div>
+                            <div class="font-mono text-slate-800" x-text="detailLog?.target_type ? (detailLog.target_type + (detailLog.target_id ? ' #' + detailLog.target_id : '')) : '—'"></div>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <div class="text-[11px] text-slate-500">Correlation ID</div>
+                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                <span class="font-mono text-[11px] text-slate-800 break-all" x-text="detailLog?.correlation_id || '—'"></span>
+                                <template x-if="detailLog?.correlation_url">
+                                    <a
+                                        :href="detailLog.correlation_url"
+                                        class="text-[11px] font-semibold text-[#0c3c26] hover:underline"
+                                    >
+                                        Filter Correlation ID ini
+                                    </a>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-semibold text-slate-600 mb-1">Rincian Kejadian</div>
+                        <div class="p-3 rounded-lg border border-slate-200 bg-white text-slate-700 whitespace-pre-wrap" x-text="detailLog?.details || 'Tidak ada rincian tambahan.'"></div>
+                    </div>
+
+                    <template x-if="detailLog?.diff">
+                        <div>
+                            <div class="text-[11px] font-semibold text-slate-600 mb-1">Perubahan Data (Diff)</div>
+                            <pre class="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto" x-text="JSON.stringify(detailLog.diff, null, 2)"></pre>
+                        </div>
+                    </template>
+                </div>
+            </div>
         </div>
     </div>
 </div>
