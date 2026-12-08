@@ -109,7 +109,7 @@ class StudentNisLoginTest extends TestCase
         $this->assertNotNull($user);
         $this->assertEquals('siswa', $user->role);
         $this->assertTrue($user->must_change_password);
-        $this->assertTrue(Hash::check('NIS2026099', $user->password));
+        $this->assertFalse(Hash::check('NIS2026099', $user->password));
 
         $profile = UserProfile::where('user_id', $user->id)->first();
         $this->assertNotNull($profile);
@@ -144,7 +144,7 @@ class StudentNisLoginTest extends TestCase
         $studentB = User::create([
             'school_id' => $schoolB->id,
             'name' => 'Siswa Sekolah B',
-            'email' => 'siswaB@smk.id',
+            'email' => 'siswab@smk.id',
             'password' => Hash::make('passwordSchoolB'),
             'role' => 'siswa',
             'must_change_password' => false,
@@ -155,9 +155,16 @@ class StudentNisLoginTest extends TestCase
             'type' => 'siswa',
         ]);
 
-        // Student B logs in using shared NIS with School B's password
-        $responseB = $this->post('/login', [
+        // Ambiguous shared NIS across schools is rejected; student authenticates via unique email
+        $responseNis = $this->post('/login', [
             'email' => $sharedNis,
+            'password' => 'passwordSchoolB',
+        ]);
+        $responseNis->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $responseB = $this->post('/login', [
+            'email' => $studentB->email,
             'password' => 'passwordSchoolB',
         ]);
 
