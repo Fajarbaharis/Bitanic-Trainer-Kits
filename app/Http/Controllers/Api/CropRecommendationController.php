@@ -40,7 +40,7 @@ class CropRecommendationController extends Controller
         if (! $readingId) {
             $reading = $user->isSuperuser()
                 ? TelemetryReading::latest('recorded_at')->first()
-                : TelemetryReading::whereHas('device', fn ($q) => $q->where('school_id', $user->school_id))->latest('recorded_at')->first();
+                : TelemetryReading::whereHas('device', fn ($q) => $q->where('school_id', $user->effectiveSchoolId()))->latest('recorded_at')->first();
         } else {
             $reading = TelemetryReading::find($readingId);
         }
@@ -54,7 +54,7 @@ class CropRecommendationController extends Controller
 
         // Multi-tenant check: non-superuser cannot analyze telemetry from another school
         if (! $user->isSuperuser() && $reading->device && $reading->device->school_id) {
-            if (! $user->school_id || (int) $reading->device->school_id !== (int) $user->school_id) {
+            if (! $user->effectiveSchoolId() || (int) $reading->device->school_id !== (int) $user->effectiveSchoolId()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk menganalisis data sensor sekolah lain.',

@@ -46,7 +46,7 @@ class ModulePracticumController extends Controller
 
         $usesNationalModules = $isSuperuser
             ? true
-            : ModulePracticum::usesNationalModules($targetSchoolId ?? $user?->school_id);
+            : ModulePracticum::usesNationalModules($targetSchoolId ?? $user?->effectiveSchoolId());
 
         $tab = $request->query('tab', $usesNationalModules ? 'national' : 'school');
         if (! $usesNationalModules) {
@@ -69,7 +69,7 @@ class ModulePracticumController extends Controller
                 $schoolCountQuery->whereNotNull('school_id');
             }
         } else {
-            $schoolCountQuery->where('school_id', $user?->school_id);
+            $schoolCountQuery->where('school_id', $user?->effectiveSchoolId());
         }
         $schoolCount = $schoolCountQuery->count();
 
@@ -87,7 +87,7 @@ class ModulePracticumController extends Controller
                     $query->whereNotNull('school_id');
                 }
             } else {
-                $query->where('school_id', $user?->school_id);
+                $query->where('school_id', $user?->effectiveSchoolId());
             }
         }
 
@@ -108,7 +108,7 @@ class ModulePracticumController extends Controller
         // All available badges for the filter dropdown
         $badgeQuery = ModulePracticum::query()->distinct()->whereNotNull('badge');
         if (! $usesNationalModules && ! $isSuperuser) {
-            $badgeQuery->where('is_global', false)->where('school_id', $user?->school_id);
+            $badgeQuery->where('is_global', false)->where('school_id', $user?->effectiveSchoolId());
         }
         $allBadges = $badgeQuery->pluck('badge')->sort()->values();
 
@@ -170,7 +170,7 @@ class ModulePracticumController extends Controller
         $schools = $user->isSuperuser() ? School::where('status', 'active')->orderBy('name')->get() : collect();
 
         // Suggest next meeting number
-        $schoolId = $user->isSuperuser() ? null : $user->school_id;
+        $schoolId = $user->isSuperuser() ? null : $user->effectiveSchoolId();
         $maxMeeting = ModulePracticum::where('school_id', $schoolId)->max('meeting_number');
         if (! $maxMeeting) {
             $maxMeeting = ($schoolId && ! ModulePracticum::usesNationalModules((int) $schoolId))
@@ -222,11 +222,11 @@ class ModulePracticumController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat modul praktikum ini.');
         }
 
-        if ($user && $user->role !== 'superuser' && ! $user->school_id) {
+        if ($user && $user->role !== 'superuser' && ! $user->effectiveSchoolId()) {
             abort(403, 'Akses modul dan laporan memerlukan asosiasi sekolah yang valid.');
         }
 
-        $schoolId = $user?->school_id ?? $module->school_id;
+        $schoolId = $user?->effectiveSchoolId() ?? $module->school_id;
 
         // Current user's own report (if student)
         $currentReport = $user ? StudentReport::where('user_id', $user->id)
@@ -289,7 +289,7 @@ class ModulePracticumController extends Controller
         $allReportsQuery = $canGrade
             ? StudentReport::with(['user.profile.classroom', 'schedule.classroom', 'device'])
                 ->where('module_id', $module->id)
-                ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->school_id)))
+                ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->effectiveSchoolId())))
                 ->when($user->isGuru(), function ($q) use ($user) {
                     $q->whereHas('user.profile.classroom', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id));
                 })

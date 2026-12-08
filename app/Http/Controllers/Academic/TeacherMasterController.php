@@ -126,7 +126,7 @@ class TeacherMasterController extends Controller
             }
             $targetSchoolId = (int) $targetSchoolId;
         } else {
-            $targetSchoolId = $currentUser->school_id;
+            $targetSchoolId = $currentUser->effectiveSchoolId();
             if (! $targetSchoolId) {
                 abort(403, 'Akun admin belum diasosiasikan dengan sekolah.');
             }
@@ -223,7 +223,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat memperbarui data guru.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah data pengguna sekolah lain.');
         }
 
@@ -231,7 +231,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Target pengguna bukan merupakan akun guru.');
         }
 
-        $targetSchoolId = $user->school_id ?? $currentUser->school_id;
+        $targetSchoolId = $user->school_id ?? $currentUser->effectiveSchoolId();
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -332,7 +332,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat mengubah status akun.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah status guru sekolah lain.');
         }
 
@@ -370,7 +370,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat menghapus akun guru.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat menghapus guru sekolah lain.');
         }
 

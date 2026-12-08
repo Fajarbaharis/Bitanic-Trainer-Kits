@@ -28,12 +28,12 @@ class ActivitySchedulePolicy
             return false;
         }
 
-        if (! $user->school_id) {
+        if (! $user->effectiveSchoolId()) {
             return false;
         }
 
         if ($schedule !== null) {
-            if ((int) $user->school_id !== (int) $schedule->school_id) {
+            if ((int) $user->effectiveSchoolId() !== (int) $schedule->school_id) {
                 return false;
             }
 

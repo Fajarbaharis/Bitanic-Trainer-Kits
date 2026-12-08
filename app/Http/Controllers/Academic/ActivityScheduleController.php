@@ -293,7 +293,7 @@ class ActivityScheduleController extends Controller
      */
     public function store(Request $request, CreateScheduleAction $action, CreateBatchScheduleAction $batchAction): RedirectResponse
     {
-        $schoolId = $request->user()?->school_id;
+        $schoolId = $request->user()?->effectiveSchoolId();
         $isSuperuser = (bool) $request->user()?->isSuperuser();
 
         if ($request->user() && ! $isSuperuser && ! $schoolId) {
@@ -350,7 +350,7 @@ class ActivityScheduleController extends Controller
     {
         $user = $request->user();
         $isSuperuser = (bool) $user?->isSuperuser();
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
 
         if ($user && ! $isSuperuser && ! $schoolId) {
             abort(403, 'Pembaruan jadwal memerlukan asosiasi sekolah yang valid.');
@@ -393,7 +393,7 @@ class ActivityScheduleController extends Controller
     {
         $user = $request->user();
         $isSuperuser = (bool) $user?->isSuperuser();
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
 
         $schedule = ActivitySchedule::query()
             ->when(! $isSuperuser, fn ($query) => $query->where('school_id', $schoolId ?: -1))

@@ -44,6 +44,35 @@
                 <span class="text-xs text-amber-700 font-medium bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200/80 shadow-2xs">
                     Belum ada sekolah aktif
                 </span>
+            @elseif(auth()->user()?->isSuperSchoolAdmin())
+                @php
+                    $schoolContextService = app(\App\Services\SchoolContextService::class);
+                    $activeSwitchSchoolId = $schoolContextService->getActiveSchoolId(auth()->user());
+                    $switchableSchools = $schoolContextService->getAvailableSchools();
+                @endphp
+                @if($switchableSchools->isNotEmpty())
+                    <form method="POST" action="{{ route('school-context.switch') }}" data-turbo="false" class="flex items-center gap-2">
+                        @csrf
+                        <label for="settings-school-switcher" class="text-xs text-slate-500 font-medium">Sekolah Aktif:</label>
+                        <select
+                            id="settings-school-switcher"
+                            name="school_id"
+                            onchange="this.form.submit()"
+                            aria-label="Pilih sekolah aktif"
+                            class="px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs"
+                        >
+                            @foreach($switchableSchools as $switchSchool)
+                                <option value="{{ $switchSchool->id }}" @selected((int) $switchSchool->id === (int) $activeSwitchSchoolId)>
+                                    {{ $switchSchool->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+                @else
+                    <span class="text-xs text-amber-700 font-medium bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200/80 shadow-2xs">
+                        Belum ada sekolah berlisensi aktif
+                    </span>
+                @endif
             @else
                 <span class="text-xs text-slate-600 font-medium bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
                     {{ $setting->school_name }}

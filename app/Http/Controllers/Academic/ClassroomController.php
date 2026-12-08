@@ -31,7 +31,7 @@ class ClassroomController extends Controller
         $user = $request->user();
 
         if ($user && $user->isSiswa()) {
-            $schoolId = $user->school_id;
+            $schoolId = $user->effectiveSchoolId();
             if (! $schoolId) {
                 abort(403, 'Akses kelas memerlukan asosiasi sekolah yang valid.');
             }
@@ -44,7 +44,7 @@ class ClassroomController extends Controller
             }
 
             return view('pages.classrooms.student-unassigned', [
-                'schoolName' => $user->school?->name ?? 'Sekolah Saya',
+                'schoolName' => $user->effectiveSchool()?->name ?? 'Sekolah Saya',
             ]);
         }
 
@@ -58,13 +58,13 @@ class ClassroomController extends Controller
             $schoolName = $context->schoolName;
             $isSuperuser = true;
         } else {
-            $schoolId = $user?->school_id;
+            $schoolId = $user?->effectiveSchoolId();
             if (! $schoolId) {
                 abort(403, 'Akses kelas memerlukan asosiasi sekolah yang valid.');
             }
             $schools = collect();
             $selectedSchoolId = $schoolId;
-            $schoolName = $user->school?->name ?? 'Sekolah Saya';
+            $schoolName = $user->effectiveSchool()?->name ?? 'Sekolah Saya';
             $isSuperuser = false;
         }
 
@@ -212,7 +212,7 @@ class ClassroomController extends Controller
             }
             $schoolId = (int) $schoolId;
         } else {
-            $schoolId = $user?->school_id;
+            $schoolId = $user?->effectiveSchoolId();
         }
 
         if (! $schoolId) {
@@ -847,7 +847,7 @@ class ClassroomController extends Controller
         if ($user && $user->isSuperuser()) {
             $schoolId = $student->school_id;
         } else {
-            $schoolId = $user?->school_id;
+            $schoolId = $user?->effectiveSchoolId();
             abort_unless($schoolId && (int) $student->school_id === (int) $schoolId, 404);
         }
 
@@ -909,7 +909,7 @@ class ClassroomController extends Controller
         if ($user && $user->isSuperuser()) {
             $schoolId = $student->school_id;
         } else {
-            $schoolId = $user?->school_id;
+            $schoolId = $user?->effectiveSchoolId();
             abort_unless($schoolId && (int) $student->school_id === (int) $schoolId, 404);
         }
 
@@ -1094,7 +1094,7 @@ class ClassroomController extends Controller
             }
             $schoolId = (int) $schoolId;
         } else {
-            $schoolId = $user?->school_id;
+            $schoolId = $user?->effectiveSchoolId();
         }
 
         if (! $schoolId) {
@@ -1137,7 +1137,7 @@ class ClassroomController extends Controller
             }
             $schoolId = (int) $schoolId;
         } else {
-            $schoolId = $user?->school_id;
+            $schoolId = $user?->effectiveSchoolId();
         }
 
         if (! $schoolId) {
@@ -1298,7 +1298,7 @@ class ClassroomController extends Controller
             return;
         }
 
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
         abort_unless($schoolId && (int) $department->school_id === (int) $schoolId, 404);
     }
 
@@ -1309,7 +1309,7 @@ class ClassroomController extends Controller
             return;
         }
 
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
         abort_unless($schoolId && (int) $classroom->school_id === (int) $schoolId, 404);
 
         if ($user && $user->isGuru()) {
@@ -1329,7 +1329,7 @@ class ClassroomController extends Controller
             return;
         }
 
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
         abort_unless($schoolId && (int) $group->school_id === (int) $schoolId, 404);
 
         if ($user && $user->isGuru()) {

@@ -40,7 +40,7 @@ class UserImportController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang berwenang mengimpor akun pengguna.');
         }
 
-        if (! $user->isSuperuser() && ! $user->school_id) {
+        if (! $user->isSuperuser() && ! $user->effectiveSchoolId()) {
             abort(403, 'Akses impor pengguna memerlukan asosiasi sekolah yang valid.');
         }
 
@@ -51,7 +51,7 @@ class UserImportController extends Controller
         ]);
 
         $targetSchoolId = ($user && ! $user->isSuperuser())
-            ? $user->school_id
+            ? $user->effectiveSchoolId()
             : ($request->input('school_id') ? (int) $request->input('school_id') : $user?->school_id);
 
         $defaultRole = $validated['default_role'] ?? null;
@@ -75,7 +75,7 @@ class UserImportController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang berwenang mengimpor akun pengguna.');
         }
 
-        if (! $user->isSuperuser() && ! $user->school_id) {
+        if (! $user->isSuperuser() && ! $user->effectiveSchoolId()) {
             abort(403, 'Akses impor pengguna memerlukan asosiasi sekolah yang valid.');
         }
 
@@ -94,7 +94,7 @@ class UserImportController extends Controller
         ]);
 
         $targetSchoolId = ($user && ! $user->isSuperuser())
-            ? $user->school_id
+            ? $user->effectiveSchoolId()
             : ($request->input('school_id') ? (int) $request->input('school_id') : $user?->school_id);
 
         $defaultRole = $validated['default_role'] ?? null;

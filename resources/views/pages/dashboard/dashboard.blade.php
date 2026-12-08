@@ -44,6 +44,15 @@
                     {{ $schoolAdminData['school']['city'] }}, {{ $schoolAdminData['school']['province'] }}
                     · Ringkasan operasional lab, armada Trainer Kit, dan progres praktikum.
                 </p>
+            @elseif(! empty($guruData))
+                <h1 class="text-page-title text-slate-900 truncate">Dashboard Guru Pembimbing</h1>
+                <p class="text-supporting text-slate-500 mt-1">
+                    {{ $user?->school?->name ?? 'Sekolah' }}
+                    @if($user?->profile?->department)
+                        · Program Keahlian <span class="font-semibold text-slate-700">{{ $user->profile->department }}</span>
+                    @endif
+                    · Ringkasan kelas binaan, jadwal praktikum, dan penilaian LKS.
+                </p>
             @else
                 <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
                 <p class="text-sm text-slate-500 mt-1">
@@ -52,24 +61,7 @@
             @endif
         </div>
 
-        @if($isSuperuser && $schools->isNotEmpty())
-            <form id="dashboard-school-form" method="GET" action="{{ url('/') }}" class="w-full sm:w-auto sm:min-w-56 shrink-0">
-                <label class="text-xs font-medium text-slate-600 block mb-1" for="dashboard-school-filter">Cakupan sekolah</label>
-                <div class="relative">
-                    <select
-                        id="dashboard-school-filter"
-                        name="school_id"
-                        onchange="this.form.requestSubmit()"
-                        class="w-full sm:max-w-64 px-3 py-1.5 pr-8 rounded-lg bg-white border border-slate-200 text-sm text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    >
-                        <option value="">Semua sekolah (Tampilan Makro)</option>
-                        @foreach($schools as $school)
-                            <option value="{{ $school->id }}" @selected($selectedSchoolId == $school->id)>{{ $school->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </form>
-        @elseif(! empty($schoolAdminData))
+        @if(! empty($schoolAdminData) || ! empty($guruData))
             <div class="text-xs text-slate-500 shrink-0 font-tabular self-start sm:self-end">
                 {{ \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l, d M Y · H:i') }} WIB
             </div>
@@ -1349,6 +1341,87 @@ function initSchoolAdminDashboardCharts() {
 document.addEventListener('DOMContentLoaded', initSchoolAdminDashboardCharts);
 document.addEventListener('turbo:load', initSchoolAdminDashboardCharts);
 document.addEventListener('turbo:before-cache', destroySchoolAdminDashboardCharts);
+</script>
+@endif
+@if (! empty($guruData))
+@php
+    $guruChartPayload = [
+        'lks_status_chart' => $guruData['lks_status_chart'] ?? [],
+    ];
+@endphp
+<script>
+window.__bitanicGuruCharts = window.__bitanicGuruCharts || [];
+
+function destroyGuruDashboardCharts() {
+    if (! Array.isArray(window.__bitanicGuruCharts)) {
+        window.__bitanicGuruCharts = [];
+        return;
+    }
+
+    window.__bitanicGuruCharts.forEach((chart) => {
+        try {
+            if (chart && typeof chart.destroy === 'function') {
+                chart.destroy();
+            }
+        } catch (e) {
+            // Ignore cleanup errors during Turbo swaps
+        }
+    });
+    window.__bitanicGuruCharts = [];
+}
+
+function initGuruDashboardCharts() {
+    if (typeof window.ApexCharts === 'undefined') {
+        return;
+    }
+
+    destroyGuruDashboardCharts();
+
+    const guruChartData = @json($guruChartPayload);
+    const fontFamily = 'Inter, ui-sans-serif, system-ui, sans-serif';
+    const lksEl = document.getElementById('guru-lks-donut-chart');
+    const lks = guruChartData?.lks_status_chart || {};
+
+    if (lksEl && lks.has_data) {
+        const lksChart = new window.ApexCharts(lksEl, {
+            chart: {
+                type: 'donut',
+                height: 240,
+                fontFamily,
+            },
+            labels: lks.labels || [],
+            series: lks.counts || [],
+            colors: ['#15803d', '#475569', '#d97706', '#cbd5e1'],
+            plotOptions: {
+                pie: {
+                    donut: {
+                        size: '64%',
+                        labels: {
+                            show: true,
+                            total: {
+                                show: true,
+                                label: 'Total LKS',
+                                fontSize: '12px',
+                                color: '#475569',
+                            },
+                        },
+                    },
+                },
+            },
+            dataLabels: { enabled: false },
+            legend: {
+                position: 'bottom',
+                fontSize: '12px',
+            },
+        });
+        lksChart.render();
+        window.__bitanicGuruCharts.push(lksChart);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', initGuruDashboardCharts);
+document.addEventListener('turbo:load', initGuruDashboardCharts);
+document.addEventListener('turbo:before-cache', destroyGuruDashboardCharts);
 </script>
 @endif
 @endpush

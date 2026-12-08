@@ -22,12 +22,12 @@ class IrrigationPolicy
             return false;
         }
 
-        if (! $user->school_id) {
+        if (! $user->effectiveSchoolId()) {
             return false;
         }
 
         if ($schedule !== null) {
-            return (int) $user->school_id === (int) $schedule->school_id;
+            return (int) $user->effectiveSchoolId() === (int) $schedule->school_id;
         }
 
         return true;

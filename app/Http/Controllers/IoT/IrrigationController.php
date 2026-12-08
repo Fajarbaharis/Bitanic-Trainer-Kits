@@ -617,6 +617,6 @@ class IrrigationController extends Controller
             return (int) $request->input('school_id');
         }
 
-        return (int) ($targetSchoolId ?? $user->school_id);
+        return (int) ($targetSchoolId ?? $user->effectiveSchoolId());
     }
 }

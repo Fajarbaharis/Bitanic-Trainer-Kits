@@ -25,7 +25,7 @@ class StudentReportPolicy
             return false;
         }
 
-        if (! ($user->isTeacher() || $user->isAdmin()) || $user->school_id === null || (int) $user->school_id !== (int) $reportStudent->school_id) {
+        if (! ($user->isTeacher() || $user->isAdmin()) || $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() !== (int) $reportStudent->school_id) {
             return false;
         }
 
@@ -56,7 +56,7 @@ class StudentReportPolicy
             return false;
         }
 
-        if ($user->school_id === null || (int) $user->school_id !== (int) $reportStudent->school_id) {
+        if ($user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() !== (int) $reportStudent->school_id) {
             return false;
         }
 

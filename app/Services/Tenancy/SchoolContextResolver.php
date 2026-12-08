@@ -79,13 +79,13 @@ class SchoolContextResolver
             );
         }
 
-        // 3. AUTHENTICATED NON-SUPERUSER (Legacy Admin, Guru, Siswa)
-        $schoolId = $user->school_id;
+        // 3. AUTHENTICATED NON-SUPERUSER (Admin Sekolah, Super Admin Sekolah, Guru, Siswa)
+        $schoolId = $user->effectiveSchoolId();
         if (! $schoolId) {
             abort(403, 'Akses memerlukan asosiasi sekolah yang valid.');
         }
 
-        $userSchool = $user->school ?? School::find($schoolId);
+        $userSchool = $user->effectiveSchool() ?? School::find($schoolId);
         if (! $userSchool || $userSchool->status !== 'active') {
             abort(403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
         }

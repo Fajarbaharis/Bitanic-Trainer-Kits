@@ -12,7 +12,7 @@ class ClassroomPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isSuperuser() || $user->school_id !== null;
+        return $user->isSuperuser() || $user->effectiveSchoolId() !== null;
     }
 
     /**
@@ -24,7 +24,7 @@ class ClassroomPolicy
             return true;
         }
 
-        if ($user->school_id === null || (int) $user->school_id !== (int) $classroom->school_id) {
+        if ($user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() !== (int) $classroom->school_id) {
             return false;
         }
 
@@ -48,7 +48,7 @@ class ClassroomPolicy
             return true;
         }
 
-        return $user->isAdmin() && $user->school_id !== null;
+        return $user->isAdmin() && $user->effectiveSchoolId() !== null;
     }
 
     /**
@@ -61,8 +61,8 @@ class ClassroomPolicy
         }
 
         return $user->isAdmin()
-            && $user->school_id !== null
-            && (int) $user->school_id === (int) $classroom->school_id;
+            && $user->effectiveSchoolId() !== null
+            && (int) $user->effectiveSchoolId() === (int) $classroom->school_id;
     }
 
     /**
@@ -75,7 +75,7 @@ class ClassroomPolicy
         }
 
         return $user->isAdmin()
-            && $user->school_id !== null
-            && (int) $user->school_id === (int) $classroom->school_id;
+            && $user->effectiveSchoolId() !== null
+            && (int) $user->effectiveSchoolId() === (int) $classroom->school_id;
     }
 }

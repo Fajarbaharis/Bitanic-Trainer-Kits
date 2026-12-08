@@ -186,7 +186,7 @@ class TrainerKitManagerController extends Controller
             $school = School::findOrFail((int) $validatedSchool['school_id']);
         } else {
             // Fail-closed tenancy: School Admin can only create devices in their own active school
-            $school = $user->school;
+            $school = $user->effectiveSchool();
             if (! $school || $school->status !== 'active') {
                 abort(403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
             }
@@ -249,7 +249,7 @@ class TrainerKitManagerController extends Controller
             abort(403, 'Aksi ditolak: sekolah perangkat tidak aktif atau belum terdaftar.');
         }
 
-        abort_unless($user->isSuperuser() || ($user->school && $user->school->status === 'active'), 403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
+        abort_unless($user->isSuperuser() || ($user->effectiveSchool() && $user->effectiveSchool()->status === 'active'), 403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -316,7 +316,7 @@ class TrainerKitManagerController extends Controller
             abort(403, 'Aksi ditolak: sekolah perangkat tidak aktif atau belum terdaftar.');
         }
 
-        abort_unless($user->isSuperuser() || ($user->school && $user->school->status === 'active'), 403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
+        abort_unless($user->isSuperuser() || ($user->effectiveSchool() && $user->effectiveSchool()->status === 'active'), 403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
 
         // No command transport or physical ACK is currently implemented.
         // Record the simulated operation, but never claim the device rebooted or changed its heartbeat/status.
@@ -332,7 +332,7 @@ class TrainerKitManagerController extends Controller
                 'operation' => 'simulated_soft_reboot',
                 'hardware_transport' => 'unavailable',
                 'device_status_mutated' => false,
-                'is_cross_school' => $user && $user->school_id && (int) $user->school_id !== (int) $device->school_id,
+                'is_cross_school' => $user && $user->effectiveSchoolId() && (int) $user->effectiveSchoolId() !== (int) $device->school_id,
             ],
             'details' => 'Simulasi permintaan reboot untuk '.$device->code.' dicatat: perintah fisik tidak dikirim karena transport hardware/ACK belum tersedia.',
             'ip_address' => $request->ip() ?? '127.0.0.1',
@@ -356,7 +356,7 @@ class TrainerKitManagerController extends Controller
         }
 
         // Fail-closed tenant validation: Admin Sekolah can only manage devices in their own school
-        if (! $user->isSuperuser() && (int) $user->school_id !== (int) $device->school_id) {
+        if (! $user->isSuperuser() && (int) $user->effectiveSchoolId() !== (int) $device->school_id) {
             abort(403, 'Aksi ditolak: Perangkat bukan milik sekolah Anda.');
         }
 
@@ -414,7 +414,7 @@ class TrainerKitManagerController extends Controller
             abort(403, 'Aksi ditolak: sekolah perangkat tidak aktif atau belum terdaftar.');
         }
 
-        abort_unless($user->isSuperuser() || ($user->school && $user->school->status === 'active'), 403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
+        abort_unless($user->isSuperuser() || ($user->effectiveSchool() && $user->effectiveSchool()->status === 'active'), 403, 'Akses ditolak: sekolah Anda tidak aktif atau belum terdaftar.');
 
         $validated = $request->validate([
             'phOffset' => 'required|numeric|between:-5,5',
@@ -503,7 +503,7 @@ class TrainerKitManagerController extends Controller
     public function rotateKioskToken(Request $request, Device $device): RedirectResponse
     {
         $user = $request->user();
-        if (! $user || (! $user->isSuperuser() && (int) $user->school_id !== (int) $device->school_id)) {
+        if (! $user || (! $user->isSuperuser() && (int) $user->effectiveSchoolId() !== (int) $device->school_id)) {
             abort(403, 'Anda tidak berwenang mengelola layar kiosk untuk perangkat ini.');
         }
 

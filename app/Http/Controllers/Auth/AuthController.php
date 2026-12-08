@@ -92,8 +92,9 @@ class AuthController extends Controller
 
         $isSuperuser = $user instanceof User && $user->isSuperuser();
         $schoolIsActive = $user instanceof User
-            && $user->school_id !== null
-            && $user->school()->where('status', 'active')->exists();
+            && ($user->isSuperSchoolAdmin()
+                ? $user->effectiveSchool()?->status === 'active'
+                : ($user->school_id !== null && $user->school()->where('status', 'active')->exists()));
 
         if (! $isSuperuser && ! $schoolIsActive) {
             Auth::logout();

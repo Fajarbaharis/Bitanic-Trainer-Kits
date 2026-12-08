@@ -429,7 +429,7 @@ class PlantingMediaController extends Controller
         if ($user->isSuperuser() && $request->filled('school_id')) {
             $schoolId = (int) $request->input('school_id');
         } else {
-            $schoolId = $context->targetSchoolId ?? (int) $user->school_id;
+            $schoolId = $context->targetSchoolId ?? (int) $user->effectiveSchoolId();
         }
 
         $plantingMode = (string) $request->input('planting_mode', 'crop');
@@ -750,7 +750,7 @@ class PlantingMediaController extends Controller
 
         $schoolId = ($user->isSuperuser() && $request->filled('school_id'))
             ? (int) $request->input('school_id')
-            : ($context->targetSchoolId ?? (int) $user->school_id);
+            : ($context->targetSchoolId ?? (int) $user->effectiveSchoolId());
 
         if (! $schoolId) {
             abort(403, 'Akun Anda belum terasosiasi dengan sekolah aktif.');
@@ -780,7 +780,7 @@ class PlantingMediaController extends Controller
         $this->authorize('manage', Media::class);
         $this->ensureTeacherActiveScheduleForMedia($request);
         $user = $request->user();
-        if (! $user->isSuperuser() && (int) $recipe->school_id !== (int) $user->school_id) {
+        if (! $user->isSuperuser() && (int) $recipe->school_id !== (int) $user->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Racikan media ini bukan milik sekolah Anda.');
         }
 
@@ -807,7 +807,7 @@ class PlantingMediaController extends Controller
         $this->authorize('manage', Media::class);
         $this->ensureTeacherActiveScheduleForMedia($request);
         $user = $request->user();
-        if (! $user->isSuperuser() && (int) $recipe->school_id !== (int) $user->school_id) {
+        if (! $user->isSuperuser() && (int) $recipe->school_id !== (int) $user->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Racikan media ini bukan milik sekolah Anda.');
         }
 
@@ -915,7 +915,7 @@ class PlantingMediaController extends Controller
         if ($user->isSuperuser() && $request->filled('school_id')) {
             $schoolId = (int) $request->input('school_id');
         } else {
-            $schoolId = (int) ($context->targetSchoolId ?? $user->school_id);
+            $schoolId = (int) ($context->targetSchoolId ?? $user->effectiveSchoolId());
         }
 
         $assignMode = (string) $request->input('assign_mode', 'quick_create');
@@ -1122,7 +1122,7 @@ class PlantingMediaController extends Controller
         if ($user->isSuperuser() && $request->filled('school_id')) {
             $schoolId = (int) $request->input('school_id');
         } else {
-            $schoolId = (int) ($context->targetSchoolId ?? $user->school_id);
+            $schoolId = (int) ($context->targetSchoolId ?? $user->effectiveSchoolId());
         }
 
         $validated = $request->validate([
@@ -1176,7 +1176,7 @@ class PlantingMediaController extends Controller
         if ($user->isSuperuser() && $request->filled('school_id')) {
             $schoolId = (int) $request->input('school_id');
         } else {
-            $schoolId = (int) ($context->targetSchoolId ?? $user->school_id);
+            $schoolId = (int) ($context->targetSchoolId ?? $user->effectiveSchoolId());
         }
 
         $validated = $request->validate([

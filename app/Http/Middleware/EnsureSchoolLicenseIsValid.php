@@ -50,7 +50,8 @@ class EnsureSchoolLicenseIsValid
         }
 
         // 5. Fail-closed: Authenticated non-Superuser accounts must have valid school association
-        if (! $user->school_id) {
+        $effectiveSchoolId = $user->effectiveSchoolId();
+        if (! $effectiveSchoolId) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'message' => 'Identitas tenant institusi tidak valid atau belum terasosiasi dengan sekolah resmi.',
@@ -65,7 +66,7 @@ class EnsureSchoolLicenseIsValid
         }
 
         // 6. Check school existence and active status
-        $school = $user->school;
+        $school = $user->effectiveSchool();
         if (! $school || $school->status !== 'active') {
             if ($request->expectsJson()) {
                 return response()->json([

@@ -36,7 +36,7 @@ class ModulePracticumPolicy
         }
 
         // Must belong to the same school
-        return $user->school_id && (int) $user->school_id === (int) $module->school_id;
+        return $user->effectiveSchoolId() && (int) $user->effectiveSchoolId() === (int) $module->school_id;
     }
 
     /**
@@ -49,7 +49,7 @@ class ModulePracticumPolicy
         }
 
         // School admins can create custom modules for their school (guru is read-only)
-        return $user->isAdmin() && (bool) $user->school_id;
+        return $user->isAdmin() && (bool) $user->effectiveSchoolId();
     }
 
     /**
@@ -69,8 +69,8 @@ class ModulePracticumPolicy
 
         // For school custom modules, must be admin of that school (guru is read-only)
         return $user->isAdmin()
-            && $user->school_id
-            && (int) $user->school_id === (int) $module->school_id;
+            && $user->effectiveSchoolId()
+            && (int) $user->effectiveSchoolId() === (int) $module->school_id;
     }
 
     /**
@@ -88,8 +88,8 @@ class ModulePracticumPolicy
         }
 
         return $user->isAdmin()
-            && $user->school_id
-            && (int) $user->school_id === (int) $module->school_id;
+            && $user->effectiveSchoolId()
+            && (int) $user->effectiveSchoolId() === (int) $module->school_id;
     }
 
     /**
@@ -101,6 +101,6 @@ class ModulePracticumPolicy
             return true;
         }
 
-        return $user->isAdmin() && (bool) $user->school_id;
+        return $user->isAdmin() && (bool) $user->effectiveSchoolId();
     }
 }

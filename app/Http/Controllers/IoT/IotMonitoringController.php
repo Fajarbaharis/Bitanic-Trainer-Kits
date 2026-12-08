@@ -592,7 +592,7 @@ class IotMonitoringController extends Controller
             ], 404);
         }
 
-        if ($device && $user && ! $user->isSuperuser() && (int) $device->school_id !== (int) $user->school_id) {
+        if ($device && $user && ! $user->isSuperuser() && (int) $device->school_id !== (int) $user->effectiveSchoolId()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akses ditolak: unit ini milik sekolah lain.',

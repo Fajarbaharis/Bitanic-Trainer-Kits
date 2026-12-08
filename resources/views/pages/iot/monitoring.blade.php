@@ -8,7 +8,7 @@
         'school_id' => $selectedSchoolId ?? null,
     ]));
     $isSiswaUser = Auth::check() && Auth::user()->isSiswa();
-    $canControlRelays = Auth::check() && in_array(Auth::user()->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
+    $canControlRelays = Auth::check() && in_array(Auth::user()->role, ['guru', 'admin', 'admin_sekolah', 'super_admin_sekolah', 'superuser'], true);
     $canAccessIrrigation = $canControlRelays;
 @endphp
 
@@ -431,7 +431,7 @@
                             <div>
                                 <div class="font-sans text-slate-400">IP Gateway</div>
                                 <div class="text-slate-700 font-semibold">
-                                    @if(Auth::check() && in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'guru'], true))
+                                    @if(Auth::check() && in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah', 'guru'], true))
                                         {{ $activeDevice->ip_address ?? '—' }}
                                     @else
                                         Terbatas
