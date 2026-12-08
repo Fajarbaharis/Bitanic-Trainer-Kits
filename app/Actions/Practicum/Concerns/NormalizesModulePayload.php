@@ -85,7 +85,7 @@ trait NormalizesModulePayload
         }, $rawQuestions, array_keys($rawQuestions));
 
         $submissionMode = in_array($data['submission_mode'] ?? 'individual', ['individual', 'group'], true)
-            ? (string) $data['submission_mode']
+            ? (string) ($data['submission_mode'] ?? 'individual')
             : 'individual';
 
         $k3GateEnabled = array_key_exists('k3_gate_enabled', $data)
