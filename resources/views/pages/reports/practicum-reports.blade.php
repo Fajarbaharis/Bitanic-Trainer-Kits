@@ -123,8 +123,8 @@
                             name="q"
                             x-model="search"
                             @input.debounce.450ms="$el.form.requestSubmit()"
-                            placeholder="Cari nama siswa atau NISN..."
-                            aria-label="Cari nama siswa atau NISN"
+                            placeholder="Cari nama siswa, NISN, atau kelompok..."
+                            aria-label="Cari nama siswa, NISN, atau kelompok"
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-8 py-2 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         >
                         <button
@@ -261,6 +261,11 @@
                                                  <span class="text-slate-300">&bull;</span>
                                                  <span>{{ $studentClass }}</span>
                                              </div>
+                                             @if($r->studentGroup)
+                                                 <div class="text-[10px] text-indigo-700 font-medium mt-0.5 truncate">
+                                                     Kelompok: {{ $r->studentGroup->name }}@if($r->getAttribute('is_group_member_proxy')) · Anggota @endif
+                                                 </div>
+                                             @endif
                                          </div>
                                      </td>
                                  @endif
@@ -272,8 +277,12 @@
                                          <div class="font-medium text-slate-900 line-clamp-1" title="#{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}">
                                              #{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}
                                          </div>
-                                         <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
+                                         <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 flex-wrap">
                                              <span>{{ $r->module->badge ?? 'Praktikum' }}</span>
+                                             @if($isSiswa && $r->studentGroup)
+                                                 <span class="text-slate-300">&bull;</span>
+                                                 <span class="text-indigo-700 font-medium">Kelompok: {{ $r->studentGroup->name }}</span>
+                                             @endif
                                              @if($r->device)
                                                  <span class="text-slate-300">&bull;</span>
                                                  <span class="font-mono text-slate-600">{{ $r->device->code }}</span>
@@ -362,11 +371,27 @@
                                             <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Draft
                                         </span>
                                     @endif
+
+                                    @if($r->status === 'graded')
+                                        @if($r->k3_passed === false)
+                                            <div class="mt-1">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">
+                                                    Remedial K3
+                                                </span>
+                                            </div>
+                                        @elseif($r->competency_status === 'needs_guidance')
+                                            <div class="mt-1">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                                    Perlu Pendampingan
+                                                </span>
+                                            </div>
+                                        @endif
+                                    @endif
                                 </td>
 
                                 <td class="py-3 px-4 text-center font-tabular font-semibold text-sm whitespace-nowrap">
                                     @if($r->final_grade !== null)
-                                        <span class="text-slate-900">{{ number_format($r->final_grade, 0) }}</span>
+                                        <span class="{{ $r->k3_passed === false ? 'text-rose-700' : 'text-slate-900' }}">{{ rtrim(rtrim(number_format((float) $r->final_grade, 1), '0'), '.') }}</span>
                                         <span class="text-[11px] text-slate-400 font-normal">/100</span>
                                     @else
                                         <span class="text-slate-400 font-normal text-xs">—</span>
@@ -477,6 +502,11 @@
                                         <span class="font-tabular">{{ $r->user->profile->identifier_number ?? 'NISN —' }}</span> · {{ $studentClass }}
                                     </div>
                                 @endif
+                                @if($r->studentGroup)
+                                    <div class="text-[10px] text-indigo-700 font-medium mt-0.5">
+                                        Kelompok: {{ $r->studentGroup->name }}@if(! $isSiswa && $r->getAttribute('is_group_member_proxy')) · Anggota @endif
+                                    </div>
+                                @endif
                                 <div class="text-xs font-semibold text-slate-800 {{ ! $isSiswa ? 'mt-1.5' : '' }}">
                                     @if($r->status === 'not_submitted')
                                         <span class="text-slate-400 italic font-normal">Belum ada laporan masuk</span>
@@ -488,8 +518,8 @@
 
                             <div class="shrink-0 text-right">
                                 @if($r->final_grade !== null)
-                                    <div class="text-base font-bold text-slate-900 font-tabular">
-                                        {{ number_format($r->final_grade, 0) }}<span class="text-[11px] text-slate-400 font-normal">/100</span>
+                                    <div class="text-base font-bold {{ $r->k3_passed === false ? 'text-rose-700' : 'text-slate-900' }} font-tabular">
+                                        {{ rtrim(rtrim(number_format((float) $r->final_grade, 1), '0'), '.') }}<span class="text-[11px] text-slate-400 font-normal">/100</span>
                                     </div>
                                 @endif
                                 @if($r->status === 'graded')
@@ -502,6 +532,12 @@
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Belum Mengumpulkan</span>
                                 @else
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">Draft</span>
+                                @endif
+
+                                @if($r->status === 'graded' && $r->k3_passed === false)
+                                    <div class="mt-1">
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">Remedial K3</span>
+                                    </div>
                                 @endif
                             </div>
                         </div>
