@@ -12,6 +12,8 @@ use App\Models\StudentGroup;
 use App\Models\StudentReport;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Auth\InitialPasswordGenerator;
+use App\Services\Excel\ExcelTemplateService;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentMasterController extends Controller
 {
@@ -48,7 +51,8 @@ class StudentMasterController extends Controller
         $query = User::with(['profile.classroom.departmentProgram', 'profile.studentGroup', 'school'])
             ->where('role', 'siswa')
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
-            ->orderBy('name');
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
 
         if ($departmentFilter) {
             $query->whereHas('profile.classroom', fn ($pq) => $pq->where('department_id', (int) $departmentFilter));
@@ -126,6 +130,23 @@ class StudentMasterController extends Controller
             ? Device::where('school_id', $targetSchoolId)->where('is_active', true)->orderBy('name')->get()
             : collect();
 
+        $pendingActivationByClass = [];
+        $pendingActivationTotal = 0;
+        if ($targetSchoolId) {
+            $pendingStudents = User::query()
+                ->with('profile:user_id,classroom_id')
+                ->where('role', 'siswa')
+                ->where('school_id', $targetSchoolId)
+                ->where('must_change_password', true)
+                ->get(['id']);
+
+            $pendingActivationTotal = $pendingStudents->count();
+            foreach ($pendingStudents as $ps) {
+                $key = $ps->profile?->classroom_id ? (string) $ps->profile->classroom_id : 'unassigned';
+                $pendingActivationByClass[$key] = ($pendingActivationByClass[$key] ?? 0) + 1;
+            }
+        }
+
         return view('pages.master.students.index', [
             'students' => $students,
             'stats' => $stats,
@@ -142,6 +163,8 @@ class StudentMasterController extends Controller
             'classrooms' => $classrooms,
             'groups' => $groups,
             'devices' => $devices,
+            'pendingActivationTotal' => $pendingActivationTotal,
+            'pendingActivationByClass' => $pendingActivationByClass,
         ]);
     }
 
@@ -181,9 +204,15 @@ class StudentMasterController extends Controller
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
         ]);
 
+        if (! empty($validated['password']) && InitialPasswordGenerator::matchesIdentifier($validated['password'], $validated['identifier_number'])) {
+            return back()->withErrors([
+                'password' => 'Kata sandi awal tidak boleh sama dengan NIS/NISN siswa.',
+            ])->withInput();
+        }
+
         $initialPassword = ! empty($validated['password'])
             ? $validated['password']
-            : trim($validated['identifier_number']);
+            : InitialPasswordGenerator::generate();
 
         DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -233,10 +262,30 @@ class StudentMasterController extends Controller
             ]);
         });
 
+        $classroomName = ! empty($validated['classroom_id'])
+            ? (Classroom::where('id', $validated['classroom_id'])->value('name') ?? 'Tanpa Kelas')
+            : 'Tanpa Kelas';
+
+        $downloadUrl = InitialPasswordGenerator::issueOneTimeDownloadUrl($currentUser->id, [[
+            'classroom' => $classroomName,
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'identifier_number' => trim($validated['identifier_number']),
+            'role' => 'siswa',
+            'initial_password' => $initialPassword,
+        ]]);
+
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
         return redirect()->route('master.students.index', $redirectParams)
-            ->with('success', "Akun siswa {$validated['name']} berhasil ditambahkan.");
+            ->with('success', "Akun siswa {$validated['name']} berhasil ditambahkan.")
+            ->with('new_student_credential', [
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+                'identifier_number' => trim($validated['identifier_number']),
+                'password' => $initialPassword,
+                'download_url' => $downloadUrl,
+            ]);
     }
 
     /**
@@ -455,5 +504,163 @@ class StudentMasterController extends Controller
 
         return redirect()->route('master.students.index', $redirectParams)
             ->with('success', "Akun siswa {$userName} berhasil dihapus.");
+    }
+
+    /**
+     * Reset a single student's password to a new one-time random initial password.
+     */
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        $currentUser = $request->user();
+        if (! $currentUser || (! $currentUser->isSuperuser() && ! $currentUser->isSchoolAdmin())) {
+            abort(403, 'Akses ditolak: Hanya administrator yang berwenang mereset kata sandi siswa.');
+        }
+
+        if ($user->role !== 'siswa') {
+            abort(403, 'Aksi ini hanya berlaku untuk akun siswa.');
+        }
+
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
+            abort(403, 'Akses ditolak: Tidak dapat mereset kata sandi siswa sekolah lain.');
+        }
+
+        $newPassword = InitialPasswordGenerator::generate();
+
+        $user->forceFill([
+            'password' => Hash::make($newPassword),
+            'must_change_password' => true,
+        ])->save();
+
+        AuditLog::create([
+            'school_id' => $user->school_id,
+            'user_id' => $currentUser->id,
+            'actor_name' => $currentUser->name,
+            'actor_role' => $currentUser->role,
+            'action' => 'Reset Kata Sandi Siswa',
+            'details' => "Mereset kata sandi awal untuk siswa {$user->name} ({$user->email}) dengan wajib ganti sandi pada login berikutnya.",
+            'ip_address' => $request->ip() ?? '127.0.0.1',
+        ]);
+
+        $user->loadMissing('profile.classroom');
+        $downloadUrl = InitialPasswordGenerator::issueOneTimeDownloadUrl($currentUser->id, [[
+            'classroom' => $user->profile?->classroom?->name ?? ($user->profile?->class_grade ?? 'Tanpa Kelas'),
+            'name' => $user->name,
+            'email' => $user->email,
+            'identifier_number' => $user->profile?->identifier_number ?? '—',
+            'role' => 'siswa',
+            'initial_password' => $newPassword,
+        ]]);
+
+        $redirectParams = $currentUser->isSuperuser() && $user->school_id ? ['school_id' => $user->school_id] : [];
+
+        return redirect()->route('master.students.index', $redirectParams)
+            ->with('success', "Kata sandi awal baru untuk {$user->name} berhasil dibuat.")
+            ->with('new_student_credential', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'identifier_number' => $user->profile?->identifier_number ?? '—',
+                'password' => $newPassword,
+                'download_url' => $downloadUrl,
+            ]);
+    }
+
+    /**
+     * Generate fresh one-time random passwords for unactivated students (must_change_password = true)
+     * scoped by school and optionally by classroom, then download as a neat .xlsx file.
+     */
+    public function exportPendingCredentials(Request $request, ExcelTemplateService $excelService): BinaryFileResponse|RedirectResponse
+    {
+        $currentUser = $request->user();
+        if (! $currentUser || (! $currentUser->isSuperuser() && ! $currentUser->isSchoolAdmin())) {
+            abort(403, 'Akses ditolak: Hanya administrator yang berwenang mengekspor kredensial siswa.');
+        }
+
+        if ($currentUser->isSuperuser()) {
+            $targetSchoolId = $request->input('school_id') ?? $request->query('school_id');
+            if (! $targetSchoolId || ! School::where('id', $targetSchoolId)->where('status', 'active')->exists()) {
+                return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih terlebih dahulu.']);
+            }
+            $targetSchoolId = (int) $targetSchoolId;
+        } else {
+            $targetSchoolId = $currentUser->effectiveSchoolId();
+            if (! $targetSchoolId) {
+                abort(403, 'Akun admin belum diasosiasikan dengan sekolah.');
+            }
+        }
+
+        $validated = $request->validate([
+            'classroom_id' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $classroomFilter = $validated['classroom_id'] ?? '';
+        $classroomLabel = 'Semua_Kelas';
+
+        $query = User::query()
+            ->with(['profile.classroom'])
+            ->where('role', 'siswa')
+            ->where('school_id', $targetSchoolId)
+            ->where('must_change_password', true)
+            ->orderBy('name');
+
+        if ($classroomFilter === 'unassigned') {
+            $classroomLabel = 'Tanpa_Kelas';
+            $query->whereHas('profile', fn ($q) => $q->whereNull('classroom_id'));
+        } elseif ($classroomFilter !== '' && ctype_digit($classroomFilter)) {
+            $classroom = Classroom::where('id', (int) $classroomFilter)
+                ->where('school_id', $targetSchoolId)
+                ->first();
+
+            if (! $classroom) {
+                abort(403, 'Akses ditolak: Kelas bukan milik sekolah ini.');
+            }
+
+            $classroomLabel = preg_replace('/[^A-Za-z0-9_-]+/', '_', $classroom->name) ?: 'Kelas';
+            $query->whereHas('profile', fn ($q) => $q->where('classroom_id', $classroom->id));
+        }
+
+        $students = $query->get();
+
+        if ($students->isEmpty()) {
+            return back()->with('warning', 'Tidak ada siswa berstatus belum aktivasi pada pilihan kelas tersebut.');
+        }
+
+        $credentials = [];
+
+        DB::transaction(function () use ($students, $targetSchoolId, $currentUser, $classroomLabel, $request, &$credentials) {
+            foreach ($students as $student) {
+                $newPassword = InitialPasswordGenerator::generate();
+
+                $student->forceFill([
+                    'password' => Hash::make($newPassword),
+                    'must_change_password' => true,
+                ])->save();
+
+                $credentials[] = [
+                    'classroom' => $student->profile?->classroom?->name ?? ($student->profile?->class_grade ?? 'Tanpa Kelas'),
+                    'name' => $student->name,
+                    'email' => $student->email,
+                    'identifier_number' => $student->profile?->identifier_number ?? '—',
+                    'role' => 'siswa',
+                    'initial_password' => $newPassword,
+                ];
+            }
+
+            AuditLog::create([
+                'school_id' => $targetSchoolId,
+                'user_id' => $currentUser->id,
+                'actor_name' => $currentUser->name,
+                'actor_role' => $currentUser->role,
+                'action' => 'Ekspor Kredensial Siswa Belum Aktivasi',
+                'details' => 'Mereset & mengekspor '.count($credentials)." kredensial awal siswa belum aktivasi ({$classroomLabel}) ke .xlsx.",
+                'ip_address' => $request->ip() ?? '127.0.0.1',
+            ]);
+        });
+
+        $filePath = $excelService->generateInitialCredentialsExport($credentials);
+        $filename = 'kredensial_belum_aktivasi_'.$classroomLabel.'_'.now('Asia/Jakarta')->format('Ymd_His').'.xlsx';
+
+        return response()->download($filePath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 }

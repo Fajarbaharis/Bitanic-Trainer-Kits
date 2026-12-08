@@ -333,16 +333,16 @@ class SettingsAuditController extends Controller
                     fputcsv($handle, [
                         $log->id,
                         $log->created_at?->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
-                        $log->actor_name ?: ($log->user?->name ?? 'Sistem'),
-                        $log->actor_role ?: 'system',
-                        $log->school?->name ?? 'Global Platform',
-                        $log->action,
-                        $log->target_type ?? '',
-                        $log->target_id ?? '',
-                        $log->ip_address ?? '',
-                        $log->correlation_id ?? '',
-                        $log->details ?? '',
-                        $log->diff ? json_encode($log->diff, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '',
+                        $this->sanitizeCsvCell($log->actor_name ?: ($log->user?->name ?? 'Sistem')),
+                        $this->sanitizeCsvCell($log->actor_role ?: 'system'),
+                        $this->sanitizeCsvCell($log->school?->name ?? 'Global Platform'),
+                        $this->sanitizeCsvCell($log->action),
+                        $this->sanitizeCsvCell($log->target_type ?? ''),
+                        $this->sanitizeCsvCell($log->target_id ?? ''),
+                        $this->sanitizeCsvCell($log->ip_address ?? ''),
+                        $this->sanitizeCsvCell($log->correlation_id ?? ''),
+                        $this->sanitizeCsvCell($log->details ?? ''),
+                        $this->sanitizeCsvCell($log->diff ? json_encode($log->diff, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : ''),
                     ]);
                 }
             });
@@ -351,6 +351,23 @@ class SettingsAuditController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    /**
+     * Sanitize CSV cell against spreadsheet formula injection (CWE-1236).
+     */
+    private function sanitizeCsvCell(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        $str = (string) $value;
+        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$str;
+        }
+
+        return $str;
     }
 
     /**
@@ -604,8 +621,8 @@ class SettingsAuditController extends Controller
         $validated = $request->validate([
             'app_version' => ['required', 'string', 'max:50'],
             'app_copyright' => ['required', 'string', 'max:150'],
-            'logo_light' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
-            'logo_dark' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'logo_light' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'logo_dark' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'reset_logo_light' => ['nullable', 'boolean'],
             'reset_logo_dark' => ['nullable', 'boolean'],
         ]);

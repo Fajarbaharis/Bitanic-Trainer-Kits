@@ -14,6 +14,7 @@ use App\Models\StudentGroup;
 use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\Academic\ScheduleContextResolver;
+use App\Services\Auth\InitialPasswordGenerator;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -570,12 +571,19 @@ class ClassroomController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'identifier_number' => ['nullable', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $initialPassword = ! empty($validated['identifier_number'])
-            ? trim($validated['identifier_number'])
-            : Str::random(16);
+        if (! empty($validated['password']) && InitialPasswordGenerator::matchesIdentifier($validated['password'], $validated['identifier_number'] ?? null)) {
+            return back()->withErrors([
+                'password' => 'Kata sandi awal tidak boleh sama dengan NIS/NISN siswa.',
+            ])->withInput();
+        }
+
+        $initialPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : InitialPasswordGenerator::generate();
 
         DB::transaction(function () use ($validated, $classroom, $schoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -610,13 +618,33 @@ class ClassroomController extends Controller
             ]);
         });
 
-        if ($request->filled('redirect_to')) {
-            return redirect($request->input('redirect_to'))
-                ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.");
+        $downloadUrl = InitialPasswordGenerator::issueOneTimeDownloadUrl($currentUser->id, [[
+            'classroom' => $classroom->name,
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : '—',
+            'role' => 'siswa',
+            'initial_password' => $initialPassword,
+        ]]);
+
+        $credentialFlash = [
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : '—',
+            'password' => $initialPassword,
+            'download_url' => $downloadUrl,
+        ];
+
+        $redirectTo = (string) $request->input('redirect_to', '');
+        if ($redirectTo !== '' && str_starts_with($redirectTo, '/') && ! str_starts_with($redirectTo, '//')) {
+            return redirect($redirectTo)
+                ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.")
+                ->with('new_student_credential', $credentialFlash);
         }
 
         return redirect()->route('classes.show', $classroom->id)
-            ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.");
+            ->with('success', "Siswa {$validated['name']} berhasil ditambahkan ke kelas {$classroom->name}.")
+            ->with('new_student_credential', $credentialFlash);
     }
 
     /**

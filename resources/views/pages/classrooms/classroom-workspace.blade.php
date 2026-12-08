@@ -246,6 +246,7 @@
         </div>
     </div>
 
+    <x-one-time-credential-banner />
     <x-validation-errors />
 
     <!-- Class Hero & Homeroom Card -->
