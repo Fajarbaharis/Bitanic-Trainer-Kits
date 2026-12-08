@@ -138,11 +138,13 @@ class UserImportController extends Controller
         }
 
         $cacheKey = 'import_credentials_'.$token;
-        $payload = Cache::pull($cacheKey);
+        $payload = Cache::get($cacheKey);
 
         if (! is_array($payload) || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || empty($payload['credentials'])) {
             abort(404, 'Tautan unduhan kredensial tidak ditemukan atau sudah digunakan/kedaluwarsa.');
         }
+
+        Cache::forget($cacheKey);
 
         $filePath = $excelService->generateInitialCredentialsExport($payload['credentials']);
         $filename = 'kredensial_awal_bitanic_'.now('Asia/Jakarta')->format('Ymd_His').'.xlsx';

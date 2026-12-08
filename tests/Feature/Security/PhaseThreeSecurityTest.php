@@ -75,14 +75,16 @@ class PhaseThreeSecurityTest extends TestCase
         $issued = DeviceApiKey::generateForDevice($device);
 
         for ($i = 0; $i < 30; $i++) {
-            $this->postJson('/api/v1/telemetry/ingest', [
-                'soilrs485' => ['Ph' => 6.5],
-            ], ['X-Device-Key' => $issued['plain_key']])->assertCreated();
+            $this->withServerVariables(['REMOTE_ADDR' => '10.99.99.99'])
+                ->postJson('/api/v1/telemetry/ingest', [
+                    'soilrs485' => ['Ph' => 6.5],
+                ], ['X-Device-Key' => $issued['plain_key']])->assertCreated();
         }
 
-        $this->postJson('/api/v1/telemetry/ingest', [
-            'soilrs485' => ['Ph' => 6.5],
-        ], ['X-Device-Key' => $issued['plain_key']])->assertStatus(429);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.99.99.99'])
+            ->postJson('/api/v1/telemetry/ingest', [
+                'soilrs485' => ['Ph' => 6.5],
+            ], ['X-Device-Key' => $issued['plain_key']])->assertStatus(429);
     }
 
     public function test_email_change_requires_current_password_while_name_change_does_not(): void
