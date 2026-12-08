@@ -248,4 +248,83 @@ class PhaseThreeSecurityTest extends TestCase
         $this->assertStringContainsString("'+SUM", $csv);
         $this->assertStringContainsString("'@HYPERLINK", $csv);
     }
+
+    public function test_session_secure_cookie_defaults_to_true_in_production_even_when_env_is_empty_string(): void
+    {
+        $prevAppEnv = $_ENV['APP_ENV'] ?? null;
+        $prevServerAppEnv = $_SERVER['APP_ENV'] ?? null;
+        $prevSecure = $_ENV['SESSION_SECURE_COOKIE'] ?? null;
+        $prevServerSecure = $_SERVER['SESSION_SECURE_COOKIE'] ?? null;
+        $prevGetenvAppEnv = getenv('APP_ENV');
+        $prevGetenvSecure = getenv('SESSION_SECURE_COOKIE');
+
+        try {
+            // Production with empty string SESSION_SECURE_COOKIE="" must evaluate to true
+            putenv('APP_ENV=production');
+            putenv('SESSION_SECURE_COOKIE=');
+            $_ENV['APP_ENV'] = 'production';
+            $_SERVER['APP_ENV'] = 'production';
+            $_ENV['SESSION_SECURE_COOKIE'] = '';
+            $_SERVER['SESSION_SECURE_COOKIE'] = '';
+
+            $prodEmptyConfig = require config_path('session.php');
+            $this->assertTrue($prodEmptyConfig['secure']);
+
+            // Production with unset SESSION_SECURE_COOKIE must evaluate to true
+            putenv('SESSION_SECURE_COOKIE');
+            unset($_ENV['SESSION_SECURE_COOKIE'], $_SERVER['SESSION_SECURE_COOKIE']);
+
+            $prodUnsetConfig = require config_path('session.php');
+            $this->assertTrue($prodUnsetConfig['secure']);
+
+            // Production with explicit false still respects explicit false
+            putenv('SESSION_SECURE_COOKIE=false');
+            $_ENV['SESSION_SECURE_COOKIE'] = 'false';
+            $_SERVER['SESSION_SECURE_COOKIE'] = 'false';
+
+            $prodExplicitFalseConfig = require config_path('session.php');
+            $this->assertFalse($prodExplicitFalseConfig['secure']);
+
+            // Local with empty string defaults to false
+            putenv('APP_ENV=local');
+            putenv('SESSION_SECURE_COOKIE=');
+            $_ENV['APP_ENV'] = 'local';
+            $_SERVER['APP_ENV'] = 'local';
+            $_ENV['SESSION_SECURE_COOKIE'] = '';
+            $_SERVER['SESSION_SECURE_COOKIE'] = '';
+
+            $localEmptyConfig = require config_path('session.php');
+            $this->assertFalse($localEmptyConfig['secure']);
+        } finally {
+            $restoreVar = static function (string $key, ?string $envVal, ?string $serverVal, string|false $getenvVal): void {
+                if ($envVal === null) {
+                    unset($_ENV[$key]);
+                } else {
+                    $_ENV[$key] = $envVal;
+                }
+                if ($serverVal === null) {
+                    unset($_SERVER[$key]);
+                } else {
+                    $_SERVER[$key] = $serverVal;
+                }
+                if ($getenvVal === false) {
+                    putenv($key);
+                } else {
+                    putenv("{$key}={$getenvVal}");
+                }
+            };
+
+            $restoreVar('APP_ENV', $prevAppEnv, $prevServerAppEnv, $prevGetenvAppEnv);
+            $restoreVar('SESSION_SECURE_COOKIE', $prevSecure, $prevServerSecure, $prevGetenvSecure);
+        }
+    }
+
+    public function test_security_headers_include_hsts_on_https_requests_and_omit_on_plain_http(): void
+    {
+        $httpResponse = $this->get('http://localhost/login');
+        $httpResponse->assertHeaderMissing('Strict-Transport-Security');
+
+        $httpsResponse = $this->get('https://localhost/login');
+        $httpsResponse->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
 }

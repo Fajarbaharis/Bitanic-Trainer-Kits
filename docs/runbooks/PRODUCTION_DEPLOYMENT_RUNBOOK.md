@@ -58,6 +58,8 @@ DB_PASSWORD="<STRONG_RANDOM_PASSWORD>"
 # --- Session & Cache ---
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
+SESSION_SECURE_COOKIE=true
+# TRUSTED_PROXIES=127.0.0.1
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 
@@ -206,6 +208,7 @@ Execute this verification script prior to routing user traffic:
    - Superuser can access `/master/licenses` and `/master/schools`.
    - School Admin can view `/school/license` in read-only mode.
    - Inactive or non-school accounts fail closed with HTTP 403 or redirect.
+   - HTTPS requests include `Strict-Transport-Security` header and `Set-Cookie` carries `Secure; HttpOnly` (`fastcgi_param HTTPS on;` in Nginx or `TRUSTED_PROXIES` configured when behind a reverse proxy).
 
 4. **Rollout Activation Sequence**:
    - Step A: Validate email templates and recipients with `php artisan bitanic:check-license-reminders --dry-run`.
