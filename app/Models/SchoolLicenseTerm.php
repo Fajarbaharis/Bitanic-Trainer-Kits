@@ -15,6 +15,8 @@ class SchoolLicenseTerm extends Model
 
     public const TYPE_INITIAL_INCLUDED = 'initial_included';
 
+    public const TYPE_BUNDLING_ADDITIONAL_KIT = 'bundling_additional_kit';
+
     public const TYPE_ANNUAL_RENEWAL = 'annual_renewal';
 
     public const TYPE_TERM_CORRECTION = 'term_correction';
@@ -57,13 +59,15 @@ class SchoolLicenseTerm extends Model
 
     public function getComputedStatusAttribute(): string
     {
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Jakarta');
+        $start = Carbon::createFromFormat('Y-m-d', $this->start_date->format('Y-m-d'), 'Asia/Jakarta')->startOfDay();
+        $exp = Carbon::createFromFormat('Y-m-d', $this->expiration_date->format('Y-m-d'), 'Asia/Jakarta')->startOfDay();
 
-        if ($today->lt($this->start_date)) {
+        if ($today->lt($start)) {
             return 'pending';
         }
 
-        if ($today->gte($this->expiration_date)) {
+        if ($today->gte($exp)) {
             return 'expired';
         }
 
@@ -74,6 +78,7 @@ class SchoolLicenseTerm extends Model
     {
         return match ($this->term_type) {
             self::TYPE_INITIAL_INCLUDED => 'Tahun Pertama (Bundling Hardware)',
+            self::TYPE_BUNDLING_ADDITIONAL_KIT => 'Bundling Unit Tambahan (1 Thn)',
             self::TYPE_ANNUAL_RENEWAL => 'Perpanjangan Tahunan',
             self::TYPE_TERM_CORRECTION => 'Koreksi Adendum',
             default => ucfirst(str_replace('_', ' ', $this->term_type)),

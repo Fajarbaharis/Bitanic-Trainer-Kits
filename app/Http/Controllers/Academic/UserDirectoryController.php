@@ -39,33 +39,43 @@ class UserDirectoryController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         $query = User::with(['profile.classroom', 'profile.studentGroup', 'school'])
-            ->whereIn('role', ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah'])
+            ->whereIn('role', ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'])
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('role')
             ->orderBy('name');
 
-        if ($role && in_array($role, ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah'], true)) {
-            if (in_array($role, ['superuser', 'admin', 'admin_sekolah'], true)) {
-                $query->whereIn('role', ['superuser', 'admin', 'admin_sekolah']);
+        if ($role && in_array($role, ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true)) {
+            if (in_array($role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true)) {
+                $query->whereIn('role', ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah']);
             } else {
                 $query->where('role', $role);
             }
         }
 
         if ($search !== '') {
-            $lowerSearch = '%'.strtolower($search).'%';
-            $query->where(function ($q) use ($lowerSearch) {
-                $q->whereRaw('LOWER(name) LIKE ?', [$lowerSearch])
-                    ->orWhereRaw('LOWER(email) LIKE ?', [$lowerSearch])
-                    ->orWhereHas('profile', function ($profileQuery) use ($lowerSearch) {
-                        $profileQuery->whereRaw('LOWER(identifier_number) LIKE ?', [$lowerSearch])
-                            ->orWhereRaw('LOWER(class_grade) LIKE ?', [$lowerSearch])
-                            ->orWhereRaw('LOWER(specialization) LIKE ?', [$lowerSearch]);
-                    });
-            });
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(role, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($profileQuery) use ($like) {
+                            $profileQuery->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(class_grade, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(specialization, \'\')) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('school', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        });
+                });
+            }
         }
 
-        $users = $query->paginate(20)->withQueryString();
+        $users = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         $stats = [
             'students' => User::where('role', 'siswa')
@@ -74,7 +84,7 @@ class UserDirectoryController extends Controller
             'teachers' => User::where('role', 'guru')
                 ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
                 ->count(),
-            'admins' => User::whereIn('role', ['superuser', 'admin', 'admin_sekolah'])
+            'admins' => User::whereIn('role', ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'])
                 ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
                 ->count(),
         ];
@@ -119,14 +129,23 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat menambahkan akun pengguna.');
         }
 
+        $allowedCreateRoles = $currentUser->isSuperuser()
+            ? ['siswa', 'guru', 'super_admin_sekolah']
+            : ['siswa', 'guru'];
+        $isCreatingSuperSchoolAdmin = $currentUser->isSuperuser() && $request->input('role') === 'super_admin_sekolah';
+
         if ($currentUser->isSuperuser()) {
-            $targetSchoolId = $request->input('school_id') ?? $request->query('school_id');
-            if (! $targetSchoolId || ! School::where('id', $targetSchoolId)->where('status', 'active')->exists()) {
-                return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih oleh superuser.'])->withInput();
+            $rawSchoolId = $request->input('school_id') ?? $request->query('school_id');
+            if ($isCreatingSuperSchoolAdmin && ($rawSchoolId === null || $rawSchoolId === '')) {
+                $targetSchoolId = null;
+            } else {
+                if (! $rawSchoolId || ! School::where('id', $rawSchoolId)->where('status', 'active')->exists()) {
+                    return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih oleh superuser.'])->withInput();
+                }
+                $targetSchoolId = (int) $rawSchoolId;
             }
-            $targetSchoolId = (int) $targetSchoolId;
         } else {
-            $targetSchoolId = $currentUser->school_id;
+            $targetSchoolId = $currentUser->effectiveSchoolId();
             if (! $targetSchoolId) {
                 abort(403, 'Akun admin belum diasosiasikan dengan sekolah.');
             }
@@ -136,7 +155,7 @@ class UserDirectoryController extends Controller
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', 'string', 'in:siswa,guru'],
+            'role' => ['required', 'string', Rule::in($allowedCreateRoles)],
             'identifier_number' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:50'],
             'department' => ['nullable', 'string', 'max:255'],
@@ -146,7 +165,9 @@ class UserDirectoryController extends Controller
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $initialPassword = Str::random(16);
+        $initialPassword = ($validated['role'] === 'siswa' && ! empty($validated['identifier_number']))
+            ? trim($validated['identifier_number'])
+            : Str::random(16);
 
         DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -168,7 +189,7 @@ class UserDirectoryController extends Controller
                 'user_id' => $user->id,
                 'type' => $profileType,
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
-                'department' => ! empty($validated['department']) ? trim($validated['department']) : 'Agribisnis Tanaman Pangan & Hortikultura',
+                'department' => ! empty($validated['department']) ? trim($validated['department']) : ($classroom?->departmentProgram?->name ?? $classroom?->department ?? null),
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
                 'class_grade' => $classroom?->name,
                 'classroom_id' => $classroom?->id,
@@ -212,7 +233,7 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat memperbarui akun pengguna.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah data pengguna sekolah lain.');
         }
 
@@ -227,11 +248,11 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Anda tidak dapat mengubah peran akun Anda sendiri.');
         }
 
-        $targetSchoolId = $user->school_id ?? $currentUser->school_id;
+        $targetSchoolId = $user->school_id ?? $currentUser->effectiveSchoolId();
 
         // Role assignment: Tenant admins can only assign guru or siswa. Privileged role assignment requires superuser.
         $allowedRoles = $currentUser->isSuperuser()
-            ? ['siswa', 'guru', 'admin_sekolah', 'admin']
+            ? ['siswa', 'guru', 'admin_sekolah', 'super_admin_sekolah', 'admin']
             : ['siswa', 'guru'];
 
         $validated = $request->validate([
@@ -245,14 +266,30 @@ class UserDirectoryController extends Controller
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        if (array_key_exists('is_active', $validated) && ! $validated['is_active'] && $currentUser->id === $user->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
         DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
-            $user->update([
+            $userData = [
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
                 'role' => $validated['role'],
-            ]);
+            ];
+
+            if (array_key_exists('is_active', $validated)) {
+                $userData['is_active'] = (bool) $validated['is_active'];
+            }
+
+            if (! empty($validated['password'])) {
+                $userData['password'] = Hash::make($validated['password']);
+            }
+
+            $user->update($userData);
 
             $classroom = ! empty($validated['classroom_id']) ? Classroom::find($validated['classroom_id']) : null;
             $group = ! empty($validated['student_group_id']) ? StudentGroup::find($validated['student_group_id']) : null;
@@ -284,6 +321,21 @@ class UserDirectoryController extends Controller
             ]);
         });
 
+        $redirectTo = $request->input('redirect_to');
+        if ($redirectTo) {
+            $parsedHost = parse_url($redirectTo, PHP_URL_HOST);
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+            $currentHost = $request->getHost();
+
+            $isLoopback = in_array($parsedHost, ['localhost', '127.0.0.1', '::1'], true)
+                && (in_array($currentHost, ['localhost', '127.0.0.1', '::1'], true) || in_array($appHost, ['localhost', '127.0.0.1', '::1'], true));
+
+            if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost || $isLoopback) {
+                return redirect($redirectTo)
+                    ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
+            }
+        }
+
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
         return redirect()->route('users.index', $redirectParams)
@@ -300,7 +352,7 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat mengubah status akun.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah status pengguna sekolah lain.');
         }
 
@@ -339,7 +391,7 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat menghapus akun.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat menghapus pengguna sekolah lain.');
         }
 
@@ -352,15 +404,17 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Administrator sekolah tidak diizinkan menghapus akun administrator.');
         }
 
-        $hasReports = $user->studentReports()->exists();
-        $hasAuditLogs = AuditLog::where('user_id', $user->id)->exists();
-        $hasHomeroom = Classroom::where('homeroom_teacher_id', $user->id)->exists();
-        $hasGroupLeader = StudentGroup::where('leader_id', $user->id)->exists();
+        if (! $currentUser->isSuperuser()) {
+            $hasReports = $user->studentReports()->exists();
+            $hasAuditLogs = AuditLog::where('user_id', $user->id)->exists();
+            $hasHomeroom = Classroom::where('homeroom_teacher_id', $user->id)->exists();
+            $hasGroupLeader = StudentGroup::where('leader_id', $user->id)->exists();
 
-        if ($hasReports || $hasAuditLogs || $hasHomeroom || $hasGroupLeader) {
-            return back()->withErrors([
-                'user' => 'Pengguna memiliki riwayat laporan, audit, atau penugasan akademik aktif. Gunakan fitur Nonaktifkan Akun untuk mengarsipkan pengguna tanpa menghapus riwayat.',
-            ]);
+            if ($hasReports || $hasAuditLogs || $hasHomeroom || $hasGroupLeader) {
+                return back()->withErrors([
+                    'user' => 'Pengguna memiliki riwayat laporan, audit, atau penugasan akademik aktif. Gunakan fitur Nonaktifkan Akun untuk mengarsipkan pengguna tanpa menghapus riwayat.',
+                ]);
+            }
         }
 
         $userName = $user->name;
@@ -368,8 +422,18 @@ class UserDirectoryController extends Controller
         $schoolId = $user->school_id;
 
         DB::transaction(function () use ($user, $currentUser, $userName, $userEmail, $schoolId) {
+            if ($currentUser->isSuperuser()) {
+                Classroom::where('homeroom_teacher_id', $user->id)->update(['homeroom_teacher_id' => null]);
+                StudentGroup::where('leader_id', $user->id)->update(['leader_id' => null]);
+                $user->studentReports()->delete();
+            }
+
             $user->profile()?->delete();
             $user->delete();
+
+            $logDetails = $currentUser->isSuperuser()
+                ? "Akun pengguna {$userName} ({$userEmail}) berhasil dihapus oleh Superuser. Penugasan terkait (guru pembimbing / kelompok / laporan) telah dikosongkan."
+                : "Akun tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.";
 
             AuditLog::create([
                 'school_id' => $schoolId,
@@ -377,7 +441,7 @@ class UserDirectoryController extends Controller
                 'actor_name' => $currentUser->name,
                 'actor_role' => $currentUser->role,
                 'action' => 'Penghapusan Akun Pengguna',
-                'details' => "Akun tanpa riwayat {$userName} ({$userEmail}) berhasil dihapus.",
+                'details' => $logDetails,
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
         });

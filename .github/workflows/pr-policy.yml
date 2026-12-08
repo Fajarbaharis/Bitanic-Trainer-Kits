@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   policy:
     name: PR Policy & Branch Flow Validation
@@ -43,12 +47,12 @@ jobs:
               echo "::error::PR ke 'development' harus berasal dari branch feature|fix|chore|docs|refactor|test|hotfix/<topik>"; fail=1
             fi
           elif [ "$BASE_REF" = "staging" ]; then
-            if [ "$HEAD_REF" != "development" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^(hotfix|feature|fix)/[A-Za-z0-9._/-]+$'; then
-              echo "::error::PR ke 'staging' harus berasal dari branch 'development' (promosi) atau hotfix/feature/fix teruji"; fail=1
+            if [ "$HEAD_REF" != "development" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^hotfix/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'staging' hanya boleh berasal dari branch 'development' (promosi QC) atau hotfix/<topik>. Fitur biasa tidak boleh langsung ke staging."; fail=1
             fi
           elif [ "$BASE_REF" = "main" ]; then
-            if [ "$HEAD_REF" != "staging" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^(hotfix|fix)/[A-Za-z0-9._/-]+$'; then
-              echo "::error::PR ke 'main' harus berasal dari branch 'staging' (promosi rilis) atau hotfix darurat"; fail=1
+            if [ "$HEAD_REF" != "staging" ] && ! printf '%s' "$HEAD_REF" | grep -qE '^hotfix/[A-Za-z0-9._/-]+$'; then
+              echo "::error::PR ke 'main' hanya boleh berasal dari branch 'staging' (promosi rilis produksi) atau hotfix darurat."; fail=1
             fi
           fi
 

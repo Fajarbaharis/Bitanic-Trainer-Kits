@@ -29,16 +29,19 @@ class AuthController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
+        $loginInput = trim((string) ($request->input('login') ?? $request->input('email', '')));
+
         $request->validate([
-            'email' => 'required|string|email',
+            'email' => 'required_without:login|string',
+            'login' => 'nullable|string',
             'password' => 'required|string',
         ], [
-            'email.required' => 'Alamat email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'email.required_without' => 'Alamat email atau NIS siswa wajib diisi.',
+            'email.required' => 'Alamat email atau NIS siswa wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $throttleKey = 'login:'.Str::lower($request->input('email')).'|'.$request->ip();
+        $throttleKey = 'login:'.Str::lower($loginInput).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -47,8 +50,27 @@ class AuthController extends Controller
             ]);
         }
 
-        $credentials = $request->only('email', 'password');
-        $loggedIn = Auth::attempt($credentials, $request->boolean('remember'));
+        // Support authentication via Email or Student NIS (identifier_number in user profile)
+        $candidates = collect();
+        $targetUser = User::where('email', Str::lower($loginInput))->first();
+        if ($targetUser) {
+            $candidates->push($targetUser);
+        } else {
+            $candidates = User::whereHas('profile', function ($q) use ($loginInput) {
+                $q->where('identifier_number', $loginInput);
+            })->get();
+        }
+
+        $loggedIn = false;
+        foreach ($candidates as $candidate) {
+            if (Auth::attempt([
+                'email' => $candidate->email,
+                'password' => $request->input('password'),
+            ], $request->boolean('remember'))) {
+                $loggedIn = true;
+                break;
+            }
+        }
 
         if (! $loggedIn) {
             RateLimiter::hit($throttleKey, 60);
@@ -70,8 +92,9 @@ class AuthController extends Controller
 
         $isSuperuser = $user instanceof User && $user->isSuperuser();
         $schoolIsActive = $user instanceof User
-            && $user->school_id !== null
-            && $user->school()->where('status', 'active')->exists();
+            && ($user->isSuperSchoolAdmin()
+                ? $user->effectiveSchool()?->status === 'active'
+                : ($user->school_id !== null && $user->school()->where('status', 'active')->exists()));
 
         if (! $isSuperuser && ! $schoolIsActive) {
             Auth::logout();
@@ -92,20 +115,8 @@ class AuthController extends Controller
                 ->with('warning', 'Demi keamanan akun vokasi Anda, silakan ubah kata sandi awal sebelum melanjutkan.');
         }
 
-        // Redirect sesuai peran pengguna vokasi
-        if ($user && ($user->isSuperuser() || $user->isAdmin())) {
-            return redirect()->intended(route('dashboard'));
-        }
-
-        if ($user && $user->role === 'guru') {
-            return redirect()->intended(route('schedules.index'));
-        }
-
-        if ($user && $user->role === 'siswa') {
-            return redirect()->intended(route('modules.index'));
-        }
-
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route('dashboard'))
+            ->with('success', 'Berhasil masuk ke sistem Bitanic.');
     }
 
     /**
@@ -118,6 +129,6 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/login')->with('success', 'Sesi Anda telah berakhir. Berhasil keluar.');
+        return redirect('/login')->with('success', 'Berhasil keluar dari sistem Bitanic.');
     }
 }

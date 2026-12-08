@@ -27,13 +27,19 @@ class Device extends Model
         'battery_percent',
         'rssi_signal',
         'relays_state',
+        'drawer_switch_modes',
         'calibration_offsets',
         'connection_type',
         'connection_config',
         'installation_date',
         'note',
         'is_active',
+        'active_media_slot',
         'last_seen_at',
+    ];
+
+    protected $hidden = [
+        'kiosk_token',
     ];
 
     protected function casts(): array
@@ -41,13 +47,23 @@ class Device extends Model
         return [
             'connection_config' => 'array',
             'relays_state' => 'array',
+            'drawer_switch_modes' => 'array',
             'calibration_offsets' => 'array',
             'battery_percent' => 'integer',
             'rssi_signal' => 'integer',
             'installation_date' => 'date',
             'is_active' => 'boolean',
+            'active_media_slot' => 'integer',
             'last_seen_at' => 'datetime',
         ];
+    }
+
+    public function getDrawerSwitchMode(int $slot): string
+    {
+        $modes = (array) ($this->drawer_switch_modes ?? []);
+        $mode = $modes[(string) $slot] ?? $modes[$slot] ?? 'auto';
+
+        return in_array($mode, ['auto', 'manual', 'off'], true) ? $mode : 'auto';
     }
 
     protected static function booted(): void
@@ -92,6 +108,16 @@ class Device extends Model
         return $this->hasMany(SensorCalibrationProfile::class);
     }
 
+    public function irrigationSchedules(): HasMany
+    {
+        return $this->hasMany(IrrigationSchedule::class);
+    }
+
+    public function irrigationLogs(): HasMany
+    {
+        return $this->hasMany(IrrigationLog::class);
+    }
+
     public function latestReading(): HasOne
     {
         return $this->hasOne(TelemetryReading::class)->latestOfMany('recorded_at');
@@ -100,6 +126,24 @@ class Device extends Model
     public function trainerKitInventory(): HasOne
     {
         return $this->hasOne(TrainerKitInventory::class);
+    }
+
+    public function media(): HasMany
+    {
+        return $this->hasMany(Media::class);
+    }
+
+    public function latestMedia(): HasOne
+    {
+        return $this->hasOne(Media::class)->latestOfMany();
+    }
+
+    public function activeMedia(): HasMany
+    {
+        return $this->hasMany(Media::class)
+            ->where('status', 'active')
+            ->whereIn('media_slot', [1, 2, 3])
+            ->orderBy('media_slot');
     }
 
     /**
@@ -134,5 +178,28 @@ class Device extends Model
     public function getComputedStatusAttribute(): string
     {
         return app(DeviceAvailabilityResolver::class)->status($this);
+    }
+
+    /**
+     * Ensure the device has a cryptographic kiosk display token and return it.
+     */
+    public function ensureKioskToken(): string
+    {
+        if (! empty($this->kiosk_token)) {
+            return (string) $this->kiosk_token;
+        }
+
+        return $this->rotateKioskToken();
+    }
+
+    /**
+     * Generate and persist a new cryptographic kiosk display token.
+     */
+    public function rotateKioskToken(): string
+    {
+        $token = bin2hex(random_bytes(24));
+        $this->forceFill(['kiosk_token' => $token])->save();
+
+        return $token;
     }
 }

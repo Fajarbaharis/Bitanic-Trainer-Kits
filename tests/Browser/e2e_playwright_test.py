@@ -103,12 +103,7 @@ def run_tests():
             assert resp_malformed.status == 404, f"Expected 404 for malformed school, got {resp_malformed.status}"
             print("  ✓ Superuser hostile malformed school query fail-closed (HTTP 404)")
 
-            # 1.7 Platform-Only Debugger Access
-            resp_dbg = page.goto(f"{BASE_URL}/raw-logs")
-            assert resp_dbg.status == 200, f"Expected 200 for raw-logs, got {resp_dbg.status}"
-            print("  ✓ Superuser accessed platform-only Raw Modbus Debugger")
-
-            # 1.8 Logout
+            # 1.7 Logout
             logout_btn = page.locator("form[action*='logout'] button")
             if logout_btn.count() > 0:
                 logout_btn.first.click()
@@ -314,26 +309,26 @@ def run_tests():
             page.click("button[type='submit']")
             page.wait_for_load_state("networkidle")
 
-            # 5.2 Visit Assessment - Own School
-            resp = page.goto(f"{BASE_URL}/assessment")
-            assert resp.status == 200, f"Expected 200 for assessment, got {resp.status}"
-            print("  ✓ Admin accessed own-school assessment gradebook (HTTP 200)")
+            # 5.2 Visit Reports Hub - Own School
+            resp = page.goto(f"{BASE_URL}/reports")
+            assert resp.status == 200, f"Expected 200 for reports, got {resp.status}"
+            print("  ✓ Admin accessed own-school reports hub (HTTP 200)")
 
             # 5.3 Export Own School CSV
-            csv_resp = context.request.get(f"{BASE_URL}/assessment/export")
+            csv_resp = context.request.get(f"{BASE_URL}/reports/export")
             assert csv_resp.status == 200, f"Expected 200 for export, got {csv_resp.status}"
             assert "text/csv" in csv_resp.headers.get("content-type", "")
-            print("  ✓ Admin exported own-school gradebook to CSV (HTTP 200)")
+            print("  ✓ Admin exported own-school reports to CSV (HTTP 200)")
 
-            # 5.4 Attempt Foreign Gradebook (?school_id=2)
-            resp_foreign = page.goto(f"{BASE_URL}/assessment?school_id=2")
-            assert resp_foreign.status == 403, f"Expected 403 Forbidden for foreign assessment, got {resp_foreign.status}"
-            print("  ✓ Foreign assessment query (?school_id=2) rejected with HTTP 403")
+            # 5.4 Attempt Foreign Reports (?school_id=2)
+            resp_foreign = page.goto(f"{BASE_URL}/reports?school_id=2")
+            assert resp_foreign.status == 403, f"Expected 403 Forbidden for foreign reports, got {resp_foreign.status}"
+            print("  ✓ Foreign reports query (?school_id=2) rejected with HTTP 403")
 
             # 5.5 Attempt Foreign CSV Export (?school_id=2)
-            resp_foreign_csv = context.request.get(f"{BASE_URL}/assessment/export?school_id=2")
+            resp_foreign_csv = context.request.get(f"{BASE_URL}/reports/export?school_id=2")
             assert resp_foreign_csv.status == 403, f"Expected 403 Forbidden for foreign CSV export, got {resp_foreign_csv.status}"
-            print("  ✓ Foreign assessment CSV export (?school_id=2) rejected with HTTP 403")
+            print("  ✓ Foreign reports CSV export (?school_id=2) rejected with HTTP 403")
 
             # 5.6 Logout
             logout_btn = page.locator("form[action*='logout'] button")
@@ -381,12 +376,7 @@ def run_tests():
             assert resp_reboot.status == 403, f"Expected 403 Forbidden for foreign device reboot, got {resp_reboot.status}"
             print("  ✓ Foreign device mutation (/trainer-kits/reboot) rejected with HTTP 403")
 
-            # 6.4 Attempt Platform Raw-Logs Inject (POST /raw-logs/inject)
-            resp_inject = context.request.post(f"{BASE_URL}/raw-logs/inject", headers=headers)
-            assert resp_inject.status == 403, f"Expected 403 Forbidden for raw-logs inject, got {resp_inject.status}"
-            print("  ✓ Platform-only raw-logs inject rejected with HTTP 403")
-
-            # 6.5 Logout
+            # 6.4 Logout
             logout_btn = page.locator("form[action*='logout'] button")
             if logout_btn.count() > 0:
                 logout_btn.first.click()
@@ -425,22 +415,22 @@ def run_tests():
             assert resp_schedules.status == 200, f"Expected 200 for schedules, got {resp_schedules.status}"
             print("  ✓ Guru accessed Practicum Schedules (HTTP 200)")
 
-            # 7.4 Competency Assessment & CSV Export
-            resp_assess = page.goto(f"{BASE_URL}/assessment")
-            assert resp_assess.status == 200, f"Expected 200 for assessment, got {resp_assess.status}"
-            csv_resp = context.request.get(f"{BASE_URL}/assessment/export")
+            # 7.4 Reports Hub & CSV Export
+            resp_reports = page.goto(f"{BASE_URL}/reports")
+            assert resp_reports.status == 200, f"Expected 200 for reports, got {resp_reports.status}"
+            csv_resp = context.request.get(f"{BASE_URL}/reports/export")
             assert csv_resp.status == 200, f"Expected 200 for CSV export, got {csv_resp.status}"
-            print("  ✓ Guru accessed Assessment & exported CSV (HTTP 200)")
+            print("  ✓ Guru accessed Reports Hub & exported CSV (HTTP 200)")
 
             # 7.5 Attempt Foreign School Tampering (?school_id=2)
             resp_foreign = page.goto(f"{BASE_URL}/?school_id=2")
             assert resp_foreign.status == 403, f"Expected 403 Forbidden for guru foreign school tampering, got {resp_foreign.status}"
             print("  ✓ Guru foreign school tampering (?school_id=2) rejected with HTTP 403")
 
-            # 7.6 Attempt Foreign Assessment Tampering (?school_id=2)
-            resp_foreign_assess = page.goto(f"{BASE_URL}/assessment?school_id=2")
-            assert resp_foreign_assess.status == 403, f"Expected 403 Forbidden for guru foreign assessment, got {resp_foreign_assess.status}"
-            print("  ✓ Guru foreign assessment tampering (?school_id=2) rejected with HTTP 403")
+            # 7.6 Attempt Foreign Reports Tampering (?school_id=2)
+            resp_foreign_reports = page.goto(f"{BASE_URL}/reports?school_id=2")
+            assert resp_foreign_reports.status == 403, f"Expected 403 Forbidden for guru foreign reports, got {resp_foreign_reports.status}"
+            print("  ✓ Guru foreign reports tampering (?school_id=2) rejected with HTTP 403")
 
             # 7.7 Logout
             logout_btn = page.locator("form[action*='logout'] button")
@@ -502,12 +492,7 @@ def run_tests():
             assert resp_reports.status == 200, f"Expected 200 for reports, got {resp_reports.status}"
             print("  ✓ Siswa viewed Reports Hub (HTTP 200)")
 
-            # 8.4 View Own Assessment (Honest State)
-            resp_assess = page.goto(f"{BASE_URL}/assessment")
-            assert resp_assess.status == 200, f"Expected 200 for assessment, got {resp_assess.status}"
-            print("  ✓ Siswa viewed own assessment gradebook (HTTP 200)")
-
-            # 8.5 Attempt Unauthorized Settings Access -> 403 Forbidden
+            # 8.4 Attempt Unauthorized Settings Access -> 403 Forbidden
             resp_settings = page.goto(f"{BASE_URL}/settings")
             assert resp_settings.status == 403, f"Expected 403 Forbidden for siswa on settings, got {resp_settings.status}"
             print("  ✓ Siswa attempt on /settings rejected with HTTP 403")
@@ -701,9 +686,6 @@ def run_tests():
             dev_id_siswa = get_own_device_id()
             post_rotate = context.request.post(f"{BASE_URL}/trainer-kits/{dev_id_siswa}/api-key/rotate", headers=headers)
             assert post_rotate.status == 403, f"Expected 403 for siswa on POST rotate key, got {post_rotate.status}"
-
-            post_inject = context.request.post(f"{BASE_URL}/raw-logs/inject", data={"hex": "01030000"}, headers=headers)
-            assert post_inject.status == 403, f"Expected 403 for siswa on POST inject logs, got {post_inject.status}"
             print("  ✓ All direct unauthorized mutation attempts strictly rejected with HTTP 403")
 
             logout_btn = page.locator("form[action*='logout'] button")
@@ -742,10 +724,16 @@ def run_tests():
             resp = page.goto(f"{BASE_URL}/master/regions")
             assert resp.status == 200, f"Expected 200 for /master/regions, got {resp.status}"
             content = page.content()
-            assert "Master Wilayah Indonesia" in content, "Expected Region Master title"
-            assert "Provinsi" in content and "38" in content, "Expected metadata displaying 38 Provinsi"
-            assert "JAWA BARAT" in content, "Expected JAWA BARAT in default province list"
-            print("  ✓ Superuser accessed Region Master page (38 Provinsi Kemendagri metadata verified)")
+            assert "Persebaran Sekolah Mitra" in content, "Expected Distribution dashboard title"
+            assert "JAWA BARAT" in content, "Expected JAWA BARAT in distribution hierarchy"
+
+            # 13.3b Reference view keeps national metadata
+            resp_ref = page.goto(f"{BASE_URL}/master/regions?view=reference")
+            assert resp_ref.status == 200
+            content_ref = page.content()
+            assert "Master Wilayah Indonesia" in content_ref, "Expected Region Master reference title"
+            assert "JAWA BARAT" in content_ref, "Expected JAWA BARAT in default province list"
+            print("  ✓ Superuser accessed Region Master page (distribution + reference view verified)")
 
             # 13.4 Level Tab Switching: Regencies (Kab/Kota)
             resp_kab = page.goto(f"{BASE_URL}/master/regions?level=regencies&province_code=32&search=SUKABUMI")

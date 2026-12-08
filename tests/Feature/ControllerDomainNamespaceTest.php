@@ -4,19 +4,16 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Academic\ActivityScheduleController as AcademicActivityScheduleController;
 use App\Http\Controllers\Academic\ClassroomController as AcademicClassroomController;
-use App\Http\Controllers\Academic\CompetencyAssessmentController as AcademicCompetencyAssessmentController;
 use App\Http\Controllers\Academic\ModulePracticumController as AcademicModulePracticumController;
 use App\Http\Controllers\Academic\PracticumReportController as AcademicPracticumReportController;
 use App\Http\Controllers\Academic\UserDirectoryController as AcademicUserDirectoryController;
 use App\Http\Controllers\ActivityScheduleController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ClassroomController;
-use App\Http\Controllers\CompetencyAssessmentController;
 use App\Http\Controllers\IotMonitoringController;
 use App\Http\Controllers\ModulePracticumController;
 use App\Http\Controllers\PlantingMediaController;
 use App\Http\Controllers\PracticumReportController;
-use App\Http\Controllers\RawLogsDebuggerController;
 use App\Http\Controllers\SettingsAuditController;
 use App\Http\Controllers\TelemetryHistoryController;
 use App\Http\Controllers\TrainerKitManagerController;
@@ -41,8 +38,6 @@ class ControllerDomainNamespaceTest extends TestCase
             'groups.update' => AcademicClassroomController::class,
             'groups.destroy' => AcademicClassroomController::class,
             'students.allocate' => AcademicClassroomController::class,
-            'assessment.index' => AcademicCompetencyAssessmentController::class,
-            'assessment.export' => AcademicCompetencyAssessmentController::class,
             'modules.index' => AcademicModulePracticumController::class,
             'modules.show' => AcademicModulePracticumController::class,
             'modules.submit-lks' => AcademicModulePracticumController::class,
@@ -65,7 +60,6 @@ class ControllerDomainNamespaceTest extends TestCase
         $legacyControllers = [
             ActivityScheduleController::class => AcademicActivityScheduleController::class,
             ClassroomController::class => AcademicClassroomController::class,
-            CompetencyAssessmentController::class => AcademicCompetencyAssessmentController::class,
             ModulePracticumController::class => AcademicModulePracticumController::class,
             PracticumReportController::class => AcademicPracticumReportController::class,
             UserDirectoryController::class => AcademicUserDirectoryController::class,
@@ -89,9 +83,6 @@ class ControllerDomainNamespaceTest extends TestCase
             'kits.reboot' => \App\Http\Controllers\IoT\TrainerKitManagerController::class,
             'kits.calibration' => \App\Http\Controllers\IoT\TrainerKitManagerController::class,
             'kits.api-key.rotate' => \App\Http\Controllers\IoT\TrainerKitManagerController::class,
-            'rawlogs.index' => \App\Http\Controllers\IoT\RawLogsDebuggerController::class,
-            'raw-logs.index' => \App\Http\Controllers\IoT\RawLogsDebuggerController::class,
-            'rawlogs.inject' => \App\Http\Controllers\IoT\RawLogsDebuggerController::class,
         ];
 
         foreach ($expectedRoutes as $routeName => $controllerClass) {
@@ -106,7 +97,6 @@ class ControllerDomainNamespaceTest extends TestCase
     {
         $legacyControllers = [
             IotMonitoringController::class => \App\Http\Controllers\IoT\IotMonitoringController::class,
-            RawLogsDebuggerController::class => \App\Http\Controllers\IoT\RawLogsDebuggerController::class,
             TelemetryHistoryController::class => \App\Http\Controllers\IoT\TelemetryHistoryController::class,
             TrainerKitManagerController::class => \App\Http\Controllers\IoT\TrainerKitManagerController::class,
         ];

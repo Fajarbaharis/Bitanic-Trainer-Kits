@@ -5,13 +5,11 @@
     <!-- Breadcrumb & Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1">
-                <span>Data Master</span>
-                <span>/</span>
-                <a href="{{ route('master.regions.index') }}" class="hover:text-slate-800 transition-colors">Wilayah Indonesia</a>
-                <span>/</span>
-                <span class="text-slate-800 font-semibold">Referensi Administratif</span>
-            </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('partnership')],
+                ['label' => 'Master Wilayah', 'url' => route('master.regions.index')],
+                ['label' => 'Referensi Administratif'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Master Wilayah Indonesia
             </h1>
@@ -29,16 +27,24 @@
                 <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i>
                 <span>Lihat Persebaran Mitra</span>
             </a>
-            <form action="{{ route('master.regions.sync') }}" method="POST" onsubmit="return confirm('Sinkronisasi ulang referensi wilayah dari berkas master resmi?');">
-                @csrf
-                <button
-                    type="submit"
-                    class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#082819] shadow-xs transition-colors"
-                >
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-300"></i>
-                    <span>Sinkronisasi Referensi</span>
-                </button>
-            </form>
+            <button
+                type="button"
+                @click="$dispatch('open-confirm-modal', {
+                    actionUrl: '{{ route('master.regions.sync') }}',
+                    method: 'POST',
+                    theme: 'info',
+                    countdown: 0,
+                    title: 'Sinkronisasi Referensi Wilayah',
+                    badge: 'Sinkronisasi Master',
+                    itemName: 'Master Wilayah Kemendagri / BPS',
+                    itemDetails: 'Sistem akan memindai dan memperbarui data provinsi, kabupaten/kota, kecamatan, dan kelurahan sesuai berkas master resmi.',
+                    confirmText: 'Ya, Jalankan Sinkronisasi'
+                })"
+                class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#082819] shadow-xs transition-colors cursor-pointer"
+            >
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-300"></i>
+                <span>Sinkronisasi Referensi</span>
+            </button>
         </div>
     </div>
 
@@ -59,25 +65,6 @@
             <span>Referensi Administratif Nasional</span>
         </a>
     </div>
-
-    <!-- Feedback Alerts -->
-    @if(session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('success') }}</span>
-            </div>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span class="font-medium">{{ session('error') }}</span>
-            </div>
-        </div>
-    @endif
 
     <!-- Dataset Provenance Metadata Card -->
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
@@ -152,17 +139,57 @@
     </div>
 
     <!-- Filter and Search Toolbar -->
-    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
-        <form method="GET" action="{{ route('master.regions.index') }}" class="flex flex-col sm:flex-row gap-3">
+    <div class="bg-white border border-slate-200 rounded-xl p-3">
+        <form
+            id="regions-reference-filter-form"
+            method="GET"
+            action="{{ route('master.regions.index') }}"
+            data-turbo-frame="regions_reference_table"
+            data-turbo-action="advance"
+            x-data="{
+                search: '{{ addslashes($search ?? '') }}',
+                isSearching: false
+            }"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'regions-reference-filter-form') isSearching = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'regions-reference-filter-form') isSearching = false"
+            class="flex flex-col sm:flex-row gap-3"
+        >
             <input type="hidden" name="view" value="reference">
             <input type="hidden" name="level" value="{{ $level }}">
+
+            <div class="relative flex-1">
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <input
+                    type="text"
+                    name="search"
+                    x-model="search"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
+                    value="{{ $search }}"
+                    placeholder="Cari kode wilayah atau nama..."
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                >
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
 
             @if($level !== 'provinces')
                 <div class="sm:w-64">
                     <select
                         name="province_code"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                        onchange="this.form.submit()"
+                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
+                        onchange="this.form.requestSubmit()"
                     >
                         <option value="">Semua Provinsi</option>
                         @foreach($provinces as $prov)
@@ -173,38 +200,11 @@
                     </select>
                 </div>
             @endif
-
-            <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ $search }}"
-                    placeholder="Cari kode wilayah atau nama..."
-                    class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                >
-            </div>
-
-            <div class="flex items-center gap-2">
-                <button
-                    type="submit"
-                    class="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#082819] transition-colors"
-                >
-                    Filter
-                </button>
-                @if(!empty($search) || !empty($selectedProvince) || !empty($selectedRegency))
-                    <a
-                        href="{{ route('master.regions.index', ['view' => 'reference', 'level' => $level]) }}"
-                        class="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
-                    >
-                        Reset
-                    </a>
-                @endif
-            </div>
         </form>
     </div>
 
     <!-- Data Table -->
+    <turbo-frame id="regions_reference_table" target="_top">
     <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -278,12 +278,9 @@
             </table>
         </div>
 
-        @if($items->hasPages())
-            <div class="p-3.5 border-t border-slate-100 bg-slate-50/50">
-                {{ $items->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$items" />
     </div>
+    </turbo-frame>
 </div>
 @endsection
 

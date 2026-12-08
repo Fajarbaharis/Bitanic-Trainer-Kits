@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\IoT;
 
 use App\Actions\Telemetry\ExportTelemetryCsvAction;
+use App\Actions\Telemetry\SimulateBatchTelemetryAction;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\School;
@@ -13,6 +14,7 @@ use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\Tenancy\SchoolContextResolver;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
@@ -109,26 +111,78 @@ class TelemetryHistoryController extends Controller
         $onlineDevicesCount = $devices->filter(fn ($d) => $availabilityResolver->isOnline($d))->count();
         $schoolTotalReadings = TelemetryReading::whereIn('device_id', $devices->pluck('id'))->count();
 
+        $filteredStats = null;
+        if ($totalLogsCount > 0) {
+            $agg = (clone $query)
+                ->reorder()
+                ->selectRaw('
+                    AVG(ph) as avg_ph, MIN(ph) as min_ph, MAX(ph) as max_ph,
+                    AVG(ec) as avg_ec, MIN(ec) as min_ec, MAX(ec) as max_ec,
+                    AVG(humidity) as avg_humidity, MIN(humidity) as min_humidity, MAX(humidity) as max_humidity,
+                    AVG(temperature) as avg_temp, MIN(temperature) as min_temp, MAX(temperature) as max_temp
+                ')
+                ->first();
+
+            if ($agg) {
+                $filteredStats = [
+                    'ph' => ['avg' => $agg->avg_ph, 'min' => $agg->min_ph, 'max' => $agg->max_ph],
+                    'ec' => ['avg' => $agg->avg_ec, 'min' => $agg->min_ec, 'max' => $agg->max_ec],
+                    'humidity' => ['avg' => $agg->avg_humidity, 'min' => $agg->min_humidity, 'max' => $agg->max_humidity],
+                    'temperature' => ['avg' => $agg->avg_temp, 'min' => $agg->min_temp, 'max' => $agg->max_temp],
+                ];
+            }
+        }
+
         // Selected period label with safe parsing guard
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
+        $startTime = is_string($request->query('start_time')) && $request->query('start_time') !== ''
+            ? substr($request->query('start_time'), 0, 5)
+            : null;
+        $endTime = is_string($request->query('end_time')) && $request->query('end_time') !== ''
+            ? substr($request->query('end_time'), 0, 5)
+            : null;
+        $selectedRange = $request->query('range', 'all');
+        if (! in_array($selectedRange, ['all', '24h', '7d', '30d'], true)) {
+            $selectedRange = 'all';
+        }
         $periodLabel = 'Semua Riwayat Waktu';
 
         if ($validationError === null) {
             if ($request->filled('start_date') && $request->filled('end_date')) {
-                $periodLabel = Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
-                    .' – '
-                    .Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y').' (WIB)';
+                $startFormatted = Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y');
+                $endFormatted = Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y');
+
+                if ($startDate === $endDate && ($startTime || $endTime)) {
+                    $timeWindow = ($startTime ?? '00:00').'–'.($endTime ?? '23:59');
+                    $periodLabel = "{$startFormatted} · {$timeWindow} (WIB)";
+                } else {
+                    $startPart = $startFormatted.($startTime ? " {$startTime}" : '');
+                    $endPart = $endFormatted.($endTime ? " {$endTime}" : '');
+                    $periodLabel = "{$startPart} – {$endPart} (WIB)";
+                }
             } elseif ($request->filled('start_date')) {
-                $periodLabel = 'Sejak '.Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y').' (WIB)';
+                $periodLabel = 'Sejak '.Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
+                    .($startTime ? " {$startTime}" : '').' (WIB)';
             } elseif ($request->filled('end_date')) {
-                $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y').' (WIB)';
+                $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
+                    .($endTime ? " {$endTime}" : '').' (WIB)';
+            } elseif ($selectedRange === '24h') {
+                $periodLabel = '24 Jam Terakhir (WIB)';
+            } elseif ($selectedRange === '7d') {
+                $periodLabel = '7 Hari Terakhir (WIB)';
+            } elseif ($selectedRange === '30d') {
+                $periodLabel = '30 Hari Terakhir (WIB)';
             }
         } else {
             $periodLabel = 'Filter Tanggal Tidak Valid';
         }
 
-        $readings = $query->paginate(25)->withQueryString();
+        $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
+        $thresholds = $thresholdResolver->resolveForSchool($targetSchoolId);
+        $simulationEnabled = app(\App\Services\System\PlatformSimulationService::class)->isEnabled();
+        $canInspectRaw = $user !== null && in_array($user->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
+        $canSimulate = $simulationEnabled && $canInspectRaw;
 
         return view('pages.telemetry.history', [
             'readings' => $readings,
@@ -137,6 +191,12 @@ class TelemetryHistoryController extends Controller
             'selectedSchoolId' => $targetSchoolId,
             'isSuperuser' => $isSuperuser,
             'alertEvaluator' => $evaluator,
+            'thresholdResolver' => $thresholdResolver,
+            'thresholds' => $thresholds,
+            'filteredStats' => $filteredStats,
+            'canSimulate' => $canSimulate,
+            'canInspectRaw' => $canInspectRaw,
+            'simulationEnabled' => $simulationEnabled,
             'activeAlerts' => $activeAlerts,
             'alertDevice' => $alertDevice,
             'isFreshAlert' => $isFreshAlert,
@@ -145,13 +205,78 @@ class TelemetryHistoryController extends Controller
             'onlineDevicesCount' => $onlineDevicesCount,
             'schoolTotalReadings' => $schoolTotalReadings,
             'periodLabel' => $periodLabel,
+            'selectedRange' => $selectedRange,
             'selectedDevice' => $request->query('device_id'),
             'startDate' => $startDate,
             'endDate' => $endDate,
+            'startTime' => $startTime,
+            'endTime' => $endTime,
             'selectedStatus' => $request->query('status', 'all'),
             'selectedProvenance' => $request->query('provenance', 'all'),
             'validationError' => $validationError,
         ]);
+    }
+
+    /**
+     * Generate realistic simulation telemetry readings from the UI without modifying device heartbeat.
+     */
+    public function simulate(
+        Request $request,
+        SchoolContextResolver $contextResolver,
+        SimulateBatchTelemetryAction $action,
+        \App\Services\System\PlatformSimulationService $simulationService
+    ): RedirectResponse {
+        $user = $request->user();
+        $context = $contextResolver->resolve($request, $user);
+
+        if (! $simulationService->isEnabled()) {
+            return redirect()
+                ->route('telemetry.history', array_filter([
+                    'school_id' => $context->isSuperuser ? $context->selectedSchoolId : null,
+                    'device_id' => $request->input('device_id') ?: null,
+                ]))
+                ->with('error', 'Mode Simulasi Global sedang nonaktif. Aktifkan terlebih dahulu oleh Superuser di menu Pengaturan.');
+        }
+
+        $targetSchoolId = $context->targetSchoolId;
+
+        $devicesQuery = Device::query()
+            ->when($targetSchoolId !== null, fn ($q) => $q->where('school_id', $targetSchoolId));
+
+        if ($request->filled('device_id')) {
+            $requestedDeviceId = $request->input('device_id');
+            $device = Device::where('id', $requestedDeviceId)->orWhere('code', $requestedDeviceId)->first();
+
+            if (! $device) {
+                abort(404, 'Unit Trainer Kit tidak ditemukan.');
+            }
+
+            if ($targetSchoolId !== null && (int) $device->school_id !== (int) $targetSchoolId) {
+                abort(403, 'Akses ditolak: Anda tidak berwenang mensimulasikan perangkat milik sekolah lain.');
+            }
+
+            $targetDevices = collect([$device]);
+        } else {
+            $targetDevices = (clone $devicesQuery)->where('is_active', true)->get();
+            if ($targetDevices->isEmpty()) {
+                $targetDevices = $devicesQuery->get();
+            }
+        }
+
+        if ($targetDevices->isEmpty()) {
+            return redirect()
+                ->route('telemetry.history', array_filter(['school_id' => $context->isSuperuser ? $context->selectedSchoolId : null]))
+                ->with('error', 'Belum ada unit Trainer Kit terdaftar untuk dijalankan simulasi.');
+        }
+
+        $createdCount = $action->execute($targetDevices, 10);
+
+        return redirect()
+            ->route('telemetry.history', array_filter([
+                'school_id' => $context->isSuperuser ? $context->selectedSchoolId : null,
+                'device_id' => $request->input('device_id') ?: null,
+            ]))
+            ->with('success', "{$createdCount} rekaman telemetri berhasil disimulasikan (Asal Data: Simulasi).");
     }
 
     /**
@@ -197,12 +322,16 @@ class TelemetryHistoryController extends Controller
             'device_id' => ['nullable', 'string', 'max:50'],
             'start_date' => ['nullable', 'string', 'max:15'],
             'end_date' => ['nullable', 'string', 'max:15'],
+            'start_time' => ['nullable', 'string', 'max:10'],
+            'end_time' => ['nullable', 'string', 'max:10'],
             'status' => ['nullable', 'in:all,normal,anomaly'],
             'provenance' => ['nullable', 'in:all,hardware,simulation,fixture'],
+            'range' => ['nullable', 'in:all,24h,7d,30d'],
             'school_id' => ['nullable', 'integer'],
         ], [
             'status.in' => 'Pilihan status kondisi tidak valid.',
             'provenance.in' => 'Pilihan asal data tidak valid.',
+            'range.in' => 'Pilihan rentang cepat tidak valid.',
         ]);
 
         if ($validator->fails()) {
@@ -211,6 +340,8 @@ class TelemetryHistoryController extends Controller
 
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
+        $startTime = $request->query('start_time');
+        $endTime = $request->query('end_time');
 
         if ($startDate !== null && $startDate !== '') {
             if (! $this->isValidCalendarDate($startDate)) {
@@ -224,9 +355,33 @@ class TelemetryHistoryController extends Controller
             }
         }
 
+        if ($startTime !== null && $startTime !== '') {
+            if (! $this->isValidTimeString($startTime)) {
+                return 'Format jam mulai tidak valid (harus HH:MM).';
+            }
+            if ($startDate === null || $startDate === '') {
+                return 'Filter jam mulai harus disertai Dari Tanggal (WIB).';
+            }
+        }
+
+        if ($endTime !== null && $endTime !== '') {
+            if (! $this->isValidTimeString($endTime)) {
+                return 'Format jam akhir tidak valid (harus HH:MM).';
+            }
+            if ($endDate === null || $endDate === '') {
+                return 'Filter jam akhir harus disertai Sampai Tanggal (WIB).';
+            }
+        }
+
         if ($startDate !== null && $startDate !== '' && $endDate !== null && $endDate !== '') {
             if ($startDate > $endDate) {
                 return 'Tanggal mulai tidak boleh melebihi tanggal akhir.';
+            }
+
+            if ($startDate === $endDate && $startTime !== null && $startTime !== '' && $endTime !== null && $endTime !== '') {
+                if ($this->normalizeTimeString($startTime) > $this->normalizeTimeString($endTime, true)) {
+                    return 'Jam mulai tidak boleh melebihi jam akhir pada tanggal yang sama.';
+                }
             }
         }
 
@@ -245,6 +400,23 @@ class TelemetryHistoryController extends Controller
         [$year, $month, $day] = explode('-', $date);
 
         return checkdate((int) $month, (int) $day, (int) $year);
+    }
+
+    /**
+     * Validate that a string matches HH:MM or HH:MM:SS in 24-hour format.
+     */
+    protected function isValidTimeString(mixed $time): bool
+    {
+        return is_string($time) && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $time) === 1;
+    }
+
+    protected function normalizeTimeString(string $time, bool $endBoundary = false): string
+    {
+        if (strlen($time) === 8) {
+            return $time;
+        }
+
+        return $endBoundary ? "{$time}:59" : "{$time}:00";
     }
 
     /**
@@ -280,10 +452,13 @@ class TelemetryHistoryController extends Controller
             }
         }
 
-        // 2. Date filtering with Asia/Jakarta (WIB) conversion to UTC
+        // 2. Date & optional time filtering with Asia/Jakarta (WIB) conversion to UTC
         if ($request->filled('start_date')) {
             try {
-                $startUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('start_date').' 00:00:00', 'Asia/Jakarta')->setTimezone('UTC');
+                $startTime = $request->filled('start_time')
+                    ? $this->normalizeTimeString((string) $request->query('start_time'))
+                    : '00:00:00';
+                $startUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('start_date').' '.$startTime, 'Asia/Jakarta')->setTimezone('UTC');
                 $query->where('recorded_at', '>=', $startUtc);
             } catch (\Throwable) {
                 return $query->whereRaw('1 = 0');
@@ -292,10 +467,25 @@ class TelemetryHistoryController extends Controller
 
         if ($request->filled('end_date')) {
             try {
-                $endUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('end_date').' 23:59:59', 'Asia/Jakarta')->setTimezone('UTC');
+                $endTime = $request->filled('end_time')
+                    ? $this->normalizeTimeString((string) $request->query('end_time'), true)
+                    : '23:59:59';
+                $endUtc = Carbon::createFromFormat('Y-m-d H:i:s', $request->query('end_date').' '.$endTime, 'Asia/Jakarta')->setTimezone('UTC');
                 $query->where('recorded_at', '<=', $endUtc);
             } catch (\Throwable) {
                 return $query->whereRaw('1 = 0');
+            }
+        }
+
+        // 2b. Quick time range preset when explicit dates are not provided
+        if (! $request->filled('start_date') && ! $request->filled('end_date')) {
+            $range = $request->query('range', 'all');
+            if ($range === '24h') {
+                $query->where('recorded_at', '>=', now()->subHours(24));
+            } elseif ($range === '7d') {
+                $query->where('recorded_at', '>=', now()->subDays(7));
+            } elseif ($range === '30d') {
+                $query->where('recorded_at', '>=', now()->subDays(30));
             }
         }
 

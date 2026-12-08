@@ -55,7 +55,7 @@ class ExportTelemetryCsvAction
             fputcsv($handle, [
                 'Waktu Pengukuran (WIB)',
                 'Kode Perangkat',
-                'Nama Meja / Stasiun',
+                'Nama Unit Trainer Kit',
                 'Asal Data',
                 'pH Tanah',
                 'EC Nutrisi (µS/cm)',
@@ -64,6 +64,7 @@ class ExportTelemetryCsvAction
                 'Nitrogen (mg/kg)',
                 'Fosfor (mg/kg)',
                 'Kalium (mg/kg)',
+                'Debit Air (L/min)',
                 'Status Kondisi',
                 'Detail Peringatan',
             ]);
@@ -94,7 +95,7 @@ class ExportTelemetryCsvAction
                 fputcsv($handle, [
                     $timestampWib,
                     $this->sanitizeCsvCell($row->device?->code ?? 'DEV-'.$row->device_id),
-                    $this->sanitizeCsvCell($row->device?->name ?? 'Meja Lab'),
+                    $this->sanitizeCsvCell($row->device?->name ?? 'Unit Trainer Kit'),
                     $row->provenance ?? 'fixture',
                     $row->ph !== null ? number_format((float) $row->ph, 2, '.', '') : '—',
                     $row->ec !== null ? number_format((float) $row->ec, 0, '.', '') : '—',
@@ -103,6 +104,7 @@ class ExportTelemetryCsvAction
                     $row->nitrogen !== null ? number_format((float) $row->nitrogen, 1, '.', '') : '—',
                     $row->phosphorus !== null ? number_format((float) $row->phosphorus, 1, '.', '') : '—',
                     $row->potassium !== null ? number_format((float) $row->potassium, 1, '.', '') : '—',
+                    $row->flow_rate !== null ? number_format((float) $row->flow_rate, 1, '.', '') : '—',
                     $statusLabel,
                     $this->sanitizeCsvCell($deviationString),
                 ]);

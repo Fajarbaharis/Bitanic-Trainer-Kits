@@ -27,8 +27,8 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
         $dashboardResponse = $this->actingAs($teacher)->get('/');
         $dashboardResponse->assertOk();
         $dashboardResponse->assertSee('Dashboard');
-        $dashboardResponse->assertSee('Belum ada meja terdaftar');
-        $dashboardResponse->assertSee('Belum Ada Meja Praktikum IoT Terdaftar');
+        $dashboardResponse->assertSee('Belum ada Trainer Kit terdaftar');
+        $dashboardResponse->assertSee('Belum Ada Trainer Kit Terdaftar');
         $dashboardResponse->assertDontSee('6.50');
         $dashboardResponse->assertDontSee('45.0%');
         $dashboardResponse->assertDontSee('1400');
@@ -452,24 +452,11 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             ]);
         }
 
-        // Guest dashboard is a product introduction, not an operational fleet view
-        $this->get('/')->assertOk()
-            ->assertSee('Dashboard')
-            ->assertDontSee('TK-GUEST-DEFAULT')
-            ->assertDontSee('TK-GUEST-OTHER');
-
-        // IoT Monitoring and Telemetry History still scope to default school
-        $this->get('/iot-monitoring')->assertOk()
-            ->assertSee('TK-GUEST-DEFAULT')
-            ->assertDontSee('TK-GUEST-OTHER');
-
-        $this->get('/telemetry/history')->assertOk()
-            ->assertSee('TK-GUEST-DEFAULT')
-            ->assertDontSee('TK-GUEST-OTHER');
-
-        $export = $this->get('/telemetry/history/export')->assertOk();
-        $this->assertStringContainsString('TK-GUEST-DEFAULT', $export->streamedContent());
-        $this->assertStringNotContainsString('TK-GUEST-OTHER', $export->streamedContent());
+        // Guest access is disabled; unauthenticated requests redirect to login
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/iot-monitoring')->assertRedirect(route('login'));
+        $this->get('/telemetry/history')->assertRedirect(route('login'));
+        $this->get('/telemetry/history/export')->assertRedirect(route('login'));
     }
 
     public function test_absent_sensor_metrics_remain_null_instead_of_becoming_zero(): void

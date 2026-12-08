@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="login-page">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="turbo-visit-control" content="reload">
     <title>Masuk — BITANIC LMS</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -28,8 +29,8 @@
         }
 
         *,*::before,*::after { box-sizing: border-box; }
-        html, body { margin: 0; height: 100%; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
-        body { overflow: hidden; }
+        html.login-page, body.login-page { margin: 0; height: 100%; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+        body.login-page { overflow: hidden; }
 
         /* Kanvas desain — mengisi seluruh viewport; --u hanya menskalakan isi */
         .stage {
@@ -42,7 +43,7 @@
         /* ===== HERO (kiri) ===== */
         .hero {
             position: absolute; left: 0; top: 0;
-            width: calc(var(--u) * 1672);
+            width: 100%;
             height: 100%;
         }
 
@@ -55,10 +56,12 @@
 
         .hero-photo {
             position: absolute;
-            top: calc(var(--u) * -21);
-            left: calc(var(--u) * 14);
-            height: calc(var(--u) * 901);
-            width: auto; max-width: none; display: block;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            display: block;
             filter: saturate(1.05) contrast(1.02);
         }
 
@@ -81,38 +84,27 @@
         /* Teks hero */
         .hero-content {
             position: absolute;
-            left: calc(var(--u) * 108);
-            top: 0;
+            left: max(40px, 6.2vw);
+            top: 50%;
+            transform: translateY(-50%);
             width: calc(var(--u) * 520);
-            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
         }
 
         .hero-logo {
-            position: absolute;
-            left: calc(var(--u) * -6);
-            top: calc(var(--u) * 158);
+            margin-left: calc(var(--u) * -6);
             width: calc(var(--u) * 290);
-            height: auto;
+            height: calc(var(--u) * 105);
+            object-fit: contain;
+            object-position: left center;
             filter: drop-shadow(0 calc(var(--u) * 4) calc(var(--u) * 8) rgba(0, 0, 0, .25));
         }
 
-        .badge {
-            position: absolute; left: 0; top: calc(var(--u) * 291);
-            height: calc(var(--u) * 44);
-            padding: 0 calc(var(--u) * 20) 0 calc(var(--u) * 16);
-            display: inline-flex; align-items: center; gap: calc(var(--u) * 10);
-            border-radius: 999px;
-            font-size: calc(var(--u) * 17); font-weight: 600; color: #fff;
-            background: linear-gradient(90deg, rgba(18, 118, 34, .95), rgba(14, 96, 28, .9));
-            border: 1px solid rgba(160, 235, 70, .35);
-            box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 14) rgba(0, 0, 0, .18);
-            white-space: nowrap;
-        }
-        .badge svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); color: var(--lime); }
-
         .hero-content h1 {
-            position: absolute; left: 0; top: calc(var(--u) * 355);
-            margin: 0; font-size: calc(var(--u) * 48); line-height: 1.09; font-weight: 800;
+            margin: calc(var(--u) * 22) 0 0;
+            font-size: calc(var(--u) * 48); line-height: 1.09; font-weight: 800;
             letter-spacing: -.01em; color: #fff; white-space: nowrap;
             text-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 12) rgba(0, 0, 0, .25);
         }
@@ -123,14 +115,14 @@
         }
 
         .hero-content p {
-            position: absolute; left: 0; top: calc(var(--u) * 538);
-            width: calc(var(--u) * 420); margin: 0;
+            width: calc(var(--u) * 420);
+            margin: calc(var(--u) * 22) 0 0;
             font-size: calc(var(--u) * 18.5); line-height: 1.42; font-weight: 500;
             color: rgba(255, 255, 255, .95);
         }
 
         .bar {
-            position: absolute; left: 0; top: calc(var(--u) * 661);
+            margin-top: calc(var(--u) * 24);
             width: calc(var(--u) * 76); height: calc(var(--u) * 5);
             border-radius: 99px;
             background: linear-gradient(90deg, #a6f02a, #d6ff3f);
@@ -139,8 +131,9 @@
         /* ===== KARTU LOGIN (kanan) ===== */
         .login-card {
             position: absolute;
-            left: calc(var(--u) * 1047);
-            top: calc(var(--u) * 205);
+            right: max(28px, 3.8vw);
+            top: 50%;
+            transform: translateY(-50%);
             width: calc(var(--u) * 566);
             height: calc(var(--u) * 597);
             padding: 0 calc(var(--u) * 45);
@@ -156,7 +149,10 @@
             position: absolute;
             left: 50%; top: calc(var(--u) * 28);
             transform: translateX(-50%);
-            width: calc(var(--u) * 210); height: auto;
+            width: calc(var(--u) * 210);
+            height: calc(var(--u) * 96);
+            object-fit: contain;
+            object-position: center center;
         }
 
         .login-card h2 {
@@ -173,7 +169,7 @@
             color: var(--muted); text-align: center;
         }
 
-        form { position: absolute; inset: 0; }
+        .login-card form { position: absolute; inset: 0; }
 
         .field {
             position: absolute; left: calc(var(--u) * 45);
@@ -239,6 +235,8 @@
         .forgot {
             font-size: calc(var(--u) * 17); font-weight: 700;
             color: var(--green-700); text-decoration: none;
+            background: none; border: none; padding: 0; cursor: pointer;
+            font-family: inherit;
         }
         .forgot:hover { text-decoration: underline; }
 
@@ -275,6 +273,18 @@
         .btn:active { transform: translateY(0); }
         .btn:disabled { cursor: progress; filter: saturate(.7) brightness(.95); }
 
+        .login-card-meta {
+            position: absolute;
+            left: calc(var(--u) * 45);
+            right: calc(var(--u) * 45);
+            bottom: calc(var(--u) * 22);
+            text-align: center;
+            font-size: calc(var(--u) * 12.5);
+            font-weight: 500;
+            color: #7c8980;
+            line-height: 1.4;
+        }
+
         /* ===== MOBILE / LAYAR SEMPIT ===== */
         @media (max-width: 900px) {
             body { overflow: auto; display: block; }
@@ -288,18 +298,18 @@
             .hero { display: none; }
 
             .login-card {
-                position: relative; left: auto; top: auto;
+                position: relative; left: auto; right: auto; top: auto; transform: none;
                 width: min(100%, 440px); height: auto;
                 padding: 28px 24px 32px; border-radius: 36px;
                 display: flex; flex-direction: column; gap: 14px;
             }
             .card-logo, .login-card h2, .login-card .sub,
-            form, .field, .row, .form-actions, .btn { position: static; transform: none; left: auto; top: auto; }
+            .login-card form, .field, .row, .form-actions, .btn, .login-card-meta { position: static; transform: none; left: auto; top: auto; bottom: auto; }
 
-            .card-logo { width: 180px; margin: 0 auto 8px; }
+            .card-logo { width: 180px; height: 72px; object-fit: contain; object-position: center; margin: 0 auto 8px; }
             .login-card h2 { font-size: 28px; }
             .login-card .sub { font-size: 15px; white-space: normal; }
-            form { display: flex; flex-direction: column; gap: 14px; }
+            .login-card form { display: flex; flex-direction: column; gap: 14px; }
             .field { width: 100%; height: 56px; padding: 0 18px; gap: 12px; border-width: 1.5px; }
             .field > svg, .eye svg { width: 24px; height: 24px; }
             .field input { font-size: 16px; }
@@ -310,17 +320,57 @@
             .form-message { font-size: 14px; }
             .btn { width: 100%; height: 54px; font-size: 18px; gap: 12px; }
             .btn svg { width: 24px; height: 24px; }
+            .login-card-meta { font-size: 12px; margin-top: 4px; }
+        }
+
+        /* ===== MODAL BANTUAN LUPA KATA SANDI ===== */
+        .forgot-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(10, 26, 17, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px;
+            overflow-y: auto;
+        }
+
+        .forgot-modal-backdrop[x-cloak] {
+            display: none !important;
+        }
+
+        .forgot-modal-card {
+            background: #ffffff !important;
+            border-radius: 28px !important;
+            max-width: 480px !important;
+            width: 100% !important;
+            margin: auto !important;
+            padding: 32px !important;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35) !important;
+            border: 1px solid rgba(226, 232, 240, 0.9) !important;
+            position: relative !important;
+            color: #1e293b !important;
+        }
+
+        @media (max-width: 640px) {
+            .forgot-modal-card {
+                padding: 24px 18px !important;
+                border-radius: 22px !important;
+            }
         }
     </style>
 </head>
-<body>
+<body class="login-page">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <clipPath id="heroClip" clipPathUnits="objectBoundingBox">
             <path transform="scale(0.000598086 0.001062699)" d="M0 0 H1182 C1098 118 1006 196 985 376 C966 520 1002 640 904 760 C790 880 520 872 200 941 H0 Z" />
         </clipPath>
     </svg>
 
-    <main class="stage">
+    <main class="stage" x-data="{ showForgotModal: false }" @keydown.escape.window="showForgotModal = false">
 
         {{-- ============ PANEL KIRI (HERO) ============ --}}
         <section class="hero" aria-label="Tentang Bitanic">
@@ -377,14 +427,7 @@
             {{-- Konten teks --}}
             <div class="hero-content">
                 {{-- Logo (white version for dark hero) --}}
-                <img class="hero-logo" src="{{ asset('logo.png') }}" alt="Bitanic" width="2172" height="724">
-
-                <span class="badge">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 4c-9 0-15 4-15 11 0 1.2.2 2.2.5 3C7 16 9.5 13 14 11c-3 2.5-5 5-6 8.5 1 .3 2 .5 3 .5 7 0 9-7 9-16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                    </svg>
-                    LMS & IoT Pertanian
-                </span>
+                <img class="hero-logo" src="{{ $platformBranding['logo_light_url'] ?? asset('logo.png') }}" alt="Bitanic">
 
                 <h1>
                     Pembelajaran<br />
@@ -403,28 +446,29 @@
 
         {{-- ============ PANEL KANAN (LOGIN) ============ --}}
         <section class="login-card" aria-labelledby="login-title">
-            <img class="card-logo" src="{{ asset('logo-dark.png') }}" alt="Bitanic" width="2172" height="724">
+            <img class="card-logo" src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}" alt="Bitanic">
 
             <h2 id="login-title">Selamat datang kembali</h2>
             <p class="sub">Masuk dengan akun sekolah untuk melanjutkan pembelajaran.</p>
 
             <form method="POST" action="{{ route('login.store') }}" id="loginForm"
+                  data-turbo="false"
                   x-data="{ submitting: false }"
                   x-on:submit="submitting = true">
                 @csrf
 
-                {{-- Email field - email only per binding decision #10 --}}
+                {{-- Email / NIS field for vocational teachers and students --}}
                 <label class="field" for="email">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7" />
                         <path d="M3.8 7l8.2 6 8.2-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
                     </svg>
                     <input
-                        id="email" name="email" type="email"
+                        id="email" name="email" type="text"
                         value="{{ old('email') }}"
                         autocomplete="username"
-                        placeholder="Email sekolah"
-                        aria-label="Email sekolah"
+                        placeholder="Email sekolah atau NIS siswa"
+                        aria-label="Email sekolah atau NIS siswa"
                         required
                         autofocus
                         @error('email') aria-describedby="email-error" aria-invalid="true" @enderror
@@ -474,7 +518,7 @@
                     </button>
                 </label>
 
-                {{-- Remember me row --}}
+                {{-- Remember me & Forgot password row --}}
                 <div class="row">
                     <label class="check" for="remember">
                         <input id="remember" name="remember" type="checkbox" value="1">
@@ -483,15 +527,13 @@
                         </span>
                         Ingat saya
                     </label>
-                    {{-- Binding decision #8: no "Lupa password?" link — no recovery route exists --}}
+                    <button type="button" @click="showForgotModal = true" class="forgot">
+                        Lupa kata sandi?
+                    </button>
                 </div>
 
-                {{-- Pesan + tombol submit ditumpuk agar pesan tidak menimpa tombol --}}
+                {{-- Tombol submit dan pesan error form --}}
                 <div class="form-actions">
-                    @if (session('success'))
-                        <p class="form-message success" role="status">{{ session('success') }}</p>
-                    @endif
-
                     @if ($errors->any())
                         <p class="form-message error" role="alert">{{ $errors->first() }}</p>
                     @endif
@@ -506,7 +548,99 @@
                     </button>
                 </div>
             </form>
+
+            <div class="login-card-meta">
+                <span>{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
+                <span aria-hidden="true"> • </span>
+                <span>{{ $platformBranding['version'] ?? 'Versi 2.0 (LMS Edition)' }}</span>
+            </div>
         </section>
+
+        {{-- Floating Notification Toast for Flash Messages (e.g. Logout Success) --}}
+        @include('components.toast-notifications')
+
+        {{-- Modal Bantuan Lupa Kata Sandi --}}
+        <div
+            x-cloak
+            x-show="showForgotModal"
+            class="forgot-modal-backdrop"
+            @click.self="showForgotModal = false"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgot-modal-title"
+        >
+            <div
+                class="forgot-modal-card"
+                @click.outside="showForgotModal = false"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+            >
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; gap: 14px;">
+                        <div style="width: 48px; height: 48px; border-radius: 16px; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 id="forgot-modal-title" style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.25;">Bantuan Lupa Kata Sandi</h3>
+                            <p style="margin: 4px 0 0; font-size: 13px; color: #64748b;">Pemulihan akun pembelajaran Bitanic</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showForgotModal = false"
+                        style="background: #f1f5f9; border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748b; transition: background .15s;"
+                        aria-label="Tutup jendela bantuan"
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div style="font-size: 14px; line-height: 1.6; color: #334155; margin-bottom: 24px;">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 14px;">
+                        <div style="font-weight: 700; color: #0c3c26; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                            <span>Siswa &amp; Guru Pembimbing</span>
+                        </div>
+                        <p style="margin: 0; font-size: 13px; color: #475569;">
+                            Akun pembelajaran Anda dikelola secara terpusat oleh institusi sekolah. Silakan hubungi <strong>Guru Pembimbing</strong> atau <strong>Administrator Lab IoT</strong> di sekolah Anda untuk mengatur ulang kata sandi melalui menu <em>Master Data</em>.
+                        </p>
+                    </div>
+
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px;">
+                        <div style="font-weight: 700; color: #0c3c26; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                            <span>Administrator Sekolah</span>
+                        </div>
+                        <p style="margin: 0; font-size: 13px; color: #475569;">
+                            Jika Anda admin sekolah dan mengalami kendala akses, silakan hubungi <strong>Superuser Platform</strong> atau Helpdesk Bitanic via email: <a href="mailto:support@bitanic.id" style="color: #059669; font-weight: 600; text-decoration: underline;">support@bitanic.id</a>.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    @click="showForgotModal = false"
+                    style="width: 100%; height: 48px; border: none; border-radius: 999px; background: linear-gradient(90deg, #0b7a14 0%, #0a6212 100%); color: #ffffff; font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer; box-shadow: 0 4px 12px rgba(10, 98, 18, 0.25); transition: opacity .2s;"
+                >
+                    Saya Mengerti
+                </button>
+            </div>
+        </div>
 
     </main>
 </body>

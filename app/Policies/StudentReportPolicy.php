@@ -25,9 +25,27 @@ class StudentReportPolicy
             return false;
         }
 
-        return ($user->isTeacher() || $user->isAdmin())
-            && $user->school_id !== null
-            && (int) $user->school_id === (int) $reportStudent->school_id;
+        if ($user->isSiswa()) {
+            if (! $report->student_group_id || ! $user->school_id || (int) $user->school_id !== (int) $reportStudent->school_id) {
+                return false;
+            }
+
+            $user->loadMissing('profile');
+
+            return (int) ($user->profile?->student_group_id ?? 0) === (int) $report->student_group_id;
+        }
+
+        if (! ($user->isTeacher() || $user->isAdmin()) || $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() !== (int) $reportStudent->school_id) {
+            return false;
+        }
+
+        if ($user->isGuru()) {
+            $reportStudent->loadMissing('profile.classroom');
+
+            return (int) ($reportStudent->profile?->classroom?->homeroom_teacher_id ?? 0) === (int) $user->id;
+        }
+
+        return true;
     }
 
     /**
@@ -48,7 +66,17 @@ class StudentReportPolicy
             return false;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $reportStudent->school_id;
+        if ($user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() !== (int) $reportStudent->school_id) {
+            return false;
+        }
+
+        if ($user->isGuru()) {
+            $reportStudent->loadMissing('profile.classroom');
+
+            return (int) ($reportStudent->profile?->classroom?->homeroom_teacher_id ?? 0) === (int) $user->id;
+        }
+
+        return true;
     }
 
     /**

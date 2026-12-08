@@ -25,7 +25,7 @@ class TrainerKitInventoryPolicy
         }
 
         if ($user->isAdmin() && $inventory->school_id !== null) {
-            return (int) $user->school_id === (int) $inventory->school_id;
+            return (int) $user->effectiveSchoolId() === (int) $inventory->school_id;
         }
 
         return false;
@@ -65,7 +65,7 @@ class TrainerKitInventoryPolicy
         }
 
         if ($user->isAdmin() && $inventory->school_id !== null) {
-            return (int) $user->school_id === (int) $inventory->school_id;
+            return (int) $user->effectiveSchoolId() === (int) $inventory->school_id;
         }
 
         return false;
@@ -81,7 +81,7 @@ class TrainerKitInventoryPolicy
         }
 
         if ($user->isAdmin() && $inventory->school_id !== null) {
-            return (int) $user->school_id === (int) $inventory->school_id;
+            return (int) $user->effectiveSchoolId() === (int) $inventory->school_id;
         }
 
         return false;
@@ -120,8 +120,8 @@ class TrainerKitInventoryPolicy
             return true;
         }
 
-        if (! empty($user->school_id) && ! empty($inventory->school_id)) {
-            return (int) $user->school_id === (int) $inventory->school_id;
+        if (! empty($user->effectiveSchoolId()) && ! empty($inventory->school_id)) {
+            return (int) $user->effectiveSchoolId() === (int) $inventory->school_id;
         }
 
         return false;

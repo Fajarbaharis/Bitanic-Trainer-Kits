@@ -12,6 +12,7 @@ use App\Models\StudentReport;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Models\UserProfile;
+use Carbon\Carbon;
 use Database\Seeders\ModulePracticumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -68,13 +69,14 @@ class LksAllocationAndEvidenceTest extends TestCase
 
     public function test_explicit_schedule_is_rejected_outside_its_session_window(): void
     {
-        $this->travelTo(now()->setTime(14, 0));
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(14, 0);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-SCHEDULE-TIME', 'name' => 'Meja Jadwal', 'is_active' => true]);
         $schedule = ActivitySchedule::create([
             'device_id' => $device->id,
             'title' => 'Praktikum pagi',
-            'activity_date' => today(),
+            'activity_date' => $nowWib->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '10:00:00',
         ]);
@@ -137,7 +139,7 @@ class LksAllocationAndEvidenceTest extends TestCase
             'lks_answers' => ['q1' => 'Laporan teori tanpa hardware kit'],
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
         $report = StudentReport::where('user_id', $student->id)->where('module_id', $module->id)->firstOrFail();
 
         $this->assertNull($report->device_id);
@@ -156,7 +158,7 @@ class LksAllocationAndEvidenceTest extends TestCase
             'lks_answers' => ['q1' => 'Laporan tanpa alokasi resmi'],
         ]);
 
-        $response->assertRedirect(route('modules.show', $module->id));
+        $response->assertRedirect(route('modules.show', ['id' => $module->id, 'tab' => 'lks']));
         $report = StudentReport::where('user_id', $student->id)->where('module_id', $module->id)->firstOrFail();
 
         $this->assertNull($report->device_id);
@@ -239,7 +241,8 @@ class LksAllocationAndEvidenceTest extends TestCase
 
     public function test_scheduled_evidence_requires_timestamp_inside_current_practicum_window(): void
     {
-        $this->travelTo(now()->setTime(10, 30));
+        $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
+        $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
         $device = Device::create(['code' => 'TK-WINDOW-EVIDENCE', 'name' => 'Meja Window', 'is_active' => true]);
         UserProfile::create([
@@ -250,7 +253,7 @@ class LksAllocationAndEvidenceTest extends TestCase
         $schedule = ActivitySchedule::create([
             'device_id' => $device->id,
             'title' => 'Sesi aktif',
-            'activity_date' => today(),
+            'activity_date' => $nowWib->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '11:00:00',
         ]);
@@ -263,7 +266,7 @@ class LksAllocationAndEvidenceTest extends TestCase
             'device_id' => $device->id,
             'provenance' => 'hardware',
             'ph' => 6.3,
-            'recorded_at' => today()->setTime(8, 59),
+            'recorded_at' => $nowWib->copy()->setTime(8, 59)->setTimezone('UTC'),
         ]);
 
         $response = $this->actingAs($student)->post(route('modules.submit-lks', ModulePracticum::firstOrFail()->id), [

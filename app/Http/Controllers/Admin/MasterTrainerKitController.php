@@ -5,15 +5,23 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Hardware\ActivateTrainerKitAction;
 use App\Actions\Hardware\AssignTrainerKitDeviceAction;
 use App\Actions\Hardware\CorrectTrainerKitWarrantyAction;
+use App\Actions\Hardware\RecordBatchTrainerKitHandoverAction;
+use App\Actions\Hardware\RecordBatchTrainerKitSaleAction;
 use App\Actions\Hardware\RecordTrainerKitHandoverAction;
 use App\Actions\Hardware\RecordTrainerKitSaleAction;
+use App\Actions\Hardware\RegisterBatchTrainerKitInventoryAction;
 use App\Actions\Hardware\RegisterTrainerKitInventoryAction;
+use App\Actions\Hardware\UpdateTrainerKitConfigAction;
 use App\Actions\Hardware\UpdateTrainerKitMetadataAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TrainerKitInventory;
+use App\Services\Hardware\TrainerKitBastNumberGenerator;
+use App\Services\Hardware\TrainerKitConfigService;
+use App\Services\Hardware\TrainerKitSaleReferenceGenerator;
+use App\Services\License\SchoolLicenseResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,7 +40,10 @@ class MasterTrainerKitController extends Controller
         Gate::authorize('viewAny', TrainerKitInventory::class);
 
         $search = trim((string) $request->query('search', ''));
-        $tab = $request->query('tab', 'all');
+        $tab = $request->query('tab', 'factory_stock');
+        if (! in_array($tab, ['factory_stock', 'stock', 'school_owned', 'maintenance', 'decommissioned'], true)) {
+            $tab = 'factory_stock';
+        }
         $status = $request->query('status');
         $batch = $request->query('batch');
         $schoolId = $request->query('school_id');
@@ -40,25 +51,37 @@ class MasterTrainerKitController extends Controller
 
         $query = TrainerKitInventory::with(['school', 'device', 'registeredBy', 'latestSaleRecord.school', 'handover']);
 
-        // Search Filter
+        // Smart Search Filter
         if (! empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('serial_number', 'like', "%{$search}%")
-                    ->orWhere('model_name', 'like', "%{$search}%")
-                    ->orWhere('batch_number', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%")
-                    ->orWhereHas('school', function ($sq) use ($search) {
-                        $sq->where('name', 'like', "%{$search}%")
-                            ->orWhere('npsn', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('saleRecords', function ($sq) use ($search) {
-                        $sq->where('sale_reference', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('handovers', function ($hq) use ($search) {
-                        $hq->where('bast_number', 'like', "%{$search}%")
-                            ->orWhere('recipient_name', 'like', "%{$search}%");
-                    });
-            });
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(serial_number) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(model_name, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(batch_number, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('school', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(npsn, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('device', function ($dq) use ($like) {
+                            $dq->whereRaw('LOWER(code) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(name) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('saleRecords', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(sale_reference) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('handovers', function ($hq) use ($like) {
+                            $hq->whereRaw('LOWER(bast_number) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(recipient_name) LIKE ?', [$like]);
+                        });
+                });
+            }
         }
 
         // Operational Tab Filter
@@ -98,7 +121,7 @@ class MasterTrainerKitController extends Controller
             }
         }
 
-        $inventories = $query->orderByDesc('id')->paginate(15)->withQueryString();
+        $inventories = $query->orderByDesc('id')->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         // Accurate Business KPIs (Semantically Non-Disjoint Metrics)
         $totalCount = TrainerKitInventory::count();
@@ -126,6 +149,18 @@ class MasterTrainerKitController extends Controller
             ->orderBy('batch_number')
             ->pluck('batch_number');
 
+        $configService = app(TrainerKitConfigService::class);
+        $trainerKitConfig = $configService->get();
+        $suggestedSerialNumber = $configService->suggestNextSerialNumber();
+
+        $currentYear = now()->year;
+        $currentQuarter = (int) ceil(now()->month / 3);
+        $suggestedBatchNumber = sprintf('BATCH-%d-Q%d', $currentYear, $currentQuarter);
+        $suggestedBastNumber = app(TrainerKitBastNumberGenerator::class)->generate();
+        $suggestedSaleReference = app(TrainerKitSaleReferenceGenerator::class)->generate();
+
+        $existingSerials = TrainerKitInventory::pluck('serial_number');
+
         return view('pages.master.trainer-kits.index', compact(
             'inventories',
             'search',
@@ -143,7 +178,13 @@ class MasterTrainerKitController extends Controller
             'assignedCount',
             'lifecycleDistribution',
             'schools',
-            'batches'
+            'batches',
+            'trainerKitConfig',
+            'suggestedSerialNumber',
+            'suggestedBatchNumber',
+            'suggestedBastNumber',
+            'suggestedSaleReference',
+            'existingSerials'
         ));
     }
 
@@ -153,6 +194,13 @@ class MasterTrainerKitController extends Controller
     public function store(Request $request, RegisterTrainerKitInventoryAction $action): RedirectResponse
     {
         Gate::authorize('create', TrainerKitInventory::class);
+
+        if (empty($request->input('serial_number'))) {
+            $configService = app(TrainerKitConfigService::class);
+            $request->merge([
+                'serial_number' => $configService->suggestNextSerialNumber(),
+            ]);
+        }
 
         $validated = $request->validate([
             'serial_number' => ['required', 'string', 'max:100', 'unique:trainer_kit_inventories,serial_number'],
@@ -184,19 +232,45 @@ class MasterTrainerKitController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return redirect()->route('master.trainer-kits.show', $inventory)
+        return redirect()->route('master.trainer-kits.index')
             ->with('status', "Nomor seri unit '{$inventory->serial_number}' berhasil didaftarkan ke inventaris pabrik.");
+    }
+
+    /**
+     * Store multiple newly registered physical trainer kit serials sequentially in central inventory.
+     */
+    public function storeBatch(Request $request, RegisterBatchTrainerKitInventoryAction $action): RedirectResponse
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'model_name' => ['nullable', 'string', 'max:100'],
+            'hardware_revision' => ['nullable', 'string', 'max:50'],
+            'batch_number' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $validated['registered_by'] = Auth::id();
+        $inventories = $action->execute($validated);
+
+        return redirect()->route('master.trainer-kits.index')
+            ->with('status', "Sebanyak {$inventories->count()} unit nomor seri baru berhasil didaftarkan secara massal ({$inventories->first()?->serial_number} s/d {$inventories->last()?->serial_number}).");
     }
 
     /**
      * Display the specified trainer kit inventory details, ownership, and audit trail.
      */
-    public function show(TrainerKitInventory $inventory): View
-    {
+    public function show(
+        TrainerKitInventory $inventory,
+        TrainerKitSaleReferenceGenerator $references,
+        TrainerKitBastNumberGenerator $bastGenerator,
+        SchoolLicenseResolver $licenseResolver
+    ): View {
         Gate::authorize('view', $inventory);
 
         $inventory->load([
-            'school',
+            'school.license.terms',
             'device',
             'registeredBy',
             'saleRecords.school',
@@ -221,7 +295,21 @@ class MasterTrainerKitController extends Controller
                 ->get(['id', 'code', 'name', 'bench_location']);
         }
 
-        return view('pages.master.trainer-kits.show', compact('inventory', 'schools', 'availableDevices'));
+        $suggestedSaleReference = $references->generate();
+        $suggestedBastNumber = $bastGenerator->generate($inventory);
+
+        $schoolLicense = $inventory->school?->license;
+        $licenseResolution = $schoolLicense ? $licenseResolver->resolve($schoolLicense) : null;
+
+        return view('pages.master.trainer-kits.show', compact(
+            'inventory',
+            'schools',
+            'availableDevices',
+            'suggestedSaleReference',
+            'suggestedBastNumber',
+            'schoolLicense',
+            'licenseResolution'
+        ));
     }
 
     /**
@@ -271,9 +359,17 @@ class MasterTrainerKitController extends Controller
     /**
      * Record a sale or transfer of the kit to an educational tenant school.
      */
-    public function recordSale(Request $request, TrainerKitInventory $inventory, RecordTrainerKitSaleAction $action): RedirectResponse
-    {
+    public function recordSale(
+        Request $request,
+        TrainerKitInventory $inventory,
+        RecordTrainerKitSaleAction $action,
+        TrainerKitSaleReferenceGenerator $references
+    ): RedirectResponse {
         Gate::authorize('recordSale', $inventory);
+
+        if (blank($request->input('sale_reference'))) {
+            $request->merge(['sale_reference' => $references->generate()]);
+        }
 
         $validated = $request->validate([
             'school_id' => ['required', 'exists:schools,id'],
@@ -305,6 +401,33 @@ class MasterTrainerKitController extends Controller
     }
 
     /**
+     * Record a batch sale of multiple trainer kits to an educational tenant school under a single PO.
+     */
+    public function recordBatchSale(
+        Request $request,
+        RecordBatchTrainerKitSaleAction $action
+    ): RedirectResponse {
+        Gate::authorize('viewAny', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'inventory_ids' => ['required', 'array', 'min:1'],
+            'inventory_ids.*' => ['required', 'integer', 'exists:trainer_kit_inventories,id'],
+            'school_id' => ['required', 'integer', 'exists:schools,id'],
+            'sale_reference' => ['required', 'string', 'max:100'],
+            'sold_at' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $validated['sold_by'] = Auth::id();
+        $soldInventories = $action->execute($validated['inventory_ids'], $validated);
+
+        $schoolName = $soldInventories->first()?->school?->name ?? 'sekolah';
+
+        return redirect()->route('master.trainer-kits.index')
+            ->with('status', "Kepemilikan {$soldInventories->count()} unit trainer kit berhasil ditetapkan ke '{$schoolName}' (Ref: {$validated['sale_reference']}).");
+    }
+
+    /**
      * Assign the kit to an operational workstation device in the school.
      */
     public function assignDevice(Request $request, TrainerKitInventory $inventory, AssignTrainerKitDeviceAction $action): RedirectResponse
@@ -331,12 +454,12 @@ class MasterTrainerKitController extends Controller
             'target_id' => (string) $updated->id,
             'diff' => $validated,
             'correlation_id' => (string) Str::uuid(),
-            'details' => "Pengaitan workstation unit {$updated->serial_number}: {$deviceName}",
+            'details' => "Pengaitan unit operasional untuk {$updated->serial_number}: {$deviceName}",
             'ip_address' => $request->ip(),
         ]);
 
         return redirect()->route('master.trainer-kits.show', $updated)
-            ->with('status', 'Pengaitan unit ke workstation sekolah berhasil diperbarui.');
+            ->with('status', 'Pengaitan Unit Trainer Kit sekolah berhasil diperbarui.');
     }
 
     /**
@@ -392,6 +515,7 @@ class MasterTrainerKitController extends Controller
             'recipient_phone' => ['nullable', 'string', 'max:50'],
             'start_warranty_now' => ['nullable', 'boolean'],
             'warranty_start_date' => ['nullable', 'date'],
+            'auto_activate_license' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -400,6 +524,36 @@ class MasterTrainerKitController extends Controller
 
         return redirect()->route('master.trainer-kits.show', $inventory)
             ->with('status', 'Berita Acara Serah Terima (BAST) dan garansi 1 tahun berhasil dicatat.');
+    }
+
+    /**
+     * Record physical handover (BAST) for multiple trainer kit units belonging to the same school.
+     */
+    public function recordBatchHandover(
+        Request $request,
+        RecordBatchTrainerKitHandoverAction $action
+    ): RedirectResponse {
+        Gate::authorize('viewAny', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'inventory_ids' => ['required', 'array', 'min:1'],
+            'inventory_ids.*' => ['required', 'integer', 'exists:trainer_kit_inventories,id'],
+            'bast_number' => ['required', 'string', 'max:100'],
+            'handover_date' => ['required', 'date'],
+            'recipient_name' => ['required', 'string', 'max:150'],
+            'recipient_title' => ['nullable', 'string', 'max:150'],
+            'recipient_phone' => ['nullable', 'string', 'max:50'],
+            'start_warranty_now' => ['nullable', 'boolean'],
+            'warranty_start_date' => ['nullable', 'date'],
+            'auto_activate_license' => ['nullable', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $validated['recorded_by'] = Auth::id();
+        $handovers = $action->execute($validated['inventory_ids'], $validated);
+
+        return redirect()->back()
+            ->with('status', 'Berita Acara Serah Terima (BAST) kolektif untuk '.$handovers->count().' unit berhasil dicatat.');
     }
 
     /**
@@ -457,5 +611,30 @@ class MasterTrainerKitController extends Controller
 
         return redirect()->route('master.trainer-kits.index')
             ->with('status', "Unit nomor seri '{$serial}' berhasil dihapus dari inventaris.");
+    }
+
+    /**
+     * Update the default hardware model, revision, and serial number prefix configuration.
+     */
+    public function updateConfig(Request $request, UpdateTrainerKitConfigAction $action): RedirectResponse
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'model_name' => ['nullable', 'string', 'max:100'],
+            'hardware_revision' => ['nullable', 'string', 'max:50'],
+            'serial_prefix' => ['nullable', 'string', 'max:100'],
+            'serial_digits' => ['nullable', 'integer', 'min:2', 'max:6'],
+            'reset_to_default' => ['nullable', 'boolean'],
+        ]);
+
+        $action->execute($validated, Auth::user(), $request->ip());
+
+        $message = ! empty($validated['reset_to_default'])
+            ? 'Pengaturan format dan model Trainer Kit berhasil direset ke standar pabrik.'
+            : 'Pengaturan format penomoran seri dan model default Trainer Kit berhasil diperbarui.';
+
+        return redirect()->route('master.trainer-kits.index')
+            ->with('status', $message);
     }
 }

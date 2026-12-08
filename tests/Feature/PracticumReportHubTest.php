@@ -374,4 +374,295 @@ class PracticumReportHubTest extends TestCase
         $response->assertSee('EC: 1420');
         $response->assertSee('Tidak ada snapshot');
     }
+
+    public function test_reports_export_downloads_csv(): void
+    {
+        $school = School::create([
+            'npsn' => '20200209',
+            'name' => 'SMK Export Test',
+            'slug' => 'smk-export-test',
+            'status' => 'active',
+        ]);
+        $teacher = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $school->id,
+        ]);
+        $student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $school->id,
+            'name' => 'Siswa Export Test',
+        ]);
+        $module = ModulePracticum::create([
+            'meeting_number' => 1,
+            'title' => 'Modul Export Test',
+            'duration_minutes' => 60,
+        ]);
+        StudentReport::create([
+            'user_id' => $student->id,
+            'module_id' => $module->id,
+            'status' => 'graded',
+            'final_grade' => 88.5,
+            'lks_answers' => [],
+        ]);
+
+        $response = $this->actingAs($teacher)->get('/reports/export');
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('Siswa Export Test', $response->streamedContent());
+        $this->assertStringContainsString('Modul Export Test', $response->streamedContent());
+    }
+
+    public function test_reports_hub_supports_search_by_student_name_or_identifier_and_renders_draft_honestly(): void
+    {
+        $school = School::create([
+            'npsn' => '20200210',
+            'name' => 'SMK Search Test',
+            'slug' => 'smk-search-test',
+            'status' => 'active',
+        ]);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Rina Agronomi']);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'identifier_number' => 'NIS-991122',
+        ]);
+        $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Doni Hidroponik']);
+        UserProfile::create([
+            'user_id' => $studentB->id,
+            'type' => 'siswa',
+            'identifier_number' => 'NIS-884455',
+        ]);
+
+        $module = ModulePracticum::create([
+            'meeting_number' => 6,
+            'title' => 'Nutrisi Hidroponik',
+            'duration_minutes' => 90,
+            'badge' => 'B6',
+        ]);
+
+        StudentReport::create([
+            'user_id' => $studentA->id,
+            'module_id' => $module->id,
+            'status' => 'draft',
+            'lks_answers' => [],
+        ]);
+        StudentReport::create([
+            'user_id' => $studentB->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+            'lks_answers' => [],
+        ]);
+
+        $byName = $this->actingAs($teacher)->get('/reports?q=rina');
+        $byName->assertOk();
+        $byName->assertSee('Rina Agronomi');
+        $byName->assertDontSee('Doni Hidroponik');
+
+        $byNis = $this->actingAs($teacher)->get('/reports?q=884455');
+        $byNis->assertOk();
+        $byNis->assertSee('Doni Hidroponik');
+        $byNis->assertDontSee('Rina Agronomi');
+
+        $draftOnly = $this->actingAs($teacher)->get('/reports?status=draft');
+        $draftOnly->assertOk();
+        $draftOnly->assertSee('Rina Agronomi');
+        $draftOnly->assertDontSee('Doni Hidroponik');
+    }
+
+    public function test_reports_export_respects_status_and_search_filters_and_denies_students(): void
+    {
+        $school = School::create([
+            'npsn' => '20200211',
+            'name' => 'SMK Export Filter',
+            'slug' => 'smk-export-filter',
+            'status' => 'active',
+        ]);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Graded CSV']);
+        $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Submitted CSV']);
+
+        $module = ModulePracticum::create([
+            'meeting_number' => 7,
+            'title' => 'Modul Filter CSV',
+            'duration_minutes' => 60,
+        ]);
+
+        StudentReport::create([
+            'user_id' => $studentA->id,
+            'module_id' => $module->id,
+            'status' => 'graded',
+            'final_grade' => 92,
+            'lks_answers' => [],
+        ]);
+        StudentReport::create([
+            'user_id' => $studentB->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+            'lks_answers' => [],
+        ]);
+
+        // Siswa cannot export CSV
+        $this->actingAs($studentA)->get('/reports/export')->assertStatus(403);
+
+        // Teacher export filtered by status=submitted
+        $resSubmitted = $this->actingAs($teacher)->get('/reports/export?status=submitted');
+        $resSubmitted->assertOk();
+        $csvContent = $resSubmitted->streamedContent();
+        $this->assertStringContainsString('Siswa Submitted CSV', $csvContent);
+        $this->assertStringNotContainsString('Siswa Graded CSV', $csvContent);
+
+        // Teacher export filtered by search q
+        $resSearch = $this->actingAs($teacher)->get('/reports/export?q=Graded');
+        $resSearch->assertOk();
+        $csvSearch = $resSearch->streamedContent();
+        $this->assertStringContainsString('Siswa Graded CSV', $csvSearch);
+        $this->assertStringNotContainsString('Siswa Submitted CSV', $csvSearch);
+    }
+
+    public function test_report_detail_page_enforces_rbac_and_school_tenancy(): void
+    {
+        $schoolA = School::create([
+            'npsn' => '20200212',
+            'name' => 'SMK Detail A',
+            'slug' => 'smk-detail-a',
+            'status' => 'active',
+        ]);
+        $schoolB = School::create([
+            'npsn' => '20200213',
+            'name' => 'SMK Detail B',
+            'slug' => 'smk-detail-b',
+            'status' => 'active',
+        ]);
+
+        $teacherA = User::factory()->create(['role' => 'guru', 'school_id' => $schoolA->id]);
+        $teacherB = User::factory()->create(['role' => 'guru', 'school_id' => $schoolB->id]);
+        $studentA1 = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id, 'name' => 'Siswa Pemilik']);
+        $studentA2 = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id, 'name' => 'Siswa Lain']);
+        $superuser = User::factory()->create(['role' => 'superuser']);
+
+        $module = ModulePracticum::create([
+            'meeting_number' => 8,
+            'title' => 'Irigasi Tetes Presisi',
+            'duration_minutes' => 90,
+            'lks_questions' => [
+                ['id' => 'q1', 'question' => 'Berapa nilai lengas optimal?'],
+            ],
+            'rubric' => [
+                ['id' => 'r1', 'name' => 'Analisis Sensor', 'weight' => 100],
+            ],
+        ]);
+
+        $report = StudentReport::create([
+            'user_id' => $studentA1->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+            'lks_answers' => ['q1' => 'Sekitar 60% untuk media tanam cabai'],
+            'telemetry_snapshot' => [
+                'has_telemetry' => true,
+                'ph' => 6.4,
+                'humidity' => 61.2,
+                'ec' => 1350,
+                'provenance' => 'hardware',
+            ],
+        ]);
+
+        // Guest redirected
+        $this->get('/reports/'.$report->id)->assertRedirect('/login');
+
+        // Owner student can view
+        $ownRes = $this->actingAs($studentA1)->get('/reports/'.$report->id);
+        $ownRes->assertOk();
+        $ownRes->assertSee('Berapa nilai lengas optimal?');
+        $ownRes->assertSee('Sekitar 60% untuk media tanam cabai');
+
+        // Another student in same school is forbidden
+        $this->actingAs($studentA2)->get('/reports/'.$report->id)->assertStatus(403);
+
+        // Teacher in same school can view
+        $this->actingAs($teacherA)->get('/reports/'.$report->id)->assertOk();
+
+        // Cross-school teacher is forbidden
+        $this->actingAs($teacherB)->get('/reports/'.$report->id)->assertStatus(403);
+
+        // Superuser can view
+        $this->actingAs($superuser)->get('/reports/'.$report->id)->assertOk();
+    }
+
+    public function test_teacher_can_grade_and_request_revision_from_reports_hub_with_tenancy_guard(): void
+    {
+        $schoolA = School::create([
+            'npsn' => '20200214',
+            'name' => 'SMK Nilai A',
+            'slug' => 'smk-nilai-a',
+            'status' => 'active',
+        ]);
+        $schoolB = School::create([
+            'npsn' => '20200215',
+            'name' => 'SMK Nilai B',
+            'slug' => 'smk-nilai-b',
+            'status' => 'active',
+        ]);
+
+        $teacherA = User::factory()->create(['role' => 'guru', 'school_id' => $schoolA->id]);
+        $teacherB = User::factory()->create(['role' => 'guru', 'school_id' => $schoolB->id]);
+        $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id]);
+
+        $module = ModulePracticum::create([
+            'meeting_number' => 9,
+            'title' => 'Kalibrasi EC Meter',
+            'duration_minutes' => 90,
+            'rubric' => [
+                ['id' => 'asp1', 'name' => 'Akurasi Kalibrasi', 'weight' => 50],
+                ['id' => 'asp2', 'name' => 'Analisis LKS', 'weight' => 50],
+            ],
+        ]);
+
+        $report = StudentReport::create([
+            'user_id' => $studentA->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+            'lks_answers' => ['q1' => 'Hasil kalibrasi 1413 uS/cm'],
+        ]);
+
+        // Student and cross-school teacher cannot grade or request revision
+        $this->actingAs($studentA)->post("/reports/{$report->id}/grade", [
+            'rubric_scores' => ['asp1' => 4, 'asp2' => 4],
+        ])->assertStatus(403);
+
+        $this->actingAs($teacherB)->post("/reports/{$report->id}/grade", [
+            'rubric_scores' => ['asp1' => 4, 'asp2' => 4],
+        ])->assertStatus(403);
+
+        $this->actingAs($teacherB)->post("/reports/{$report->id}/request-revision", [
+            'instructions' => 'Harusnya ditolak lintas sekolah',
+        ])->assertStatus(403);
+
+        // Same-school teacher grades report: score 4 (100%) * 50% + score 3 (85%) * 50% = 92.5
+        $gradeRes = $this->actingAs($teacherA)->post("/reports/{$report->id}/grade", [
+            'rubric_scores' => ['asp1' => 4, 'asp2' => 3],
+            'teacher_feedback' => 'Bagus, pembacaan sensor akurat.',
+        ]);
+        $gradeRes->assertRedirect("/reports/{$report->id}");
+
+        $report->refresh();
+        $this->assertSame('graded', $report->status);
+        $this->assertEquals(92.50, (float) $report->final_grade);
+        $this->assertDatabaseHas('grade_history', [
+            'student_report_id' => $report->id,
+            'graded_by' => $teacherA->id,
+            'transition' => 'initial_grade',
+        ]);
+
+        // Same-school teacher requests revision
+        $revRes = $this->actingAs($teacherA)->post("/reports/{$report->id}/request-revision", [
+            'instructions' => 'Lampirkan perhitungan konversi EC ke ppm.',
+        ]);
+        $revRes->assertRedirect("/reports/{$report->id}");
+
+        $report->refresh();
+        $this->assertSame('revision', $report->status);
+        $this->assertSame('Lampirkan perhitungan konversi EC ke ppm.', $report->teacher_feedback);
+    }
 }

@@ -21,7 +21,7 @@ class BulkImportUsersAction
     /**
      * Parse and validate file for preview.
      */
-    public function preview(UploadedFile $file, ?int $schoolId = null): array
+    public function preview(UploadedFile $file, ?int $schoolId = null, ?string $defaultRole = null): array
     {
         $extension = strtolower($file->getClientOriginalExtension());
         $rows = [];
@@ -62,7 +62,11 @@ class BulkImportUsersAction
             $name = trim($mapped['name'] ?? '');
             $email = strtolower(trim($mapped['email'] ?? ''));
             $role = strtolower(trim($mapped['role'] ?? ''));
+            if ($role === '' && $defaultRole !== null) {
+                $role = strtolower(trim($defaultRole));
+            }
             $identifier = trim($mapped['identifier_number'] ?? '');
+            $phone = trim($mapped['phone'] ?? '');
             $classGrade = trim($mapped['class_grade'] ?? '');
             $groupName = trim($mapped['group_name'] ?? '');
             $assignedKit = trim($mapped['assigned_kit'] ?? '');
@@ -132,6 +136,7 @@ class BulkImportUsersAction
                 'email' => $email,
                 'role' => $role,
                 'identifier_number' => $identifier ?: null,
+                'phone' => $phone ?: null,
                 'class_grade' => $classGrade ?: null,
                 'group_name' => $groupName ?: null,
                 'assigned_kit' => $assignedKit ?: null,
@@ -144,6 +149,11 @@ class BulkImportUsersAction
             'total_rows' => count($parsedRows),
             'valid_count' => $validCount,
             'invalid_count' => $invalidCount,
+            'summary' => [
+                'total_rows' => count($parsedRows),
+                'valid_count' => $validCount,
+                'invalid_count' => $invalidCount,
+            ],
             'rows' => $parsedRows,
         ];
     }
@@ -192,7 +202,7 @@ class BulkImportUsersAction
                     continue;
                 }
 
-                $initialPassword = $this->generateInitialPassword($identifier);
+                $initialPassword = ($role === 'siswa' && ! empty($identifier)) ? $identifier : $this->generateInitialPassword($identifier);
 
                 $user = User::create([
                     'school_id' => $schoolId,
@@ -208,8 +218,7 @@ class BulkImportUsersAction
                 $classGrade = ! empty($item['class_grade']) ? trim($item['class_grade']) : null;
                 if ($classGrade) {
                     $classroom = Classroom::firstOrCreate(
-                        ['name' => $classGrade, 'school_id' => $schoolId],
-                        ['department' => 'Agribisnis Tanaman Pangan & Hortikultura']
+                        ['name' => $classGrade, 'school_id' => $schoolId]
                     );
                     $classroomId = $classroom->id;
                 }
@@ -224,11 +233,13 @@ class BulkImportUsersAction
                 }
 
                 $assignedKit = ! empty($item['assigned_kit']) ? trim($item['assigned_kit']) : null;
+                $phone = ! empty($item['phone']) ? trim($item['phone']) : null;
 
                 UserProfile::create([
                     'user_id' => $user->id,
                     'type' => $role,
                     'identifier_number' => $identifier,
+                    'phone' => $phone,
                     'class_grade' => $classGrade,
                     'classroom_id' => $classroomId,
                     'group_name' => $groupName,
@@ -670,10 +681,11 @@ class BulkImportUsersAction
         foreach ($rawHeaders as $index => $header) {
             $clean = strtolower(trim(preg_replace('/[^a-zA-Z0-9_]/', '', (string) $header)));
             $normalized[$index] = match ($clean) {
-                'name', 'nama', 'namalengkap', 'fullname' => 'name',
+                'name', 'nama', 'namalengkap', 'nama_lengkap', 'fullname' => 'name',
                 'email', 'surel', 'mail' => 'email',
                 'role', 'peran', 'jabatan' => 'role',
-                'identifier_number', 'identifier', 'nisn', 'nip', 'nomorinduk', 'nis' => 'identifier_number',
+                'identifier_number', 'identifier', 'nisn', 'nip', 'nomorinduk', 'nomor_induk', 'nis', 'nis_nisn', 'nisnisn', 'nip_nuptk', 'nipnuptk', 'nuptk' => 'identifier_number',
+                'phone', 'telepon', 'telephone', 'notelepon', 'notelephone', 'no_telepon', 'no_telephone', 'nomortelepon', 'nomortelephone', 'nomor_telepon', 'nomor_telephone', 'nohp', 'no_hp', 'whatsapp', 'no_wa', 'wa' => 'phone',
                 'class_grade', 'class', 'grade', 'kelas', 'tingkat' => 'class_grade',
                 'group_name', 'group', 'kelompok' => 'group_name',
                 'assigned_kit', 'assigned_kit_id', 'trainer_kit', 'kit', 'meja' => 'assigned_kit',

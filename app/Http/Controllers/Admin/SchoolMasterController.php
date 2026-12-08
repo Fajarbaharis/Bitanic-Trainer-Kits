@@ -2,19 +2,20 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Actions\License\ActivateFirstYearLicenseAction;
-use App\Actions\License\InitializeSchoolLicenseAction;
 use App\Http\Controllers\Controller;
 use App\Models\ActivitySchedule;
 use App\Models\AuditLog;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\District;
+use App\Models\ModulePracticum;
 use App\Models\Province;
 use App\Models\Regency;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\StudentReport;
+use App\Models\TrainerKitInventory;
 use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\Hardware\DeviceAvailabilityResolver;
@@ -22,6 +23,7 @@ use App\Services\License\SchoolLicenseResolver;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -42,18 +44,56 @@ class SchoolMasterController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = $request->query('status');
         $provinceCode = $request->query('province_code');
+        $regencyCode = $request->query('regency_code');
 
         $query = School::with(['provinceRelation', 'regencyRelation', 'districtRelation'])
-            ->withCount(['users', 'devices', 'schedules', 'auditLogs']);
+            ->withCount([
+                'users',
+                'devices',
+                'trainerKitInventories',
+                'trainerKitInventories as handed_over_kits_count' => function ($q) {
+                    $q->whereNotNull('handover_date');
+                },
+                'trainerKitInventories as pending_kits_count' => function ($q) {
+                    $q->whereNull('handover_date');
+                },
+                'schedules',
+                'auditLogs',
+            ]);
 
         if (! empty($search)) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('npsn', 'like', "%{$search}%")
-                    ->orWhere('slug', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%");
-            });
+            $tokens = array_filter(preg_split('/\s+/', trim($search)));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like, $lowerToken) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(npsn, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(slug, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(province, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(address, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('provinceRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('regencyRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('districtRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        });
+
+                    if ($lowerToken === 'aktif' || $lowerToken === 'active') {
+                        $q->orWhere('status', 'active');
+                    } elseif ($lowerToken === 'nonaktif' || $lowerToken === 'inactive' || $lowerToken === 'arsip') {
+                        $q->orWhere('status', 'inactive');
+                    }
+                });
+            }
         }
 
         if (! empty($status) && in_array($status, ['active', 'inactive'], true)) {
@@ -64,10 +104,41 @@ class SchoolMasterController extends Controller
             $query->where('province_code', $provinceCode);
         }
 
-        $schools = $query->orderBy('name')->paginate(15)->withQueryString();
-        $provinces = Province::orderBy('name')->get();
+        if (! empty($regencyCode)) {
+            $query->where('regency_code', $regencyCode);
+        }
 
-        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'provinces'));
+        // Compute summary metrics matching active filter scope
+        $summaryQuery = clone $query;
+        $filteredSchoolIds = (clone $query)->pluck('id');
+
+        $summary = [
+            'total_schools' => $summaryQuery->count(),
+            'active_schools' => (clone $query)->where('status', 'active')->count(),
+            'inactive_schools' => (clone $query)->where('status', 'inactive')->count(),
+            'total_users' => User::whereIn('school_id', $filteredSchoolIds)->count(),
+            'total_devices' => Device::whereIn('school_id', $filteredSchoolIds)->count(),
+            'npsn_verified' => (clone $query)->whereNotNull('npsn')->where('npsn', '!=', '')->count(),
+        ];
+
+        $schools = $query->orderBy('name')->paginate($this->resolvePerPage($request, 10))->withQueryString();
+        $existingProvinceCodes = School::whereNotNull('province_code')->distinct()->pluck('province_code');
+        $existingRegencyCodes = School::whereNotNull('regency_code')->distinct()->pluck('regency_code');
+
+        $provinces = Province::whereIn('code', $existingProvinceCodes)->orderBy('name')->get();
+        $regenciesByProvince = Regency::whereIn('code', $existingRegencyCodes)
+            ->orderBy('name')
+            ->get()
+            ->groupBy('province_code')
+            ->map(fn ($items) => $items->map(fn ($r) => ['code' => $r->code, 'name' => $r->name])->values());
+        $regencies = ! empty($provinceCode)
+            ? Regency::where('province_code', $provinceCode)
+                ->whereIn('code', $existingRegencyCodes)
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        return view('pages.master.schools.index', compact('schools', 'search', 'status', 'provinceCode', 'regencyCode', 'provinces', 'regencies', 'regenciesByProvince', 'summary'));
     }
 
     /**
@@ -85,32 +156,33 @@ class SchoolMasterController extends Controller
     /**
      * Store a newly created school in the global tenant registry.
      */
-    public function store(
-        Request $request,
-        InitializeSchoolLicenseAction $initLicenseAction,
-        ActivateFirstYearLicenseAction $activateLicenseAction
-    ): RedirectResponse {
+    public function store(Request $request): RedirectResponse
+    {
         Gate::authorize('create', School::class);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'npsn' => ['nullable', 'string', 'max:20', 'unique:schools,npsn'],
+            'npsn' => ['nullable', 'digits:8', 'unique:schools,npsn'],
             'slug' => ['nullable', 'string', 'max:100', 'unique:schools,slug'],
             'province_code' => ['required', 'string', 'exists:provinces,code'],
             'regency_code' => ['required', 'string', 'exists:regencies,code'],
             'district_code' => ['nullable', 'string', 'exists:districts,code'],
             'address' => ['nullable', 'string', 'max:500'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'min:7', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
             'status' => ['required', 'in:active,inactive'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'coordinate_source' => ['nullable', 'string', 'max:50'],
         ], [
             'name.required' => 'Nama sekolah wajib diisi.',
+            'npsn.digits' => 'NPSN harus berupa 8 digit angka.',
             'npsn.unique' => 'NPSN sudah terdaftar pada sekolah lain.',
             'slug.unique' => 'Slug sekolah sudah digunakan.',
             'province_code.required' => 'Provinsi wajib dipilih.',
             'regency_code.required' => 'Kabupaten/Kota wajib dipilih.',
+            'phone.regex' => 'Format nomor telepon tidak valid. Gunakan angka atau format telepon resmi (+, -, ()).',
+            'phone.min' => 'Nomor telepon minimal 7 karakter.',
+            'phone.max' => 'Nomor telepon maksimal 20 karakter.',
         ]);
 
         // Hierarchical validation: Regency must belong to Province
@@ -154,11 +226,11 @@ class SchoolMasterController extends Controller
         $validated['province'] = $province?->name ?? '';
         $validated['city'] = $regency->name;
 
-        // Coordinate handling on new school record
+        // Coordinate handling on new school record: auto-verify when coordinates are provided
         if (! empty($validated['latitude']) && ! empty($validated['longitude'])) {
             $validated['coordinate_source'] = $validated['coordinate_source'] ?? 'manual_input';
-            $validated['coordinate_verified_at'] = null;
-            $validated['coordinate_verified_by'] = null;
+            $validated['coordinate_verified_at'] = now();
+            $validated['coordinate_verified_by'] = Auth::id();
         } else {
             $validated['latitude'] = null;
             $validated['longitude'] = null;
@@ -175,7 +247,6 @@ class SchoolMasterController extends Controller
                 'school_id' => $school->id,
             ], [
                 'school_name' => $school->name,
-                'lab_name' => 'Laboratorium Smart Greenhouse & ATPH',
                 'auto_refresh_interval' => 10,
                 'chart_history_points' => 30,
             ]);
@@ -199,30 +270,8 @@ class SchoolMasterController extends Controller
             return $school;
         });
 
-        $licenseActivated = false;
-        if ($school->status === 'active' && $request->boolean('auto_activate_license')) {
-            try {
-                $license = $initLicenseAction->execute($school, [
-                    'notes' => 'Inisialisasi lisensi otomatis saat pendaftaran sekolah.',
-                    'recorded_by' => Auth::id(),
-                ]);
-                $activateLicenseAction->execute($license, [
-                    'start_date' => now()->toDateString(),
-                    'notes' => 'Aktivasi otomatis hak akses lisensi LMS tahun pertama.',
-                    'recorded_by' => Auth::id(),
-                ]);
-                $licenseActivated = true;
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
-
-        $message = $licenseActivated
-            ? "Sekolah '{$school->name}' berhasil didaftarkan dan Lisensi LMS Tahun Pertama (Bundling 1 Tahun) langsung aktif."
-            : "Sekolah '{$school->name}' berhasil ditambahkan ke direktori master.";
-
         return redirect()->route('master.schools.index')
-            ->with('success', $message);
+            ->with('success', "Sekolah '{$school->name}' berhasil ditambahkan ke direktori master.");
     }
 
     /**
@@ -231,7 +280,8 @@ class SchoolMasterController extends Controller
     public function show(
         School $school,
         SchoolLicenseResolver $licenseResolver,
-        DeviceAvailabilityResolver $availability
+        DeviceAvailabilityResolver $availability,
+        Request $request
     ): View {
         Gate::authorize('view', $school);
 
@@ -249,7 +299,15 @@ class SchoolMasterController extends Controller
         $today = Carbon::today('Asia/Jakarta');
         $license = $school->license;
         $licenseResolution = $license ? $licenseResolver->resolve($license, $today) : null;
-        $licenseTerms = $license ? $license->terms()->orderByDesc('start_date')->get() : collect();
+        $licenseTerms = $license
+            ? $license->terms()->orderByDesc('start_date')
+                ->paginate($this->resolvePerPage($request, 10, 'terms_per_page'), ['*'], 'terms_page')
+                ->withQueryString()
+            : new LengthAwarePaginator([], 0, 10, 1, [
+                'path' => $request->url(),
+                'pageName' => 'terms_page',
+                'query' => $request->query(),
+            ]);
 
         // Academic counts
         $studentsCount = User::where('school_id', $school->id)->where('role', 'siswa')->count();
@@ -271,43 +329,334 @@ class SchoolMasterController extends Controller
             ->get();
 
         // Teachers & School Admins
-        $teachers = User::where('school_id', $school->id)
-            ->where('role', 'guru')
-            ->with('profile')
-            ->orderBy('name')
-            ->get();
+        $adminsQ = trim((string) $request->query('admins_q', ''));
+        $teachersQ = trim((string) $request->query('teachers_q', ''));
+        $teachersStatus = (string) $request->query('teachers_status', '');
 
-        $schoolAdmins = User::where('school_id', $school->id)
-            ->whereIn('role', ['admin', 'admin_sekolah'])
+        $teachersQuery = User::where('school_id', $school->id)
+            ->where('role', 'guru')
+            ->with(['profile', 'homeroomClassrooms']);
+
+        if ($teachersStatus === 'active') {
+            $teachersQuery->where('is_active', true);
+        } elseif ($teachersStatus === 'inactive') {
+            $teachersQuery->where('is_active', false);
+        }
+
+        if ($teachersQ !== '') {
+            $tokens = array_filter(preg_split('/\s+/', $teachersQ));
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $teachersQuery->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($pq) use ($like) {
+                            $pq->whereRaw("LOWER(COALESCE(identifier_number, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(specialization, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(department, '')) LIKE ?", [$like])
+                                ->orWhereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like]);
+                        });
+                });
+            }
+        }
+
+        $teachers = $teachersQuery->with(['homeroomClassrooms:id,name,homeroom_teacher_id'])
             ->orderBy('name')
-            ->get();
+            ->paginate($this->resolvePerPage($request, 10, 'teachers_per_page'), ['*'], 'teachers_page')
+            ->withQueryString();
+
+        $schoolAdminsQuery = User::where('school_id', $school->id)
+            ->whereIn('role', ['admin', 'admin_sekolah'])
+            ->with('profile');
+
+        if ($adminsQ !== '') {
+            $tokens = array_filter(preg_split('/\s+/', $adminsQ));
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $schoolAdminsQuery->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$like])
+                        ->orWhereHas('profile', function ($pq) use ($like) {
+                            $pq->whereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like]);
+                        });
+                });
+            }
+        }
+
+        $schoolAdmins = $schoolAdminsQuery->orderBy('name')
+            ->paginate($this->resolvePerPage($request, 10, 'admins_per_page'), ['*'], 'admins_page')
+            ->withQueryString();
 
         // Trainer Kits with Availability
-        $devices = Device::where('school_id', $school->id)
-            ->with(['calibrationProfiles'])
+        $allDevices = Device::where('school_id', $school->id)
+            ->with(['calibrationProfiles', 'trainerKitInventory.handover', 'activeMedia.recipe', 'activeApiKey'])
             ->orderBy('code')
             ->get();
-        $devices = $availability->applyToCollection($devices);
+        $allDevices = $availability->applyToCollection($allDevices);
+        $devicesTotal = $allDevices->count();
+        $devicesOnlineCount = $allDevices->where('is_online', true)->count();
+        $pendingKitsCount = TrainerKitInventory::where('school_id', $school->id)
+            ->whereNull('handover_date')
+            ->count();
+        $devicesPerPage = $this->resolvePerPage($request, 10, 'devices_per_page');
+        $devicesPage = max(1, (int) $request->query('devices_page', 1));
+        $devices = new LengthAwarePaginator(
+            $allDevices->forPage($devicesPage, $devicesPerPage)->values(),
+            $devicesTotal,
+            $devicesPerPage,
+            $devicesPage,
+            ['path' => $request->url(), 'pageName' => 'devices_page', 'query' => $request->query()]
+        );
 
-        // Schedules
-        $schedules = ActivitySchedule::where('school_id', $school->id)
-            ->with(['device', 'classroom', 'participants.user'])
-            ->latest('activity_date')
-            ->take(20)
+        // Schedules (7-Day Weekly Board matching /schedules)
+        $rawWeek = $request->query('week') ?: $request->query('date');
+        $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
+        if (is_string($rawWeek) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawWeek)) {
+            try {
+                $anchor = Carbon::createFromFormat('Y-m-d', $rawWeek, 'Asia/Jakarta')->startOfDay();
+            } catch (\Throwable) {
+                $anchor = Carbon::now('Asia/Jakarta')->startOfDay();
+            }
+        }
+
+        $weekStart = $anchor->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+        $prevWeek = $weekStart->copy()->subWeek()->toDateString();
+        $nextWeek = $weekStart->copy()->addWeek()->toDateString();
+        $currentWeekStart = Carbon::now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY)->toDateString();
+        $isCurrentWeek = $weekStart->toDateString() === $currentWeekStart;
+        $todayDate = Carbon::now('Asia/Jakarta')->toDateString();
+
+        $filterClassroomId = $request->query('classroom_id');
+        $filterDeviceId = $request->query('device_id');
+
+        $weekSchedules = ActivitySchedule::with(['device', 'participants.user', 'classroom', 'studentGroup', 'modulePracticum'])
+            ->where('school_id', $school->id)
+            ->whereBetween('activity_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->orderBy('activity_date', 'asc')
+            ->orderBy('start_time', 'asc')
             ->get();
+
+        $filteredWeekSchedules = $weekSchedules
+            ->when($filterClassroomId, fn ($col) => $col->where('classroom_id', (int) $filterClassroomId))
+            ->when($filterDeviceId, fn ($col) => $col->where('device_id', (int) $filterDeviceId));
+
+        $schedulesByDate = $filteredWeekSchedules->groupBy(fn (ActivitySchedule $s): string => $s->activity_date ? $s->activity_date->format('Y-m-d') : '');
+
+        $weekDays = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $weekStart->copy()->addDays($i);
+            $dateStr = $day->toDateString();
+            $weekDays[] = [
+                'date' => $dateStr,
+                'day_name' => $day->locale('id')->isoFormat('dddd'),
+                'short_date' => $day->locale('id')->isoFormat('D MMM'),
+                'full_label' => $day->locale('id')->isoFormat('dddd, D MMM Y'),
+                'is_today' => $dateStr === $todayDate,
+                'is_past' => $dateStr < $todayDate,
+                'schedules' => $schedulesByDate->get($dateStr, collect())->values(),
+            ];
+        }
+
+        $scheduleDevices = $allDevices->where('is_active', true)->values();
+        $deviceSummary = $scheduleDevices->map(fn (Device $kit): array => [
+            'id' => $kit->id,
+            'code' => $kit->code,
+            'name' => $kit->name,
+            'is_online' => (bool) ($kit->is_online ?? false),
+            'week_sessions_count' => $weekSchedules->where('device_id', $kit->id)->count(),
+        ])->values();
+
+        $classSummary = $classrooms->map(function (Classroom $cls) use ($weekSchedules): array {
+            $count = $weekSchedules->where('classroom_id', $cls->id)->count();
+
+            return [
+                'id' => $cls->id,
+                'name' => $cls->name,
+                'week_sessions_count' => $count,
+                'is_scheduled' => $count > 0,
+            ];
+        })->values();
+
+        $weekQueryBase = array_filter([
+            'classroom_id' => $filterClassroomId ?: null,
+            'device_id' => $filterDeviceId ?: null,
+        ]);
 
         // Reports (LKS)
-        $reports = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id))
+        $reportsQuery = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id));
+        $reportsCount = (clone $reportsQuery)->count();
+        $reports = $reportsQuery
             ->with(['user.profile', 'module', 'device'])
             ->latest()
-            ->take(20)
-            ->get();
-        $reportsCount = StudentReport::whereHas('user', fn ($u) => $u->where('school_id', $school->id))->count();
+            ->paginate($this->resolvePerPage($request, 10, 'reports_per_page'), ['*'], 'reports_page')
+            ->withQueryString();
 
-        $recentAudits = AuditLog::where('school_id', $school->id)
-            ->latest()
-            ->take(10)
+        // Modules (Kurikulum & Modul Praktikum)
+        $modulesQuery = ModulePracticum::forSchool($school->id)
+            ->with(['creator', 'school'])
+            ->withCount(['studentReports' => function ($q) use ($school) {
+                $q->whereHas('user', fn ($u) => $u->where('school_id', $school->id));
+            }])
+            ->orderBy('meeting_number');
+        $modulesCount = (clone $modulesQuery)->count();
+        $modules = $modulesQuery
+            ->paginate($this->resolvePerPage($request, 10, 'modules_per_page'), ['*'], 'modules_page')
+            ->withQueryString();
+
+        // Departments (Program Keahlian / Jurusan)
+        $departments = Department::withCount('classrooms')
+            ->where('school_id', $school->id)
+            ->orderBy('name')
+            ->paginate($this->resolvePerPage($request, 10, 'departments_per_page'), ['*'], 'departments_page')
+            ->withQueryString();
+
+        $departments->getCollection()->transform(function ($dept) use ($school) {
+            $classIds = Classroom::where('school_id', $school->id)
+                ->where('department_id', $dept->id)
+                ->pluck('id');
+            $dept->students_count = UserProfile::whereIn('classroom_id', $classIds)
+                ->where('type', 'siswa')
+                ->count();
+
+            return $dept;
+        });
+
+        $totalClasses = Classroom::where('school_id', $school->id)->count();
+        $totalStudentsInClasses = UserProfile::whereHas('user', fn ($q) => $q->where('school_id', $school->id)->where('role', 'siswa'))
+            ->whereNotNull('classroom_id')
+            ->count();
+        $unassignedClassrooms = Classroom::where('school_id', $school->id)
+            ->whereNull('department_id')
+            ->orderBy('name')
             ->get();
+
+        // Sub-level Hierarki dalam Tab "Program Keahlian & Kelas" (Superuser In-Place Workspace)
+        $departmentId = $request->query('department_id');
+        $classroomId = $request->query('classroom_id');
+
+        $selectedClassroom = null;
+        $selectedDepartment = null;
+        $departmentClasses = null;
+        $availableYears = collect();
+        $classroomStudents = null;
+        $allClassStudents = collect();
+        $deptViewMode = $request->query('view', 'card');
+        $academicYearFilter = $request->query('academic_year');
+        $studentQ = trim((string) $request->query('student_q', ''));
+        $studentStatus = $request->query('student_status');
+        $studentGroupFilter = $request->query('student_group_id');
+
+        if (! empty($classroomId)) {
+            $selectedClassroom = Classroom::where('school_id', $school->id)
+                ->where('id', $classroomId)
+                ->with([
+                    'departmentProgram',
+                    'homeroomTeacher',
+                    'groups' => fn ($q) => $q->withCount('schedules')->with(['device', 'leader', 'profiles.user']),
+                    'profiles.user',
+                    'profiles.studentGroup',
+                ])
+                ->first();
+
+            if ($selectedClassroom) {
+                $selectedDepartment = $selectedClassroom->departmentProgram;
+
+                $profilesQuery = $selectedClassroom->profiles()
+                    ->with(['user.profile.studentGroup'])
+                    ->whereHas('user', function ($uq) use ($studentStatus) {
+                        $uq->where('role', 'siswa');
+
+                        if ($studentStatus === 'active') {
+                            $uq->where('is_active', true);
+                        } elseif ($studentStatus === 'inactive') {
+                            $uq->where('is_active', false);
+                        }
+                    });
+
+                if ($studentQ !== '') {
+                    $profilesQuery->where(function ($pq) use ($studentQ) {
+                        $like = '%'.mb_strtolower($studentQ, 'UTF-8').'%';
+                        $pq->whereRaw('LOWER(COALESCE(identifier_number, \'\')) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$like])
+                            ->orWhereHas('user', function ($uq) use ($like) {
+                                $uq->whereRaw('LOWER(name) LIKE ?', [$like])
+                                    ->orWhereRaw('LOWER(email) LIKE ?', [$like]);
+                            })
+                            ->orWhereHas('studentGroup', function ($gq) use ($like) {
+                                $gq->whereRaw('LOWER(name) LIKE ?', [$like]);
+                            });
+                    });
+                }
+
+                if ($studentGroupFilter === 'unassigned') {
+                    $profilesQuery->whereNull('student_group_id');
+                } elseif ($studentGroupFilter) {
+                    $profilesQuery->where('student_group_id', (int) $studentGroupFilter);
+                }
+
+                $classroomStudents = $profilesQuery
+                    ->join('users', 'users.id', '=', 'user_profiles.user_id')
+                    ->orderBy('users.name')
+                    ->select('user_profiles.*')
+                    ->paginate($this->resolvePerPage($request, 10, 'classroom_students_per_page'))
+                    ->withQueryString();
+
+                $allClassStudents = $selectedClassroom->profiles()
+                    ->whereHas('user', fn ($uq) => $uq->where('role', 'siswa'))
+                    ->with(['user', 'studentGroup'])
+                    ->get()
+                    ->map(function ($p) {
+                        if (! $p->user) {
+                            return null;
+                        }
+                        $user = $p->user;
+                        $user->student_group_id = $p->student_group_id;
+                        $user->group_name = $p->group_name ?? $p->studentGroup?->name;
+                        $user->identifier_number = $p->identifier_number;
+
+                        return $user;
+                    })
+                    ->filter()
+                    ->values();
+            }
+        }
+
+        if (! $selectedClassroom && ! empty($departmentId)) {
+            $selectedDepartment = Department::where('school_id', $school->id)
+                ->where('id', $departmentId)
+                ->first();
+
+            if ($selectedDepartment) {
+                $classesQuery = Classroom::where('school_id', $school->id)
+                    ->where('department_id', $selectedDepartment->id)
+                    ->with(['homeroomTeacher', 'groups'])
+                    ->withCount('profiles');
+
+                if (! empty($academicYearFilter)) {
+                    $classesQuery->where('academic_year', $academicYearFilter);
+                }
+
+                $availableYears = Classroom::where('school_id', $school->id)
+                    ->where('department_id', $selectedDepartment->id)
+                    ->whereNotNull('academic_year')
+                    ->distinct()
+                    ->pluck('academic_year');
+
+                $departmentClasses = $classesQuery->orderBy('name')
+                    ->paginate($this->resolvePerPage(
+                        $request,
+                        $deptViewMode === 'card' ? 12 : 10,
+                        'per_page',
+                        $deptViewMode === 'card' ? [12, 24, 48, 96] : [10, 25, 50, 100]
+                    ))
+                    ->withQueryString();
+            }
+        }
 
         return view('pages.master.schools.show', compact(
             'school',
@@ -321,11 +670,46 @@ class SchoolMasterController extends Controller
             'students',
             'teachers',
             'schoolAdmins',
+            'adminsQ',
+            'teachersQ',
+            'teachersStatus',
             'devices',
-            'schedules',
+            'devicesTotal',
+            'devicesOnlineCount',
+            'pendingKitsCount',
+            'weekStart',
+            'weekEnd',
+            'prevWeek',
+            'nextWeek',
+            'currentWeekStart',
+            'isCurrentWeek',
+            'todayDate',
+            'filterClassroomId',
+            'filterDeviceId',
+            'weekDays',
+            'scheduleDevices',
+            'deviceSummary',
+            'classSummary',
+            'weekQueryBase',
             'reports',
             'reportsCount',
-            'recentAudits'
+            'modules',
+            'modulesCount',
+            'departments',
+            'totalClasses',
+            'totalStudentsInClasses',
+            'unassignedClassrooms',
+            'selectedClassroom',
+            'selectedDepartment',
+            'departmentClasses',
+            'availableYears',
+            'classroomStudents',
+            'allClassStudents',
+            'deptViewMode',
+            'academicYearFilter',
+            'studentQ',
+            'studentStatus',
+            'studentGroupFilter'
         ));
     }
 
@@ -339,6 +723,7 @@ class SchoolMasterController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:50'],
             'password' => ['required', 'string', 'min:8'],
         ]);
 
@@ -357,6 +742,7 @@ class SchoolMasterController extends Controller
                 'user_id' => $admin->id,
                 'type' => 'guru',
                 'specialization' => 'Administrator Institusi',
+                'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             ]);
 
             AuditLog::create([
@@ -374,7 +760,12 @@ class SchoolMasterController extends Controller
             return $admin;
         });
 
-        return redirect()->route('master.schools.show', ['school' => $school, 'tab' => 'teachers'])
+        $redirectParams = ['school' => $school, 'tab' => 'teachers'];
+        if ($request->filled('subtab')) {
+            $redirectParams['subtab'] = $request->input('subtab');
+        }
+
+        return redirect()->route('master.schools.show', $redirectParams)
             ->with('success', "Akun Admin Sekolah '{$admin->name}' ({$admin->email}) berhasil dibuat.");
     }
 
@@ -403,26 +794,38 @@ class SchoolMasterController extends Controller
      */
     public function update(
         Request $request,
-        School $school,
-        InitializeSchoolLicenseAction $initLicenseAction,
-        ActivateFirstYearLicenseAction $activateLicenseAction
+        School $school
     ): RedirectResponse {
         Gate::authorize('update', $school);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'npsn' => ['nullable', 'string', 'max:20', Rule::unique('schools', 'npsn')->ignore($school->id)],
-            'slug' => ['required', 'string', 'max:100', Rule::unique('schools', 'slug')->ignore($school->id)],
+            'npsn' => ['nullable', 'digits:8', Rule::unique('schools', 'npsn')->ignore($school->id)],
+            'slug' => ['nullable', 'string', 'max:100', Rule::unique('schools', 'slug')->ignore($school->id)],
             'province_code' => ['required', 'string', 'exists:provinces,code'],
             'regency_code' => ['required', 'string', 'exists:regencies,code'],
             'district_code' => ['nullable', 'string', 'exists:districts,code'],
             'address' => ['nullable', 'string', 'max:500'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'min:7', 'max:20', 'regex:/^[0-9+\-\s()]+$/'],
             'status' => ['required', 'in:active,inactive'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'coordinate_source' => ['nullable', 'string', 'max:50'],
+        ], [
+            'name.required' => 'Nama sekolah wajib diisi.',
+            'npsn.digits' => 'NPSN harus berupa 8 digit angka.',
+            'npsn.unique' => 'NPSN sudah terdaftar pada sekolah lain.',
+            'slug.unique' => 'Slug sekolah sudah digunakan.',
+            'province_code.required' => 'Provinsi wajib dipilih.',
+            'regency_code.required' => 'Kabupaten/Kota wajib dipilih.',
+            'phone.regex' => 'Format nomor telepon tidak valid. Gunakan angka atau format telepon resmi (+, -, ()).',
+            'phone.min' => 'Nomor telepon minimal 7 karakter.',
+            'phone.max' => 'Nomor telepon maksimal 20 karakter.',
         ]);
+
+        if (empty($validated['slug'])) {
+            $validated['slug'] = $school->slug;
+        }
 
         // Hierarchical validation: Regency must belong to Province
         $regency = Regency::where('code', $validated['regency_code'])
@@ -458,9 +861,11 @@ class SchoolMasterController extends Controller
 
         if (! empty($validated['latitude']) && ! empty($validated['longitude'])) {
             $validated['coordinate_source'] = $validated['coordinate_source'] ?? 'manual_input';
+            $validated['coordinate_verified_at'] = $school->coordinate_verified_at ?? now();
+            $validated['coordinate_verified_by'] = $school->coordinate_verified_by ?? Auth::id();
             if ($latChanged || $lngChanged) {
-                $validated['coordinate_verified_at'] = null;
-                $validated['coordinate_verified_by'] = null;
+                $validated['coordinate_verified_at'] = now();
+                $validated['coordinate_verified_by'] = Auth::id();
             }
         } else {
             $validated['latitude'] = null;
@@ -494,35 +899,8 @@ class SchoolMasterController extends Controller
             ]);
         });
 
-        $licenseActivated = false;
-        if ($school->status === 'active' && $request->boolean('auto_activate_license')) {
-            try {
-                $license = $school->license()->first();
-                if (! $license) {
-                    $license = $initLicenseAction->execute($school, [
-                        'notes' => 'Inisialisasi lisensi saat pembaruan data sekolah.',
-                        'recorded_by' => Auth::id(),
-                    ]);
-                }
-                if ($license && $license->terms()->count() === 0) {
-                    $activateLicenseAction->execute($license, [
-                        'start_date' => now()->toDateString(),
-                        'notes' => 'Aktivasi hak akses lisensi LMS tahun pertama dari pembaruan data sekolah.',
-                        'recorded_by' => Auth::id(),
-                    ]);
-                    $licenseActivated = true;
-                }
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
-
-        $message = $licenseActivated
-            ? "Data sekolah '{$school->name}' berhasil diperbarui dan Lisensi LMS Tahun Pertama (Bundling 1 Tahun) telah aktif."
-            : "Data sekolah '{$school->name}' berhasil diperbarui.";
-
         return redirect()->route('master.schools.index')
-            ->with('success', $message);
+            ->with('success', "Data sekolah '{$school->name}' berhasil diperbarui.");
     }
 
     /**

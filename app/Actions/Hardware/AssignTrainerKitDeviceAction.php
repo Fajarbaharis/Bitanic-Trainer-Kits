@@ -32,7 +32,7 @@ class AssignTrainerKitDeviceAction
 
             if ($lockedInventory->status === TrainerKitInventory::STATUS_DECOMMISSIONED) {
                 throw ValidationException::withMessages([
-                    'status' => 'Unit yang telah dipensiunkan tidak dapat dihubungkan ke workstation.',
+                    'status' => 'Unit yang telah dipensiunkan tidak dapat dihubungkan ke perangkat operasional.',
                 ]);
             }
 
@@ -61,26 +61,26 @@ class AssignTrainerKitDeviceAction
                     'to_school_id' => $lockedInventory->school_id,
                     'from_device_id' => $fromDeviceId,
                     'to_device_id' => null,
-                    'details' => 'Unit dilepas dari workstation.',
+                    'details' => 'Unit dilepas dari perangkat operasional.',
                     'created_at' => now(),
                 ]);
 
                 return $lockedInventory;
             }
 
-            // Bind to a workstation
+            // Bind to an operational device
             /** @var Device|null $device */
             $device = Device::where('id', $deviceId)->lockForUpdate()->first();
             if (! $device) {
                 throw ValidationException::withMessages([
-                    'device_id' => 'Perangkat workstation tidak ditemukan.',
+                    'device_id' => 'Perangkat operasional tidak ditemukan.',
                 ]);
             }
 
             // STRICT TENANCY CHECK: Device must belong to the exact same school
             if ((int) $device->school_id !== (int) $lockedInventory->school_id) {
                 throw ValidationException::withMessages([
-                    'device_id' => 'Perangkat workstation harus berada di sekolah yang sama dengan kepemilikan unit trainer kit.',
+                    'device_id' => 'Perangkat operasional harus berada di sekolah yang sama dengan kepemilikan unit trainer kit.',
                 ]);
             }
 
@@ -95,7 +95,32 @@ class AssignTrainerKitDeviceAction
 
             if ($existingBoundKit) {
                 throw ValidationException::withMessages([
-                    'device_id' => "Perangkat workstation '{$device->name}' ({$device->code}) sudah terikat ke unit lain dengan nomor seri {$existingBoundKit->serial_number}.",
+                    'device_id' => "Unit Trainer Kit '{$device->name}' ({$device->code}) sudah terikat ke unit lain dengan nomor seri {$existingBoundKit->serial_number}.",
+                ]);
+            }
+
+            // Cleanly detach any stale maintenance unit still referencing this device
+            $staleMaintenanceKits = TrainerKitInventory::where('device_id', $device->id)
+                ->where('id', '!=', $lockedInventory->id)
+                ->where('status', TrainerKitInventory::STATUS_MAINTENANCE)
+                ->get();
+
+            foreach ($staleMaintenanceKits as $staleKit) {
+                $staleKit->device_id = null;
+                $staleKit->save();
+
+                TrainerKitLifecycleLog::create([
+                    'inventory_id' => $staleKit->id,
+                    'user_id' => $userId,
+                    'action' => 'DEVICE_UNASSIGNED',
+                    'from_status' => $staleKit->status,
+                    'to_status' => $staleKit->status,
+                    'from_school_id' => $staleKit->school_id,
+                    'to_school_id' => $staleKit->school_id,
+                    'from_device_id' => $device->id,
+                    'to_device_id' => null,
+                    'details' => "Unit perawatan dilepas otomatis karena perangkat {$device->code} dipasangi unit pengganti.",
+                    'created_at' => now(),
                 ]);
             }
 
@@ -119,7 +144,7 @@ class AssignTrainerKitDeviceAction
                 'to_school_id' => $lockedInventory->school_id,
                 'from_device_id' => $fromDeviceId,
                 'to_device_id' => $device->id,
-                'details' => "Unit dihubungkan ke workstation: {$device->name} ({$device->code}).",
+                'details' => "Unit dihubungkan ke perangkat operasional: {$device->name} ({$device->code}).",
                 'created_at' => now(),
             ]);
 

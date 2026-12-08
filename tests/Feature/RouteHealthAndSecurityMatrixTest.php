@@ -70,7 +70,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
             '/modules',
             '/schedules',
             '/trainer-kits',
-            '/raw-logs',
             '/login',
         ];
 
@@ -84,8 +83,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         $protectedRoutes = [
             '/reports',
-            '/assessment',
-            '/assessment/export',
             '/users-data',
             '/classes',
             '/settings',
@@ -103,8 +100,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Students have access to student-scoped views
         $this->actingAs($this->student)->get('/reports')->assertOk();
-        $this->actingAs($this->student)->get('/assessment')->assertOk();
-        $this->actingAs($this->student)->get('/assessment/export')->assertOk();
 
         // Students are strictly blocked from educator and admin interfaces
         $this->actingAs($this->student)->get('/users-data')->assertForbidden();
@@ -118,7 +113,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
         $this->assertNotNull($kitId, 'The student authorization fixture must include a trainer kit.');
         $this->actingAs($this->student)->post("/trainer-kits/{$kitId}/reboot")->assertForbidden();
         $this->actingAs($this->student)->post('/settings/school', [])->assertForbidden();
-        $this->actingAs($this->student)->post('/raw-logs/inject', [])->assertForbidden();
         $this->actingAs($this->student)->post("/trainer-kits/{$kitId}/api-key/rotate")->assertForbidden();
     }
 
@@ -126,8 +120,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Teachers have access to educational and academic management
         $this->actingAs($this->teacher)->get('/reports')->assertOk();
-        $this->actingAs($this->teacher)->get('/assessment')->assertOk();
-        $this->actingAs($this->teacher)->get('/assessment/export')->assertOk();
         $this->actingAs($this->teacher)->get('/users-data')->assertOk();
         $this->actingAs($this->teacher)->get('/classes')->assertOk();
         $this->actingAs($this->teacher)->get('/media')->assertOk();
@@ -135,7 +127,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
         // Teachers are blocked from superuser-only mutation endpoints
         $this->actingAs($this->teacher)->get('/settings')->assertForbidden();
         $this->actingAs($this->teacher)->post('/settings/school', [])->assertForbidden();
-        $this->actingAs($this->teacher)->post('/raw-logs/inject', [])->assertForbidden();
         $kitId = Device::query()->where('school_id', $this->teacher->school_id)->value('id');
         $this->assertNotNull($kitId, 'The teacher authorization fixture must include a trainer kit.');
         $this->actingAs($this->teacher)->post("/trainer-kits/{$kitId}/api-key/rotate")->assertForbidden();
@@ -145,8 +136,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Superusers have access to all routes including settings
         $this->actingAs($this->superuser)->get('/reports')->assertOk();
-        $this->actingAs($this->superuser)->get('/assessment')->assertOk();
-        $this->actingAs($this->superuser)->get('/assessment/export')->assertOk();
         $this->actingAs($this->superuser)->get('/users-data')->assertOk();
         $this->actingAs($this->superuser)->get('/classes')->assertOk();
         $this->actingAs($this->superuser)->get('/settings')->assertOk();

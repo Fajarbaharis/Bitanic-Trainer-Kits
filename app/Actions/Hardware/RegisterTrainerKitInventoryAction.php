@@ -4,6 +4,7 @@ namespace App\Actions\Hardware;
 
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
+use App\Services\Hardware\TrainerKitConfigService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -36,11 +37,15 @@ class RegisterTrainerKitInventoryAction
             ]);
         }
 
-        return DB::transaction(function () use ($data, $serial) {
+        $config = app(TrainerKitConfigService::class)->get();
+        $modelName = ! empty($data['model_name']) ? trim($data['model_name']) : $config['model_name'];
+        $hardwareRevision = ! empty($data['hardware_revision']) ? trim($data['hardware_revision']) : $config['hardware_revision'];
+
+        return DB::transaction(function () use ($data, $serial, $modelName, $hardwareRevision) {
             $inventory = TrainerKitInventory::create([
                 'serial_number' => $serial,
-                'model_name' => $data['model_name'] ?? 'Bitanic Trainer Kit v1.0',
-                'hardware_revision' => $data['hardware_revision'] ?? 'rev1.0',
+                'model_name' => $modelName,
+                'hardware_revision' => $hardwareRevision,
                 'batch_number' => $data['batch_number'] ?? null,
                 'status' => TrainerKitInventory::STATUS_REGISTERED,
                 'school_id' => null,

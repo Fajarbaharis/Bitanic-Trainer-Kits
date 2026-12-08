@@ -97,7 +97,7 @@ The matrix below documents all 59 Laravel routes and domain actions across the a
 | `/login` | `POST` | `guest` + rate limit | `guest` + school active check | Auth Session | Validates tenant active | ALLOW | ALLOW | ALLOW | ALLOW | ALLOW | Superuser currently required to have `school_id != null` in `AuthController`. Target allows `school_id = null`. |
 | `/logout` | `POST` | `auth` | `auth` | Auth Session | Session | ALLOW | ALLOW | ALLOW | ALLOW | DENY (401) | None. Invalides session. |
 | `/password/change-initial` | `GET` | `auth` | `auth` + `must_change_password` | User Account | Self | OWN | OWN | OWN | OWN | DENY (401) | None. First login password change gate. |
-| `/password/change-initial` | `POST` | `auth` | `auth` + strong policy | User Account | Self | OWN | OWN | OWN | OWN | DENY (401) | Enforces 12-char mixed-case password update. |
+| `/password/change-initial` | `POST` | `auth` | `auth` + strong policy | User Account | Self | OWN | OWN | OWN | OWN | DENY (401) | Enforces 8-char mixed-case with numbers password update. |
 
 ---
 

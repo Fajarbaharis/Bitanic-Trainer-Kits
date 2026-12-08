@@ -2,7 +2,12 @@
 
 namespace App\Actions\Hardware;
 
+use App\Actions\License\ActivateFirstYearLicenseAction;
+use App\Actions\License\InitializeSchoolLicenseAction;
 use App\Models\AuditLog;
+use App\Models\School;
+use App\Models\SchoolLicense;
+use App\Models\SchoolLicenseTerm;
 use App\Models\TrainerKitHandover;
 use App\Models\TrainerKitInventory;
 use App\Models\TrainerKitLifecycleLog;
@@ -13,6 +18,16 @@ use Illuminate\Validation\ValidationException;
 
 class RecordTrainerKitHandoverAction
 {
+    public function __construct(
+        protected ?InitializeSchoolLicenseAction $initLicenseAction = null,
+        protected ?ActivateFirstYearLicenseAction $activateLicenseAction = null,
+        protected ?ProvisionWorkstationDeviceAction $provisionWorkstationAction = null,
+    ) {
+        $this->initLicenseAction ??= app(InitializeSchoolLicenseAction::class);
+        $this->activateLicenseAction ??= app(ActivateFirstYearLicenseAction::class);
+        $this->provisionWorkstationAction ??= app(ProvisionWorkstationDeviceAction::class);
+    }
+
     /**
      * Record physical trainer kit handover (BAST) and configure the 1-year hardware warranty.
      *
@@ -115,7 +130,7 @@ class RecordTrainerKitHandoverAction
             $lockedInventory->warranty_expiration_date = $warrantyExpirationDate?->toDateString();
             $lockedInventory->save();
 
-            // 5. Append-only lifecycle logs
+            // 5. Append-only lifecycle logs (recorded before optional auto-provisioning so initial handover status is clear)
             TrainerKitLifecycleLog::create([
                 'inventory_id' => $lockedInventory->id,
                 'user_id' => $recordedBy,
@@ -146,6 +161,41 @@ class RecordTrainerKitHandoverAction
                 ]);
             }
 
+            // 5b. Auto-provision operational Trainer Kit unit for the school if kit is not yet mounted
+            if ($lockedInventory->device_id === null && $lockedInventory->school_id) {
+                $targetSchool = School::find($lockedInventory->school_id);
+                if ($targetSchool && $targetSchool->status === 'active') {
+                    $this->provisionWorkstationAction->execute($targetSchool, [
+                        'name' => $lockedInventory->serial_number,
+                        'inventory' => $lockedInventory,
+                        'user_id' => $recordedBy,
+                        'note' => "Unit Trainer Kit otomatis diaktifkan saat serah terima fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                    ]);
+                    $lockedInventory->refresh();
+                }
+            }
+
+            // 5c. Automatically mark unit as operationally activated upon BAST handover
+            if ($lockedInventory->status !== TrainerKitInventory::STATUS_ACTIVATED) {
+                $preActivateStatus = $lockedInventory->status;
+                $lockedInventory->status = TrainerKitInventory::STATUS_ACTIVATED;
+                $lockedInventory->save();
+
+                TrainerKitLifecycleLog::create([
+                    'inventory_id' => $lockedInventory->id,
+                    'user_id' => $recordedBy,
+                    'action' => 'ACTIVATED',
+                    'from_status' => $preActivateStatus,
+                    'to_status' => TrainerKitInventory::STATUS_ACTIVATED,
+                    'from_school_id' => $lockedInventory->school_id,
+                    'to_school_id' => $lockedInventory->school_id,
+                    'from_device_id' => $lockedInventory->device_id,
+                    'to_device_id' => $lockedInventory->device_id,
+                    'details' => "Unit otomatis aktif operasional setelah BAST fisik {$bastNumber} dicatat.",
+                    'created_at' => now(),
+                ]);
+            }
+
             // 6. Audit Trail
             $user = auth()->user();
             AuditLog::create([
@@ -168,6 +218,75 @@ class RecordTrainerKitHandoverAction
                 'correlation_id' => (string) Str::uuid(),
                 'created_at' => now(),
             ]);
+
+            // 7. Ensure School LMS License is initialized in pending state, or extended upon subsequent BAST handover
+            if ($lockedInventory->school_id) {
+                $school = School::find($lockedInventory->school_id);
+                if ($school) {
+                    $license = SchoolLicense::where('school_id', $school->id)->first();
+                    if (! $license) {
+                        $license = $this->initLicenseAction->execute($school, [
+                            'notes' => "Inisialisasi otomatis hak akses lisensi institusi dari pencatatan BAST fisik unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}). Menunggu aktivasi resmi di Master Lisensi LMS.",
+                            'recorded_by' => $recordedBy,
+                        ]);
+                    }
+
+                    if (! $license->terms()->exists()) {
+                        // First kit BAST handover: optionally auto-activate 1-year license if requested
+                        if (filter_var($data['auto_activate_license'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                            $this->activateLicenseAction->execute($license, [
+                                'start_date' => $handoverDate->toDateString(),
+                                'notes' => "Aktivasi otomatis bundling perangkat keras dari pencatatan BAST unit {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                                'recorded_by' => $recordedBy,
+                            ]);
+                        }
+                    } else {
+                        // Subsequent unit BAST handover: refresh/extend 365 days from handover_date with floor protection
+                        $handoverExpiry = Carbon::parse($handoverDate)->addYear();
+                        $currentExpiry = $license->expiration_date ? Carbon::parse($license->expiration_date) : null;
+
+                        $newExpiration = ($currentExpiry && $currentExpiry->gt($handoverExpiry))
+                            ? $currentExpiry
+                            : $handoverExpiry;
+
+                        $oldStartDate = $license->start_date?->toDateString();
+                        $oldExpirationDate = $license->expiration_date?->toDateString();
+
+                        if (! $license->start_date || $license->status === SchoolLicense::STATUS_EXPIRED) {
+                            $license->start_date = $handoverDate->toDateString();
+                        }
+                        $license->expiration_date = $newExpiration->toDateString();
+                        $license->status = SchoolLicense::STATUS_ACTIVE;
+                        $license->last_authorized_by = $recordedBy;
+                        $license->last_authorized_at = now();
+                        $license->save();
+
+                        $nextTermNumber = ($license->terms()->max('term_number') ?? 0) + 1;
+                        $license->terms()->create([
+                            'term_number' => $nextTermNumber,
+                            'term_type' => SchoolLicenseTerm::TYPE_BUNDLING_ADDITIONAL_KIT,
+                            'start_date' => $handoverDate->toDateString(),
+                            'expiration_date' => $handoverExpiry->toDateString(),
+                            'status' => SchoolLicenseTerm::STATUS_ACTIVE,
+                            'authorized_by' => $recordedBy,
+                            'notes' => "Pembaruan hak akses lisensi 1 tahun dari serah terima fisik unit tambahan {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                            'created_at' => now(),
+                        ]);
+
+                        $license->logs()->create([
+                            'action' => 'ADDITIONAL_KIT_BUNDLING_EXTENDED',
+                            'user_id' => $recordedBy,
+                            'old_start_date' => $oldStartDate,
+                            'new_start_date' => $license->start_date?->toDateString(),
+                            'old_expiration_date' => $oldExpirationDate,
+                            'new_expiration_date' => $license->expiration_date->toDateString(),
+                            'details' => "Masa aktif lisensi sekolah diperbarui melalui BAST unit tambahan {$lockedInventory->serial_number} (Ref BAST: {$bastNumber}).",
+                            'reason' => "Serah terima fisik unit Trainer Kit tambahan ({$lockedInventory->serial_number})",
+                            'created_at' => now(),
+                        ]);
+                    }
+                }
+            }
 
             return $handover;
         });

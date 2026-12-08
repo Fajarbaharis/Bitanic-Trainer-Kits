@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\School;
 use App\Models\User;
+use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -37,10 +39,10 @@ class LoginTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('schedules.index'));
+        $response->assertRedirect(route('dashboard'));
     }
 
-    public function test_student_is_redirected_to_modules_after_login(): void
+    public function test_student_is_redirected_to_dashboard_after_login(): void
     {
         $student = User::factory()->create([
             'email' => 'siswa@smk.id',
@@ -54,7 +56,7 @@ class LoginTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('modules.index'));
+        $response->assertRedirect(route('dashboard'));
     }
 
     public function test_admin_is_redirected_to_dashboard_after_login(): void
@@ -184,7 +186,126 @@ class LoginTest extends TestCase
         $response->assertSee('Apakah Anda yakin ingin keluar dari sistem Bitanic?');
         $response->assertSee('Ya, Keluar');
         $response->assertSee('Batal');
+        $response->assertSee('data-turbo="false"', false);
         $response->assertSee('x-ref="cancelButton"', false);
         $response->assertSee('Tutup dialog konfirmasi');
+    }
+
+    public function test_student_can_authenticate_using_nis_and_is_redirected_to_dashboard(): void
+    {
+        $school = School::factory()->create(['status' => 'active']);
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'siswa.pertanian@smk.id',
+            'password' => Hash::make('password123'),
+            'role' => 'siswa',
+            'must_change_password' => false,
+        ]);
+
+        UserProfile::create([
+            'user_id' => $student->id,
+            'identifier_number' => 'NIS-2026-8801',
+            'type' => 'siswa',
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => 'NIS-2026-8801',
+            'password' => 'password123',
+        ]);
+
+        $this->assertAuthenticatedAs($student);
+        $response->assertRedirect(route('dashboard'));
+    }
+
+    public function test_student_can_authenticate_using_login_field_with_nis(): void
+    {
+        $school = School::factory()->create(['status' => 'active']);
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'siswa.hortikultura@smk.id',
+            'password' => Hash::make('password123'),
+            'role' => 'siswa',
+            'must_change_password' => false,
+        ]);
+
+        UserProfile::create([
+            'user_id' => $student->id,
+            'identifier_number' => 'NIS-2026-8802',
+            'type' => 'siswa',
+        ]);
+
+        $response = $this->post('/login', [
+            'login' => 'NIS-2026-8802',
+            'password' => 'password123',
+        ]);
+
+        $this->assertAuthenticatedAs($student);
+        $response->assertRedirect(route('dashboard'));
+    }
+
+    public function test_student_cannot_authenticate_with_invalid_nis(): void
+    {
+        $response = $this->from('/login')->post('/login', [
+            'email' => 'NIS-NONEXISTENT-9999',
+            'password' => 'password123',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('email');
+        $this->assertSame(
+            'Kredensial yang diberikan tidak cocok dengan data pengguna kami.',
+            session('errors')->first('email')
+        );
+    }
+
+    public function test_student_with_inactive_school_cannot_authenticate_via_nis(): void
+    {
+        $school = School::factory()->create(['status' => 'inactive']);
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'siswa.inaktif@smk.id',
+            'password' => Hash::make('password123'),
+            'role' => 'siswa',
+        ]);
+
+        UserProfile::create([
+            'user_id' => $student->id,
+            'identifier_number' => 'NIS-2026-8803',
+            'type' => 'siswa',
+        ]);
+
+        $response = $this->from('/login')->post('/login', [
+            'email' => 'NIS-2026-8803',
+            'password' => 'password123',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('email');
+    }
+
+    public function test_student_with_must_change_password_is_redirected_to_change_password(): void
+    {
+        $school = School::factory()->create(['status' => 'active']);
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'siswa.mustchange@smk.id',
+            'password' => Hash::make('initial-pass'),
+            'role' => 'siswa',
+            'must_change_password' => true,
+        ]);
+
+        UserProfile::create([
+            'user_id' => $student->id,
+            'identifier_number' => 'NIS-2026-8804',
+            'type' => 'siswa',
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => 'NIS-2026-8804',
+            'password' => 'initial-pass',
+        ]);
+
+        $this->assertAuthenticatedAs($student);
+        $response->assertRedirect(route('password.first_change'));
     }
 }

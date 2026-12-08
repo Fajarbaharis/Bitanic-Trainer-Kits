@@ -54,4 +54,9 @@ class StudentGroup extends Model
     {
         return $this->hasMany(UserProfile::class);
     }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(ActivitySchedule::class);
+    }
 }

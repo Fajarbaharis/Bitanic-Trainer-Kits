@@ -12,10 +12,15 @@ class StudentReportAttempt extends Model
 
     protected $fillable = [
         'student_report_id',
+        'student_group_id',
         'attempt_number',
         'lks_answers',
+        'safety_checked_items',
+        'log_entries',
+        'conclusion_data',
         'observation_notes',
         'telemetry_snapshot',
+        'evidence_files',
         'evidence_reading_id',
         'device_id',
         'activity_schedule_id',
@@ -25,9 +30,14 @@ class StudentReportAttempt extends Model
     protected function casts(): array
     {
         return [
+            'student_group_id' => 'integer',
             'attempt_number' => 'integer',
             'lks_answers' => 'array',
+            'safety_checked_items' => 'array',
+            'log_entries' => 'array',
+            'conclusion_data' => 'array',
             'telemetry_snapshot' => 'array',
+            'evidence_files' => 'array',
             'submitted_at' => 'datetime',
         ];
     }
@@ -35,6 +45,11 @@ class StudentReportAttempt extends Model
     public function studentReport(): BelongsTo
     {
         return $this->belongsTo(StudentReport::class, 'student_report_id');
+    }
+
+    public function studentGroup(): BelongsTo
+    {
+        return $this->belongsTo(StudentGroup::class);
     }
 
     public function device(): BelongsTo

@@ -18,6 +18,8 @@ class User extends Authenticatable
 
     public const ROLE_SUPERUSER = 'superuser';
 
+    public const ROLE_SUPER_ADMIN_SEKOLAH = 'super_admin_sekolah';
+
     public const ROLE_ADMIN_SEKOLAH = 'admin_sekolah';
 
     public const ROLE_ADMIN = 'admin';
@@ -71,8 +73,8 @@ class User extends Authenticatable
     protected static function booted(): void
     {
         static::creating(function (User $user) {
-            // Platform superusers do not have an assigned vocational school
-            if ($user->role === 'superuser') {
+            // Platform superusers and multi-school super admins do not require a fixed school_id
+            if (in_array($user->role, [self::ROLE_SUPERUSER, self::ROLE_SUPER_ADMIN_SEKOLAH], true)) {
                 return;
             }
 
@@ -91,6 +93,16 @@ class User extends Authenticatable
     public function profile(): HasOne
     {
         return $this->hasOne(UserProfile::class);
+    }
+
+    public function homeroomClassrooms(): HasMany
+    {
+        return $this->hasMany(Classroom::class, 'homeroom_teacher_id');
+    }
+
+    public function getNisAttribute(): ?string
+    {
+        return $this->profile?->identifier_number;
     }
 
     public function studentReports(): HasMany
@@ -118,17 +130,32 @@ class User extends Authenticatable
 
     public function isSuperuser(): bool
     {
-        return $this->role === 'superuser';
+        return $this->role === self::ROLE_SUPERUSER;
+    }
+
+    public function isSuperSchoolAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN_SEKOLAH;
     }
 
     public function isAdmin(): bool
     {
-        return in_array($this->role, ['admin', 'admin_sekolah'], true);
+        return in_array($this->role, ['admin', 'admin_sekolah', self::ROLE_SUPER_ADMIN_SEKOLAH], true);
     }
 
     public function isSchoolAdmin(): bool
     {
-        return in_array($this->role, ['admin', 'admin_sekolah'], true);
+        return in_array($this->role, ['admin', 'admin_sekolah', self::ROLE_SUPER_ADMIN_SEKOLAH], true);
+    }
+
+    public function effectiveSchoolId(): ?int
+    {
+        return app(\App\Services\SchoolContextService::class)->getActiveSchoolId($this);
+    }
+
+    public function effectiveSchool(): ?School
+    {
+        return app(\App\Services\SchoolContextService::class)->getActiveSchool($this);
     }
 
     public function isGuru(): bool

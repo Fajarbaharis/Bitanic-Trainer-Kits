@@ -2,25 +2,38 @@
 
 @section('content')
 <div class="space-y-6" x-data="{
-    activeTab: '{{ request()->has('page') ? 'audit' : 'config' }}'
+    activeTab: '{{ request()->query('tab', request()->has('page') ? 'audit' : 'config') }}'
 }">
     <!-- Page Header (Unboxed, Bitanic Standard) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('settings')],
+                ['label' => 'Pengaturan'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                Pengaturan
+                {{ !empty($isSuperuserGlobalMode) ? 'Pengaturan Operasional Platform' : 'Pengaturan' }}
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Konfigurasi sekolah, parameter agronomi, dan riwayat aktivitas
+                {{ !empty($isSuperuserGlobalMode)
+                    ? 'Branding platform, standar format Trainer Kit, pemeliharaan cache, dan audit trail global'
+                    : 'Konfigurasi sekolah, parameter agronomi, dan riwayat aktivitas' }}
             </p>
         </div>
 
         <!-- School Scope Badge / Selector -->
         <div class="flex items-center gap-2.5 shrink-0">
-            @if(!empty($isSuperuser) && $schools->isNotEmpty())
+            @if(!empty($isSuperuserGlobalMode))
+                <span class="text-xs text-emerald-800 font-semibold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/80 shadow-2xs">
+                    Lingkup: Platform Pusat
+                </span>
+            @elseif(!empty($isSuperuser) && $schools->isNotEmpty())
+                <a href="{{ route('settings.index') }}" class="text-xs text-emerald-700 hover:underline font-semibold">
+                    &larr; Pengaturan Platform
+                </a>
                 <form method="GET" action="{{ route('settings.index') }}" class="flex items-center gap-2">
                     <label for="school_id" class="text-xs text-slate-500 font-medium">Sekolah:</label>
-                    <select id="school_id" name="school_id" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
+                    <select id="school_id" name="school_id" onchange="this.form.requestSubmit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
                         <option value="" {{ empty($selectedSchoolId) ? 'selected' : '' }} disabled>Pilih sekolah aktif...</option>
                         @foreach($schools as $school)
                             <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
@@ -31,6 +44,35 @@
                 <span class="text-xs text-amber-700 font-medium bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200/80 shadow-2xs">
                     Belum ada sekolah aktif
                 </span>
+            @elseif(auth()->user()?->isSuperSchoolAdmin())
+                @php
+                    $schoolContextService = app(\App\Services\SchoolContextService::class);
+                    $activeSwitchSchoolId = $schoolContextService->getActiveSchoolId(auth()->user());
+                    $switchableSchools = $schoolContextService->getAvailableSchools();
+                @endphp
+                @if($switchableSchools->isNotEmpty())
+                    <form method="POST" action="{{ route('school-context.switch') }}" data-turbo="false" class="flex items-center gap-2">
+                        @csrf
+                        <label for="settings-school-switcher" class="text-xs text-slate-500 font-medium">Sekolah Aktif:</label>
+                        <select
+                            id="settings-school-switcher"
+                            name="school_id"
+                            onchange="this.form.submit()"
+                            aria-label="Pilih sekolah aktif"
+                            class="px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs"
+                        >
+                            @foreach($switchableSchools as $switchSchool)
+                                <option value="{{ $switchSchool->id }}" @selected((int) $switchSchool->id === (int) $activeSwitchSchoolId)>
+                                    {{ $switchSchool->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+                @else
+                    <span class="text-xs text-amber-700 font-medium bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200/80 shadow-2xs">
+                        Belum ada sekolah berlisensi aktif
+                    </span>
+                @endif
             @else
                 <span class="text-xs text-slate-600 font-medium bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
                     {{ $setting->school_name }}
@@ -39,63 +81,18 @@
         </div>
     </div>
 
-    <!-- Flash Messages / Alerts -->
-    @if (session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
+    <x-validation-errors title="Perhatian: Ada kesalahan input konfigurasi" />
 
-    @if ($errors->any())
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-            <div class="font-bold flex items-center gap-1.5">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span>Perhatian: Ada kesalahan input konfigurasi</span>
-            </div>
-            <ul class="list-disc list-inside space-y-0.5 text-rose-700">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    @if(!empty($needsSchoolSelection))
-        <div class="p-6 sm:p-8 rounded-xl bg-white border border-slate-200/80 shadow-2xs text-center space-y-4">
-            <div class="w-12 h-12 rounded-full bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto">
-                <i data-lucide="school" class="w-6 h-6"></i>
-            </div>
-            @if($schools->isNotEmpty())
-                <div class="space-y-1.5">
-                    <h2 class="text-sm font-bold text-slate-900">Pilih sekolah untuk melanjutkan</h2>
-                    <p class="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
-                        Pilih sekolah aktif pada menu di atas untuk mengelola profil laboratorium, ambang batas agronomi, lisensi LMS, dan riwayat aktivitas (audit trail). Data hanya ditampilkan per sekolah yang dipilih.
-                    </p>
-                </div>
-            @else
-                <div class="space-y-1.5">
-                    <h2 class="text-sm font-bold text-slate-900">Belum ada sekolah aktif terdaftar</h2>
-                    <p class="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
-                        Pengaturan laboratorium memerlukan konteks sekolah aktif. Saat ini belum ada sekolah aktif yang dapat dipilih. Daftarkan atau aktifkan sekolah terlebih dahulu melalui menu master sekolah.
-                    </p>
-                </div>
-                @if(Route::has('master.schools.index'))
-                    <a href="{{ route('master.schools.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold shadow-2xs transition-colors">
-                        <i data-lucide="building-2" class="w-4 h-4"></i>
-                        <span>Buka Master Sekolah</span>
-                    </a>
-                @endif
-            @endif
-        </div>
+    @if(!empty($isSuperuserGlobalMode))
+        @include('pages.settings.partials._superuser')
     @else
         <!-- Section Tabs -->
-        <div class="flex items-center gap-2 border-b border-slate-200/80 pb-2">
+        <div class="flex items-center gap-2 border-b border-slate-200/80 pb-2 flex-wrap">
             <button
                 type="button"
                 @click="activeTab = 'config'"
                 :class="activeTab === 'config' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
             >
                 <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
                 <span>Konfigurasi Laboratorium</span>
@@ -104,7 +101,7 @@
                 type="button"
                 @click="activeTab = 'license'"
                 :class="activeTab === 'license' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
             >
                 <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
                 <span>Lisensi LMS</span>
@@ -118,11 +115,22 @@
                 type="button"
                 @click="activeTab = 'audit'"
                 :class="activeTab === 'audit' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
             >
                 <i data-lucide="history" class="w-3.5 h-3.5"></i>
                 <span>Riwayat Aktivitas (Audit Trail)</span>
             </button>
+            @if(!empty($isSuperuser) && !empty($platformBranding))
+                <button
+                    type="button"
+                    @click="activeTab = 'branding'"
+                    :class="activeTab === 'branding' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80'"
+                    class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
+                >
+                    <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+                    <span>Branding &amp; Versi</span>
+                </button>
+            @endif
         </div>
 
     <!-- Tab 1: Konfigurasi Laboratorium Form -->
@@ -193,10 +201,41 @@
                             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26]"
                         >
                     </div>
+
+                    @php
+                        $useNationalChecked = filter_var(old('use_national_modules', ($setting->use_national_modules ?? true) ? '1' : '0'), FILTER_VALIDATE_BOOLEAN);
+                        $schoolCustomCount = (int) ($customModuleCount ?? 0);
+                    @endphp
+
+                    <div class="sm:col-span-2 pt-2">
+                        <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/90 space-y-2">
+                            <input type="hidden" name="use_national_modules" value="0">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    name="use_national_modules"
+                                    value="1"
+                                    {{ $useNationalChecked ? 'checked' : '' }}
+                                    class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                >
+                                <div class="space-y-0.5">
+                                    <div class="text-xs font-semibold text-slate-800">
+                                        Gunakan &amp; Tampilkan 12 Modul Standar Nasional Bitanic
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                                        Jika dinonaktifkan, guru dan siswa hanya akan melihat serta menjadwalkan <strong>Modul Kustom Sekolah</strong> di halaman Modul, Jadwal Praktikum, dan Laporan.
+                                    </p>
+                                    <p class="text-[11px] font-tabular {{ $schoolCustomCount > 0 ? 'text-emerald-700' : 'text-amber-700' }}">
+                                        Modul kustom sekolah saat ini: <strong>{{ $schoolCustomCount }}</strong> modul{{ $schoolCustomCount === 0 ? ' (buat minimal 1 modul kustom sebelum menonaktifkan modul nasional).' : '.' }}
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Section 2: Ambang Batas Agronomi Standar (7-in-1 Modbus RS485) -->
+            <!-- Section 2: Ambang Batas Agronomi Standar (7-in-1 Modbus Serial) -->
             <div class="p-5 sm:p-6 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-4">
                 <div class="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
@@ -230,10 +269,10 @@
                         <span class="text-[10px] text-slate-400 block">Preset acuan: 6.0 – 7.2</span>
                     </div>
 
-                    <!-- Lengas / Moisture -->
+                    <!-- Kelembapan / Moisture -->
                     <div class="p-3.5 rounded-xl bg-slate-50/50 border border-slate-200/80 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="font-semibold text-xs text-slate-800">Lengas Tanah</span>
+                            <span class="font-semibold text-xs text-slate-800">Kelembapan Tanah</span>
                             <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200/60">%</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
@@ -349,7 +388,7 @@
                 <div class="p-3 rounded-lg bg-slate-50 border border-slate-200/60 text-slate-500 text-[11px] flex items-start gap-2">
                     <i data-lucide="info" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5"></i>
                     <span>
-                        Ambang batas ini berfungsi sebagai acuan validasi telemetri 7-in-1 sensor Modbus RS485 dan penentu status deviasi/peringatan agronomi pada stasiun praktik.
+                        Ambang batas ini berfungsi sebagai acuan validasi telemetri 7-in-1 sensor Modbus Serial dan penentu status deviasi/peringatan agronomi pada stasiun praktik.
                     </span>
                 </div>
             </div>
@@ -431,7 +470,7 @@
                         <span>Tata Kelola Lisensi Terpusat</span>
                     </div>
                     <p class="text-[11px] text-slate-500 leading-relaxed">
-                        Lisensi LMS sekolah dikelola dan diotorisasi terpusat oleh Superuser Platform Bitanic. Hak akses ini berlaku untuk seluruh workstation laboratorium dan siswa/guru pembimbing pada sekolah ini. Untuk adendum atau perpanjangan tahunan, silakan hubungi pengelola platform.
+                        Lisensi LMS sekolah dikelola dan diotorisasi terpusat oleh Superuser Platform Bitanic. Hak akses ini berlaku untuk seluruh Unit Trainer Kit dan siswa/guru pembimbing pada sekolah ini. Untuk adendum atau perpanjangan tahunan, silakan hubungi pengelola platform.
                     </p>
                 </div>
             </div>
@@ -520,11 +559,12 @@
 
     <!-- Tab 2: Riwayat Aktivitas (Audit Trail) -->
     <div x-show="activeTab === 'audit'" class="space-y-4">
+        <turbo-frame id="settings_audit_table" target="_top" class="block">
         <div class="p-5 sm:p-6 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                     <h3 class="text-sm font-bold text-slate-900">Rekam Jejak Aktivitas (Audit Trail)</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Log perubahan konfigurasi dan kontrol relai meja praktikum.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Log perubahan konfigurasi dan kontrol relai Unit Trainer Kit.</p>
                 </div>
                 <span class="px-2.5 py-1 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
                     Append-Only
@@ -567,13 +607,17 @@
                 @endforelse
             </div>
 
-            @if($auditLogs->hasPages())
-                <div class="pt-3 border-t border-slate-100">
-                    {{ $auditLogs->links() }}
-                </div>
-            @endif
+            <x-table-pagination :paginator="$auditLogs" class="-mx-5 sm:-mx-6 -mb-5 sm:-mb-6 rounded-b-xl border-t border-slate-100" />
         </div>
+        </turbo-frame>
     </div>
+
+    @if(!empty($isSuperuser) && !empty($platformBranding))
+        <!-- Tab 4: Branding & Versi Platform (Superuser Only) -->
+        <div x-show="activeTab === 'branding'" x-cloak class="space-y-6">
+            @include('pages.settings.partials._branding-form')
+        </div>
+    @endif
     @endif
 </div>
 @endsection

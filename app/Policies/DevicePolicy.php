@@ -24,7 +24,39 @@ class DevicePolicy
             return true;
         }
 
-        return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
+    }
+
+    /**
+     * Determine whether the user can create a laboratory workstation device.
+     */
+    public function create(User $user): bool
+    {
+        if ($user->isSuperuser()) {
+            return true;
+        }
+
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        return $user->effectiveSchoolId() !== null && $user->effectiveSchool()?->status === 'active';
+    }
+
+    /**
+     * Determine whether the user can update laboratory workstation metadata.
+     */
+    public function update(User $user, Device $device): bool
+    {
+        if ($user->isSuperuser()) {
+            return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
+        }
+
+        if (! $user->isAdmin()) {
+            return false;
+        }
+
+        return $user->effectiveSchoolId() !== null && (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -33,14 +65,14 @@ class DevicePolicy
     public function reboot(User $user, Device $device): bool
     {
         if ($user->isSuperuser()) {
-            return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+            return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
         }
 
         if (! $user->isTeacher() && ! $user->isAdmin()) {
             return false;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() !== null && (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -49,14 +81,14 @@ class DevicePolicy
     public function calibrate(User $user, Device $device): bool
     {
         if ($user->isSuperuser()) {
-            return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+            return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
         }
 
         if (! $user->isTeacher() && ! $user->isAdmin()) {
             return false;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() !== null && (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -69,6 +101,6 @@ class DevicePolicy
             return false;
         }
 
-        return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 }

@@ -271,22 +271,11 @@ class RbacBoundaryVerificationTest extends TestCase
      */
     public function test_ensure_user_has_role_rejects_admin_on_platform_superuser_routes(): void
     {
-        // 1. Raw logs manual frame injection (platform-only operation)
-        $this->actingAs($this->adminA)->post(route('rawlogs.inject'), [
-            'kit_code' => $this->deviceA->code,
-            'packet_hex' => '010300000002C40B',
-            'level' => 'INFO',
-        ])->assertForbidden();
-
-        // 2. Hardware API key rotation (platform-only operation)
+        // 1. Hardware API key rotation (platform-only operation)
         $this->actingAs($this->adminA)->post(route('kits.api-key.rotate', $this->deviceA))->assertForbidden();
 
-        // 3. Superuser CAN access platform-only operations
-        $this->actingAs($this->superuser)->post(route('rawlogs.inject'), [
-            'kit_code' => $this->deviceA->code,
-            'packet_hex' => '010300000002C40B',
-            'level' => 'INFO',
-        ])->assertRedirect(route('rawlogs.index'));
+        // 2. Superuser CAN access platform-only operations
+        $this->actingAs($this->superuser)->post(route('kits.api-key.rotate', $this->deviceA))->assertRedirect();
     }
 
     /**
@@ -364,24 +353,6 @@ class RbacBoundaryVerificationTest extends TestCase
     }
 
     /**
-     * TEST C: Admin A requests School B Assessment.
-     * Expected: Denied with 403, zero School B students or grades returned.
-     */
-    public function test_c_admin_a_requests_school_b_assessment_fails_closed(): void
-    {
-        // 1. Cross-school query fails closed
-        $crossResponse = $this->actingAs($this->adminA)->get('/assessment?school_id='.$this->schoolB->id);
-        $crossResponse->assertForbidden();
-
-        // 2. Assessment access without parameter returns School A only
-        $ownResponse = $this->actingAs($this->adminA)->get('/assessment');
-        $ownResponse->assertOk();
-        $ownResponse->assertSee($this->studentA->name);
-        $ownResponse->assertDontSee($this->studentB->name);
-        $this->assertEmpty($ownResponse->viewData('schools'));
-    }
-
-    /**
      * TEST D: Admin A requests School B Trainer Kits.
      * Expected: Denied with 403, zero School B devices or metadata.
      */
@@ -410,11 +381,7 @@ class RbacBoundaryVerificationTest extends TestCase
         $crossTelemetryExport = $this->actingAs($this->adminA)->get('/telemetry/history/export?school_id='.$this->schoolB->id);
         $crossTelemetryExport->assertForbidden();
 
-        // 2. Assessment CSV export for School B fails closed
-        $crossAssessmentExport = $this->actingAs($this->adminA)->get('/assessment/export?school_id='.$this->schoolB->id);
-        $crossAssessmentExport->assertForbidden();
-
-        // 3. Telemetry export for School A contains only deviceA readings
+        // 2. Telemetry export for School A contains only deviceA readings
         $ownTelemetryExport = $this->actingAs($this->adminA)->get('/telemetry/history/export');
         $ownTelemetryExport->assertOk();
         ob_start();
@@ -422,15 +389,6 @@ class RbacBoundaryVerificationTest extends TestCase
         $telemetryCsv = ob_get_clean();
         $this->assertStringContainsString($this->deviceA->code, $telemetryCsv);
         $this->assertStringNotContainsString($this->deviceB->code, $telemetryCsv);
-
-        // 4. Assessment export for School A contains only studentA
-        $ownAssessmentExport = $this->actingAs($this->adminA)->get('/assessment/export');
-        $ownAssessmentExport->assertOk();
-        ob_start();
-        $ownAssessmentExport->sendContent();
-        $assessmentCsv = ob_get_clean();
-        $this->assertStringContainsString($this->studentA->name, $assessmentCsv);
-        $this->assertStringNotContainsString($this->studentB->name, $assessmentCsv);
     }
 
     /**
@@ -540,7 +498,6 @@ class RbacBoundaryVerificationTest extends TestCase
         // Teacher A cross-school query fails closed
         $this->actingAs($this->teacherA)->get('/?school_id='.$this->schoolB->id)->assertForbidden();
         $this->actingAs($this->teacherA)->get('/users-data?school_id='.$this->schoolB->id)->assertForbidden();
-        $this->actingAs($this->teacherA)->get('/assessment?school_id='.$this->schoolB->id)->assertForbidden();
 
         // Student A cross-school query fails closed
         $this->actingAs($this->studentA)->get('/?school_id='.$this->schoolB->id)->assertForbidden();
@@ -556,30 +513,21 @@ class RbacBoundaryVerificationTest extends TestCase
     }
 
     /**
-     * TEST J: Guest public access.
-     * Expected: Public pages return OK for default school, credentials and sensitive metadata stripped.
+     * TEST J: Guest access removed — unauthenticated users redirect to login.
      */
     public function test_j_guest_public_access_no_credentials_or_sensitive_metadata(): void
     {
-        // Public pages return 200
-        $this->get('/')->assertOk();
-        $this->get('/iot-monitoring')->assertOk();
-        $this->get('/analytics')->assertOk();
-        $this->get('/telemetry/history')->assertOk();
-        $this->get('/modules')->assertOk();
-        $this->get('/trainer-kits')->assertOk();
-        $this->get('/raw-logs')->assertOk();
-
-        // Sensitive metadata stripped in trainer-kits
-        $kitsRes = $this->get('/trainer-kits');
-        $kitsRes->assertOk();
-        $kitsRes->assertDontSee('ip_address');
-        $kitsRes->assertDontSee('activeApiKey');
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/iot-monitoring')->assertRedirect(route('login'));
+        $this->get('/analytics')->assertRedirect(route('login'));
+        $this->get('/telemetry/history')->assertRedirect(route('login'));
+        $this->get('/modules')->assertRedirect(route('login'));
+        $this->get('/schedules')->assertRedirect(route('login'));
+        $this->get('/trainer-kits')->assertRedirect(route('login'));
 
         // Protected pages redirect to login
         $this->get('/users-data')->assertRedirect('/login');
         $this->get('/reports')->assertRedirect('/login');
-        $this->get('/assessment')->assertRedirect('/login');
         $this->get('/settings')->assertRedirect('/login');
     }
 

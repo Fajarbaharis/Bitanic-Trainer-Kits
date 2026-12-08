@@ -12,6 +12,10 @@
                 <span class="text-slate-400 text-xs">•</span>
                 <span class="text-xs text-slate-500 font-medium">Informasi Lisensi Perangkat Lunak</span>
             </div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('licenses')],
+                ['label' => 'Status Lisensi'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans mt-1">
                 Lisensi Bitanic LMS
             </h1>
@@ -31,20 +35,20 @@
         </div>
     </div>
 
-    @if(session('error'))
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
-            <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
-            <div>
-                <p class="font-bold">Pemberitahuan Lisensi Kedaluwarsa</p>
-                <p class="mt-0.5">{{ session('error') }}</p>
-            </div>
-        </div>
-    @elseif($license && $license->computed_status === 'expired')
+    @if($license && $license->computed_status === 'expired')
         <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
             <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
             <div>
                 <p class="font-bold">Masa Berlaku Lisensi Telah Berakhir</p>
                 <p class="mt-0.5">Akses LMS modul praktikum bagi guru dan siswa ditangguhkan hingga perpanjangan lisensi diselesaikan. Seluruh data akademik dan telemetri Anda tersimpan aman.</p>
+            </div>
+        </div>
+    @elseif($license && $license->computed_status === 'pending')
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex items-start gap-3 shadow-2xs">
+            <i data-lucide="clock" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+            <div>
+                <p class="font-bold">Lisensi Terdaftar Menunggu Tanggal Efektif</p>
+                <p class="mt-0.5">Akses modul praktikum akan aktif otomatis saat tanggal efektif tercapai. Hubungi Superuser Bitanic jika institusi Anda memerlukan percepatan jadwal.</p>
             </div>
         </div>
     @endif
@@ -105,15 +109,7 @@
                 </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-xs text-emerald-900 space-y-1">
-                <div class="flex items-center gap-1.5 font-semibold text-emerald-950">
-                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700"></i>
-                    <span>Ketentuan Hak Akses & Tata Kelola Lisensi Bitanic</span>
-                </div>
-                <p class="text-[11px] text-emerald-800/90 leading-relaxed">
-                    Setiap sekolah berhak atas 1 (satu) lisensi LMS terpadu yang mencakup seluruh modul praktikum Kurikulum Merdeka ATPH 4.0 dan stasiun workstation laboratorium IoT. Otorisasi perpanjangan tahunan dikelola secara terpusat oleh Superuser Platform Makerindo.
-                </p>
-            </div>
+
         </div>
 
         {{-- Terms History (Read-Only) --}}
