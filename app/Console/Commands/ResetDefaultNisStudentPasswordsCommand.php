@@ -98,12 +98,14 @@ class ResetDefaultNisStudentPasswordsCommand extends Command
             $tmpFile = $excelService->generateInitialCredentialsExport($credentials);
             $dir = dirname((string) $exportPath);
             if ($dir !== '' && ! is_dir($dir)) {
-                mkdir($dir, 0755, true);
+                mkdir($dir, 0700, true);
+                @chmod($dir, 0700);
             }
             if (! @rename($tmpFile, (string) $exportPath)) {
                 copy($tmpFile, (string) $exportPath);
                 @unlink($tmpFile);
             }
+            @chmod((string) $exportPath, 0600);
             $this->info("Rekap kredensial (.xlsx) disimpan ke: {$exportPath}");
         }
 

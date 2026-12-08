@@ -6,7 +6,10 @@ use App\Models\Classroom;
 use App\Models\School;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Auth\InitialPasswordGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -257,11 +260,13 @@ class StudentCredentialSecurityTest extends TestCase
         UserProfile::create(['user_id' => $safe->id, 'type' => 'siswa', 'identifier_number' => '87654321']);
 
         $this->artisan('bitanic:reset-default-nis-passwords', ['--dry-run' => true])
-            ->expectsOutputToContain('Ditemukan 1 akun siswa')
+            ->expectsOutputToContain('Ditemukan 1 akun')
+            ->expectsOutputToContain('siswa: 1')
             ->assertExitCode(0);
 
         $this->artisan('bitanic:reset-default-nis-passwords')
-            ->expectsOutputToContain('Berhasil mereset 1 akun siswa')
+            ->expectsOutputToContain('Berhasil mereset 1 akun')
+            ->expectsOutputToContain('siswa: 1')
             ->assertExitCode(0);
 
         $vulnerable->refresh();
@@ -446,5 +451,74 @@ class StudentCredentialSecurityTest extends TestCase
         $teacher->refresh();
         $this->assertTrue(Hash::check('RotatedPass99!', $teacher->password));
         $this->assertTrue($teacher->must_change_password);
+    }
+
+    public function test_one_time_credential_cache_stores_encrypted_payload_with_five_minute_ttl_and_owner_check(): void
+    {
+        $school = $this->createActiveSchool('SMK Cache Sec', '10000014');
+        $owner = $this->createSchoolAdmin($school, 'owner@cache.test');
+        $other = $this->createSchoolAdmin($school, 'other@cache.test');
+
+        $secretPassword = 'SecretInitialPass99';
+        $url = InitialPasswordGenerator::issueOneTimeDownloadUrl($owner->id, [[
+            'classroom' => 'X ATPH 1',
+            'name' => 'Siswa Rahasia',
+            'email' => 'rahasia@cache.test',
+            'identifier_number' => '2026999',
+            'role' => 'siswa',
+            'initial_password' => $secretPassword,
+        ]]);
+
+        $token = basename((string) parse_url($url, PHP_URL_PATH));
+        $rawCached = Cache::get('import_credentials_'.$token);
+
+        $this->assertIsString($rawCached);
+        $this->assertStringNotContainsString($secretPassword, $rawCached);
+        $this->assertStringNotContainsString('rahasia@cache.test', $rawCached);
+
+        $decrypted = json_decode(Crypt::decryptString($rawCached), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($owner->id, $decrypted['user_id'] ?? null);
+        $this->assertSame($secretPassword, $decrypted['credentials'][0]['initial_password'] ?? null);
+
+        // Unauthorized user gets 404 without burning owner's token
+        $this->actingAs($other)->get($url)->assertNotFound();
+        $this->assertNotNull(Cache::get('import_credentials_'.$token));
+
+        // Token expires after 5 minutes
+        $this->travel(6)->minutes();
+        $this->actingAs($owner)->get($url)->assertNotFound();
+    }
+
+    public function test_reset_default_nis_command_export_sets_restrictive_file_permissions(): void
+    {
+        $school = $this->createActiveSchool('SMK Export Perm', '10000015');
+
+        $vulnerable = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'vuln@perm.test',
+            'role' => 'siswa',
+            'password' => Hash::make('20261111'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $vulnerable->id,
+            'type' => 'siswa',
+            'identifier_number' => '20261111',
+        ]);
+
+        $tempDir = sys_get_temp_dir().'/bitanic_perm_test_'.Str::random(8);
+        $exportPath = $tempDir.'/rekap.xlsx';
+
+        try {
+            $this->artisan('bitanic:reset-default-nis-passwords', ['--export' => $exportPath])
+                ->assertExitCode(0);
+
+            $this->assertFileExists($exportPath);
+            $this->assertStringStartsWith('PK', (string) file_get_contents($exportPath));
+            $this->assertSame(0600, fileperms($exportPath) & 0777);
+        } finally {
+            @unlink($exportPath);
+            @rmdir($tempDir);
+        }
     }
 }
