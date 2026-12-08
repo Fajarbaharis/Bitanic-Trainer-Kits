@@ -1,0 +1,353 @@
+<?php
+
+namespace Tests\Feature\Security;
+
+use App\Models\Classroom;
+use App\Models\School;
+use App\Models\User;
+use App\Models\UserProfile;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class StudentCredentialSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createActiveSchool(string $name, string $npsn): School
+    {
+        return School::create([
+            'name' => $name,
+            'npsn' => $npsn,
+            'status' => 'active',
+        ]);
+    }
+
+    private function createSchoolAdmin(School $school, string $email): User
+    {
+        return User::factory()->create([
+            'school_id' => $school->id,
+            'email' => $email,
+            'role' => 'admin_sekolah',
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+    }
+
+    public function test_student_master_store_never_uses_nis_as_password_and_flashes_one_time_credential(): void
+    {
+        $school = $this->createActiveSchool('SMK Negeri 1', '10000001');
+        $admin = $this->createSchoolAdmin($school, 'admin@smkn1.test');
+
+        $response = $this->actingAs($admin)->post(route('master.students.store'), [
+            'name' => 'Budi Santoso',
+            'email' => 'budi@smkn1.test',
+            'identifier_number' => '2026001',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('new_student_credential');
+
+        $student = User::where('email', 'budi@smkn1.test')->firstOrFail();
+        $this->assertTrue((bool) $student->must_change_password);
+        $this->assertFalse(Hash::check('2026001', $student->password));
+    }
+
+    public function test_student_master_store_rejects_manual_password_equal_to_nis(): void
+    {
+        $school = $this->createActiveSchool('SMK Negeri 1', '10000001');
+        $admin = $this->createSchoolAdmin($school, 'admin@smkn1.test');
+
+        $response = $this->actingAs($admin)->post(route('master.students.store'), [
+            'name' => 'Budi Santoso',
+            'email' => 'budi2@smkn1.test',
+            'identifier_number' => '20260012',
+            'password' => '20260012',
+        ]);
+
+        $response->assertSessionHasErrors('password');
+        $this->assertDatabaseMissing('users', ['email' => 'budi2@smkn1.test']);
+    }
+
+    public function test_classroom_direct_and_user_directory_never_use_nis_as_password(): void
+    {
+        $school = $this->createActiveSchool('SMK Negeri 2', '10000002');
+        $admin = $this->createSchoolAdmin($school, 'admin@smkn2.test');
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH 1',
+        ]);
+
+        $this->actingAs($admin)->post(route('classes.students.storeDirect', $classroom->id), [
+            'name' => 'Siti Aminah',
+            'email' => 'siti@smkn2.test',
+            'identifier_number' => '2026002',
+        ])->assertRedirect()->assertSessionHas('new_student_credential');
+
+        $siti = User::where('email', 'siti@smkn2.test')->firstOrFail();
+        $this->assertFalse(Hash::check('2026002', $siti->password));
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'name' => 'Andi Wijaya',
+            'email' => 'andi@smkn2.test',
+            'role' => 'siswa',
+            'identifier_number' => '2026003',
+        ])->assertRedirect()->assertSessionHas('new_student_credential');
+
+        $andi = User::where('email', 'andi@smkn2.test')->firstOrFail();
+        $this->assertFalse(Hash::check('2026003', $andi->password));
+    }
+
+    public function test_bulk_import_generates_random_passwords_and_one_time_xlsx_download(): void
+    {
+        $school = $this->createActiveSchool('SMK Negeri 3', '10000003');
+        $admin = $this->createSchoolAdmin($school, 'admin@smkn3.test');
+        $otherAdmin = $this->createSchoolAdmin($school, 'other@smkn3.test');
+
+        $response = $this->actingAs($admin)->postJson(route('users.import.execute'), [
+            'default_role' => 'siswa',
+            'rows' => [
+                [
+                    'name' => 'Zaki Pratama',
+                    'email' => 'zaki@smkn3.test',
+                    'role' => 'siswa',
+                    'identifier_number' => '99887766',
+                    'class_grade' => 'X ATPH 2',
+                ],
+                [
+                    'name' => 'Ayu Lestari',
+                    'email' => 'ayu@smkn3.test',
+                    'role' => 'siswa',
+                    'identifier_number' => '99887767',
+                    'class_grade' => 'X ATPH 1',
+                ],
+            ],
+        ]);
+
+        $response->assertOk();
+        $response->assertJsonPath('imported_count', 2);
+
+        $downloadUrl = $response->json('credentials_download_url');
+        $this->assertNotEmpty($downloadUrl);
+
+        $zaki = User::where('email', 'zaki@smkn3.test')->firstOrFail();
+        $ayu = User::where('email', 'ayu@smkn3.test')->firstOrFail();
+        $this->assertFalse(Hash::check('99887766', $zaki->password));
+        $this->assertFalse(Hash::check('99887767', $ayu->password));
+
+        // Different admin cannot download someone else's token
+        $this->actingAs($otherAdmin)->get($downloadUrl)->assertNotFound();
+
+        // Creator can download once as .xlsx (PKZip header)
+        $downloadResponse = $this->actingAs($admin)->get($downloadUrl);
+        $downloadResponse->assertOk();
+        $downloadResponse->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $binary = $downloadResponse->getFile()->getContent();
+        $this->assertStringStartsWith('PK', $binary);
+
+        // Second attempt fails (one-time token consumed)
+        $this->actingAs($admin)->get($downloadUrl)->assertNotFound();
+    }
+
+    public function test_individual_student_password_reset_is_tenant_scoped_and_flashes_new_credential(): void
+    {
+        $schoolA = $this->createActiveSchool('SMK A', '10000004');
+        $schoolB = $this->createActiveSchool('SMK B', '10000005');
+        $adminA = $this->createSchoolAdmin($schoolA, 'admin@smka.test');
+        $adminB = $this->createSchoolAdmin($schoolB, 'admin@smkb.test');
+
+        $studentA = User::factory()->create([
+            'school_id' => $schoolA->id,
+            'email' => 'siswa@smka.test',
+            'role' => 'siswa',
+            'password' => Hash::make('OldSecret123'),
+            'must_change_password' => false,
+        ]);
+
+        // Cross-school reset denied
+        $this->actingAs($adminB)
+            ->post(route('master.students.reset-password', $studentA->id))
+            ->assertForbidden();
+
+        // Same-school reset succeeds
+        $this->actingAs($adminA)
+            ->post(route('master.students.reset-password', $studentA->id))
+            ->assertRedirect()
+            ->assertSessionHas('new_student_credential');
+
+        $studentA->refresh();
+        $this->assertTrue((bool) $studentA->must_change_password);
+        $this->assertFalse(Hash::check('OldSecret123', $studentA->password));
+    }
+
+    public function test_password_spraying_from_same_ip_is_throttled(): void
+    {
+        for ($i = 1; $i <= 25; $i++) {
+            $res = $this->post('/login', [
+                'login' => '20260'.str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+                'password' => '20260'.str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+            ]);
+            $res->assertSessionHasErrors('email');
+        }
+
+        $throttled = $this->post('/login', [
+            'login' => '20260999',
+            'password' => '20260999',
+        ]);
+        $throttled->assertSessionHasErrors('email');
+        $errors = session('errors')->get('email');
+        $this->assertStringContainsString('Terlalu banyak percobaan login', $errors[0]);
+    }
+
+    public function test_duplicate_nis_across_schools_is_rejected_for_nis_login(): void
+    {
+        $schoolA = $this->createActiveSchool('SMK Alpha', '10000006');
+        $schoolB = $this->createActiveSchool('SMK Beta', '10000007');
+
+        $studentA = User::factory()->create([
+            'school_id' => $schoolA->id,
+            'email' => 's1@alpha.test',
+            'role' => 'siswa',
+            'password' => Hash::make('SharedPass123!'),
+            'is_active' => true,
+        ]);
+        UserProfile::create(['user_id' => $studentA->id, 'type' => 'siswa', 'identifier_number' => '55555']);
+
+        $studentB = User::factory()->create([
+            'school_id' => $schoolB->id,
+            'email' => 's2@beta.test',
+            'role' => 'siswa',
+            'password' => Hash::make('SharedPass123!'),
+            'is_active' => true,
+        ]);
+        UserProfile::create(['user_id' => $studentB->id, 'type' => 'siswa', 'identifier_number' => '55555']);
+
+        $response = $this->post('/login', [
+            'login' => '55555',
+            'password' => 'SharedPass123!',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_reset_default_nis_passwords_command_resets_only_matching_accounts(): void
+    {
+        $school = $this->createActiveSchool('SMK Command', '10000008');
+
+        $vulnerable = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'vuln@cmd.test',
+            'role' => 'siswa',
+            'password' => Hash::make('12345678'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create(['user_id' => $vulnerable->id, 'type' => 'siswa', 'identifier_number' => '12345678']);
+
+        $safe = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'safe@cmd.test',
+            'role' => 'siswa',
+            'password' => Hash::make('CustomPass99!'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create(['user_id' => $safe->id, 'type' => 'siswa', 'identifier_number' => '87654321']);
+
+        $this->artisan('bitanic:reset-default-nis-passwords', ['--dry-run' => true])
+            ->expectsOutputToContain('Ditemukan 1 akun siswa')
+            ->assertExitCode(0);
+
+        $this->artisan('bitanic:reset-default-nis-passwords')
+            ->expectsOutputToContain('Berhasil mereset 1 akun siswa')
+            ->assertExitCode(0);
+
+        $vulnerable->refresh();
+        $safe->refresh();
+
+        $this->assertFalse(Hash::check('12345678', $vulnerable->password));
+        $this->assertTrue(Hash::check('CustomPass99!', $safe->password));
+    }
+
+    public function test_single_student_creation_provides_one_time_xlsx_download(): void
+    {
+        $school = $this->createActiveSchool('SMK Single', '10000009');
+        $admin = $this->createSchoolAdmin($school, 'admin@single.test');
+
+        $response = $this->actingAs($admin)->post(route('master.students.store'), [
+            'name' => 'Rina Kartika',
+            'email' => 'rina@single.test',
+            'identifier_number' => '2026901',
+        ]);
+
+        $response->assertRedirect();
+        $credential = session('new_student_credential');
+        $this->assertNotEmpty($credential['download_url'] ?? null);
+
+        $dl = $this->actingAs($admin)->get($credential['download_url']);
+        $dl->assertOk();
+        $dl->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringStartsWith('PK', $dl->getFile()->getContent());
+
+        // One-time download consumed
+        $this->actingAs($admin)->get($credential['download_url'])->assertNotFound();
+    }
+
+    public function test_export_pending_credentials_resets_only_unactivated_students_in_selected_class(): void
+    {
+        $school = $this->createActiveSchool('SMK Kelas', '10000010');
+        $otherSchool = $this->createActiveSchool('SMK Lain', '10000011');
+        $admin = $this->createSchoolAdmin($school, 'admin@kelas.test');
+        $otherAdmin = $this->createSchoolAdmin($otherSchool, 'admin@lain.test');
+
+        $classA = Classroom::create(['school_id' => $school->id, 'name' => 'XI ATPH 1']);
+        $classB = Classroom::create(['school_id' => $school->id, 'name' => 'XI ATPH 2']);
+
+        $pendingA = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'pending-a@kelas.test',
+            'role' => 'siswa',
+            'password' => Hash::make('InitPassA1'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create(['user_id' => $pendingA->id, 'type' => 'siswa', 'classroom_id' => $classA->id, 'identifier_number' => '111']);
+
+        $activeA = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'active-a@kelas.test',
+            'role' => 'siswa',
+            'password' => Hash::make('StudentOwnPass1!'),
+            'must_change_password' => false,
+        ]);
+        UserProfile::create(['user_id' => $activeA->id, 'type' => 'siswa', 'classroom_id' => $classA->id, 'identifier_number' => '112']);
+
+        $pendingB = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'pending-b@kelas.test',
+            'role' => 'siswa',
+            'password' => Hash::make('InitPassB1'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create(['user_id' => $pendingB->id, 'type' => 'siswa', 'classroom_id' => $classB->id, 'identifier_number' => '113']);
+
+        // Cross-school classroom export forbidden
+        $this->actingAs($otherAdmin)
+            ->post(route('master.students.export-pending-credentials'), ['classroom_id' => (string) $classA->id])
+            ->assertForbidden();
+
+        // Export only classA
+        $res = $this->actingAs($admin)
+            ->post(route('master.students.export-pending-credentials'), ['classroom_id' => (string) $classA->id]);
+        $res->assertOk();
+        $res->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringStartsWith('PK', $res->getFile()->getContent());
+
+        $pendingA->refresh();
+        $activeA->refresh();
+        $pendingB->refresh();
+
+        $this->assertFalse(Hash::check('InitPassA1', $pendingA->password));
+        $this->assertTrue(Hash::check('StudentOwnPass1!', $activeA->password));
+        $this->assertTrue(Hash::check('InitPassB1', $pendingB->password));
+    }
+}

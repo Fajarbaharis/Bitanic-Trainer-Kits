@@ -10,6 +10,7 @@ use App\Models\School;
 use App\Models\StudentGroup;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Auth\InitialPasswordGenerator;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -163,11 +164,18 @@ class UserDirectoryController extends Controller
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
         ]);
 
-        $initialPassword = ($validated['role'] === 'siswa' && ! empty($validated['identifier_number']))
-            ? trim($validated['identifier_number'])
-            : Str::random(16);
+        if (! empty($validated['password']) && InitialPasswordGenerator::matchesIdentifier($validated['password'], $validated['identifier_number'] ?? null)) {
+            return back()->withErrors([
+                'password' => 'Kata sandi awal tidak boleh sama dengan NIS/NIP pengguna.',
+            ])->withInput();
+        }
+
+        $initialPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : InitialPasswordGenerator::generate();
 
         DB::transaction(function () use ($validated, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -217,10 +225,30 @@ class UserDirectoryController extends Controller
             ]);
         });
 
+        $classroomName = ! empty($validated['classroom_id'])
+            ? (Classroom::where('id', $validated['classroom_id'])->value('name') ?? 'Tanpa Kelas')
+            : 'Tanpa Kelas';
+
+        $downloadUrl = InitialPasswordGenerator::issueOneTimeDownloadUrl($currentUser->id, [[
+            'classroom' => $classroomName,
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : '—',
+            'role' => $validated['role'],
+            'initial_password' => $initialPassword,
+        ]]);
+
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
         return redirect()->route('users.index', $redirectParams)
-            ->with('success', "Akun {$validated['name']} berhasil didaftarkan dan tautan aktivasi telah dikirimkan.");
+            ->with('success', "Akun {$validated['name']} berhasil didaftarkan dan tautan aktivasi telah dikirimkan.")
+            ->with('new_student_credential', [
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : '—',
+                'password' => $initialPassword,
+                'download_url' => $downloadUrl,
+            ]);
     }
 
     /**

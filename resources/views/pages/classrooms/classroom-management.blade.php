@@ -25,6 +25,7 @@
     editGroupData: { id: null, name: '', device_id: '', leader_id: '', notes: '' },
     importFile: null,
     importPreview: null,
+    importResult: null,
     importLoading: false,
     importError: null,
     uploadProgress: false,
@@ -143,8 +144,14 @@
             });
             const data = await res.json();
             if (res.ok) {
-                window.notifyAfterReload?.('success', data.message || `Berhasil mengimpor ${validRows.length} data pengguna.`);
-                window.location.reload();
+                this.uploadProgress = false;
+                if (data.credentials_download_url) {
+                    this.importResult = data;
+                    this.importPreview = null;
+                } else {
+                    window.notifyAfterReload?.('success', data.message || `Berhasil mengimpor ${validRows.length} data pengguna.`);
+                    window.location.reload();
+                }
             } else {
                 this.importError = data.message || 'Gagal melakukan eksekusi import.';
                 this.uploadProgress = false;
@@ -311,6 +318,7 @@
         @endif
     </div>
 
+    <x-one-time-credential-banner />
     <x-validation-errors />
 
     @if(!empty($unassignedStudentsCount) && $unassignedStudentsCount > 0)
@@ -1169,19 +1177,30 @@
                 </div>
             </div>
 
+            <x-import-credentials-result />
+
             <!-- Footer Actions -->
             <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
-                <button type="button" @click="showImportModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Tutup</button>
-                <button
-                    type="button"
-                    x-show="importPreview && importPreview.valid_count > 0"
-                    :disabled="uploadProgress"
-                    @click="submitImport"
-                    class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 inline-flex items-center gap-2 transition-colors shadow-2xs"
-                >
-                    <span x-show="!uploadProgress">Impor <span x-text="importPreview?.valid_count"></span> Akun Valid</span>
-                    <span x-show="uploadProgress">Memproses...</span>
-                </button>
+                <template x-if="!importResult">
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="showImportModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">Tutup</button>
+                        <button
+                            type="button"
+                            x-show="importPreview && importPreview.valid_count > 0"
+                            :disabled="uploadProgress"
+                            @click="submitImport"
+                            class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 inline-flex items-center gap-2 transition-colors shadow-2xs"
+                        >
+                            <span x-show="!uploadProgress">Impor <span x-text="importPreview?.valid_count"></span> Akun Valid</span>
+                            <span x-show="uploadProgress">Memproses...</span>
+                        </button>
+                    </div>
+                </template>
+                <template x-if="importResult">
+                    <button type="button" @click="window.location.reload()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] cursor-pointer">
+                        Selesai &amp; Muat Ulang
+                    </button>
+                </template>
             </div>
         </div>
     </div>
