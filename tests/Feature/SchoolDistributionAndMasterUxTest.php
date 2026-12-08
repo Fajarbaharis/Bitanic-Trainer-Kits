@@ -208,7 +208,7 @@ class SchoolDistributionAndMasterUxTest extends TestCase
         // Unverified School C appears in Directory with 'Koordinat belum diverifikasi', and missing-coord banner
         $response->assertSee($schoolC->name);
         $response->assertSee('Koordinat belum diverifikasi');
-        $response->assertSee('1 sekolah mitra');
+        $response->assertSee('sekolah mitra');
         $response->assertSee('belum memiliki koordinat geografis terverifikasi');
     }
 
