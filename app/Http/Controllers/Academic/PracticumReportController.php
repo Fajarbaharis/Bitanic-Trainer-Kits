@@ -9,6 +9,7 @@ use App\Models\Classroom;
 use App\Models\ModulePracticum;
 use App\Models\StudentReport;
 use App\Models\User;
+use App\Services\Academic\PracticumVerificationSummaryService;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +69,7 @@ class PracticumReportController extends Controller
             ];
 
             $query = (clone $baseQuery)
-                ->with(['user.profile.classroom', 'module', 'teacher', 'device', 'schedule', 'evidenceReading', 'latestAttempt'])
+                ->with(['user.profile.classroom', 'studentGroup.leader', 'module', 'teacher', 'device', 'schedule', 'evidenceReading', 'latestAttempt'])
                 ->latest('updated_at')
                 ->latest('id');
 
@@ -83,10 +84,12 @@ class PracticumReportController extends Controller
             )->get();
 
             $studentIds = $students->pluck('id')->all();
+            $groupIds = $students->pluck('profile.student_group_id')->filter()->unique()->values()->all();
+
             $reportsByUser = $studentIds === []
                 ? collect()
                 : StudentReport::query()
-                    ->with(['module', 'teacher', 'device', 'schedule', 'evidenceReading', 'latestAttempt'])
+                    ->with(['module', 'studentGroup.leader', 'teacher', 'device', 'schedule', 'evidenceReading', 'latestAttempt'])
                     ->whereIn('user_id', $studentIds)
                     ->when($moduleIdFilter, fn ($q) => $q->where('module_id', (int) $moduleIdFilter))
                     ->latest('updated_at')
@@ -94,13 +97,34 @@ class PracticumReportController extends Controller
                     ->get()
                     ->groupBy('user_id');
 
+            $groupReportsByGroup = $groupIds === []
+                ? collect()
+                : StudentReport::query()
+                    ->with(['module', 'studentGroup.leader', 'teacher', 'device', 'schedule', 'evidenceReading', 'latestAttempt'])
+                    ->whereIn('student_group_id', $groupIds)
+                    ->when($moduleIdFilter, fn ($q) => $q->where('module_id', (int) $moduleIdFilter))
+                    ->latest('updated_at')
+                    ->latest('id')
+                    ->get()
+                    ->groupBy('student_group_id');
+
             $allRows = collect();
             foreach ($students as $student) {
                 $studentReports = $reportsByUser->get($student->id);
+                $groupId = $student->profile?->student_group_id;
+                $groupReports = $groupId ? $groupReportsByGroup->get($groupId) : null;
+
                 if ($studentReports && $studentReports->isNotEmpty()) {
                     foreach ($studentReports as $rep) {
                         $rep->setRelation('user', $student);
                         $allRows->push($rep);
+                    }
+                } elseif ($groupReports && $groupReports->isNotEmpty()) {
+                    foreach ($groupReports as $grep) {
+                        $cloned = clone $grep;
+                        $cloned->setRelation('user', $student);
+                        $cloned->setAttribute('is_group_member_proxy', true);
+                        $allRows->push($cloned);
                     }
                 } else {
                     $placeholder = new StudentReport([
@@ -163,13 +187,19 @@ class PracticumReportController extends Controller
     /**
      * Display detailed view of a single student practicum report with LKS answers, telemetry, attempts, and grading panel.
      */
-    public function show(Request $request, int $reportId, SchoolContextResolver $contextResolver): View
-    {
+    public function show(
+        Request $request,
+        int $reportId,
+        SchoolContextResolver $contextResolver,
+        PracticumVerificationSummaryService $verificationService
+    ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
 
         $report = StudentReport::with([
             'user.profile.classroom',
+            'studentGroup.leader',
+            'studentGroup.profiles.user',
             'module',
             'teacher',
             'device',
@@ -185,11 +215,14 @@ class PracticumReportController extends Controller
         $this->authorize('view', $report);
 
         $isEvaluator = $user && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin());
+        $verificationSummary = $verificationService->summarize($report);
 
         return view('pages.reports.show', [
             'user' => $user,
             'report' => $report,
             'isEvaluator' => $isEvaluator,
+            'verificationSummary' => $verificationSummary,
+            'teacherGuide' => $isEvaluator ? $report->module?->teacher_guide : null,
             'selectedSchoolId' => $context->selectedSchoolId,
             'isSuperuser' => $context->isSuperuser,
         ]);
@@ -288,17 +321,20 @@ class PracticumReportController extends Controller
                 'Nama Siswa',
                 'NIS / Identitas',
                 'Kelas',
+                'Mode / Kelompok',
                 'Modul Praktikum',
                 'Pertemuan Ke',
                 'Percobaan Ke',
                 'Provenance Sensor',
                 'Waktu Pengumpulan (WIB)',
                 'Status Laporan',
+                'Status K3',
+                'Status KKTP',
                 'Nilai Akhir',
                 'Feedback Guru',
             ]);
 
-            $baseQuery->with(['user.profile.classroom', 'module', 'teacher', 'latestAttempt'])
+            $baseQuery->with(['user.profile.classroom', 'studentGroup', 'module', 'teacher', 'latestAttempt'])
                 ->latest('updated_at')
                 ->latest('id')
                 ->chunk(100, function ($chunk) use ($handle) {
@@ -325,16 +361,36 @@ class PracticumReportController extends Controller
                             default => ! empty($snapshot['has_telemetry']) ? 'Tidak Diketahui' : '—',
                         };
 
+                        $modeLabel = $report->studentGroup
+                            ? 'Kelompok: '.$report->studentGroup->name
+                            : 'Individu';
+
+                        $k3Label = match ($report->k3_passed) {
+                            true => 'Lulus K3',
+                            false => 'Remedial K3',
+                            default => '—',
+                        };
+
+                        $kktpLabel = match ($report->competency_status) {
+                            'competent' => 'Kompeten',
+                            'needs_guidance' => 'Perlu Pendampingan',
+                            'not_competent_k3' => 'Belum Kompeten (K3)',
+                            default => '—',
+                        };
+
                         fputcsv($handle, [
                             $this->sanitizeCsvCell($report->user?->name ?? '—'),
                             $this->sanitizeCsvCell($profile?->identifier_number ?? '—'),
                             $this->sanitizeCsvCell($profile?->classroom?->name ?? ($profile?->class_grade ?? '—')),
+                            $this->sanitizeCsvCell($modeLabel),
                             $this->sanitizeCsvCell($report->module?->title ?? '—'),
                             $report->module?->meeting_number ?? '—',
-                            $report->attempt_count ?? 1,
+                            $report->attempt_count ?? 0,
                             $provenance,
                             $submittedWib,
                             $statusLabel,
+                            $k3Label,
+                            $kktpLabel,
                             $report->final_grade !== null ? number_format((float) $report->final_grade, 1) : '—',
                             $this->sanitizeCsvCell($report->teacher_feedback ?? '—'),
                         ]);
@@ -363,7 +419,15 @@ class PracticumReportController extends Controller
         $baseQuery = StudentReport::query();
 
         if ($user?->isSiswa()) {
-            $baseQuery->where('user_id', $user->id);
+            $user->loadMissing('profile');
+            $groupId = $user->profile?->student_group_id;
+
+            $baseQuery->where(function (Builder $q) use ($user, $groupId): void {
+                $q->where('user_id', $user->id);
+                if ($groupId) {
+                    $q->orWhere('student_group_id', $groupId);
+                }
+            });
         } elseif ($targetSchoolId) {
             $baseQuery->whereHas('user', fn ($u) => $u->where('school_id', $targetSchoolId));
         }
@@ -391,9 +455,11 @@ class PracticumReportController extends Controller
 
         if ($searchQuery !== '' && ! $user?->isSiswa()) {
             $needle = '%'.mb_strtolower($searchQuery).'%';
-            $baseQuery->whereHas('user', function ($u) use ($needle) {
-                $u->whereRaw('LOWER(name) LIKE ?', [$needle])
-                    ->orWhereHas('profile', fn ($p) => $p->whereRaw('LOWER(identifier_number) LIKE ?', [$needle]));
+            $baseQuery->where(function (Builder $q) use ($needle): void {
+                $q->whereHas('user', function ($u) use ($needle) {
+                    $u->whereRaw('LOWER(name) LIKE ?', [$needle])
+                        ->orWhereHas('profile', fn ($p) => $p->whereRaw('LOWER(identifier_number) LIKE ?', [$needle]));
+                })->orWhereHas('studentGroup', fn ($g) => $g->whereRaw('LOWER(name) LIKE ?', [$needle]));
             });
         }
 
@@ -413,7 +479,7 @@ class PracticumReportController extends Controller
     ): Builder {
         $studentQuery = User::query()
             ->where('role', 'siswa')
-            ->with('profile.classroom')
+            ->with(['profile.classroom', 'profile.studentGroup.leader'])
             ->when($targetSchoolId !== null, fn (Builder $q) => $q->where('school_id', $targetSchoolId))
             ->when($user?->isGuru(), fn (Builder $q) => $q->whereHas('profile.classroom', fn (Builder $c) => $c->where('homeroom_teacher_id', $user->id)));
 
@@ -434,7 +500,8 @@ class PracticumReportController extends Controller
             $needle = '%'.mb_strtolower($searchQuery).'%';
             $studentQuery->where(function (Builder $u) use ($needle): void {
                 $u->whereRaw('LOWER(name) LIKE ?', [$needle])
-                    ->orWhereHas('profile', fn (Builder $p) => $p->whereRaw('LOWER(identifier_number) LIKE ?', [$needle]));
+                    ->orWhereHas('profile', fn (Builder $p) => $p->whereRaw('LOWER(identifier_number) LIKE ?', [$needle]))
+                    ->orWhereHas('profile.studentGroup', fn (Builder $g) => $g->whereRaw('LOWER(name) LIKE ?', [$needle]));
             });
         }
 
