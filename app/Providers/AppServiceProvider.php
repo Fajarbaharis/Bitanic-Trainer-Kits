@@ -62,12 +62,19 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(SoilType::class, SoilTypePolicy::class);
         Gate::policy(IrrigationSchedule::class, IrrigationPolicy::class);
 
-        RateLimiter::for('device-auth-fail', static fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
         RateLimiter::for('device-ingest', static fn (Request $request) => Limit::perMinute(60)->by(
             optional($request->attributes->get('device'))->id ?? $request->ip()
         ));
         RateLimiter::for('webhook', static fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
-        RateLimiter::for('kiosk', static fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('kiosk', static function (Request $request): Limit {
+            $deviceRoute = $request->route('device');
+            $deviceCode = $deviceRoute instanceof Device
+                ? $deviceRoute->code
+                : (is_string($deviceRoute) && $deviceRoute !== '' ? $deviceRoute : 'global');
+
+            return Limit::perMinute(120)->by($request->ip().'|'.$deviceCode);
+        });
+        RateLimiter::for('kit-spec', static fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
         View::composer(['auth.login', 'layouts.app', 'components.sidebar'], function ($view): void {
             $view->with('platformBranding', app(PlatformBrandingService::class)->get());

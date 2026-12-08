@@ -260,8 +260,10 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
 Route::middleware('throttle:kiosk')->group(function () {
     Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
     Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
+});
 
-    // 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+// 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+Route::middleware('throttle:kit-spec')->group(function () {
     Route::get('/unit/{serial}', [TrainerKitSpecificationController::class, 'show'])
         ->where('serial', '[^/]+')
         ->name('kit.spec');

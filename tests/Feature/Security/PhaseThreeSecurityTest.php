@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\DeviceApiKey;
 use App\Models\School;
+use App\Models\TrainerKitInventory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -74,7 +75,7 @@ class PhaseThreeSecurityTest extends TestCase
         $device = Device::create(['school_id' => $school->id, 'code' => 'TK-RATE-01', 'name' => 'Kit 1', 'is_active' => true]);
         $issued = DeviceApiKey::generateForDevice($device);
 
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < 60; $i++) {
             $this->withServerVariables(['REMOTE_ADDR' => '10.99.99.99'])
                 ->postJson('/api/v1/telemetry/ingest', [
                     'soilrs485' => ['Ph' => 6.5],
@@ -85,6 +86,107 @@ class PhaseThreeSecurityTest extends TestCase
             ->postJson('/api/v1/telemetry/ingest', [
                 'soilrs485' => ['Ph' => 6.5],
             ], ['X-Device-Key' => $issued['plain_key']])->assertStatus(429);
+    }
+
+    public function test_multiple_valid_devices_behind_same_nat_ip_are_not_throttled_by_auth_fail_limiter(): void
+    {
+        $school = School::create(['name' => 'SMK NAT Lab', 'slug' => 'smk-nat-30000003', 'npsn' => '30000003', 'status' => 'active']);
+        $deviceOne = Device::create(['school_id' => $school->id, 'code' => 'TK-NAT-01', 'name' => 'Kit NAT 1', 'is_active' => true]);
+        $deviceTwo = Device::create(['school_id' => $school->id, 'code' => 'TK-NAT-02', 'name' => 'Kit NAT 2', 'is_active' => true]);
+        $keyOne = DeviceApiKey::generateForDevice($deviceOne);
+        $keyTwo = DeviceApiKey::generateForDevice($deviceTwo);
+
+        for ($i = 0; $i < 25; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.10'])
+                ->postJson('/api/v1/telemetry/ingest', [
+                    'soilrs485' => ['Ph' => 6.5],
+                ], ['X-Device-Key' => $keyOne['plain_key']])->assertCreated();
+
+            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.10'])
+                ->postJson('/api/v1/telemetry/ingest', [
+                    'soilrs485' => ['Ph' => 6.6],
+                ], ['X-Device-Key' => $keyTwo['plain_key']])->assertCreated();
+        }
+    }
+
+    public function test_invalid_device_key_attempts_are_rate_limited_without_counting_valid_requests(): void
+    {
+        $school = School::create(['name' => 'SMK Fail Auth', 'slug' => 'smk-fail-30000004', 'npsn' => '30000004', 'status' => 'active']);
+        $device = Device::create(['school_id' => $school->id, 'code' => 'TK-FAIL-01', 'name' => 'Kit Fail 1', 'is_active' => true]);
+        $issued = DeviceApiKey::generateForDevice($device);
+
+        // Valid requests must not burn the failure-only quota
+        for ($i = 0; $i < 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.20'])
+                ->postJson('/api/v1/telemetry/ingest', [
+                    'soilrs485' => ['Ph' => 6.5],
+                ], ['X-Device-Key' => $issued['plain_key']])->assertCreated();
+        }
+
+        // First 30 invalid attempts return 401
+        for ($i = 0; $i < 30; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.20'])
+                ->postJson('/api/v1/telemetry/ingest', [
+                    'soilrs485' => ['Ph' => 6.5],
+                ], ['X-Device-Key' => 'invalid-device-key'])->assertUnauthorized();
+        }
+
+        // 31st invalid attempt triggers 429 with Retry-After header
+        $blocked = $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.20'])
+            ->postJson('/api/v1/telemetry/ingest', [
+                'soilrs485' => ['Ph' => 6.5],
+            ], ['X-Device-Key' => 'invalid-device-key']);
+
+        $blocked->assertStatus(429);
+        $blocked->assertHeader('Retry-After');
+    }
+
+    public function test_kiosk_rate_limiter_is_scoped_per_device_and_separated_from_kit_spec(): void
+    {
+        $school = School::create(['name' => 'SMK Kiosk Lab', 'slug' => 'smk-kiosk-30000005', 'npsn' => '30000005', 'status' => 'active']);
+        Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-KIOSK-01',
+            'name' => 'Kiosk 1',
+            'is_active' => true,
+            'kiosk_token' => 'kiosk-secret-one',
+        ]);
+        Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-KIOSK-02',
+            'name' => 'Kiosk 2',
+            'is_active' => true,
+            'kiosk_token' => 'kiosk-secret-two',
+        ]);
+        TrainerKitInventory::create([
+            'serial_number' => 'BTK-SPEC-RATE-01',
+            'model_name' => 'Bitanic Trainer Kit v2.0',
+            'status' => TrainerKitInventory::STATUS_ACTIVATED,
+            'school_id' => $school->id,
+        ]);
+
+        // 65 requests for device 1 from shared NAT IP must pass (limit 120/min per IP+device)
+        for ($i = 0; $i < 65; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
+                ->getJson('/display/TK-KIOSK-01/telemetry?token=kiosk-secret-one')
+                ->assertOk();
+        }
+
+        // Device 2 from the same NAT IP still has its own quota
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
+            ->getJson('/display/TK-KIOSK-02/telemetry?token=kiosk-secret-two')
+            ->assertOk();
+
+        // /unit/{serial} uses separate kit-spec limiter (30/min per IP)
+        for ($i = 0; $i < 30; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
+                ->get('/unit/BTK-SPEC-RATE-01')
+                ->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
+            ->get('/unit/BTK-SPEC-RATE-01')
+            ->assertStatus(429);
     }
 
     public function test_email_change_requires_current_password_while_name_change_does_not(): void
