@@ -16,7 +16,7 @@
     "dependencies": {
         "@hotwired/turbo": "^8.0.23",
         "@types/leaflet": "^1.9.22",
-        "alpinejs": "^3.17.5",
+        "alpinejs": "^3.17.6",
         "apexcharts": "^8.8.2",
         "flatpickr": "^4.6.13",
         "leaflet": "^1.9.4",
