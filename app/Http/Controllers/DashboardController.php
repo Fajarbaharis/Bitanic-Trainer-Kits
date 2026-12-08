@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivitySchedule;
-use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\StudentReport;
-use App\Models\User;
 use App\Models\UserProfile;
 use App\Services\Academic\GuruDashboardService;
 use App\Services\Academic\ScheduleContextResolver;
@@ -17,7 +15,6 @@ use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\License\SchoolLicenseResolver;
 use App\Services\Tenancy\SchoolContextResolver;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 

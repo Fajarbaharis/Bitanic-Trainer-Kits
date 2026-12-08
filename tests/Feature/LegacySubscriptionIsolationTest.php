@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -21,7 +22,7 @@ class LegacySubscriptionIsolationTest extends TestCase
 
     public function test_sidebar_does_not_expose_a_subscription_navigation_link(): void
     {
-        $user = \App\Models\User::factory()->create(['role' => 'superuser', 'school_id' => null]);
+        $user = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
 
         $this->actingAs($user)
             ->get('/')

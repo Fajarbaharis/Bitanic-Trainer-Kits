@@ -94,11 +94,13 @@ class RecordAuditLogAction
         foreach ($data as $key => $value) {
             if (is_string($key) && in_array(mb_strtolower($key, 'UTF-8'), $redactKeys, true)) {
                 $result[$key] = '[REDACTED]';
+
                 continue;
             }
 
             if (is_array($value)) {
                 $result[$key] = $this->redactArray($value);
+
                 continue;
             }
 

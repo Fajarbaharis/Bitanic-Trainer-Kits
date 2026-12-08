@@ -10,7 +10,6 @@ use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\User;
-use App\Models\UserProfile;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;

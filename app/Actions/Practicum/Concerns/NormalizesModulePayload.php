@@ -111,7 +111,6 @@ trait NormalizesModulePayload
     }
 
     /**
-     * @param  mixed  $items
      * @return array<int, string>
      */
     protected function normalizeStringList(mixed $items): array
@@ -123,7 +122,6 @@ trait NormalizesModulePayload
     }
 
     /**
-     * @param  mixed  $rawGuide
      * @return array<string, mixed>|null
      */
     protected function normalizeTeacherGuide(mixed $rawGuide): ?array
