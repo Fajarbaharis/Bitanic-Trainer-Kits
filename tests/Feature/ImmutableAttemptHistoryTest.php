@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Practicum\SubmitStudentReportAction;
 use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\ScheduleParticipant;
@@ -27,6 +28,35 @@ class ImmutableAttemptHistoryTest extends TestCase
         $this->seed(ModulePracticumSeeder::class);
     }
 
+    private function scheduleStudentForModule(User $student, ModulePracticum $module, ?Device $device = null): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $student->school_id,
+            'name' => 'XI ATPH Attempt '.$student->id,
+            'academic_year' => '2026/2027',
+        ]);
+
+        UserProfile::updateOrCreate(
+            ['user_id' => $student->id],
+            [
+                'type' => 'siswa',
+                'classroom_id' => $classroom->id,
+                'assigned_kit_id' => $device?->code,
+            ]
+        );
+
+        ActivitySchedule::create([
+            'school_id' => $student->school_id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'device_id' => $device?->id,
+            'title' => 'Jadwal Praktikum '.$module->id,
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
+        ]);
+    }
+
     // -------------------------------------------------------------------
     // AC-1: Each submission appends a unique attempt; prior attempts remain unchanged.
     // -------------------------------------------------------------------
@@ -35,6 +65,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
 
         $action = app(SubmitStudentReportAction::class);
         $report = $action->execute($student, $module, [
@@ -56,6 +87,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
 
         $action = app(SubmitStudentReportAction::class);
 
@@ -95,6 +127,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         $answers = [
@@ -130,12 +163,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     public function test_attempt_captures_device_and_evidence_reading_snapshot(): void
     {
         $student = User::factory()->create(['role' => 'siswa']);
-        $device = Device::create(['code' => 'TK-ATT-01', 'name' => 'Meja Attempt Test', 'is_active' => true]);
-        UserProfile::create([
-            'user_id' => $student->id,
-            'type' => 'siswa',
-            'assigned_kit_id' => 'TK-ATT-01',
-        ]);
+        $device = Device::create(['school_id' => $student->school_id, 'code' => 'TK-ATT-01', 'name' => 'Meja Attempt Test', 'is_active' => true]);
 
         $reading = TelemetryReading::create([
             'device_id' => $device->id,
@@ -150,6 +178,7 @@ class ImmutableAttemptHistoryTest extends TestCase
         ]);
 
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $device);
         $action = app(SubmitStudentReportAction::class);
 
         $report = $action->execute($student, $module, [
@@ -169,6 +198,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         $report = $action->execute($student, $module, [
@@ -190,6 +220,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         // First submission
@@ -211,6 +242,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         // Two submissions
@@ -241,6 +273,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         // Submit and get graded
@@ -273,8 +306,11 @@ class ImmutableAttemptHistoryTest extends TestCase
         $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
-        $device = Device::create(['code' => 'TK-SCHED-ATT', 'name' => 'Meja Jadwal', 'is_active' => true]);
+        $device = Device::create(['school_id' => $student->school_id, 'code' => 'TK-SCHED-ATT', 'name' => 'Meja Jadwal', 'is_active' => true]);
+        $module = ModulePracticum::firstOrFail();
         $schedule = ActivitySchedule::create([
+            'school_id' => $student->school_id,
+            'module_practicum_id' => $module->id,
             'device_id' => $device->id,
             'title' => 'Praktikum sesi pagi',
             'activity_date' => $nowWib->toDateString(),
@@ -287,7 +323,6 @@ class ImmutableAttemptHistoryTest extends TestCase
             'role' => 'siswa',
         ]);
 
-        $module = ModulePracticum::firstOrFail();
         $action = app(SubmitStudentReportAction::class);
 
         $report = $action->execute($student, $module, [
@@ -310,6 +345,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         $action->execute($student, $module, ['lks_answers' => ['q1' => 'A']]);
@@ -329,6 +365,7 @@ class ImmutableAttemptHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
         $action = app(SubmitStudentReportAction::class);
 
         $report = $action->execute($student, $module, ['lks_answers' => ['q1' => 'Original']]);
@@ -355,9 +392,12 @@ class ImmutableAttemptHistoryTest extends TestCase
         $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
-        $device = Device::create(['code' => 'TK-OUT-WINDOW', 'name' => 'Meja Window Test', 'is_active' => true]);
+        $device = Device::create(['school_id' => $student->school_id, 'code' => 'TK-OUT-WINDOW', 'name' => 'Meja Window Test', 'is_active' => true]);
+        $module = ModulePracticum::firstOrFail();
 
         $schedule = ActivitySchedule::create([
+            'school_id' => $student->school_id,
+            'module_practicum_id' => $module->id,
             'device_id' => $device->id,
             'title' => 'Praktikum sesi pagi',
             'activity_date' => $nowWib->toDateString(),
@@ -383,7 +423,6 @@ class ImmutableAttemptHistoryTest extends TestCase
             'recorded_at' => $nowWib->copy()->subDay()->setTime(10, 0)->setTimezone('UTC'),
         ]);
 
-        $module = ModulePracticum::firstOrFail();
         $action = app(SubmitStudentReportAction::class);
 
         $this->expectException(ValidationException::class);
@@ -400,9 +439,12 @@ class ImmutableAttemptHistoryTest extends TestCase
         $nowWib = Carbon::now('Asia/Jakarta')->setTime(10, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
         $student = User::factory()->create(['role' => 'siswa']);
-        $device = Device::create(['code' => 'TK-NO-STALE', 'name' => 'Meja Stale Check', 'is_active' => true]);
+        $device = Device::create(['school_id' => $student->school_id, 'code' => 'TK-NO-STALE', 'name' => 'Meja Stale Check', 'is_active' => true]);
+        $module = ModulePracticum::firstOrFail();
 
         $schedule = ActivitySchedule::create([
+            'school_id' => $student->school_id,
+            'module_practicum_id' => $module->id,
             'device_id' => $device->id,
             'title' => 'Praktikum sesi pagi',
             'activity_date' => $nowWib->toDateString(),
@@ -428,7 +470,6 @@ class ImmutableAttemptHistoryTest extends TestCase
             'recorded_at' => $nowWib->copy()->setTime(7, 0)->setTimezone('UTC'),
         ]);
 
-        $module = ModulePracticum::firstOrFail();
         $action = app(SubmitStudentReportAction::class);
 
         // Submit without explicit reading ID — should not auto-pick the 07:00 reading from outside window
