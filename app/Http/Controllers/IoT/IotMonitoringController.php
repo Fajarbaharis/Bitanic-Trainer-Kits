@@ -534,6 +534,8 @@ class IotMonitoringController extends Controller
         return response()->json([
             'has_device' => true,
             'device_id' => $activeDevice->id,
+            'device_code' => $activeDevice->code,
+            'device_name' => $activeDevice->name,
             'is_online' => (bool) $activeDevice->is_online,
             'is_live' => $isLive,
             'is_simulation_mode' => $isSimulationMode,

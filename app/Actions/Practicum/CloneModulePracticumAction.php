@@ -33,6 +33,8 @@ class CloneModulePracticumAction
                 'subtitle' => $source->subtitle,
                 'duration_minutes' => $source->duration_minutes,
                 'activity_mode' => $source->activity_mode,
+                'submission_mode' => $source->submission_mode ?? 'individual',
+                'k3_gate_enabled' => $source->k3_gate_enabled ?? true,
                 'badge' => $source->badge,
                 'capaian_pembelajaran' => $source->capaian_pembelajaran,
                 'tujuan_pembelajaran' => $source->tujuan_pembelajaran,
@@ -43,6 +45,8 @@ class CloneModulePracticumAction
                 'steps' => $source->steps,
                 'rubric' => $source->rubric,
                 'lks_questions' => $source->lks_questions,
+                'worksheet_schema' => $source->worksheet_schema,
+                'teacher_guide' => $source->teacher_guide,
             ]);
         });
     }

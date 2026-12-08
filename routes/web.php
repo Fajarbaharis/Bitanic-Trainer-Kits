@@ -121,10 +121,10 @@ Route::post('/modules/{id}/clone', [ModulePracticumController::class, 'clone'])
     ->middleware('auth')
     ->name('modules.clone');
 Route::post('/modules/{id}/submit-lks', [ModulePracticumController::class, 'submitLks'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:siswa'])
     ->name('modules.submit-lks');
 Route::post('/modules/{id}/submit-report', [ModulePracticumController::class, 'submitLks'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:siswa'])
     ->name('modules.submit-report');
 Route::post('/modules/reports/{id}/grade', [ModulePracticumController::class, 'grade'])
     ->middleware(['auth', 'role:guru,superuser'])

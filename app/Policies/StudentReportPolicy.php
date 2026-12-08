@@ -25,6 +25,16 @@ class StudentReportPolicy
             return false;
         }
 
+        if ($user->isSiswa()) {
+            if (! $report->student_group_id || ! $user->school_id || (int) $user->school_id !== (int) $reportStudent->school_id) {
+                return false;
+            }
+
+            $user->loadMissing('profile');
+
+            return (int) ($user->profile?->student_group_id ?? 0) === (int) $report->student_group_id;
+        }
+
         if (! ($user->isTeacher() || $user->isAdmin()) || $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() !== (int) $reportStudent->school_id) {
             return false;
         }
