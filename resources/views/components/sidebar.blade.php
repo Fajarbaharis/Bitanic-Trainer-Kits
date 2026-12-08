@@ -3,8 +3,9 @@
     $role = $user?->role ?? '';
 
     $isSuperuser = $role === 'superuser';
+    $isSuperSchoolAdmin = $role === 'super_admin_sekolah';
     $isGuru = $role === 'guru';
-    $isSchoolAdmin = in_array($role, ['admin', 'admin_sekolah'], true);
+    $isSchoolAdmin = in_array($role, ['admin', 'admin_sekolah', 'super_admin_sekolah'], true);
     $isSiswa = $role === 'siswa';
 
     // Role-aware navigation visibility (mirrors route middleware & POV levels)
@@ -18,19 +19,20 @@
     $canViewSchoolLicense = $isSchoolAdmin; // Status Lisensi Sekolah (Admin Sekolah)
 
     $canViewSchedules = $user !== null && ! $isSuperuser && ! $isSiswa; // School lab schedules
-    $canViewMedia = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
+    $canViewMedia = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true);
     $canViewReports = $user !== null && ! $isSuperuser; // Student practicum reports
-    $canViewClasses = $user && in_array($role, ['siswa', 'guru', 'admin', 'admin_sekolah', 'superuser'], true);
-    $canViewUsers = $user && in_array($role, ['admin', 'admin_sekolah'], true);
-    $canViewSettings = $user && in_array($role, ['admin', 'admin_sekolah'], true);
+    $canViewClasses = $user && in_array($role, ['siswa', 'guru', 'admin', 'admin_sekolah', 'super_admin_sekolah', 'superuser'], true);
+    $canViewUsers = $user && $isSchoolAdmin;
+    $canViewSettings = $user && $isSchoolAdmin;
     $canViewDataMaster = $user && $isSuperuser;
-    $canViewAgronomicStandards = $user && in_array($role, ['admin', 'admin_sekolah', 'superuser'], true);
+    $canViewAgronomicStandards = $user && ($isSchoolAdmin || $isSuperuser);
 
     $currentRoute = Route::currentRouteName() ?? '';
     $userInitials = strtoupper(substr($user?->name ?? 'User', 0, 2));
     $userRoleLabel = match ($role) {
         'guru' => 'Guru Pembimbing',
         'superuser' => 'Superuser Platform',
+        'super_admin_sekolah' => 'Super Admin Sekolah',
         'admin_sekolah', 'admin' => 'Admin Sekolah',
         'siswa' => 'Siswa Praktikan',
         default => 'Pengguna Bitanic',
@@ -973,19 +975,26 @@
     <div class="p-3 border-t border-slate-100 bg-slate-50/70 shrink-0">
         <!-- Expanded Profile View -->
         <div x-show="!sidebarCollapsed" class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <a
+                href="{{ route('profile.edit') }}"
+                title="Pengaturan Profil"
+                aria-label="Pengaturan Profil"
+                aria-current="{{ Request::routeIs('profile.*') ? 'page' : 'false' }}"
+                class="flex items-center gap-2.5 min-w-0 flex-1 rounded-xl p-1 -m-1 transition-colors group {{ Request::routeIs('profile.*') ? 'bg-emerald-50/90 ring-1 ring-emerald-200/80' : 'hover:bg-slate-100/80' }}"
+            >
                 <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
                     {{ $userInitials }}
                 </div>
-                <div class="min-w-0">
-                    <p class="text-xs font-semibold text-slate-900 truncate">
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-slate-900 truncate group-hover:text-[#0c3c26]">
                         {{ $user?->name ?? 'Pengguna Bitanic' }}
                     </p>
                     <p class="text-[11px] text-slate-500 truncate">
                         {{ $userRoleLabel }}
                     </p>
                 </div>
-            </div>
+                <i data-lucide="settings" class="w-3.5 h-3.5 shrink-0 mr-1 {{ Request::routeIs('profile.*') ? 'text-[#0c3c26]' : 'text-slate-400 group-hover:text-slate-600' }}" aria-hidden="true"></i>
+            </a>
 
             <button
                 type="button"
@@ -1000,12 +1009,15 @@
 
         <!-- Collapsed Profile View -->
         <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2">
-            <div
-                class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0"
-                title="{{ $user?->name ?? 'Pengguna Bitanic' }} ({{ $userRoleLabel }})"
+            <a
+                href="{{ route('profile.edit') }}"
+                class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0 transition-all hover:ring-2 hover:ring-emerald-400/60 {{ Request::routeIs('profile.*') ? 'ring-2 ring-[#0c3c26]' : '' }}"
+                title="Pengaturan Profil — {{ $user?->name ?? 'Pengguna Bitanic' }} ({{ $userRoleLabel }})"
+                aria-label="Pengaturan Profil"
+                aria-current="{{ Request::routeIs('profile.*') ? 'page' : 'false' }}"
             >
                 {{ $userInitials }}
-            </div>
+            </a>
 
             <button
                 type="button"
