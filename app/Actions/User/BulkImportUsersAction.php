@@ -9,10 +9,10 @@ use App\Models\School;
 use App\Models\StudentGroup;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Auth\InitialPasswordGenerator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use ZipArchive;
 
@@ -202,7 +202,7 @@ class BulkImportUsersAction
                     continue;
                 }
 
-                $initialPassword = ($role === 'siswa' && ! empty($identifier)) ? $identifier : $this->generateInitialPassword($identifier);
+                $initialPassword = $this->generateInitialPassword($identifier);
 
                 $user = User::create([
                     'school_id' => $schoolId,
@@ -248,6 +248,15 @@ class BulkImportUsersAction
                 ]);
 
                 $imported[] = $user->id;
+                $credentialDeliveries[] = [
+                    'classroom' => $classGrade ?? 'Tanpa Kelas',
+                    'name' => $name,
+                    'email' => $email,
+                    'identifier_number' => $identifier,
+                    'role' => $role,
+                    'initial_password' => $initialPassword,
+                ];
+
                 try {
                     $token = app('auth.password.broker')->createToken($user);
                     $user->sendPasswordResetNotification($token);
@@ -272,6 +281,7 @@ class BulkImportUsersAction
         return [
             'success' => true,
             'imported_count' => count($imported),
+            'created_credentials' => $credentialDeliveries,
         ];
     }
 
@@ -280,7 +290,7 @@ class BulkImportUsersAction
      */
     public function generateInitialPassword(?string $identifier): string
     {
-        return Str::random(32);
+        return InitialPasswordGenerator::generate();
     }
 
     /**

@@ -73,13 +73,13 @@
                 <div x-data="{ showHubPwd: false }">
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Password Awal (Opsional)</label>
                     <div class="relative">
-                        <input :type="showHubPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk pakai NIP / NUPTK" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
+                        <input :type="showHubPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk generate otomatis oleh sistem" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
                         <button type="button" @click="showHubPwd = !showHubPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showHubPwd ? 'Sembunyikan password' : 'Lihat password'">
                             <i x-show="!showHubPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
                             <i x-show="showHubPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
-                    <p class="mt-1 text-[11px] text-slate-500">Login pertama menggunakan <strong>Email Resmi</strong> dan password <strong>NIP / NUPTK</strong> (jika kolom ini dikosongkan).</p>
+                    <p class="mt-1 text-[11px] text-slate-500">Kosongkan untuk membuat <strong>password acak aman otomatis</strong> (tautan aktivasi juga dikirimkan jika email aktif).</p>
                 </div>
             </div>
 

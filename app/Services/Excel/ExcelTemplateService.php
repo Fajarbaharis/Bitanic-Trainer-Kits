@@ -35,6 +35,69 @@ class ExcelTemplateService
     }
 
     /**
+     * Generate a neat .xlsx file containing one-time initial credentials sorted by classroom and name.
+     *
+     * @param  array<int, array{classroom?: string|null, name: string, email: string, identifier_number?: string|null, role?: string|null, initial_password: string}>  $credentials
+     * @return string Path to the generated temporary .xlsx file
+     */
+    public function generateInitialCredentialsExport(array $credentials): string
+    {
+        usort($credentials, static function (array $a, array $b): int {
+            $classCmp = strcasecmp((string) ($a['classroom'] ?? ''), (string) ($b['classroom'] ?? ''));
+            if ($classCmp !== 0) {
+                return $classCmp;
+            }
+
+            return strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
+        });
+
+        $headers = [
+            'No',
+            'Kelas',
+            'Nama Lengkap',
+            'Email Login',
+            'NIS / Identitas',
+            'Peran',
+            'Password Awal (Sekali Pakai)',
+        ];
+        $columnWidths = [6, 18, 28, 32, 18, 12, 26];
+
+        $sanitize = static function (?string $val): string {
+            $str = trim((string) ($val ?? ''));
+            if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                return "'".$str;
+            }
+
+            return $str !== '' ? $str : '—';
+        };
+
+        $rows = [];
+        foreach ($credentials as $idx => $cred) {
+            $rows[] = [
+                (string) ($idx + 1),
+                $sanitize($cred['classroom'] ?? null),
+                $sanitize($cred['name']),
+                $sanitize($cred['email']),
+                $sanitize($cred['identifier_number'] ?? null),
+                $sanitize(ucfirst((string) ($cred['role'] ?? 'siswa'))),
+                (string) $cred['initial_password'],
+            ];
+        }
+
+        $rows[] = [
+            '',
+            'CATATAN',
+            'Password di atas hanya ditampilkan satu kali dan wajib segera diganti saat login pertama.',
+            '',
+            '',
+            '',
+            '',
+        ];
+
+        return $this->buildXlsx('Kredensial Awal', $headers, $rows, $columnWidths);
+    }
+
+    /**
      * Construct OpenXML Spreadsheet package (.xlsx) using PHP ZipArchive.
      *
      * @param  array<int, string>  $headers

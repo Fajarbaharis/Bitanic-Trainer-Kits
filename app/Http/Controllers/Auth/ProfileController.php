@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\User\UpdateOwnPasswordAction;
 use App\Actions\User\UpdateOwnProfileAction;
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,12 +32,22 @@ class ProfileController extends Controller
     public function update(Request $request, UpdateOwnProfileAction $action): RedirectResponse
     {
         $user = $request->user();
+        $emailChanged = strtolower(trim((string) $request->input('email', ''))) !== strtolower((string) $user->email);
 
-        $validated = $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:50'],
             'gender' => ['nullable', 'string', Rule::in(['L', 'P'])],
+        ];
+
+        if ($emailChanged) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validate($rules, [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi untuk mengubah alamat email login.',
+            'current_password.current_password' => 'Kata sandi saat ini tidak cocok.',
         ]);
 
         $action->execute($user, $validated);
