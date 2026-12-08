@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Academic\GuruDashboardService;
 use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Academic\SchoolAdminDashboardService;
 use App\Services\Academic\SuperuserDashboardService;
@@ -33,7 +34,8 @@ class DashboardController extends Controller
         SchoolLicenseResolver $licenseResolver,
         ScheduleContextResolver $scheduleResolver,
         SchoolAdminDashboardService $schoolAdminService,
-        SuperuserDashboardService $superuserDashboardService
+        SuperuserDashboardService $superuserDashboardService,
+        GuruDashboardService $guruDashboardService
     ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -238,42 +240,8 @@ class DashboardController extends Controller
         }
 
         $guruData = null;
-        if ($user && $user->isGuru() && $user->school_id) {
-            $guruClassrooms = Classroom::with('departmentProgram:id,code,name')
-                ->withCount(['profiles', 'groups'])
-                ->where('school_id', $user->school_id)
-                ->where('homeroom_teacher_id', $user->id)
-                ->orderBy('name')
-                ->get();
-
-            $guruActiveSessions = $scheduleResolver->findActiveSchedulesForTeacher($user, $nowWib);
-
-            $guruTodaySchedules = ActivitySchedule::with(['classroom:id,name', 'studentGroup:id,name', 'device:id,code,name'])
-                ->where('school_id', $user->school_id)
-                ->whereDate('activity_date', $todayWibStr)
-                ->whereHas('classroom', fn ($q) => $q->where('homeroom_teacher_id', $user->id))
-                ->orderBy('start_time')
-                ->get();
-
-            $guruReportsBase = StudentReport::query()
-                ->whereHas('user', fn ($q) => $q->where('school_id', $user->school_id))
-                ->whereHas('user.profile.classroom', fn ($c) => $c->where('homeroom_teacher_id', $user->id));
-
-            $guruData = [
-                'classrooms' => $guruClassrooms,
-                'students_count' => (int) $guruClassrooms->sum('profiles_count'),
-                'groups_count' => (int) $guruClassrooms->sum('groups_count'),
-                'active_sessions' => $guruActiveSessions,
-                'today_schedules' => $guruTodaySchedules,
-                'pending_reports_count' => (clone $guruReportsBase)->where('status', 'submitted')->count(),
-                'revision_reports_count' => (clone $guruReportsBase)->where('status', 'revision')->count(),
-                'recent_pending_reports' => (clone $guruReportsBase)
-                    ->where('status', 'submitted')
-                    ->with(['user.profile.classroom:id,name', 'module:id,title,meeting_number'])
-                    ->latest('updated_at')
-                    ->take(5)
-                    ->get(),
-            ];
+        if ($user && $user->isGuru() && $user->effectiveSchoolId()) {
+            $guruData = $guruDashboardService->build($user, $devices, $anomalies, $nowWib);
         }
 
         return view('pages.dashboard.dashboard', [

@@ -26,9 +26,121 @@ function refreshIcons() {
 }
 
 // In-place table pagination navigation helper (Turbo Frame + Turbo Drive + fallback)
+const PAGINATION_SCROLL_STORAGE_KEY = 'bitanic_pagination_scroll_target';
+let pendingPaginationFrameId = null;
+
+function getPaginationScrollOffset() {
+    return window.innerWidth < 1024 ? 72 : 16;
+}
+
+function findPaginationContainer(element) {
+    if (!element) return null;
+    return element.closest('turbo-frame')
+        || element.closest('[data-pagination-target], .bg-white.rounded-xl, .bg-white.rounded-2xl, table');
+}
+
+function scrollToTableTop(target, { instant = false, force = false } = {}) {
+    if (!target) return;
+    const offset = getPaginationScrollOffset();
+    const rect = target.getBoundingClientRect();
+
+    // Smart scroll: jika bagian atas tabel masih terlihat di layar, diam di tempat
+    if (!force && rect.top >= offset) {
+        return;
+    }
+
+    const top = Math.max(0, window.scrollY + rect.top - offset);
+    window.scrollTo({ top, behavior: instant ? 'instant' : 'smooth' });
+}
+
+function markPaginationScrollTarget(element) {
+    if (!element) return;
+    const frame = element.closest('turbo-frame');
+    pendingPaginationFrameId = frame && frame.id ? frame.id : null;
+
+    const container = findPaginationContainer(element);
+    const offset = getPaginationScrollOffset();
+    const wasTopAboveViewport = container ? container.getBoundingClientRect().top < offset : false;
+
+    const nav = element.closest('nav[aria-label="Navigasi Halaman"]');
+    const allNavs = Array.from(document.querySelectorAll('nav[aria-label="Navigasi Halaman"]'));
+    const navIndex = nav ? allNavs.indexOf(nav) : -1;
+
+    try {
+        sessionStorage.setItem(PAGINATION_SCROLL_STORAGE_KEY, JSON.stringify({
+            frameId: pendingPaginationFrameId,
+            navIndex,
+            path: window.location.pathname,
+            prevScrollY: window.scrollY,
+            wasTopAboveViewport,
+        }));
+    } catch {
+        // Ignore storage errors (e.g. private browsing restrictions)
+    }
+}
+
+function consumePendingPaginationScroll() {
+    let raw = null;
+    try {
+        raw = sessionStorage.getItem(PAGINATION_SCROLL_STORAGE_KEY);
+        if (raw) sessionStorage.removeItem(PAGINATION_SCROLL_STORAGE_KEY);
+    } catch {
+        return;
+    }
+    if (!raw) return;
+
+    try {
+        const data = JSON.parse(raw);
+        if (!data || data.path !== window.location.pathname) return;
+
+        // Jika atas tabel sebelumnya masih terlihat, pertahankan posisi scroll tanpa lompat ke atas halaman
+        if (!data.wasTopAboveViewport && typeof data.prevScrollY === 'number') {
+            window.scrollTo({ top: data.prevScrollY, behavior: 'instant' });
+            return;
+        }
+
+        let target = data.frameId ? document.getElementById(data.frameId) : null;
+        if (!target && typeof data.navIndex === 'number' && data.navIndex >= 0) {
+            const navs = document.querySelectorAll('nav[aria-label="Navigasi Halaman"]');
+            target = findPaginationContainer(navs[data.navIndex]);
+        }
+
+        if (target) {
+            scrollToTableTop(target, { instant: true, force: true });
+        }
+    } catch {
+        // Ignore malformed storage payload
+    }
+}
+
+document.addEventListener('click', (event) => {
+    const link = event.target?.closest?.('nav[aria-label="Navigasi Halaman"] a');
+    if (link) {
+        markPaginationScrollTarget(link);
+    }
+});
+
+document.addEventListener('turbo:frame-load', (event) => {
+    const frameId = event.target?.id;
+    if (pendingPaginationFrameId && frameId === pendingPaginationFrameId) {
+        pendingPaginationFrameId = null;
+        try {
+            sessionStorage.removeItem(PAGINATION_SCROLL_STORAGE_KEY);
+        } catch {
+            // Ignore storage errors
+        }
+        requestAnimationFrame(() => scrollToTableTop(event.target));
+    }
+});
+
+document.addEventListener('turbo:load', consumePendingPaginationScroll);
+document.addEventListener('DOMContentLoaded', consumePendingPaginationScroll);
+
 window.navigateTablePagination = function (element, url) {
     const targetUrl = url || (element ? element.value : null);
     if (!targetUrl) return;
+
+    markPaginationScrollTarget(element);
 
     const frame = element ? element.closest('turbo-frame') : null;
     if (frame && frame.id) {

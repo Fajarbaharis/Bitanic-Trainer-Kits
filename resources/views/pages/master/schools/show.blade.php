@@ -442,7 +442,6 @@
             >
                 <i data-lucide="users" class="w-4 h-4"></i>
                 <span>Guru &amp; Admin</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $teachersCount + $adminsCount }}</span>
             </button>
 
             <!-- Tab 3: Kelas & Siswa (Program Keahlian) -->
@@ -454,7 +453,6 @@
             >
                 <i data-lucide="graduation-cap" class="w-4 h-4"></i>
                 <span>Kelas &amp; Siswa</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $studentsCount }}</span>
             </button>
 
             <!-- Tab 4: Trainer Kit -->
@@ -466,7 +464,6 @@
             >
                 <i data-lucide="cpu" class="w-4 h-4"></i>
                 <span>Trainer Kit</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $devicesTotal }}</span>
             </button>
 
             <!-- Tab: Modul Praktikum -->
@@ -478,7 +475,6 @@
             >
                 <i data-lucide="book-open" class="w-4 h-4"></i>
                 <span>Modul Praktikum</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $modulesCount }}</span>
             </button>
 
             <!-- Tab 5: Jadwal Praktikum -->
@@ -490,7 +486,6 @@
             >
                 <i data-lucide="calendar" class="w-4 h-4"></i>
                 <span>Jadwal Lab</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $school->schedules_count }}</span>
             </button>
 
             <!-- Tab 6: Laporan Praktikum -->
@@ -502,7 +497,6 @@
             >
                 <i data-lucide="file-check" class="w-4 h-4"></i>
                 <span>Laporan Praktikum</span>
-                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-tabular">{{ $reportsCount }}</span>
             </button>
         </nav>
     </div>
@@ -1282,18 +1276,18 @@
                                 </span>
                             </div>
                             <div class="grid grid-cols-3 gap-1.5 text-[10px]">
-                                @foreach([1, 2, 3] as $slot)
+                                @foreach([1, 2, 3] as $drawerSlot)
                                     @php
-                                        $slotMedia = $activeDrawers->get($slot);
+                                        $slotMedia = $activeDrawers->get($drawerSlot);
                                         $slotTitle = $slotMedia
                                             ? ($slotMedia->primary_plant_name ?? $slotMedia->recipe?->name ?? $slotMedia->name)
                                             : null;
                                     @endphp
                                     <div
                                         class="px-2 py-1 rounded-md border truncate {{ $slotMedia ? 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900 font-medium' : 'bg-slate-50 border-slate-200/50 text-slate-400' }}"
-                                        title="{{ $slotMedia ? 'Laci ' . $slot . ': ' . $slotTitle : 'Laci ' . $slot . ': Kosong' }}"
+                                        title="{{ $slotMedia ? 'Laci ' . $drawerSlot . ': ' . $slotTitle : 'Laci ' . $drawerSlot . ': Kosong' }}"
                                     >
-                                        <span class="font-mono font-semibold {{ $slotMedia ? 'text-emerald-700' : 'text-slate-400' }}">L{{ $slot }}</span>
+                                        <span class="font-mono font-semibold {{ $slotMedia ? 'text-emerald-700' : 'text-slate-400' }}">L{{ $drawerSlot }}</span>
                                         <span class="ml-0.5">{{ $slotTitle ?? 'Kosong' }}</span>
                                     </div>
                                 @endforeach

@@ -72,75 +72,42 @@
 
     <!-- Turbo Frame: Quick Status Tabs + Filter Bar + Reports Table -->
     <turbo-frame id="reports_table" target="_top" class="block space-y-4">
-        <!-- Quick Status Tabs & Filter Controls -->
+        <!-- Filter Bar -->
         <div
-            class="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3"
+            class="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs"
             x-data="{ search: @js($currentSearch ?? ''), isSearching: false }"
             @turbo:submit-start.window="if ($event.detail?.form?.id === 'reports-filter-form') isSearching = true"
             @turbo:submit-end.window="if ($event.detail?.form?.id === 'reports-filter-form') isSearching = false"
         >
-            <!-- Status Pills -->
-            <div class="flex items-center gap-1.5 flex-wrap border-b border-slate-100 pb-3" role="tablist" aria-label="Filter cepat status laporan">
-                @php
-                    $statusTabs = [
-                        ['key' => null, 'label' => 'Semua', 'count' => $stats['total']],
-                        ['key' => 'submitted', 'label' => 'Menunggu Review', 'count' => $stats['submitted']],
-                        ['key' => 'revision', 'label' => 'Perlu Revisi', 'count' => $stats['revision']],
-                        ['key' => 'graded', 'label' => 'Selesai Dinilai', 'count' => $stats['graded']],
-                    ];
-                    if (! $isSiswa) {
-                        $statusTabs[] = ['key' => 'not_submitted', 'label' => 'Belum Kumpul', 'count' => (int) ($stats['not_submitted'] ?? 0)];
-                    }
-                    if ($stats['draft'] > 0 || $normalizedStatus === 'draft') {
-                        $statusTabs[] = ['key' => 'draft', 'label' => 'Draft', 'count' => $stats['draft']];
-                    }
-                @endphp
+            @php
+                $statusTabs = [
+                    ['key' => '', 'label' => 'Semua Status', 'count' => $stats['total']],
+                    ['key' => 'submitted', 'label' => 'Menunggu Review', 'count' => $stats['submitted']],
+                    ['key' => 'revision', 'label' => 'Perlu Revisi', 'count' => $stats['revision']],
+                    ['key' => 'graded', 'label' => 'Selesai Dinilai', 'count' => $stats['graded']],
+                ];
+                if (! $isSiswa) {
+                    $statusTabs[] = ['key' => 'not_submitted', 'label' => 'Belum Kumpul', 'count' => (int) ($stats['not_submitted'] ?? 0)];
+                }
+                if ($stats['draft'] > 0 || $normalizedStatus === 'draft') {
+                    $statusTabs[] = ['key' => 'draft', 'label' => 'Draft', 'count' => $stats['draft']];
+                }
+            @endphp
 
-                @foreach($statusTabs as $tab)
-                    @php
-                        $isActiveTab = $normalizedStatus === $tab['key'];
-                        $tabUrl = route('reports.index', array_filter([
-                            ...$baseFilterParams,
-                            'status' => $tab['key'],
-                        ], fn ($v) => $v !== null && $v !== ''));
-                    @endphp
-                    <a
-                        href="{{ $tabUrl }}"
-                        data-turbo-frame="reports_table"
-                        data-turbo-action="replace"
-                        role="tab"
-                        aria-selected="{{ $isActiveTab ? 'true' : 'false' }}"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors
-                            {{ $isActiveTab
-                                ? 'bg-[#0c3c26] text-white shadow-2xs'
-                                : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/70' }}"
-                    >
-                        <span>{{ $tab['label'] }}</span>
-                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-tabular {{ $isActiveTab ? 'bg-white/15 text-white' : 'bg-white text-slate-700 border border-slate-200' }}">
-                            {{ $tab['count'] }}
-                        </span>
-                    </a>
-                @endforeach
-            </div>
-
-            <!-- Search & Dropdown Filters -->
             <form
                 id="reports-filter-form"
                 method="GET"
                 action="{{ route('reports.index') }}"
                 data-turbo-frame="reports_table"
                 data-turbo-action="replace"
-                class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5"
+                class="flex flex-col lg:flex-row lg:items-center gap-2.5"
             >
                 @if($isSuperuser && $selectedSchoolId)
                     <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
                 @endif
-                @if($normalizedStatus)
-                    <input type="hidden" name="status" value="{{ $normalizedStatus }}">
-                @endif
 
                 @if(! $isSiswa)
-                    <div class="relative flex-1 min-w-[200px] sm:max-w-xs">
+                    <div class="relative flex-1 min-w-[240px]">
                         <template x-if="!isSearching">
                             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                         </template>
@@ -174,51 +141,59 @@
                     </div>
                 @endif
 
-                <div class="sm:w-64">
-                    <select
-                        id="module_id"
-                        name="module_id"
-                        onchange="this.form.requestSubmit()"
-                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 cursor-pointer"
-                        aria-label="Filter modul praktikum"
-                    >
-                        <option value="">Semua Modul Praktikum</option>
-                        @foreach($modules as $m)
-                            <option value="{{ $m->id }}" @selected((string) $currentModuleId === (string) $m->id)>
-                                #{{ $m->meeting_number }} — {{ $m->title }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                @if(! $isSiswa && isset($classrooms) && $classrooms->isNotEmpty())
-                    <div class="sm:w-44">
+                <div class="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5 shrink-0">
+                    <div class="lg:w-44">
                         <select
-                            id="class"
-                            name="class"
+                            id="status"
+                            name="status"
                             onchange="this.form.requestSubmit()"
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 cursor-pointer"
-                            aria-label="Filter kelas"
+                            aria-label="Filter status laporan"
                         >
-                            <option value="">Semua Kelas</option>
-                            @foreach($classrooms as $cls)
-                                <option value="{{ $cls->name }}" @selected((string) $currentClass === (string) $cls->name || (string) $currentClass === (string) $cls->id)>
-                                    {{ $cls->name }}
+                            @foreach($statusTabs as $tab)
+                                <option value="{{ $tab['key'] }}" @selected((string) ($normalizedStatus ?? '') === (string) $tab['key'])>
+                                    {{ $tab['label'] }} ({{ $tab['count'] }})
                                 </option>
                             @endforeach
                         </select>
                     </div>
-                @endif
 
-                @if(! $isSiswa)
-                    <button
-                        type="submit"
-                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors sm:w-auto"
-                    >
-                        <i data-lucide="filter" class="w-3.5 h-3.5"></i>
-                        <span>Terapkan</span>
-                    </button>
-                @endif
+                    <div class="lg:w-56">
+                        <select
+                            id="module_id"
+                            name="module_id"
+                            onchange="this.form.requestSubmit()"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 cursor-pointer"
+                            aria-label="Filter modul praktikum"
+                        >
+                            <option value="">Semua Modul Praktikum</option>
+                            @foreach($modules as $m)
+                                <option value="{{ $m->id }}" @selected((string) $currentModuleId === (string) $m->id)>
+                                    #{{ $m->meeting_number }} — {{ $m->title }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    @if(! $isSiswa && isset($classrooms) && $classrooms->isNotEmpty())
+                        <div class="lg:w-40">
+                            <select
+                                id="class"
+                                name="class"
+                                onchange="this.form.requestSubmit()"
+                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 cursor-pointer"
+                                aria-label="Filter kelas"
+                            >
+                                <option value="">Semua Kelas</option>
+                                @foreach($classrooms as $cls)
+                                    <option value="{{ $cls->name }}" @selected((string) $currentClass === (string) $cls->name || (string) $currentClass === (string) $cls->id)>
+                                        {{ $cls->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                </div>
 
                 @if($hasActiveFilters)
                     <a
@@ -235,20 +210,6 @@
 
         <!-- Reports List / Table Card -->
         <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
-            <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-sm font-semibold text-slate-900">
-                        {{ $isSiswa ? 'Riwayat Laporan Praktikum Anda' : 'Daftar Laporan Praktikum Siswa' }}
-                    </h2>
-                    <p class="text-[11px] text-slate-500">
-                        Penilaian rubrik 4-skala Kurikulum Merdeka dan bukti snapshot sensor IoT
-                    </p>
-                </div>
-                <div class="text-xs text-slate-500 font-medium">
-                    Menampilkan <span class="font-semibold text-slate-800 font-tabular">{{ $reports->total() }}</span> laporan
-                </div>
-            </div>
-
             <!-- Desktop Table View -->
             <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
@@ -292,99 +253,92 @@
                             @endphp
                             <tr class="hover:bg-slate-50/70 transition-colors">
                                 @if(! $isSiswa)
-                                    <td class="py-3 px-4">
-                                        <div class="flex items-center gap-3 min-w-0">
-                                            <div class="w-8 h-8 rounded-full bg-emerald-100 text-[#0c3c26] font-bold flex items-center justify-center text-xs shrink-0">
-                                                {{ strtoupper(substr($studentName, 0, 2)) }}
-                                            </div>
-                                            <div class="min-w-0">
-                                                <div class="font-semibold text-slate-900 truncate">{{ $studentName }}</div>
-                                                <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
-                                                    <span class="font-tabular">{{ $r->user->profile->identifier_number ?? 'NISN —' }}</span>
-                                                    <span class="text-slate-300">&bull;</span>
-                                                    <span>{{ $studentClass }}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                @endif
+                                     <td class="py-3 px-4">
+                                         <div class="min-w-0">
+                                             <div class="font-semibold text-slate-900 truncate">{{ $studentName }}</div>
+                                             <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
+                                                 <span class="font-tabular">{{ $r->user->profile->identifier_number ?? 'NISN —' }}</span>
+                                                 <span class="text-slate-300">&bull;</span>
+                                                 <span>{{ $studentClass }}</span>
+                                             </div>
+                                         </div>
+                                     </td>
+                                 @endif
 
-                                <td class="py-3 px-4">
-                                    @if($r->status === 'not_submitted')
-                                        <span class="text-slate-400 italic text-[11px]">Belum ada laporan masuk</span>
-                                    @else
-                                        <div class="font-semibold text-slate-800 line-clamp-1" title="#{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}">
-                                            #{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}
-                                        </div>
-                                        <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                                            <span class="inline-block text-[10px] font-medium text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/80">
-                                                {{ $r->module->badge ?? 'Praktikum' }}
-                                            </span>
-                                            @if($r->device)
-                                                <span class="inline-block text-[10px] font-mono font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                                                    {{ $r->device->code }}
-                                                </span>
-                                            @endif
-                                            @if($r->schedule)
-                                                <span class="text-[10px] text-slate-500 font-tabular whitespace-nowrap">
-                                                    &bull; {{ $r->schedule->activity_date?->format('d/m') }}@if($r->schedule->start_time && $r->schedule->end_time) ({{ substr($r->schedule->start_time, 0, 5) }}-{{ substr($r->schedule->end_time, 0, 5) }})@endif
-                                                </span>
-                                            @endif
-                                        </div>
-                                    @endif
-                                </td>
+                                 <td class="py-3 px-4">
+                                     @if($r->status === 'not_submitted')
+                                         <span class="text-slate-400 italic text-[11px]">Belum ada laporan masuk</span>
+                                     @else
+                                         <div class="font-medium text-slate-900 line-clamp-1" title="#{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}">
+                                             #{{ $r->module->meeting_number ?? '-' }} {{ $r->module->title ?? '-' }}
+                                         </div>
+                                         <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
+                                             <span>{{ $r->module->badge ?? 'Praktikum' }}</span>
+                                             @if($r->device)
+                                                 <span class="text-slate-300">&bull;</span>
+                                                 <span class="font-mono text-slate-600">{{ $r->device->code }}</span>
+                                             @endif
+                                             @if($r->schedule)
+                                                 <span class="text-slate-300">&bull;</span>
+                                                 <span class="font-tabular whitespace-nowrap">
+                                                     {{ $r->schedule->activity_date?->format('d/m') }}@if($r->schedule->start_time && $r->schedule->end_time) ({{ substr($r->schedule->start_time, 0, 5) }}-{{ substr($r->schedule->end_time, 0, 5) }})@endif
+                                                 </span>
+                                             @endif
+                                         </div>
+                                     @endif
+                                 </td>
 
-                                <td class="py-3 px-4">
-                                    @if($r->status === 'not_submitted')
-                                        <span class="text-slate-400 text-[11px]">—</span>
-                                    @elseif($hasTelemetry)
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 font-tabular text-[11px] text-slate-700 whitespace-nowrap">
-                                                <span class="text-slate-400">pH</span> {{ $snap['ph'] ?? '-' }}
-                                            </span>
-                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 font-tabular text-[11px] text-slate-700 whitespace-nowrap">
-                                                <span class="text-slate-400">Lengas</span> {{ $moistureVal ?? '-' }}%
-                                            </span>
-                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 font-tabular text-[11px] text-slate-700 whitespace-nowrap">
-                                                <span class="text-slate-400">EC</span> {{ $snap['ec'] ?? '-' }}
-                                            </span>
-                                            @if($provenanceBadge)
-                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border whitespace-nowrap {{ $provenanceBadge['classes'] }}">
-                                                    {{ $provenanceBadge['label'] }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                    @else
-                                        <span class="text-slate-400 italic text-[11px]">
-                                            {{ $snap['message'] ?? 'Tidak ada snapshot' }}
-                                        </span>
-                                    @endif
-                                </td>
+                                 <td class="py-3 px-4">
+                                     @if($r->status === 'not_submitted')
+                                         <span class="text-slate-400 text-[11px]">—</span>
+                                     @elseif($hasTelemetry)
+                                         <div class="font-tabular text-[11px] text-slate-700 whitespace-nowrap">
+                                             <span class="text-slate-400">pH</span> {{ $snap['ph'] ?? '-' }}
+                                             <span class="text-slate-300 mx-1">&middot;</span>
+                                             <span class="text-slate-400">Lengas</span> {{ $moistureVal ?? '-' }}%
+                                             <span class="text-slate-300 mx-1">&middot;</span>
+                                             <span class="text-slate-400">EC</span> {{ $snap['ec'] ?? '-' }}
+                                         </div>
+                                         @if($provenanceBadge)
+                                             <div class="mt-0.5">
+                                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border whitespace-nowrap {{ $provenanceBadge['classes'] }}">
+                                                     {{ $provenanceBadge['label'] }}
+                                                 </span>
+                                             </div>
+                                         @endif
+                                     @else
+                                         <span class="text-slate-400 italic text-[11px]">
+                                             {{ $snap['message'] ?? 'Tidak ada snapshot' }}
+                                         </span>
+                                     @endif
+                                 </td>
 
-                                @if($isSiswa)
-                                    <td class="py-3 px-4 max-w-xs">
-                                        @if($r->teacher_feedback)
-                                            <p class="text-[11px] text-slate-700 line-clamp-2" title="{{ $r->teacher_feedback }}">
-                                                {{ $r->teacher_feedback }}
-                                            </p>
-                                        @else
-                                            <span class="text-[11px] text-slate-400 italic">Belum ada catatan</span>
-                                        @endif
-                                    </td>
-                                @endif
+                                 @if($isSiswa)
+                                     <td class="py-3 px-4 max-w-xs">
+                                         @if($r->teacher_feedback)
+                                             <p class="text-[11px] text-slate-700 line-clamp-2" title="{{ $r->teacher_feedback }}">
+                                                 {{ $r->teacher_feedback }}
+                                             </p>
+                                         @else
+                                             <span class="text-[11px] text-slate-400 italic">Belum ada catatan</span>
+                                         @endif
+                                     </td>
+                                 @endif
 
-                                <td class="py-3 px-4 whitespace-nowrap">
-                                    @if($r->status === 'not_submitted')
-                                        <span class="text-slate-400 text-[11px]">—</span>
-                                    @else
-                                        <div class="font-tabular text-[11px] text-slate-700 font-medium">
-                                            {{ $submittedWib }} WIB
-                                        </div>
-                                        <div class="text-[10px] text-slate-400 mt-0.5 font-tabular">
-                                            Percobaan ke-{{ $attemptNum }}
-                                        </div>
-                                    @endif
-                                </td>
+                                 <td class="py-3 px-4 whitespace-nowrap">
+                                     @if($r->status === 'not_submitted')
+                                         <span class="text-slate-400 text-[11px]">—</span>
+                                     @else
+                                         <div class="font-tabular text-[11px] text-slate-700 font-medium">
+                                             {{ $submittedWib }} WIB
+                                         </div>
+                                         @if($attemptNum > 1)
+                                             <div class="text-[10px] text-slate-400 mt-0.5 font-tabular">
+                                                 Percobaan ke-{{ $attemptNum }}
+                                             </div>
+                                         @endif
+                                     @endif
+                                 </td>
 
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
                                     @if($r->status === 'graded')
