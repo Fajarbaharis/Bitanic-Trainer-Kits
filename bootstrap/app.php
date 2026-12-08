@@ -19,6 +19,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $trustedProxies = env('TRUSTED_PROXIES');
+        if (is_string($trustedProxies) && trim($trustedProxies) !== '') {
+            $proxies = trim($trustedProxies) === '*'
+                ? '*'
+                : array_values(array_filter(array_map('trim', explode(',', $trustedProxies))));
+
+            if ($proxies !== []) {
+                $middleware->trustProxies(at: $proxies);
+            }
+        }
+
         $middleware->append(SecurityHeaders::class);
         $middleware->alias([
             'device.key' => AuthenticateDeviceApiKey::class,

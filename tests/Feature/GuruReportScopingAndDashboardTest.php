@@ -134,7 +134,7 @@ class GuruReportScopingAndDashboardTest extends TestCase
 
         $this->actingAs($this->guruA)
             ->post(route('reports.request-revision', $this->reportB->id), [
-                'revision_note' => 'Ilegal',
+                'instructions' => 'Ilegal',
             ])
             ->assertForbidden();
 

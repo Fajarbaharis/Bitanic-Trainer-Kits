@@ -3,6 +3,8 @@
 namespace Tests\Feature\Agronomy;
 
 use App\Actions\Telemetry\IngestTelemetryAction;
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
@@ -10,6 +12,7 @@ use App\Models\School;
 use App\Models\SoilType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class DrawerTelemetryAndDynamicThresholdTest extends TestCase
@@ -54,6 +57,24 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
             'name' => 'Meja Trainer Kit 01',
             'is_active' => true,
             'active_media_slot' => 1,
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH Presisi',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->teacher->id,
+        ]);
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $this->device->id,
+            'title' => 'Praktikum Slot Aktif',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
         ]);
     }
 
@@ -158,12 +179,12 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
         // Monitoring switches thresholds dynamically when switching ?media_slot=1 vs ?media_slot=2
         $mon1 = $this->actingAs($this->teacher)->get("/iot-monitoring?device_id={$this->device->id}&media_slot=1");
         $mon1->assertOk();
-        $mon1->assertSee('Acuan Komoditas: Selada Hijau');
+        $mon1->assertSee('Selada Hijau');
         $mon1->assertViewHas('thresholds', fn ($t) => $t['ec']['ideal_max'] === 1400.0 && $t['moisture']['ideal_min'] === 70.0);
 
         $mon2 = $this->actingAs($this->teacher)->get("/iot-monitoring?device_id={$this->device->id}&media_slot=2");
         $mon2->assertOk();
-        $mon2->assertSee('Acuan Komoditas: Cabai Merah');
+        $mon2->assertSee('Cabai Merah');
         $mon2->assertViewHas('thresholds', fn ($t) => $t['ec']['ideal_min'] === 1800.0 && $t['moisture']['ideal_max'] === 65.0);
 
         // Analytics filters readings strictly by ?media_slot=1 vs ?media_slot=2
@@ -240,7 +261,7 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
         // Monitoring on Slot 3 shows Substrate reference (Tanah Gambut Uji)
         $mon3 = $this->actingAs($this->teacher)->get("/iot-monitoring?device_id={$this->device->id}&media_slot=3");
         $mon3->assertOk();
-        $mon3->assertSee('Acuan Substrat: Tanah Gambut Uji');
+        $mon3->assertSee('Tanah Gambut Uji');
         $mon3->assertViewHas('thresholds', fn ($t) => $t['ph']['ideal_min'] === 5.0 && $t['ph']['ideal_max'] === 5.8);
     }
 

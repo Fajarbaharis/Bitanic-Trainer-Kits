@@ -109,12 +109,10 @@ class TelemetryHistoryTenancyAndIntegrityTest extends TestCase
         ]);
     }
 
-    public function test_guest_can_access_telemetry_history_and_sees_default_school_data(): void
+    public function test_guest_is_redirected_to_login_from_telemetry_history(): void
     {
         $response = $this->get('/telemetry/history');
-        $response->assertOk();
-        $response->assertSee('TK-HIST-A1');
-        $response->assertDontSee('TK-HIST-B1');
+        $response->assertRedirect('/login');
     }
 
     public function test_teacher_without_school_or_with_inactive_school_fails_closed(): void

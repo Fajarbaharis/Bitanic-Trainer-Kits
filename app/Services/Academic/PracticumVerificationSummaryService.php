@@ -3,6 +3,7 @@
 namespace App\Services\Academic;
 
 use App\Models\StudentReport;
+use Carbon\Carbon;
 
 class PracticumVerificationSummaryService
 {
@@ -48,7 +49,7 @@ class PracticumVerificationSummaryService
 
             if ($window) {
                 $evidenceTimestamp = $report->evidenceReading?->recorded_at
-                    ?? (! empty($snap['recorded_at']) ? \Carbon\Carbon::parse($snap['recorded_at']) : null);
+                    ?? (! empty($snap['recorded_at']) ? Carbon::parse($snap['recorded_at']) : null);
 
                 if ($hasTelemetry && $evidenceTimestamp) {
                     $inScheduleWindow = $evidenceTimestamp->betweenIncluded($window['start'], $window['end']);

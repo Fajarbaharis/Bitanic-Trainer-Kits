@@ -19,6 +19,10 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
 
     private School $schoolB;
 
+    private User $adminA;
+
+    private User $adminB;
+
     private User $teacherA;
 
     private User $teacherB;
@@ -46,6 +50,20 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'name' => 'SMK Pertanian B',
             'slug' => 'smk-pertanian-b',
             'status' => 'active',
+        ]);
+
+        $this->adminA = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->schoolA->id,
+            'name' => 'Admin Sekolah A',
+            'email' => 'admin.a@smk-a.sch.id',
+        ]);
+
+        $this->adminB = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->schoolB->id,
+            'name' => 'Admin Sekolah B',
+            'email' => 'admin.b@smk-b.sch.id',
         ]);
 
         $this->teacherA = User::factory()->create([
@@ -83,16 +101,14 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         ]);
     }
 
-    public function test_guest_can_view_modules_catalog_and_global_module_detail(): void
+    public function test_guest_is_redirected_to_login_from_modules_catalog_and_detail(): void
     {
         $response = $this->get(route('modules.index'));
-        $response->assertOk();
-        $response->assertSee('Modul Praktikum');
+        $response->assertRedirect(route('login'));
 
         $globalModule = ModulePracticum::where('is_global', true)->firstOrFail();
         $detailResponse = $this->get(route('modules.show', $globalModule->id));
-        $detailResponse->assertOk();
-        $detailResponse->assertSee($globalModule->title);
+        $detailResponse->assertRedirect(route('login'));
     }
 
     public function test_guest_cannot_access_create_form_or_submit_custom_module(): void
@@ -108,9 +124,16 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $storeResponse->assertRedirect(route('login'));
     }
 
-    public function test_teacher_can_create_custom_module_for_own_school(): void
+    public function test_school_admin_can_create_custom_module_for_own_school_and_guru_is_read_only(): void
     {
-        $response = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+        $this->actingAs($this->teacherA)->get(route('modules.create'))->assertStatus(403);
+        $this->actingAs($this->teacherA)->post(route('modules.store'), [
+            'title' => 'Modul Guru Ditolak',
+            'duration_minutes' => 120,
+            'badge' => 'Agronomi',
+        ])->assertStatus(403);
+
+        $response = $this->actingAs($this->adminA)->post(route('modules.store'), [
             'title' => 'Eksperimen Pemupukan Organik Cair Lokal',
             'subtitle' => 'Pembuatan POC Berbasis Limbah Pasar dan Uji EC Terukur',
             'meeting_number' => 13,
@@ -148,7 +171,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $this->assertNotNull($customModule);
         $this->assertEquals($this->schoolA->id, $customModule->school_id);
         $this->assertFalse($customModule->is_global);
-        $this->assertEquals($this->teacherA->id, $customModule->created_by);
+        $this->assertEquals($this->adminA->id, $customModule->created_by);
         $this->assertEquals(13, $customModule->meeting_number);
 
         $response->assertRedirect(route('modules.show', $customModule->id));
@@ -161,7 +184,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $moduleA = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 14,
             'title' => 'Modul Rahasia Sekolah A',
             'duration_minutes' => 120,
@@ -177,16 +200,14 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         // Guru B (sekolah beda) DITOLAK 403 (IDOR)
         $this->actingAs($this->teacherB)->get(route('modules.show', $moduleA->id))->assertStatus(403);
 
-        // Guru B mencoba edit modul milik Sekolah A DITOLAK 403
-        $this->actingAs($this->teacherB)->get(route('modules.edit', $moduleA->id))->assertStatus(403);
-        $this->actingAs($this->teacherB)->put(route('modules.update', $moduleA->id), [
+        // Admin Sekolah B mencoba edit/hapus modul milik Sekolah A DITOLAK 403
+        $this->actingAs($this->adminB)->get(route('modules.edit', $moduleA->id))->assertStatus(403);
+        $this->actingAs($this->adminB)->put(route('modules.update', $moduleA->id), [
             'title' => 'Hacked Title',
             'duration_minutes' => 90,
             'badge' => 'Hacked',
         ])->assertStatus(403);
-
-        // Guru B mencoba hapus modul milik Sekolah A DITOLAK 403
-        $this->actingAs($this->teacherB)->delete(route('modules.destroy', $moduleA->id))->assertStatus(403);
+        $this->actingAs($this->adminB)->delete(route('modules.destroy', $moduleA->id))->assertStatus(403);
     }
 
     public function test_teacher_cannot_edit_or_delete_global_core_module(): void
@@ -212,7 +233,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $moduleA = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 15,
             'title' => 'Modul Uji Siswa',
             'duration_minutes' => 120,
@@ -226,11 +247,13 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $this->actingAs($this->studentA)->delete(route('modules.destroy', $moduleA->id))->assertStatus(403);
     }
 
-    public function test_teacher_can_clone_global_module_into_own_school_custom_module(): void
+    public function test_school_admin_can_clone_global_module_into_own_school_custom_module(): void
     {
         $globalModule = ModulePracticum::where('meeting_number', 1)->where('is_global', true)->firstOrFail();
 
-        $response = $this->actingAs($this->teacherA)->post(route('modules.clone', $globalModule->id));
+        $this->actingAs($this->teacherA)->post(route('modules.clone', $globalModule->id))->assertStatus(403);
+
+        $response = $this->actingAs($this->adminA)->post(route('modules.clone', $globalModule->id));
 
         $clonedModule = ModulePracticum::where('school_id', $this->schoolA->id)
             ->where('title', 'like', '%(Kustom)%')
@@ -239,19 +262,19 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $this->assertNotNull($clonedModule);
         $this->assertEquals($this->schoolA->id, $clonedModule->school_id);
         $this->assertFalse($clonedModule->is_global);
-        $this->assertEquals($this->teacherA->id, $clonedModule->created_by);
+        $this->assertEquals($this->adminA->id, $clonedModule->created_by);
         $this->assertEquals($globalModule->duration_minutes, $clonedModule->duration_minutes);
 
         $response->assertRedirect(route('modules.edit', $clonedModule->id));
         $response->assertSessionHas('success');
     }
 
-    public function test_teacher_cannot_delete_custom_module_if_student_reports_exist(): void
+    public function test_school_admin_cannot_delete_custom_module_if_student_reports_exist(): void
     {
         $moduleA = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 16,
             'title' => 'Modul Terpakai',
             'duration_minutes' => 120,
@@ -266,26 +289,26 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'lks_answers' => ['q1' => 'Hasil praktikum siswa A'],
         ]);
 
-        $response = $this->actingAs($this->teacherA)->delete(route('modules.destroy', $moduleA->id));
+        $response = $this->actingAs($this->adminA)->delete(route('modules.destroy', $moduleA->id));
 
         // Harus gagal hapus karena ada laporan siswa aktif
         $this->assertDatabaseHas('module_practicums', ['id' => $moduleA->id]);
         $response->assertSessionHasErrors('module');
     }
 
-    public function test_teacher_can_delete_unused_custom_module(): void
+    public function test_school_admin_can_delete_unused_custom_module(): void
     {
         $moduleA = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 17,
             'title' => 'Modul Siap Hapus',
             'duration_minutes' => 120,
             'badge' => 'Draft',
         ]);
 
-        $response = $this->actingAs($this->teacherA)->delete(route('modules.destroy', $moduleA->id));
+        $response = $this->actingAs($this->adminA)->delete(route('modules.destroy', $moduleA->id));
 
         $this->assertDatabaseMissing('module_practicums', ['id' => $moduleA->id]);
         $response->assertRedirect(route('modules.index'));
@@ -374,9 +397,9 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $indexSchool->assertSee('Modul Dialihkan ke SMK B');
     }
 
-    public function test_teacher_cannot_forge_global_flag_or_other_school_id_on_create(): void
+    public function test_school_admin_cannot_forge_global_flag_or_other_school_id_on_create(): void
     {
-        $response = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+        $response = $this->actingAs($this->adminA)->post(route('modules.store'), [
             'title' => 'Modul Percobaan Forge',
             'duration_minutes' => 120,
             'badge' => 'Hardware & K3',
@@ -393,7 +416,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
     public function test_module_validates_rubric_total_weight_100_percent_and_preserves_existing_ids_on_update(): void
     {
         // Gagal jika bobot rubrik aktif tidak 100%
-        $invalidWeight = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+        $invalidWeight = $this->actingAs($this->adminA)->post(route('modules.store'), [
             'title' => 'Modul Bobot Salah',
             'duration_minutes' => 120,
             'badge' => 'Agronomi',
@@ -408,7 +431,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $module = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 20,
             'title' => 'Modul Uji ID Stabil',
             'duration_minutes' => 120,
@@ -421,7 +444,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             ],
         ]);
 
-        $updateResponse = $this->actingAs($this->teacherA)->put(route('modules.update', $module->id), [
+        $updateResponse = $this->actingAs($this->adminA)->put(route('modules.update', $module->id), [
             'title' => 'Modul Uji ID Stabil (Revisi)',
             'duration_minutes' => 120,
             'badge' => 'Agronomi',
@@ -442,7 +465,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
 
     public function test_module_persists_activity_mode_and_safety_checklist_on_create_and_update(): void
     {
-        $storeResponse = $this->actingAs($this->teacherA)->post(route('modules.store'), [
+        $storeResponse = $this->actingAs($this->adminA)->post(route('modules.store'), [
             'title' => 'Modul K3 & Agronomi Kustom',
             'duration_minutes' => 135,
             'activity_mode' => 'Praktikum agronomi',
@@ -458,7 +481,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $this->assertEquals('Praktikum agronomi', $module->activity_mode);
         $this->assertCount(2, $module->safety_checklist);
 
-        $updateResponse = $this->actingAs($this->teacherA)->put(route('modules.update', $module->id), [
+        $updateResponse = $this->actingAs($this->adminA)->put(route('modules.update', $module->id), [
             'title' => 'Modul K3 & Agronomi Kustom (Revisi)',
             'duration_minutes' => 135,
             'activity_mode' => 'Simulasi logika + pengujian',
@@ -548,7 +571,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $moduleUpcoming = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 21,
             'title' => 'Modul Jadwal Mendatang',
             'duration_minutes' => 135,
@@ -564,7 +587,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'end_time' => '10:15:00',
         ]);
 
-        $blockedResponse = $this->actingAs($this->teacherA)->delete(route('modules.destroy', $moduleUpcoming->id));
+        $blockedResponse = $this->actingAs($this->adminA)->delete(route('modules.destroy', $moduleUpcoming->id));
         $blockedResponse->assertSessionHasErrors('module');
         $blockedResponse->assertSessionHas('error');
         $this->assertDatabaseHas('module_practicums', ['id' => $moduleUpcoming->id]);
@@ -573,7 +596,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
         $modulePast = ModulePracticum::create([
             'school_id' => $this->schoolA->id,
             'is_global' => false,
-            'created_by' => $this->teacherA->id,
+            'created_by' => $this->adminA->id,
             'meeting_number' => 22,
             'title' => 'Modul Jadwal Lampau',
             'duration_minutes' => 135,
@@ -589,7 +612,7 @@ class ModulePracticumCrudAndTenancyTest extends TestCase
             'end_time' => '10:15:00',
         ]);
 
-        $allowedResponse = $this->actingAs($this->teacherA)->delete(route('modules.destroy', $modulePast->id));
+        $allowedResponse = $this->actingAs($this->adminA)->delete(route('modules.destroy', $modulePast->id));
         $allowedResponse->assertRedirect(route('modules.index'));
         $allowedResponse->assertSessionHas('success');
         $this->assertDatabaseMissing('module_practicums', ['id' => $modulePast->id]);

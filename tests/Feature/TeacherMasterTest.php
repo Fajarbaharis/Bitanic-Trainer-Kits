@@ -364,22 +364,73 @@ class TeacherMasterTest extends TestCase
         $this->assertEquals($teacher->id, $class3->fresh()->homeroom_teacher_id);
     }
 
-    public function test_create_teacher_without_password_uses_nip_as_default_password(): void
+    public function test_create_teacher_without_password_generates_random_password_not_equal_to_nip(): void
     {
         $nip = '198805122015011008';
 
         $response = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
-            'name' => 'Guru Default NIP',
+            'name' => 'Guru Default Aman',
             'email' => 'guru.nip@smk.id',
             'identifier_number' => $nip,
         ]);
 
         $response->assertRedirect(route('master.teachers.index'));
         $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('new_student_credential');
 
         $user = User::where('email', 'guru.nip@smk.id')->firstOrFail();
-        $this->assertTrue(Hash::check($nip, $user->password));
+        $this->assertFalse(Hash::check($nip, $user->password));
         $this->assertTrue($user->must_change_password);
+
+        $credential = session('new_student_credential');
+        $this->assertSame('Kredensial Awal Guru (Sekali Lihat — Segera Catat/Bagikan)', $credential['title'] ?? null);
+        $this->assertSame('NIP/NUPTK', $credential['identifier_label'] ?? null);
+        $this->assertTrue(Hash::check((string) ($credential['password'] ?? ''), $user->password));
+        $this->assertNotEmpty($credential['download_url'] ?? null);
+
+        $dl = $this->actingAs($this->adminA)->get($credential['download_url']);
+        $dl->assertOk();
+        $dl->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringStartsWith('PK', $dl->getFile()->getContent());
+
+        // One-time download consumed
+        $this->actingAs($this->adminA)->get($credential['download_url'])->assertNotFound();
+    }
+
+    public function test_teacher_create_and_update_reject_password_matching_nip_or_weak_password(): void
+    {
+        $nip = '198805122015011099';
+
+        $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
+            'name' => 'Guru Password NIP',
+            'email' => 'guru.badnip@smk.id',
+            'identifier_number' => $nip,
+            'password' => $nip,
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
+            'name' => 'Guru Password Lemah',
+            'email' => 'guru.weak@smk.id',
+            'identifier_number' => $nip,
+            'password' => 'password1',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'guru.badnip@smk.id']);
+        $this->assertDatabaseMissing('users', ['email' => 'guru.weak@smk.id']);
+
+        $this->actingAs($this->adminA)->put(route('master.teachers.update', $this->guruA->id), [
+            'name' => $this->guruA->name,
+            'email' => $this->guruA->email,
+            'identifier_number' => '198501012010011001',
+            'password' => '198501012010011001',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($this->adminA)->put(route('master.teachers.update', $this->guruA->id), [
+            'name' => $this->guruA->name,
+            'email' => $this->guruA->email,
+            'identifier_number' => '198501012010011001',
+            'password' => 'lemah1234',
+        ])->assertSessionHasErrors('password');
     }
 
     public function test_create_teacher_with_custom_password_uses_custom_password(): void
@@ -430,7 +481,7 @@ class TeacherMasterTest extends TestCase
         $this->assertTrue(Hash::check('Secret123456!', $this->guruA->password));
     }
 
-    public function test_update_teacher_with_new_password_changes_password(): void
+    public function test_update_teacher_with_new_password_changes_password_and_forces_password_change(): void
     {
         $newPassword = 'NewTeacherPass99!';
 
@@ -443,9 +494,85 @@ class TeacherMasterTest extends TestCase
 
         $response->assertRedirect(route('master.teachers.index', ['school_id' => $this->schoolA->id]));
         $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('new_student_credential');
 
         $this->guruA->refresh();
         $this->assertTrue(Hash::check($newPassword, $this->guruA->password));
         $this->assertFalse(Hash::check('Secret123456!', $this->guruA->password));
+        $this->assertTrue($this->guruA->must_change_password);
+    }
+
+    public function test_admin_sekolah_can_reset_teacher_password_and_cannot_reset_other_school(): void
+    {
+        $this->actingAs($this->adminA)
+            ->post(route('master.teachers.reset-password', $this->guruB->id))
+            ->assertForbidden();
+
+        $response = $this->actingAs($this->adminA)
+            ->post(route('master.teachers.reset-password', $this->guruA->id));
+
+        $response->assertRedirect(route('master.teachers.index'));
+        $response->assertSessionHas('new_student_credential');
+
+        $this->guruA->refresh();
+        $this->assertTrue($this->guruA->must_change_password);
+        $this->assertFalse(Hash::check('Secret123456!', $this->guruA->password));
+
+        $credential = session('new_student_credential');
+        $this->assertTrue(Hash::check((string) ($credential['password'] ?? ''), $this->guruA->password));
+        $this->assertNotEmpty($credential['download_url'] ?? null);
+
+        $dl = $this->actingAs($this->adminA)->get($credential['download_url']);
+        $dl->assertOk();
+        $this->assertStringStartsWith('PK', $dl->getFile()->getContent());
+    }
+
+    public function test_export_pending_teacher_credentials_resets_only_unactivated_teachers_in_school(): void
+    {
+        $this->guruA->forceFill([
+            'password' => Hash::make('TeacherActive1!'),
+            'must_change_password' => false,
+        ])->save();
+
+        $pendingTeacherA = User::factory()->create([
+            'school_id' => $this->schoolA->id,
+            'email' => 'pending.guru@smk.id',
+            'role' => 'guru',
+            'password' => Hash::make('InitTeacher1!'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $pendingTeacherA->id,
+            'type' => 'guru',
+            'identifier_number' => '199101012020011001',
+        ]);
+
+        $pendingTeacherB = User::factory()->create([
+            'school_id' => $this->schoolB->id,
+            'email' => 'pending.guru.b@smk.id',
+            'role' => 'guru',
+            'password' => Hash::make('InitTeacherB1!'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $pendingTeacherB->id,
+            'type' => 'guru',
+            'identifier_number' => '199101012020011002',
+        ]);
+
+        $res = $this->actingAs($this->adminA)
+            ->post(route('master.teachers.export-pending-credentials'));
+
+        $res->assertOk();
+        $res->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringStartsWith('PK', $res->getFile()->getContent());
+
+        $this->guruA->refresh();
+        $pendingTeacherA->refresh();
+        $pendingTeacherB->refresh();
+
+        $this->assertTrue(Hash::check('TeacherActive1!', $this->guruA->password));
+        $this->assertFalse(Hash::check('InitTeacher1!', $pendingTeacherA->password));
+        $this->assertTrue(Hash::check('InitTeacherB1!', $pendingTeacherB->password));
     }
 }

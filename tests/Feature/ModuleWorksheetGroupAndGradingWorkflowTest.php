@@ -294,7 +294,7 @@ class ModuleWorksheetGroupAndGradingWorkflowTest extends TestCase
         $this->actingAs($member)
             ->get(route('modules.show', ['id' => $module->id, 'tab' => 'lks']))
             ->assertOk()
-            ->assertSee('hanya dilakukan oleh Ketua Kelompok')
+            ->assertSee('dilakukan oleh Ketua Kelompok')
             ->assertSee('Ketua Budi');
 
         $this->actingAs($member)

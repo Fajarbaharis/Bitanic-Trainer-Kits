@@ -249,12 +249,14 @@ The matrix below documents all 59 Laravel routes and domain actions across the a
 
 ---
 
-### Q. AI Agronomic Advisor (Asynchronous Gemini Queue)
+### Q. AI Agronomic Advisor (`[DECOMMISSIONED]`)
+
+> Status: Fitur & route `/api/v1/recommendations/*` (`CropRecommendationController` / `GenerateCropRecommendationJob`) telah dihapus sebelum deployment pilot.
 
 | Route / Action | Method | Implemented Permission | Target Permission Baseline v1.0 | Resource Ownership | Tenant Scope | Superuser | Admin Sekolah | Guru | Siswa | Guest | Gap / Contract Difference |
 | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `/api/v1/recommendations/request` | `POST` | `auth` | `auth`, `role:guru,admin_sekolah,superuser` | Tenant AI Service | Own school telemetry | ALLOW | ALLOW | ALLOW | DENY (Target) | DENY (401) | Asynchronous job dispatch. Target restricts AI compute quota to educators/admins. |
-| `/api/v1/recommendations/status/{ticketId}` | `GET` | `auth` | `auth`, `role:guru,admin_sekolah,superuser` | Tenant AI Service | Own school ticket | ALLOW | ALLOW | ALLOW | DENY (Target) | DENY (401) | Polls ticket status from cache. Foreign ticket returns 403. |
+| `/api/v1/recommendations/request` | `POST` | Decommissioned | Removed | — | — | — | — | — | — | — | Endpoint dihapus sebelum pilot. |
+| `/api/v1/recommendations/status/{ticketId}` | `GET` | Decommissioned | Removed | — | — | — | — | — | — | — | Endpoint dihapus sebelum pilot. |
 
 ---
 

@@ -421,7 +421,6 @@ class SubmitStudentReportAction
     }
 
     /**
-     * @param  mixed  $raw
      * @return array<string, mixed>|null
      */
     protected function normalizeLogEntries(mixed $raw): ?array
@@ -479,7 +478,6 @@ class SubmitStudentReportAction
     }
 
     /**
-     * @param  mixed  $raw
      * @return array<string, string>|null
      */
     protected function normalizeConclusionData(mixed $raw): ?array
@@ -505,7 +503,6 @@ class SubmitStudentReportAction
 
     /**
      * @param  array<string, mixed>|null  $existing
-     * @param  mixed  $incoming
      * @return array<string, mixed>|null
      */
     protected function mergeEvidenceFiles(?array $existing, mixed $incoming): ?array

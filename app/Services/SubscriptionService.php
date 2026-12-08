@@ -7,11 +7,10 @@ use App\Models\UserSubscription;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * @deprecated LEGACY-01 / BR-504 — Subscription & AI Quota Service.
+ * @deprecated LEGACY-01 / BR-504 — Historical Subscription & Quota Service.
  *
- * Direct SaaS subscription checkout routes are retired. This service remains active
- * as an internal entitlement bridge for AI Gemini crop recommendation quota checks
- * (CropRecommendationController / GenerateCropRecommendationJob) and user quota display.
+ * Direct SaaS subscription checkout routes and legacy AI quota features are retired.
+ * Preserved only for historic database/schema compatibility under LEGACY-01.
  * Do NOT delete.
  */
 class SubscriptionService

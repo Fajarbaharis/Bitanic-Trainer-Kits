@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Classroom;
-use App\Models\DepartmentProgram;
+use App\Models\Department;
 use App\Models\School;
+use App\Models\SchoolLicense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SuperSchoolAdminTest extends TestCase
@@ -15,11 +17,23 @@ class SuperSchoolAdminTest extends TestCase
 
     private function createActiveSchool(string $name, string $npsn): School
     {
-        return School::create([
+        $school = School::create([
             'name' => $name,
+            'slug' => Str::slug($name).'-'.$npsn,
             'npsn' => $npsn,
             'status' => 'active',
         ]);
+
+        SchoolLicense::create([
+            'school_id' => $school->id,
+            'license_number' => 'LIC-'.$npsn,
+            'status' => SchoolLicense::STATUS_ACTIVE,
+            'entitlement_type' => SchoolLicense::ENTITLEMENT_STANDARD,
+            'start_date' => now()->subDay(),
+            'expiration_date' => now()->addYear(),
+        ]);
+
+        return $school;
     }
 
     public function test_super_admin_sekolah_can_be_created_without_school_id(): void
@@ -76,24 +90,27 @@ class SuperSchoolAdminTest extends TestCase
         $schoolB = $this->createActiveSchool('SMK Negeri 2 Beta', '20000002');
         $inactiveSchool = School::create([
             'name' => 'SMK Nonaktif',
+            'slug' => 'smk-nonaktif',
             'npsn' => '20000003',
             'status' => 'inactive',
         ]);
 
-        $deptA = DepartmentProgram::create([
+        $deptA = Department::create([
             'school_id' => $schoolA->id,
             'code' => 'ATPH-A',
             'name' => 'ATPH Alpha',
+            'is_active' => true,
         ]);
-        $deptB = DepartmentProgram::create([
+        $deptB = Department::create([
             'school_id' => $schoolB->id,
             'code' => 'ATPH-B',
             'name' => 'ATPH Beta',
+            'is_active' => true,
         ]);
 
         Classroom::create([
             'school_id' => $schoolA->id,
-            'department_program_id' => $deptA->id,
+            'department_id' => $deptA->id,
             'name' => 'XI ATPH Alpha',
             'grade_level' => 'XI',
             'department' => 'ATPH',
@@ -101,7 +118,7 @@ class SuperSchoolAdminTest extends TestCase
         ]);
         Classroom::create([
             'school_id' => $schoolB->id,
-            'department_program_id' => $deptB->id,
+            'department_id' => $deptB->id,
             'name' => 'XI ATPH Beta',
             'grade_level' => 'XI',
             'department' => 'ATPH',
@@ -123,6 +140,11 @@ class SuperSchoolAdminTest extends TestCase
         // Initially scoped to School A
         $this->get('/classes')
             ->assertOk()
+            ->assertSee('ATPH Alpha')
+            ->assertDontSee('ATPH Beta');
+
+        $this->get('/classes?department_id='.$deptA->id)
+            ->assertOk()
             ->assertSee('XI ATPH Alpha')
             ->assertDontSee('XI ATPH Beta');
 
@@ -133,6 +155,11 @@ class SuperSchoolAdminTest extends TestCase
         $this->assertSame($schoolB->id, $user->effectiveSchoolId());
 
         $this->get('/classes')
+            ->assertOk()
+            ->assertSee('ATPH Beta')
+            ->assertDontSee('ATPH Alpha');
+
+        $this->get('/classes?department_id='.$deptB->id)
             ->assertOk()
             ->assertSee('XI ATPH Beta')
             ->assertDontSee('XI ATPH Alpha');

@@ -17,6 +17,10 @@ class SoilAndCropMasterTest extends TestCase
 
     private User $superuser;
 
+    private User $admin;
+
+    private User $otherAdmin;
+
     private User $teacher;
 
     private User $otherTeacher;
@@ -46,6 +50,18 @@ class SoilAndCropMasterTest extends TestCase
         $this->superuser = User::factory()->create([
             'role' => 'superuser',
             'name' => 'Root Superuser',
+        ]);
+
+        $this->admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->school->id,
+            'name' => 'Admin Sekolah Agronomi',
+        ]);
+
+        $this->otherAdmin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->otherSchool->id,
+            'name' => 'Admin Sekolah Lain',
         ]);
 
         $this->teacher = User::factory()->create([
@@ -207,8 +223,22 @@ class SoilAndCropMasterTest extends TestCase
         $indexResponse->assertSee('Tomat Cherry Nasional');
         $indexResponse->assertSee('Standar Nasional');
 
-        // Teacher creates a school custom crop
-        $createResponse = $this->actingAs($this->teacher)->post(route('master.crop-types.store'), [
+        // Teacher (guru) is read-only on crop master mutations
+        $this->actingAs($this->teacher)->post(route('master.crop-types.store'), [
+            'name' => 'Tomat Guru Ditolak',
+            'category' => 'Sayuran Buah',
+            'optimal_ph_min' => 6.2,
+            'optimal_ph_max' => 6.9,
+            'optimal_ec_min' => 1600,
+            'optimal_ec_max' => 2400,
+            'optimal_temp_min' => 21,
+            'optimal_temp_max' => 29,
+            'optimal_moisture_min' => 65,
+            'optimal_moisture_max' => 75,
+        ])->assertForbidden();
+
+        // School admin creates a school custom crop
+        $createResponse = $this->actingAs($this->admin)->post(route('master.crop-types.store'), [
             'name' => 'Tomat Cherry Servo Lahan A',
             'category' => 'Sayuran Buah',
             'optimal_ph_min' => 6.2,
@@ -246,8 +276,8 @@ class SoilAndCropMasterTest extends TestCase
             'optimal_moisture_max' => 80,
         ]);
 
-        // Teacher updates own crop
-        $updateResponse = $this->actingAs($this->teacher)->put(route('master.crop-types.update', $schoolCrop->id), [
+        // School admin updates own crop
+        $updateResponse = $this->actingAs($this->admin)->put(route('master.crop-types.update', $schoolCrop->id), [
             'name' => 'Cabai Rawit SMKN 1 Revisi',
             'category' => 'Sayuran Buah',
             'optimal_ph_min' => 6.1,
@@ -266,8 +296,8 @@ class SoilAndCropMasterTest extends TestCase
             'name' => 'Cabai Rawit SMKN 1 Revisi',
         ]);
 
-        // Teacher deletes own crop
-        $deleteResponse = $this->actingAs($this->teacher)->delete(route('master.crop-types.destroy', $schoolCrop->id));
+        // School admin deletes own crop
+        $deleteResponse = $this->actingAs($this->admin)->delete(route('master.crop-types.destroy', $schoolCrop->id));
         $deleteResponse->assertRedirect();
         $this->assertDatabaseMissing('crop_types', ['id' => $schoolCrop->id]);
     }
@@ -336,8 +366,8 @@ class SoilAndCropMasterTest extends TestCase
         $indexResponse->assertOk();
         $indexResponse->assertDontSee('Varietas Rahasia Sekolah Lain');
 
-        // Teacher of school cannot update otherSchool's crop
-        $this->actingAs($this->teacher)
+        // School admin of school cannot update otherSchool's crop
+        $this->actingAs($this->admin)
             ->put(route('master.crop-types.update', $otherCrop->id), [
                 'name' => 'Dibajak',
                 'category' => 'Tanaman Khusus',
@@ -352,16 +382,27 @@ class SoilAndCropMasterTest extends TestCase
             ])
             ->assertForbidden();
 
-        // Teacher of school cannot delete otherSchool's crop
-        $this->actingAs($this->teacher)
+        // School admin of school cannot delete otherSchool's crop
+        $this->actingAs($this->admin)
             ->delete(route('master.crop-types.destroy', $otherCrop->id))
             ->assertForbidden();
     }
 
     public function test_teacher_can_create_and_manage_own_school_soil_type(): void
     {
-        // Teacher creates a school-specific soil type
-        $createResponse = $this->actingAs($this->teacher)->post(route('master.soil-types.store'), [
+        // Teacher (guru) is read-only on soil master mutations
+        $this->actingAs($this->teacher)->post(route('master.soil-types.store'), [
+            'name' => 'Formula Soil Guru Ditolak',
+            'ideal_ph_min' => 6.0,
+            'ideal_ph_max' => 6.8,
+            'ideal_ec_min' => 1200,
+            'ideal_ec_max' => 2000,
+            'ideal_moisture_min' => 55,
+            'ideal_moisture_max' => 75,
+        ])->assertForbidden();
+
+        // School admin creates a school-specific soil type
+        $createResponse = $this->actingAs($this->admin)->post(route('master.soil-types.store'), [
             'name' => 'Formula Media Kompos + Cocopeat Lab A',
             'code' => 'SOIL-SCH-01',
             'characteristics' => 'Porositas tinggi untuk pembibitan cabai dan tomat.',
@@ -383,8 +424,8 @@ class SoilAndCropMasterTest extends TestCase
         $soil = SoilType::where('name', 'Formula Media Kompos + Cocopeat Lab A')->first();
         $this->assertNotNull($soil);
 
-        // Teacher can update own soil type
-        $updateResponse = $this->actingAs($this->teacher)->put(route('master.soil-types.update', $soil->id), [
+        // School admin can update own soil type
+        $updateResponse = $this->actingAs($this->admin)->put(route('master.soil-types.update', $soil->id), [
             'name' => 'Formula Media Kompos + Cocopeat Lab A Revisi',
             'ideal_ph_min' => 6.1,
             'ideal_ph_max' => 6.9,
@@ -399,8 +440,8 @@ class SoilAndCropMasterTest extends TestCase
             'name' => 'Formula Media Kompos + Cocopeat Lab A Revisi',
         ]);
 
-        // Teacher can delete own soil type
-        $deleteResponse = $this->actingAs($this->teacher)->delete(route('master.soil-types.destroy', $soil->id));
+        // School admin can delete own soil type
+        $deleteResponse = $this->actingAs($this->admin)->delete(route('master.soil-types.destroy', $soil->id));
         $deleteResponse->assertRedirect();
         $this->assertDatabaseMissing('soil_types', ['id' => $soil->id]);
     }
@@ -564,8 +605,8 @@ class SoilAndCropMasterTest extends TestCase
 
         $cropPhoto = UploadedFile::fake()->image('cabai_sekolah.webp', 500, 500);
 
-        // Teacher creates school-scoped crop with photo
-        $response = $this->actingAs($this->teacher)->post(route('master.crop-types.store'), [
+        // School admin creates school-scoped crop with photo
+        $response = $this->actingAs($this->admin)->post(route('master.crop-types.store'), [
             'name' => 'Cabai Rawit Merah Sekolah',
             'scientific_name' => 'Capsicum frutescens',
             'category' => 'Sayuran Buah',
@@ -589,8 +630,8 @@ class SoilAndCropMasterTest extends TestCase
 
         $photoPath = $crop->photo_path;
 
-        // Other school teacher cannot mutate or remove photo (IDOR check)
-        $this->actingAs($this->otherTeacher)->put(route('master.crop-types.update', $crop->id), [
+        // Other school admin cannot mutate or remove photo (IDOR check)
+        $this->actingAs($this->otherAdmin)->put(route('master.crop-types.update', $crop->id), [
             'name' => 'Cabai Diretas',
             'category' => 'Sayuran Buah',
             'remove_photo' => 1,
@@ -605,7 +646,7 @@ class SoilAndCropMasterTest extends TestCase
         ])->assertForbidden();
 
         // Delete cleans up photo file
-        $deleteResponse = $this->actingAs($this->teacher)->delete(route('master.crop-types.destroy', $crop->id));
+        $deleteResponse = $this->actingAs($this->admin)->delete(route('master.crop-types.destroy', $crop->id));
         $deleteResponse->assertRedirect();
         $this->assertDatabaseMissing('crop_types', ['id' => $crop->id]);
         Storage::disk('public')->assertMissing($photoPath);

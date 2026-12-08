@@ -124,9 +124,16 @@ class AcademicMasterAndAllocationTest extends TestCase
         ]);
     }
 
-    public function test_teacher_can_create_classroom_with_homeroom_teacher(): void
+    public function test_school_admin_can_create_classroom_with_homeroom_teacher(): void
     {
-        $response = $this->actingAs($this->guruA)
+        $this->actingAs($this->guruA)
+            ->post(route('classes.store'), [
+                'name' => 'XII ATPH Guru Ditolak',
+                'academic_year' => '2026/2027',
+            ])
+            ->assertForbidden();
+
+        $response = $this->actingAs($this->adminA)
             ->post(route('classes.store'), [
                 'name' => 'XII ATPH 1',
                 'department' => 'Agribisnis Tanaman Pangan & Hortikultura',
@@ -144,8 +151,8 @@ class AcademicMasterAndAllocationTest extends TestCase
 
     public function test_classroom_creation_rejects_cross_school_homeroom_teacher(): void
     {
-        // Guru A tries to assign Guru B (from School B)
-        $response = $this->actingAs($this->guruA)
+        // Admin A tries to assign Guru B (from School B)
+        $response = $this->actingAs($this->adminA)
             ->post(route('classes.store'), [
                 'name' => 'XII ATPH Cross',
                 'academic_year' => '2026/2027',
@@ -158,7 +165,7 @@ class AcademicMasterAndAllocationTest extends TestCase
 
     public function test_one_teacher_can_guide_multiple_classrooms_simultaneously(): void
     {
-        $first = $this->actingAs($this->guruA)
+        $first = $this->actingAs($this->adminA)
             ->post(route('classes.store'), [
                 'name' => 'X ATPH 1',
                 'department' => 'ATPH',
@@ -166,7 +173,7 @@ class AcademicMasterAndAllocationTest extends TestCase
                 'homeroom_teacher_id' => $this->guruA->id,
             ]);
 
-        $second = $this->actingAs($this->guruA)
+        $second = $this->actingAs($this->adminA)
             ->post(route('classes.store'), [
                 'name' => 'X ATPH 2',
                 'department' => 'ATPH',
@@ -249,6 +256,7 @@ class AcademicMasterAndAllocationTest extends TestCase
             'school_id' => $this->schoolA->id,
             'name' => 'XII ATPH A',
             'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->guruA->id,
         ]);
 
         // Attempt to assign siswaB (from School B) as group leader
@@ -292,6 +300,7 @@ class AcademicMasterAndAllocationTest extends TestCase
             'school_id' => $this->schoolA->id,
             'name' => 'XII ATPH A',
             'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->guruA->id,
         ]);
 
         $groupA = StudentGroup::create([
@@ -301,7 +310,7 @@ class AcademicMasterAndAllocationTest extends TestCase
             'name' => 'Kelompok Bedengan 1',
         ]);
 
-        $response = $this->actingAs($this->guruA)
+        $response = $this->actingAs($this->adminA)
             ->post(route('students.allocate', $this->siswaA->id), [
                 'classroom_id' => $classroomA->id,
                 'student_group_id' => $groupA->id,
@@ -326,7 +335,7 @@ class AcademicMasterAndAllocationTest extends TestCase
         ]);
 
         // Trying to allocate Siswa A (School A) into Classroom B (School B)
-        $response = $this->actingAs($this->guruA)
+        $response = $this->actingAs($this->adminA)
             ->post(route('students.allocate', $this->siswaA->id), [
                 'classroom_id' => $classroomB->id,
             ]);
@@ -360,6 +369,7 @@ class AcademicMasterAndAllocationTest extends TestCase
             'school_id' => $this->schoolA->id,
             'name' => 'XII ATPH Leader',
             'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->guruA->id,
         ]);
 
         $this->siswaA->profile()->update(['classroom_id' => $classroomA->id]);

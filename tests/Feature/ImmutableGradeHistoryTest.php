@@ -5,9 +5,12 @@ namespace Tests\Feature;
 use App\Actions\Practicum\AuthorizeReportRevisionAction;
 use App\Actions\Practicum\GradeStudentReportAction;
 use App\Actions\Practicum\SubmitStudentReportAction;
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\User;
+use App\Models\UserProfile;
 use Database\Seeders\ModulePracticumSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,6 +27,31 @@ class ImmutableGradeHistoryTest extends TestCase
         $this->seed(ModulePracticumSeeder::class);
     }
 
+    private function scheduleStudentForModule(User $student, ModulePracticum $module, ?User $homeroomTeacher = null): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $student->school_id,
+            'name' => 'XI ATPH '.$student->id,
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $homeroomTeacher?->id,
+        ]);
+
+        UserProfile::updateOrCreate(
+            ['user_id' => $student->id],
+            ['type' => 'siswa', 'classroom_id' => $classroom->id]
+        );
+
+        ActivitySchedule::create([
+            'school_id' => $student->school_id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'title' => 'Jadwal Praktikum '.$module->id,
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
+        ]);
+    }
+
     // -------------------------------------------------------------------
     // AC-1: Grade action only available to authorized teacher in same school.
     // -------------------------------------------------------------------
@@ -33,6 +61,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban siswa'],
@@ -59,6 +88,8 @@ class ImmutableGradeHistoryTest extends TestCase
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolB->id]);
 
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
+
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban siswa'],
         ]);
@@ -74,6 +105,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'siswa']);
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban'],
@@ -94,6 +126,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban'],
@@ -119,6 +152,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'First answer'],
@@ -171,6 +205,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'First'],
@@ -193,6 +228,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Initial'],
@@ -254,6 +290,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Answer'],
@@ -278,6 +315,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Answer'],
@@ -306,6 +344,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban awal'],
@@ -337,6 +376,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban'],
@@ -363,6 +403,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolB->id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban'],
@@ -377,6 +418,7 @@ class ImmutableGradeHistoryTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'siswa']);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban'],
@@ -394,6 +436,7 @@ class ImmutableGradeHistoryTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
         $module = ModulePracticum::firstOrFail();
+        $this->scheduleStudentForModule($student, $module, $teacher);
 
         $report = app(SubmitStudentReportAction::class)->execute($student, $module, [
             'lks_answers' => ['q1' => 'Jawaban'],

@@ -5,8 +5,8 @@ use App\Http\Controllers\Api\TelemetryIngestController;
 use App\Http\Controllers\IotMonitoringController;
 use Illuminate\Support\Facades\Route;
 
-// Endpoint IoT Edge yang diproteksi X-Device-Key
-Route::middleware(['throttle:device-auth-fail', 'device.key', 'throttle:device-ingest'])->group(function () {
+// Endpoint IoT Edge yang diproteksi X-Device-Key (failure-only auth throttle dikelola di AuthenticateDeviceApiKey)
+Route::middleware(['device.key', 'throttle:device-ingest'])->group(function () {
     Route::post('/v1/telemetry/ingest', [TelemetryIngestController::class, 'store']);
     // Legacy route compatibility for existing firmware
     Route::post('/rsc-data', [TelemetryIngestController::class, 'store']);

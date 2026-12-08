@@ -62,6 +62,7 @@ class ProfileSettingsTest extends TestCase
         $updateResponse = $this->actingAs($guru)->put('/profile', [
             'name' => 'Budi Santoso, S.P.',
             'email' => 'budi.baru@smk.test',
+            'current_password' => 'password',
             'phone' => '081234567890',
             'gender' => 'L',
         ]);
@@ -116,6 +117,7 @@ class ProfileSettingsTest extends TestCase
         $response = $this->actingAs($siswa)->put('/profile', [
             'name' => 'Siti Aminah Putri',
             'email' => 'siti.putri@smk.test',
+            'current_password' => 'password',
             'phone' => '085511223344',
             'gender' => 'P',
             // Attempt to tamper protected fields
@@ -168,7 +170,7 @@ class ProfileSettingsTest extends TestCase
         $guru = User::factory()->create([
             'role' => User::ROLE_GURU,
             'password' => Hash::make('OldPass123'),
-            'must_change_password' => true,
+            'must_change_password' => false,
         ]);
 
         $wrongResponse = $this->actingAs($guru)->from('/profile')->put('/profile/password', [

@@ -44,7 +44,7 @@ APP_NAME=Bitanic
 APP_ENV=production
 APP_KEY=base64:...
 APP_DEBUG=false
-APP_URL=https://app.bitanic.id
+APP_URL=https://lms.bitanic.id
 APP_TIMEZONE=UTC
 
 # --- Database (PostgreSQL 17+) ---
@@ -58,6 +58,8 @@ DB_PASSWORD="<STRONG_RANDOM_PASSWORD>"
 # --- Session & Cache ---
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
+SESSION_SECURE_COOKIE=true
+# TRUSTED_PROXIES=127.0.0.1
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 
@@ -147,7 +149,7 @@ Expected output:
 
 ## 5. Queue Worker & Supervisor Daemon Configuration
 
-Bitanic uses database or Redis queues for asynchronous email delivery (`SendSchoolLicenseReminderJob`) and Gemini crop recommendations (`GenerateCropRecommendationJob`).
+Bitanic uses database or Redis queues for asynchronous email delivery (`SendSchoolLicenseReminderJob`).
 
 ### 5.1 Worker Concurrency & Safety Principles
 - **Atomic Mutex Claiming & 5-Minute Lease**: `SendSchoolLicenseReminderJob` locks notification rows with `lockForUpdate()`, sets status to `processing`, records `claimed_at`, and increments `attempts`. Active leases (`claimed_at > now()->subMinutes(5)`) are respected by concurrent workers and scheduler sweeps.
@@ -206,6 +208,7 @@ Execute this verification script prior to routing user traffic:
    - Superuser can access `/master/licenses` and `/master/schools`.
    - School Admin can view `/school/license` in read-only mode.
    - Inactive or non-school accounts fail closed with HTTP 403 or redirect.
+   - HTTPS requests include `Strict-Transport-Security` header and `Set-Cookie` carries `Secure; HttpOnly` (`fastcgi_param HTTPS on;` in Nginx or `TRUSTED_PROXIES` configured when behind a reverse proxy).
 
 4. **Rollout Activation Sequence**:
    - Step A: Validate email templates and recipients with `php artisan bitanic:check-license-reminders --dry-run`.
@@ -219,7 +222,7 @@ Execute this verification script prior to routing user traffic:
 ### 7.1 Strict Credential Authentication
 - **Zero Alternate Password Matching**: `AuthController::login()` strictly uses standard Laravel `Auth::attempt()`. All developer fallback passwords (`password123`, `Password123!`, `password`) and silent hash updates are eradicated.
 - **Credential Immutability**: Successful logins never modify or re-hash stored user credentials without user initiation.
-- **Uncompromised Security Gates**: Rate limiting (5 attempts/min per IP + email), initial password change requirements (`must_change_password`), and tenant status verification remain fail-closed.
+- **Uncompromised Security Gates**: Rate limiting (25 attempts/5m per IP, 5 attempts/15m per identifier+IP, and 10 attempts/15m global with trusted known-good IP protection + lockout `AuditLog`), initial password change requirements (`must_change_password`), and tenant status verification remain fail-closed.
 
 ### 7.2 Production Seeder Isolation
 Bitanic strictly distinguishes authoritative institutional reference data from ephemeral development fixtures:

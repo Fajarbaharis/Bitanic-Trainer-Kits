@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
@@ -89,6 +91,40 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
             'code' => 'TK-MEDIA-B',
             'name' => 'Meja Praktik B1 Subang',
             'is_active' => true,
+        ]);
+
+        $classroomA = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XI ATPH Media A',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->teacherA->id,
+        ]);
+
+        $classroomB = Classroom::create([
+            'school_id' => $this->schoolB->id,
+            'name' => 'XI ATPH Media B',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->teacherB->id,
+        ]);
+
+        ActivitySchedule::create([
+            'school_id' => $this->schoolA->id,
+            'classroom_id' => $classroomA->id,
+            'device_id' => $this->deviceA->id,
+            'title' => 'Jadwal Aktif Media A',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
+        ]);
+
+        ActivitySchedule::create([
+            'school_id' => $this->schoolB->id,
+            'classroom_id' => $classroomB->id,
+            'device_id' => $this->deviceB->id,
+            'title' => 'Jadwal Aktif Media B',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
         ]);
     }
 
@@ -317,8 +353,19 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
 
     public function test_device_selection_is_strictly_scoped_to_teacher_school(): void
     {
-        // Teacher A attempts to bind Device B (belongs to School B)
-        $response = $this->actingAs($this->teacherA)->post('/media', [
+        // Teacher A attempting to bind Device B (belongs to School B) is blocked (403)
+        $this->actingAs($this->teacherA)->post('/media', [
+            'name' => 'Cross-School Device Binding Attempt',
+            'device_id' => $this->deviceB->id,
+            'plants' => ['Cabai Rawit'],
+        ])->assertForbidden();
+
+        // School admin of School A also cannot bypass device_id tenancy validation
+        $schoolAdmin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->schoolA->id,
+        ]);
+        $response = $this->actingAs($schoolAdmin)->post('/media', [
             'name' => 'Cross-School Device Binding Attempt',
             'device_id' => $this->deviceB->id,
             'plants' => ['Cabai Rawit'],
@@ -640,8 +687,9 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
             'optimal_k_max' => 250,
         ]);
 
-        // Create school variety under parent group omitting NPK/moisture -> inherits from group
-        $this->actingAs($this->teacherA)
+        // Create school variety under parent group omitting NPK/moisture -> inherits from group (admin_sekolah / superuser only)
+        $schoolAdmin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $this->schoolA->id]);
+        $this->actingAs($schoolAdmin)
             ->post('/master/crop-types', [
                 'parent_id' => $group->id,
                 'target_scope' => 'school',
@@ -792,7 +840,7 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
 
         $recipe = MediaRecipe::where('name', 'Racikan Multi Laci')->firstOrFail();
 
-        // Mount same recipe onto slot 1 and slot 2 simultaneously
+        // Deprecated recipe assign_mode is blocked with 403
         $this->actingAs($this->teacherA)
             ->post('/media/slots/assign', [
                 'device_id' => $this->deviceA->id,
@@ -801,20 +849,27 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
                 'recipe_id' => $recipe->id,
                 'planted_at' => now()->subDays(5)->format('Y-m-d'),
             ])
-            ->assertRedirect('/media');
+            ->assertForbidden();
 
-        $this->actingAs($this->teacherA)
-            ->post('/media/slots/assign', [
-                'device_id' => $this->deviceA->id,
-                'media_slot' => 2,
-                'assign_mode' => 'recipe',
-                'recipe_id' => $recipe->id,
-                'planted_at' => now()->subDays(1)->format('Y-m-d'),
-            ])
-            ->assertRedirect('/media');
-
-        $slot1 = Media::where('device_id', $this->deviceA->id)->where('media_slot', 1)->firstOrFail();
-        $slot2 = Media::where('device_id', $this->deviceA->id)->where('media_slot', 2)->firstOrFail();
+        // Mount media linked to recipe directly and verify recipe deletion leaves drawers intact
+        $slot1 = Media::create([
+            'school_id' => $this->schoolA->id,
+            'device_id' => $this->deviceA->id,
+            'media_slot' => 1,
+            'recipe_id' => $recipe->id,
+            'name' => 'Laci 1 Multi',
+            'soil_type_id' => $soil->id,
+            'planted_at' => now()->subDays(5),
+        ]);
+        $slot2 = Media::create([
+            'school_id' => $this->schoolA->id,
+            'device_id' => $this->deviceA->id,
+            'media_slot' => 2,
+            'recipe_id' => $recipe->id,
+            'name' => 'Laci 2 Multi',
+            'soil_type_id' => $soil->id,
+            'planted_at' => now()->subDays(1),
+        ]);
         $this->assertNotSame($slot1->id, $slot2->id);
         $this->assertSame(5, $slot1->hst);
         $this->assertSame(1, $slot2->hst);
@@ -859,6 +914,6 @@ class PlantingMediaSecurityAndCrudTest extends TestCase
                 'assign_mode' => 'recipe',
                 'recipe_id' => $recipeA->id,
             ])
-            ->assertSessionHasErrors('recipe_id');
+            ->assertForbidden();
     }
 }

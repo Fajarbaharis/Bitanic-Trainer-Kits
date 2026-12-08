@@ -18,6 +18,7 @@ use App\Models\StudentReport;
 use App\Models\TrainerKitInventory;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\Auth\InitialPasswordGenerator;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\License\SchoolLicenseResolver;
 use Carbon\Carbon;
@@ -27,8 +28,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -724,14 +727,24 @@ class SchoolMasterController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:50'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['nullable', 'string', Password::min(8)->letters()->mixedCase()->numbers()],
         ]);
 
-        $admin = DB::transaction(function () use ($validated, $school) {
+        if (! empty($validated['password']) && InitialPasswordGenerator::matchesIdentifier($validated['password'], $validated['email'])) {
+            return back()->withErrors([
+                'password' => 'Kata sandi awal admin tidak boleh sama dengan alamat email.',
+            ])->withInput();
+        }
+
+        $initialPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : InitialPasswordGenerator::generate();
+
+        $admin = DB::transaction(function () use ($validated, $school, $initialPassword) {
             $admin = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => bcrypt($validated['password']),
+                'name' => trim($validated['name']),
+                'email' => strtolower(trim($validated['email'])),
+                'password' => Hash::make($initialPassword),
                 'role' => 'admin_sekolah',
                 'school_id' => $school->id,
                 'is_active' => true,
@@ -760,13 +773,34 @@ class SchoolMasterController extends Controller
             return $admin;
         });
 
+        $actorId = (int) (Auth::id() ?? 0);
+        $downloadUrl = $actorId > 0
+            ? InitialPasswordGenerator::issueOneTimeDownloadUrl($actorId, [[
+                'classroom' => $school->name,
+                'name' => $admin->name,
+                'email' => $admin->email,
+                'identifier_number' => 'Admin Sekolah',
+                'role' => 'admin_sekolah',
+                'initial_password' => $initialPassword,
+            ]])
+            : null;
+
         $redirectParams = ['school' => $school, 'tab' => 'teachers'];
         if ($request->filled('subtab')) {
             $redirectParams['subtab'] = $request->input('subtab');
         }
 
         return redirect()->route('master.schools.show', $redirectParams)
-            ->with('success', "Akun Admin Sekolah '{$admin->name}' ({$admin->email}) berhasil dibuat.");
+            ->with('success', "Akun Admin Sekolah '{$admin->name}' ({$admin->email}) berhasil dibuat.")
+            ->with('new_student_credential', [
+                'title' => 'Kredensial Awal Admin Sekolah (Sekali Lihat — Segera Catat/Bagikan)',
+                'identifier_label' => 'Jabatan',
+                'name' => $admin->name,
+                'email' => $admin->email,
+                'identifier_number' => 'Admin Sekolah',
+                'password' => $initialPassword,
+                'download_url' => $downloadUrl,
+            ]);
     }
 
     /**

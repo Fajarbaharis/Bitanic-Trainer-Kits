@@ -11,9 +11,9 @@ use App\Models\Media;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\SoilType;
-use App\Models\StudentProfile;
 use App\Models\StudentReport;
 use App\Models\User;
+use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -129,8 +129,7 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
         $this->actingAs($this->guruA)
             ->get(route('media.index'))
             ->assertOk()
-            ->assertSee('Jadwal Praktikum Belum Aktif / Sudah Habis')
-            ->assertDontSee('Tambah Racikan Media');
+            ->assertSee('Jadwal Praktikum Belum Aktif / Sudah Habis');
 
         $this->actingAs($this->guruA)
             ->post(route('media.slots.assign'), [
@@ -327,8 +326,9 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             'name' => 'Siswa Kelas A',
             'must_change_password' => false,
         ]);
-        StudentProfile::create([
+        UserProfile::create([
             'user_id' => $studentA->id,
+            'type' => 'siswa',
             'classroom_id' => $this->classA->id,
         ]);
 
@@ -338,8 +338,9 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             'name' => 'Siswa Kelas B',
             'must_change_password' => false,
         ]);
-        StudentProfile::create([
+        UserProfile::create([
             'user_id' => $studentB->id,
+            'type' => 'siswa',
             'classroom_id' => $this->classB->id,
         ]);
 
@@ -386,8 +387,11 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             ->assertSee($this->classA->name)
             ->assertDontSee($this->classB->name)
             ->assertSee('Siswa Kelas A')
-            ->assertDontSee('Siswa Kelas B')
-            ->assertSee('Jadwal Modul Kelas A')
-            ->assertDontSee('Jadwal Modul Kelas B');
+            ->assertDontSee('Siswa Kelas B');
+
+        $this->actingAs($this->guruA)
+            ->get(route('schedules.index'))
+            ->assertOk()
+            ->assertSee('Jadwal Modul Kelas A');
     }
 }

@@ -104,8 +104,14 @@ class ScheduleTeacherScopingTest extends TestCase
             'student_group_id' => $this->groupA->id,
             'device_id' => $this->device->id,
             'media_slot' => 2,
-            'activity_date' => $date,
         ]);
+        $this->assertTrue(
+            ActivitySchedule::query()
+                ->where('classroom_id', $this->classA->id)
+                ->where('device_id', $this->device->id)
+                ->whereDate('activity_date', $date)
+                ->exists()
+        );
     }
 
     public function test_guru_cannot_book_device_during_occupied_school_slot(): void

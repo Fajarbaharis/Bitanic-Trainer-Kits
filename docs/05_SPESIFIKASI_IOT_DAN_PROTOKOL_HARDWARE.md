@@ -74,7 +74,7 @@ Trainer Kit dilengkapi 4 buah relai industri untuk pengendalian peralatan mekani
 Mikrokontroler meja kit mengirimkan data sensor ke cloud Bitanic melalui endpoint API terenkripsi HTTPS:
 
 ### 4.1 Spesifikasi Endpoint Ingestion
-- **URL**: `POST https://bitanic.sch.id/api/v1/telemetry/ingest`
+- **URL**: `POST https://lms.bitanic.id/api/v1/telemetry/ingest`
 - **Headers Wajib**:
   - `Content-Type: application/json`
   - `X-Device-Key: <plain_api_key_perangkat>`
@@ -125,6 +125,13 @@ Mikrokontroler meja kit mengirimkan data sensor ke cloud Bitanic melalui endpoin
 - **HTTP 401 Unauthorized**: Header `X-Device-Key` tidak ada atau hash SHA-256 tidak cocok di database.
 - **HTTP 403 Forbidden**: `device_id` di payload tidak cocok dengan identitas perangkat yang terikat pada API Key (*anti-spoofing protection*).
 - **HTTP 422 Unprocessable Content**: Format payload tidak memiliki array `soilrs485` atau parameter numerik tidak valid.
+- **HTTP 429 Too Many Requests**: Batas permintaan terlampaui (mis. melebihi 60 req/menit per `device_id` atau 30 kegagalan `401`/menit dari satu IP). Respons menyertakan header `Retry-After` (dalam detik).
+
+### 4.3 Kebijakan Rate Limit & Rekomendasi Interval Pengiriman Lab (NAT)
+Untuk mendukung 6 meja Trainer Kit (`BITANIC-TK-01`..`TK-06`) di balik **satu IP publik NAT jaringan sekolah**:
+- **Kuota Ingest Per Perangkat (`device-ingest`)**: Maksimal **60 request/menit per `device_id`**. Permintaan valid dari beberapa perangkat berbeda di balik IP NAT yang sama **tidak** saling menghabiskan kuota.
+- **Proteksi Kegagalan Autentikasi (`device-auth-fail`)**: Maksimal **30 respons gagal (`401`)/menit per IP**. Permintaan dengan `X-Device-Key` yang valid tidak dihitung ke kuota kegagalan ini.
+- **Rekomendasi Interval Firmware**: Gunakan interval pengiriman minimal **5–10 detik per unit** (6–12 req/menit per device; jauh di bawah batas 60 req/menit) serta hormati header `Retry-After` dengan *exponential backoff* apabila menerima `429`.
 
 ---
 

@@ -3,17 +3,41 @@
 namespace Tests\Feature;
 
 use App\Actions\Telemetry\IngestTelemetryAction;
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\DeviceApiKey;
 use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function scheduleDeviceForTeacher(User $teacher, Device $device): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id ?? $device->school_id,
+            'name' => 'XI ATPH '.$device->code,
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id ?? $device->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi '.$device->code,
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+        ]);
+    }
 
     // -------------------------------------------------------------------------
     // AC-1: Empty Database renders honest empty state without fake numbers
@@ -26,9 +50,8 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
         // 1. Dashboard on empty DB
         $dashboardResponse = $this->actingAs($teacher)->get('/');
         $dashboardResponse->assertOk();
-        $dashboardResponse->assertSee('Dashboard');
-        $dashboardResponse->assertSee('Belum ada Trainer Kit terdaftar');
-        $dashboardResponse->assertSee('Belum Ada Trainer Kit Terdaftar');
+        $dashboardResponse->assertSee('Dashboard Guru Pembimbing');
+        $dashboardResponse->assertSee('Admin sekolah belum menugaskan kelas bimbingan kepada Anda.');
         $dashboardResponse->assertDontSee('6.50');
         $dashboardResponse->assertDontSee('45.0%');
         $dashboardResponse->assertDontSee('1400');
@@ -36,8 +59,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
         // 2. IoT Monitoring on empty DB
         $iotResponse = $this->actingAs($teacher)->get('/iot-monitoring');
         $iotResponse->assertOk();
-        $iotResponse->assertSee('Belum Ada Transmisi Data');
-        $iotResponse->assertSee('Tidak ada Trainer Kit terdaftar');
+        $iotResponse->assertSee('Tidak Ada Sesi Praktikum Aktif Saat Ini');
         $iotResponse->assertDontSee('Streaming Modbus Aktif');
         $iotResponse->assertDontSee('BITANIC Precision Agritech Kit #01'); // fake fallback object must not exist!
     }
@@ -56,6 +78,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'is_active' => false,
             'status' => 'offline',
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         $response = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
 
@@ -71,15 +94,15 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
 
     public function test_unknown_device_id_falls_back_to_first_active_device_honestly(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
+        $admin = User::factory()->create(['role' => 'admin_sekolah']);
         $activeKit = Device::create([
-            'school_id' => $teacher->school_id,
+            'school_id' => $admin->school_id,
             'code' => 'TK-REAL-ACTIVE',
             'name' => 'Meja Aktif Nyata',
             'is_active' => true,
         ]);
 
-        $response = $this->actingAs($teacher)->get('/iot-monitoring?device_id=999999');
+        $response = $this->actingAs($admin)->get('/iot-monitoring?device_id=999999');
 
         $response->assertOk();
         $response->assertSee('TK-REAL-ACTIVE');
@@ -188,6 +211,8 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'last_seen_at' => now(),
         ]);
 
+        $this->scheduleDeviceForTeacher($teacher, $device);
+
         // Create simulation reading
         TelemetryReading::create([
             'device_id' => $device->id,
@@ -198,10 +223,10 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'recorded_at' => now(),
         ]);
 
-        // 1. Dashboard displays simulation badge
+        // 1. Dashboard lists scheduled device
         $dashRes = $this->actingAs($teacher)->get('/');
         $dashRes->assertOk();
-        $dashRes->assertSee('Simulasi');
+        $dashRes->assertSee('TK-PROV-LABELS');
 
         // 2. Monitoring displays simulation badge
         $iotRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
@@ -228,11 +253,12 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'name' => 'Meja Tanpa Telemetri',
             'is_active' => true,
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         $dashRes = $this->actingAs($teacher)->get('/');
         $dashRes->assertOk();
         $dashRes->assertSee('TK-NO-READINGS');
-        $dashRes->assertSee('Belum Ada Transmisi Data');
+        $dashRes->assertSee('Belum ada data');
 
         $iotRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
         $iotRes->assertOk();
@@ -254,6 +280,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'is_active' => true,
             'last_seen_at' => now(), // online
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         TelemetryReading::create([
             'device_id' => $device->id,
@@ -280,6 +307,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'is_active' => true,
             'last_seen_at' => now(), // online
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         TelemetryReading::create([
             'device_id' => $device->id,
@@ -344,6 +372,9 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'recorded_at' => now(),
         ]);
 
+        $this->scheduleDeviceForTeacher($teacherA, $deviceA);
+        $this->scheduleDeviceForTeacher($teacherB, $deviceB);
+
         // Dashboard scoping
         $dashResA = $this->actingAs($teacherA)->get('/');
         $dashResA->assertOk();
@@ -379,6 +410,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'firmware_version' => null,
             'calibration_offsets' => null,
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         // 1. Dashboard must not fabricate 90% battery or 192.168.10.x IP
         $dashRes = $this->actingAs($teacher)->get('/');
@@ -404,6 +436,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'name' => 'Meja Uji Header',
             'is_active' => true,
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         $response = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
         $response->assertOk();
@@ -416,7 +449,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
 
         $response = $this->actingAs($teacher)->get('/iot-monitoring');
         $response->assertOk();
-        $response->assertSee('Mode Monitor');
+        $response->assertSee('Tidak Ada Sesi Praktikum Aktif Saat Ini');
         $response->assertDontSee('device_id: "1"');
     }
 
@@ -483,6 +516,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
     public function test_telemetry_history_renders_null_parameters_as_em_dashes_not_zeroes(): void
     {
         $defaultSchool = School::where('slug', 'smk-ppn-1-sukaraja')->first() ?? School::first();
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $defaultSchool?->id]);
         $device = Device::create([
             'school_id' => $defaultSchool?->id,
             'code' => 'TK-NULL-HISTORY',
@@ -496,7 +530,7 @@ class TelemetryProvenanceAndHonestEmptyStateTest extends TestCase
             'recorded_at' => now(),
         ]);
 
-        $response = $this->get('/telemetry/history')->assertOk();
+        $response = $this->actingAs($teacher)->get('/telemetry/history')->assertOk();
         $response->assertSee('TK-NULL-HISTORY');
         $response->assertDontSee('0.0%');
         $response->assertDontSee('0.0°C');

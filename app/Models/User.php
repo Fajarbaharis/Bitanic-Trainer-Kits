@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\SchoolContextService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -150,12 +151,12 @@ class User extends Authenticatable
 
     public function effectiveSchoolId(): ?int
     {
-        return app(\App\Services\SchoolContextService::class)->getActiveSchoolId($this);
+        return app(SchoolContextService::class)->getActiveSchoolId($this);
     }
 
     public function effectiveSchool(): ?School
     {
-        return app(\App\Services\SchoolContextService::class)->getActiveSchool($this);
+        return app(SchoolContextService::class)->getActiveSchool($this);
     }
 
     public function isGuru(): bool

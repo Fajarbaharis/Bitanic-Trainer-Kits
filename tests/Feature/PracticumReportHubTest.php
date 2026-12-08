@@ -101,7 +101,20 @@ class PracticumReportHubTest extends TestCase
         ]);
 
         $teacherA = User::factory()->create(['role' => 'guru', 'school_id' => $schoolA->id]);
+        $classroomA = Classroom::create([
+            'school_id' => $schoolA->id,
+            'name' => 'XII ATPH A',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacherA->id,
+        ]);
         $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id, 'name' => 'Siswa Sekolah A']);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroomA->id,
+        ]);
         $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolB->id, 'name' => 'Siswa Sekolah B']);
 
         $module = ModulePracticum::create([
@@ -192,7 +205,20 @@ class PracticumReportHubTest extends TestCase
             'status' => 'active',
         ]);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XII ATPH Filter',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Filter']);
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
 
         $mod1 = ModulePracticum::create([
             'meeting_number' => 1,
@@ -274,6 +300,7 @@ class PracticumReportHubTest extends TestCase
             'grade_level' => 12,
             'major' => 'ATPH',
             'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
         $classroom2 = Classroom::create([
             'school_id' => $school->id,
@@ -281,6 +308,7 @@ class PracticumReportHubTest extends TestCase
             'grade_level' => 12,
             'major' => 'ATPH',
             'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
 
         $student1 = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Kelas 1']);
@@ -334,8 +362,26 @@ class PracticumReportHubTest extends TestCase
             'status' => 'active',
         ]);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XII ATPH Telemetry',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Dengan Telemetri']);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
         $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Tanpa Telemetri']);
+        UserProfile::create([
+            'user_id' => $studentB->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
 
         $module = ModulePracticum::create([
             'meeting_number' => 5,
@@ -387,10 +433,23 @@ class PracticumReportHubTest extends TestCase
             'role' => 'guru',
             'school_id' => $school->id,
         ]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XII ATPH Export',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $student = User::factory()->create([
             'role' => 'siswa',
             'school_id' => $school->id,
             'name' => 'Siswa Export Test',
+        ]);
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
         ]);
         $module = ModulePracticum::create([
             'meeting_number' => 1,
@@ -422,16 +481,26 @@ class PracticumReportHubTest extends TestCase
             'status' => 'active',
         ]);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XII ATPH Search',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Rina Agronomi']);
         UserProfile::create([
             'user_id' => $studentA->id,
             'type' => 'siswa',
+            'classroom_id' => $classroom->id,
             'identifier_number' => 'NIS-991122',
         ]);
         $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Doni Hidroponik']);
         UserProfile::create([
             'user_id' => $studentB->id,
             'type' => 'siswa',
+            'classroom_id' => $classroom->id,
             'identifier_number' => 'NIS-884455',
         ]);
 
@@ -480,8 +549,26 @@ class PracticumReportHubTest extends TestCase
             'status' => 'active',
         ]);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XII ATPH CSV',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Graded CSV']);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
         $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id, 'name' => 'Siswa Submitted CSV']);
+        UserProfile::create([
+            'user_id' => $studentB->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
 
         $module = ModulePracticum::create([
             'meeting_number' => 7,
@@ -538,7 +625,20 @@ class PracticumReportHubTest extends TestCase
 
         $teacherA = User::factory()->create(['role' => 'guru', 'school_id' => $schoolA->id]);
         $teacherB = User::factory()->create(['role' => 'guru', 'school_id' => $schoolB->id]);
+        $classroomA = Classroom::create([
+            'school_id' => $schoolA->id,
+            'name' => 'XII ATPH Detail',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacherA->id,
+        ]);
         $studentA1 = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id, 'name' => 'Siswa Pemilik']);
+        UserProfile::create([
+            'user_id' => $studentA1->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroomA->id,
+        ]);
         $studentA2 = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id, 'name' => 'Siswa Lain']);
         $superuser = User::factory()->create(['role' => 'superuser']);
 
@@ -607,7 +707,20 @@ class PracticumReportHubTest extends TestCase
 
         $teacherA = User::factory()->create(['role' => 'guru', 'school_id' => $schoolA->id]);
         $teacherB = User::factory()->create(['role' => 'guru', 'school_id' => $schoolB->id]);
+        $classroomA = Classroom::create([
+            'school_id' => $schoolA->id,
+            'name' => 'XII ATPH Nilai',
+            'grade_level' => 12,
+            'major' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacherA->id,
+        ]);
         $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id]);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroomA->id,
+        ]);
 
         $module = ModulePracticum::create([
             'meeting_number' => 9,

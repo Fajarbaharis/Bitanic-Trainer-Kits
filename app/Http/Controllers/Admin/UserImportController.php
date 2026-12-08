@@ -4,11 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\User\BulkImportUsersAction;
 use App\Http\Controllers\Controller;
+use App\Services\Auth\InitialPasswordGenerator;
 use App\Services\Excel\ExcelTemplateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
@@ -113,13 +112,7 @@ class UserImportController extends Controller
 
         $credentials = $result['created_credentials'] ?? [];
         if (! empty($credentials)) {
-            $token = (string) Str::uuid();
-            Cache::put('import_credentials_'.$token, [
-                'user_id' => $user->id,
-                'credentials' => $credentials,
-            ], now()->addMinutes(10));
-
-            $result['credentials_download_url'] = route('users.import.credentials', ['token' => $token]);
+            $result['credentials_download_url'] = InitialPasswordGenerator::issueOneTimeDownloadUrl((int) $user->id, $credentials);
         } else {
             $result['credentials_download_url'] = null;
         }
@@ -137,16 +130,13 @@ class UserImportController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang berwenang mengunduh kredensial awal.');
         }
 
-        $cacheKey = 'import_credentials_'.$token;
-        $payload = Cache::get($cacheKey);
+        $credentials = InitialPasswordGenerator::consumeOneTimeCredentials($token, (int) $user->id);
 
-        if (! is_array($payload) || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || empty($payload['credentials'])) {
+        if (empty($credentials)) {
             abort(404, 'Tautan unduhan kredensial tidak ditemukan atau sudah digunakan/kedaluwarsa.');
         }
 
-        Cache::forget($cacheKey);
-
-        $filePath = $excelService->generateInitialCredentialsExport($payload['credentials']);
+        $filePath = $excelService->generateInitialCredentialsExport($credentials);
         $filename = 'kredensial_awal_bitanic_'.now('Asia/Jakarta')->format('Ymd_His').'.xlsx';
 
         return response()->download($filePath, $filename, [

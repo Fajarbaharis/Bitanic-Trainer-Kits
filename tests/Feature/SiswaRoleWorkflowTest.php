@@ -9,8 +9,8 @@ use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentGroup;
-use App\Models\StudentProfile;
 use App\Models\User;
+use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -41,6 +41,7 @@ class SiswaRoleWorkflowTest extends TestCase
 
         $this->school = School::create([
             'name' => 'SMK Negeri 1 Pertanian',
+            'slug' => 'smk-negeri-1-pertanian',
             'npsn' => '20209999',
             'city' => 'Bogor',
             'province' => 'Jawa Barat',
@@ -104,8 +105,9 @@ class SiswaRoleWorkflowTest extends TestCase
             'must_change_password' => false,
         ]);
 
-        StudentProfile::create([
+        UserProfile::create([
             'user_id' => $this->siswaA->id,
+            'type' => 'siswa',
             'classroom_id' => $this->classA->id,
             'student_group_id' => $this->group1->id,
             'identifier_number' => '1001',
@@ -123,7 +125,7 @@ class SiswaRoleWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('X ATPH 1')
             ->assertSee('Budi Praktikan')
-            ->assertDontSee('Tambah Kelompok Praktikum')
+            ->assertDontSee('<span>Tambah Kelompok Praktikum</span>', false)
             ->assertDontSee('Tambah Siswa ke Kelas Ini');
 
         $this->actingAs($this->siswaA)

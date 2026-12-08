@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
+use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\TelemetryReading;
 use App\Models\User;
@@ -16,15 +19,29 @@ class ModulePracticumTest extends TestCase
 {
     use RefreshDatabase;
 
+    private School $school;
+
+    private User $student;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(ModulePracticumSeeder::class);
+        $this->school = School::query()->where('status', 'active')->orderBy('id')->first() ?? School::create([
+            'npsn' => '30300111',
+            'name' => 'SMK Negeri 1 Modul',
+            'slug' => 'smk-negeri-1-modul',
+            'status' => 'active',
+        ]);
+        $this->student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->school->id,
+        ]);
     }
 
     public function test_catalog_displays_all_12_vocational_modules(): void
     {
-        $response = $this->get(route('modules.index'));
+        $response = $this->actingAs($this->student)->get(route('modules.index'));
 
         $response->assertStatus(200);
         $response->assertSee('Modul Praktikum');
@@ -36,7 +53,7 @@ class ModulePracticumTest extends TestCase
     {
         $module = ModulePracticum::where('meeting_number', 1)->firstOrFail();
 
-        $response = $this->get(route('modules.show', $module->id));
+        $response = $this->actingAs($this->student)->get(route('modules.show', $module->id));
 
         $response->assertStatus(200);
         $response->assertSee($module->title);
@@ -46,16 +63,25 @@ class ModulePracticumTest extends TestCase
 
     public function test_student_can_submit_lks_with_automatic_telemetry_snapshot(): void
     {
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH 1',
+            'academic_year' => '2026/2027',
+        ]);
+
         $student = User::factory()->create([
             'role' => 'siswa',
+            'school_id' => $this->school->id,
         ]);
         UserProfile::create([
             'user_id' => $student->id,
             'type' => 'siswa',
+            'classroom_id' => $classroom->id,
             'assigned_kit_id' => 'TRAINER-KIT-01',
         ]);
 
         $device = Device::create([
+            'school_id' => $this->school->id,
             'code' => 'TRAINER-KIT-01',
             'name' => 'Meja Praktik Laboratorium 1',
             'connection_type' => 'wifi',
@@ -76,6 +102,17 @@ class ModulePracticumTest extends TestCase
         ]);
 
         $module = ModulePracticum::where('meeting_number', 2)->firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'device_id' => $device->id,
+            'title' => 'Praktikum Modul 2',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '07:00',
+            'end_time' => '23:00',
+        ]);
 
         $response = $this->actingAs($student)->post(route('modules.submit-lks', $module->id), [
             'lks_answers' => [
@@ -101,8 +138,19 @@ class ModulePracticumTest extends TestCase
 
     public function test_teacher_can_grade_student_report_using_4_scale_rubric(): void
     {
-        $student = User::factory()->create(['role' => 'siswa']);
-        $teacher = User::factory()->create(['role' => 'guru']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $this->school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH Nilai',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id]);
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
         $module = ModulePracticum::where('meeting_number', 1)->firstOrFail();
 
         $report = StudentReport::create([
@@ -136,7 +184,7 @@ class ModulePracticumTest extends TestCase
 
     public function test_student_cannot_grade_student_report(): void
     {
-        $student = User::factory()->create(['role' => 'siswa']);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id]);
         $module = ModulePracticum::where('meeting_number', 1)->firstOrFail();
 
         $report = StudentReport::create([
@@ -164,7 +212,7 @@ class ModulePracticumTest extends TestCase
         $response->assertRedirect('/login');
 
         $report = StudentReport::create([
-            'user_id' => User::factory()->create(['role' => 'siswa'])->id,
+            'user_id' => User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id])->id,
             'module_id' => $module->id,
             'lks_answers' => ['lks-1-1' => 'Jawaban test'],
             'telemetry_snapshot' => ['ph' => 6.5],
@@ -179,14 +227,21 @@ class ModulePracticumTest extends TestCase
 
     public function test_student_submission_scopes_telemetry_to_allocated_device_with_evidence_link(): void
     {
-        $student = User::factory()->create(['role' => 'siswa']);
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH Scope',
+            'academic_year' => '2026/2027',
+        ]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id]);
         UserProfile::create([
             'user_id' => $student->id,
             'type' => 'siswa',
+            'classroom_id' => $classroom->id,
             'assigned_kit_id' => 'TK-LAB-01',
         ]);
 
         $kit1 = Device::create([
+            'school_id' => $this->school->id,
             'code' => 'TK-LAB-01',
             'name' => 'Meja Praktikum 1',
             'connection_type' => 'wifi',
@@ -194,6 +249,7 @@ class ModulePracticumTest extends TestCase
         ]);
 
         $kit2 = Device::create([
+            'school_id' => $this->school->id,
             'code' => 'TK-LAB-02',
             'name' => 'Meja Praktikum 2',
             'connection_type' => 'wifi',
@@ -213,7 +269,7 @@ class ModulePracticumTest extends TestCase
             'recorded_at' => now()->subMinute(),
         ]);
 
-        $readingKit2 = TelemetryReading::create([
+        TelemetryReading::create([
             'device_id' => $kit2->id,
             'nitrogen' => 85.0,
             'phosphorus' => 45.0,
@@ -227,6 +283,17 @@ class ModulePracticumTest extends TestCase
         ]);
 
         $module = ModulePracticum::where('meeting_number', 3)->firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'device_id' => $kit1->id,
+            'title' => 'Praktikum Modul 3',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '07:00',
+            'end_time' => '23:00',
+        ]);
 
         // Siswa di meja 1 mengumpulkan LKS dengan device_id kit 1
         $response = $this->actingAs($student)->post(route('modules.submit-lks', $module->id), [
@@ -248,14 +315,21 @@ class ModulePracticumTest extends TestCase
 
     public function test_student_lks_submission_records_honest_empty_state_without_telemetry(): void
     {
-        $student = User::factory()->create(['role' => 'siswa']);
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH Empty',
+            'academic_year' => '2026/2027',
+        ]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id]);
         UserProfile::create([
             'user_id' => $student->id,
             'type' => 'siswa',
+            'classroom_id' => $classroom->id,
             'assigned_kit_id' => 'TK-EMPTY',
         ]);
 
         $kitEmpty = Device::create([
+            'school_id' => $this->school->id,
             'code' => 'TK-EMPTY',
             'name' => 'Meja Praktikum Tanpa Transmisi',
             'connection_type' => 'wifi',
@@ -263,6 +337,17 @@ class ModulePracticumTest extends TestCase
         ]);
 
         $module = ModulePracticum::where('meeting_number', 4)->firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'device_id' => $kitEmpty->id,
+            'title' => 'Praktikum Modul 4',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '07:00',
+            'end_time' => '23:00',
+        ]);
 
         $response = $this->actingAs($student)->post(route('modules.submit-lks', $module->id), [
             'device_id' => $kitEmpty->id,
@@ -281,9 +366,25 @@ class ModulePracticumTest extends TestCase
 
     public function test_student_cannot_overwrite_or_resubmit_graded_lks_report(): void
     {
-        $student = User::factory()->create(['role' => 'siswa']);
-        $teacher = User::factory()->create(['role' => 'guru']);
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH Graded',
+            'academic_year' => '2026/2027',
+        ]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id]);
+        UserProfile::create(['user_id' => $student->id, 'type' => 'siswa', 'classroom_id' => $classroom->id]);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $this->school->id]);
         $module = ModulePracticum::where('meeting_number', 5)->firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'title' => 'Praktikum Modul 5',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '07:00',
+            'end_time' => '23:00',
+        ]);
 
         // Laporan sudah dinilai guru
         $report = StudentReport::create([
@@ -311,8 +412,24 @@ class ModulePracticumTest extends TestCase
 
     public function test_student_resubmission_increments_attempt_count(): void
     {
-        $student = User::factory()->create(['role' => 'siswa']);
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH Resubmit',
+            'academic_year' => '2026/2027',
+        ]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $this->school->id]);
+        UserProfile::create(['user_id' => $student->id, 'type' => 'siswa', 'classroom_id' => $classroom->id]);
         $module = ModulePracticum::where('meeting_number', 6)->firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'module_practicum_id' => $module->id,
+            'title' => 'Praktikum Modul 6',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '07:00',
+            'end_time' => '23:00',
+        ]);
 
         // Submit 1
         $this->actingAs($student)->post(route('modules.submit-lks', $module->id), [
