@@ -59,7 +59,7 @@ class CreateMidtransSnapTransactionAction
             ];
         }
 
-        $serverKey = config('midtrans.server_key', env('MIDTRANS_SERVER_KEY', 'SB-Mid-server-simulated-key'));
+        $serverKey = (string) config('midtrans.server_key', '');
         $isProduction = config('midtrans.is_production', false);
         $snapEndpoint = $isProduction
             ? 'https://app.midtrans.com/snap/v1/transactions'

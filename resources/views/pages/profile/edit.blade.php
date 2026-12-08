@@ -236,7 +236,12 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
+                <form
+                    method="POST"
+                    action="{{ route('profile.update') }}"
+                    x-data="{ originalEmail: @js(strtolower($user->email)), emailInput: @js(old('email', $user->email)), get emailChanged() { return (this.emailInput || '').trim().toLowerCase() !== this.originalEmail; } }"
+                    class="space-y-4"
+                >
                     @csrf
                     @method('PUT')
 
@@ -267,13 +272,31 @@
                                 name="email"
                                 type="email"
                                 required
-                                value="{{ old('email', $user->email) }}"
+                                x-model="emailInput"
                                 class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0c3c26] focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/15"
                             />
                             @error('email')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>
+                    </div>
+
+                    <div x-show="emailChanged" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1.5">
+                        <label for="profile-current-password" class="block text-xs font-semibold text-amber-950">
+                            Konfirmasi Kata Sandi Saat Ini <span class="text-rose-500">*</span>
+                        </label>
+                        <input
+                            id="profile-current-password"
+                            name="current_password"
+                            type="password"
+                            :required="emailChanged"
+                            autocomplete="current-password"
+                            placeholder="Masukkan kata sandi saat ini untuk mengubah email"
+                            class="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-[#0c3c26] focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/15"
+                        />
+                        @error('current_password')
+                            <p class="text-xs text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

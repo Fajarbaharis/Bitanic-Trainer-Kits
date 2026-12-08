@@ -538,7 +538,7 @@ class RegionMasterController extends Controller
                         break;
                     }
                     try {
-                        $response = Http::withoutVerifying()->withHeaders([
+                        $response = Http::withHeaders([
                             'User-Agent' => 'Bitanic-Precision-Agriculture/1.0 (smk@bitanic.id)',
                             'Accept-Language' => 'id,en',
                         ])->timeout(1.5)->get('https://nominatim.openstreetmap.org/search', [
@@ -676,7 +676,7 @@ class RegionMasterController extends Controller
         $lng = (float) $request->query('lng');
 
         try {
-            $response = Http::withoutVerifying()->withHeaders([
+            $response = Http::withHeaders([
                 'User-Agent' => 'Bitanic-Precision-Agriculture/1.0 (smk@bitanic.id)',
                 'Accept-Language' => 'id,en',
             ])->timeout(6)->get('https://nominatim.openstreetmap.org/reverse', [

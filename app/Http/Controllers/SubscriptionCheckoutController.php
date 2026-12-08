@@ -56,7 +56,7 @@ class SubscriptionCheckoutController extends Controller
             'activeSub' => $activeSub,
             'remainingQuota' => $remainingQuota,
             'payments' => $payments,
-            'clientKey' => config('midtrans.client_key', env('MIDTRANS_CLIENT_KEY', 'SB-Mid-client-simulated-key')),
+            'clientKey' => (string) config('midtrans.client_key', ''),
         ]);
     }
 

@@ -60,7 +60,7 @@ class TelemetryIngestController extends Controller
             ], 422);
         }
 
-        $reading = $action->execute($device, $request->all(), provenance: 'hardware');
+        $reading = $action->execute($device, $request->validated(), provenance: 'hardware');
 
         if ($request->filled('raw_frame_hex')) {
             $serialAction->execute(
