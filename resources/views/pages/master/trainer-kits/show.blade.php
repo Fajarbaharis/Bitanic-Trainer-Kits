@@ -537,7 +537,7 @@
                         if (!this.qrDataUrl) return;
                         const w = window.open('', '_blank', 'width=420,height=420');
                         if (!w) return;
-                        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                        const esc = (s) => String(s ?? '').replace(/[&<>'\x22]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\x22': '&quot;', '\x27': '&#39;' }[c]));
                         const safeSerial = esc(this.serial);
                         const safeModel = esc(this.model);
                         w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
