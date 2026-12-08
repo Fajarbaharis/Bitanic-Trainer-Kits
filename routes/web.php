@@ -2,9 +2,9 @@
 
 use App\Http\Controllers\Academic\ActivityScheduleController;
 use App\Http\Controllers\Academic\ClassroomController;
-use App\Http\Controllers\Academic\CompetencyAssessmentController;
 use App\Http\Controllers\Academic\ModulePracticumController;
 use App\Http\Controllers\Academic\PracticumReportController;
+use App\Http\Controllers\Academic\SchoolContextController;
 use App\Http\Controllers\Academic\StudentMasterController;
 use App\Http\Controllers\Academic\TeacherMasterController;
 use App\Http\Controllers\Academic\UserDirectoryController;
@@ -21,6 +21,7 @@ use App\Http\Controllers\Agronomy\AnalyticsController;
 use App\Http\Controllers\Agronomy\PlantingMediaController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\FirstPasswordChangeController;
+use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IoT\DeviceKioskDisplayController;
 use App\Http\Controllers\IoT\IotMonitoringController;
@@ -44,6 +45,11 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware('auth')->group(function () {
     Route::get('/password/change-initial', [FirstPasswordChangeController::class, 'edit'])->name('password.first_change');
     Route::post('/password/change-initial', [FirstPasswordChangeController::class, 'update'])->name('password.first_change.update');
+
+    // Self-service Profile & Password Settings
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 });
 
 // 1. Pusat Kendali Laboratorium Vokasi IoT (Dashboard Utama)
@@ -164,18 +170,7 @@ Route::post('/reports/{report}/request-revision', [PracticumReportController::cl
     ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
     ->name('reports.request-revision');
 
-// 8. Rapor Capaian Kompetensi Siswa (Underlying Controller - Hidden from primary UI navigation)
-Route::get('/assessment', [CompetencyAssessmentController::class, 'index'])
-    ->middleware('auth')
-    ->name('assessment.index');
-Route::get('/assessment/export', [CompetencyAssessmentController::class, 'exportCsv'])
-    ->middleware('auth')
-    ->name('assessment.export');
-Route::post('/assessment/students/{student}/assessment-profile', [CompetencyAssessmentController::class, 'updateStudentProfile'])
-    ->middleware(['auth', 'role:guru'])
-    ->name('assessment.student-profile.update');
-
-// 9. Master Data Pengguna (Guru & Siswa) - Khusus Admin Sekolah & Superuser
+// 8. Master Data Pengguna (Guru & Siswa) - Khusus Admin Sekolah & Superuser
 Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(function () {
     // Master Guru
     Route::get('/master-data/guru', [TeacherMasterController::class, 'index'])->name('master.teachers.index');
@@ -286,6 +281,9 @@ Route::post('/settings/clear-cache', [SettingsAuditController::class, 'clearCach
 Route::post('/settings/simulation-mode', [SettingsAuditController::class, 'toggleSimulationMode'])
     ->middleware(['auth', 'role:superuser'])
     ->name('settings.simulation.toggle');
+Route::get('/settings/audit-export', [SettingsAuditController::class, 'exportAudit'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.audit.export');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
@@ -380,6 +378,11 @@ Route::get('/school/license', [SchoolLicenseController::class, 'show'])
 Route::get('/school/license-expired', [SchoolLicenseController::class, 'expired'])
     ->middleware('auth')
     ->name('school.license.expired');
+
+// Active School Switcher (Khusus Super Admin Sekolah)
+Route::post('/school-context/switch', [SchoolContextController::class, 'switch'])
+    ->middleware(['auth', 'role:super_admin_sekolah'])
+    ->name('school-context.switch');
 
 // Cascading region options accessible to authenticated users (e.g. for dynamic form selects)
 Route::middleware(['auth'])->prefix('api/regions')->name('api.regions.')->group(function () {

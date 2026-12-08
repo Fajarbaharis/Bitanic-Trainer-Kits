@@ -353,24 +353,6 @@ class RbacBoundaryVerificationTest extends TestCase
     }
 
     /**
-     * TEST C: Admin A requests School B Assessment.
-     * Expected: Denied with 403, zero School B students or grades returned.
-     */
-    public function test_c_admin_a_requests_school_b_assessment_fails_closed(): void
-    {
-        // 1. Cross-school query fails closed
-        $crossResponse = $this->actingAs($this->adminA)->get('/assessment?school_id='.$this->schoolB->id);
-        $crossResponse->assertForbidden();
-
-        // 2. Assessment access without parameter returns School A only
-        $ownResponse = $this->actingAs($this->adminA)->get('/assessment');
-        $ownResponse->assertOk();
-        $ownResponse->assertSee($this->studentA->name);
-        $ownResponse->assertDontSee($this->studentB->name);
-        $this->assertEmpty($ownResponse->viewData('schools'));
-    }
-
-    /**
      * TEST D: Admin A requests School B Trainer Kits.
      * Expected: Denied with 403, zero School B devices or metadata.
      */
@@ -399,11 +381,7 @@ class RbacBoundaryVerificationTest extends TestCase
         $crossTelemetryExport = $this->actingAs($this->adminA)->get('/telemetry/history/export?school_id='.$this->schoolB->id);
         $crossTelemetryExport->assertForbidden();
 
-        // 2. Assessment CSV export for School B fails closed
-        $crossAssessmentExport = $this->actingAs($this->adminA)->get('/assessment/export?school_id='.$this->schoolB->id);
-        $crossAssessmentExport->assertForbidden();
-
-        // 3. Telemetry export for School A contains only deviceA readings
+        // 2. Telemetry export for School A contains only deviceA readings
         $ownTelemetryExport = $this->actingAs($this->adminA)->get('/telemetry/history/export');
         $ownTelemetryExport->assertOk();
         ob_start();
@@ -411,15 +389,6 @@ class RbacBoundaryVerificationTest extends TestCase
         $telemetryCsv = ob_get_clean();
         $this->assertStringContainsString($this->deviceA->code, $telemetryCsv);
         $this->assertStringNotContainsString($this->deviceB->code, $telemetryCsv);
-
-        // 4. Assessment export for School A contains only studentA
-        $ownAssessmentExport = $this->actingAs($this->adminA)->get('/assessment/export');
-        $ownAssessmentExport->assertOk();
-        ob_start();
-        $ownAssessmentExport->sendContent();
-        $assessmentCsv = ob_get_clean();
-        $this->assertStringContainsString($this->studentA->name, $assessmentCsv);
-        $this->assertStringNotContainsString($this->studentB->name, $assessmentCsv);
     }
 
     /**
@@ -529,7 +498,6 @@ class RbacBoundaryVerificationTest extends TestCase
         // Teacher A cross-school query fails closed
         $this->actingAs($this->teacherA)->get('/?school_id='.$this->schoolB->id)->assertForbidden();
         $this->actingAs($this->teacherA)->get('/users-data?school_id='.$this->schoolB->id)->assertForbidden();
-        $this->actingAs($this->teacherA)->get('/assessment?school_id='.$this->schoolB->id)->assertForbidden();
 
         // Student A cross-school query fails closed
         $this->actingAs($this->studentA)->get('/?school_id='.$this->schoolB->id)->assertForbidden();
@@ -560,7 +528,6 @@ class RbacBoundaryVerificationTest extends TestCase
         // Protected pages redirect to login
         $this->get('/users-data')->assertRedirect('/login');
         $this->get('/reports')->assertRedirect('/login');
-        $this->get('/assessment')->assertRedirect('/login');
         $this->get('/settings')->assertRedirect('/login');
     }
 
