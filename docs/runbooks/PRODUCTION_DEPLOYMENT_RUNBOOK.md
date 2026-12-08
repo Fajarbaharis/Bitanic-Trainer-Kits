@@ -44,7 +44,7 @@ APP_NAME=Bitanic
 APP_ENV=production
 APP_KEY=base64:...
 APP_DEBUG=false
-APP_URL=https://app.bitanic.id
+APP_URL=https://lms.bitanic.id
 APP_TIMEZONE=UTC
 
 # --- Database (PostgreSQL 17+) ---
@@ -149,7 +149,7 @@ Expected output:
 
 ## 5. Queue Worker & Supervisor Daemon Configuration
 
-Bitanic uses database or Redis queues for asynchronous email delivery (`SendSchoolLicenseReminderJob`) and Gemini crop recommendations (`GenerateCropRecommendationJob`).
+Bitanic uses database or Redis queues for asynchronous email delivery (`SendSchoolLicenseReminderJob`).
 
 ### 5.1 Worker Concurrency & Safety Principles
 - **Atomic Mutex Claiming & 5-Minute Lease**: `SendSchoolLicenseReminderJob` locks notification rows with `lockForUpdate()`, sets status to `processing`, records `claimed_at`, and increments `attempts`. Active leases (`claimed_at > now()->subMinutes(5)`) are respected by concurrent workers and scheduler sweeps.

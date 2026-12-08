@@ -7,7 +7,7 @@ Dokumen ini menyediakan panduan teknis langkah demi langkah untuk menginstalasi,
 ## 1. Prasyarat Sistem (System Requirements)
 
 Pastikan lingkungan lokal atau server telah terpasang dependensi dengan versi minimum berikut:
-- **PHP**: Versi `8.2.0` ke atas (direkomendasikan PHP 8.2 atau 8.3).
+- **PHP**: Versi `8.3+` untuk runtime server produksi (`composer install --no-dev -o`) dan PHP `8.4` untuk runner CI / PHPUnit 13.4+.
   - Ekstensi PHP wajib: `pdo_pgsql`, `pgsql`, `pdo_sqlite`, `sqlite3`, `curl`, `mbstring`, `bcmath`, `xml`, `zip`, `intl`.
 - **Database**: **PostgreSQL 17+** (diuji stabil pada PostgreSQL 17.6) untuk database utama dan tenancy; **SQLite 3** untuk runner pengujian otomatis in-memory.
 - **Node.js**: Versi `20.x` LTS ke atas & **npm** versi `10.x`.
@@ -147,17 +147,17 @@ Contoh konfigurasi Nginx aman dengan HTTP/2 dan proteksi header:
 ```nginx
 server {
     listen 80;
-    server_name bitanic.sch.id;
+    server_name lms.bitanic.id;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name bitanic.sch.id;
+    server_name lms.bitanic.id;
     root /var/www/bitanic/bitanic-app/public;
 
-    ssl_certificate /etc/letsencrypt/live/bitanic.sch.id/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/bitanic.sch.id/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/lms.bitanic.id/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/lms.bitanic.id/privkey.pem;
 
     add_header X-Frame-Options "SAMEORIGIN";
     add_header X-Content-Type-Options "nosniff";
@@ -177,7 +177,7 @@ server {
     error_page 404 /index.php;
 
     location ~ \.php$ {
-        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
+        fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         include fastcgi_params;
         fastcgi_param HTTPS on;

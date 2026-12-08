@@ -74,7 +74,7 @@ Trainer Kit dilengkapi 4 buah relai industri untuk pengendalian peralatan mekani
 Mikrokontroler meja kit mengirimkan data sensor ke cloud Bitanic melalui endpoint API terenkripsi HTTPS:
 
 ### 4.1 Spesifikasi Endpoint Ingestion
-- **URL**: `POST https://bitanic.sch.id/api/v1/telemetry/ingest`
+- **URL**: `POST https://lms.bitanic.id/api/v1/telemetry/ingest`
 - **Headers Wajib**:
   - `Content-Type: application/json`
   - `X-Device-Key: <plain_api_key_perangkat>`
