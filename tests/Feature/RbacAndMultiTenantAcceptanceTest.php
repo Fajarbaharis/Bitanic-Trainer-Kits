@@ -93,6 +93,13 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             'email' => 'guru.b@bitanic.test',
         ]);
 
+        $defaultClassroomA = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XI ATPH 1',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->teacherA->id,
+        ]);
+
         $this->studentA = User::factory()->create([
             'role' => 'siswa',
             'school_id' => $this->schoolA->id,
@@ -103,6 +110,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             'user_id' => $this->studentA->id,
             'type' => 'siswa',
             'identifier_number' => '0091122334',
+            'classroom_id' => $defaultClassroomA->id,
             'class_grade' => 'XI ATPH 1',
             'assigned_kit_id' => 'TK-TEST-A1',
         ]);
@@ -164,25 +172,29 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
     public function test_full_role_authorization_matrix_across_all_five_roles(): void
     {
         // A. Guest Access Matrix
-        $publicRoutes = ['/', '/iot-monitoring', '/analytics', '/telemetry/history', '/modules', '/schedules', '/trainer-kits'];
+        $publicRoutes = ['/login'];
         foreach ($publicRoutes as $uri) {
             $this->get($uri)->assertOk("Guest should access public route: {$uri}");
         }
 
-        $protectedRoutes = ['/reports', '/users-data', '/classes', '/settings', '/media', '/media/create'];
+        $protectedRoutes = ['/', '/iot-monitoring', '/analytics', '/telemetry/history', '/modules', '/schedules', '/trainer-kits', '/reports', '/users-data', '/classes', '/settings', '/media', '/media/create'];
         foreach ($protectedRoutes as $uri) {
             $this->get($uri)->assertRedirect('/login', "Guest must be redirected to /login for: {$uri}");
         }
 
         // B. Siswa (Student) Access Matrix
         $this->actingAs($this->studentA)->get('/reports')->assertOk();
+        $this->actingAs($this->studentA)->get('/classes')
+            ->assertRedirect(route('classes.show', $this->studentA->profile->classroom_id));
+        $this->actingAs($this->studentA)->get(route('classes.show', $this->studentA->profile->classroom_id))->assertOk();
         $this->actingAs($this->studentA)->get("/modules/{$this->module1->id}")->assertOk();
 
         // Siswa must be forbidden from administrative and teacher management routes
-        $forbiddenStudentRoutes = ['/users-data', '/classes', '/settings', '/media', '/media/create'];
+        $forbiddenStudentRoutes = ['/users-data', '/settings', '/media', '/media/create'];
         foreach ($forbiddenStudentRoutes as $uri) {
             $this->actingAs($this->studentA)->get($uri)->assertForbidden("Student must be forbidden from: {$uri}");
         }
+        $this->actingAs($this->studentA)->post('/classes', [])->assertForbidden();
         $this->actingAs($this->studentA)->post('/schedules', [])->assertForbidden();
         $this->actingAs($this->studentA)->post("/trainer-kits/{$this->deviceA->id}/reboot")->assertForbidden();
         $this->actingAs($this->studentA)->post("/trainer-kits/{$this->deviceA->id}/calibration", [])->assertForbidden();
@@ -309,11 +321,17 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
      */
     public function test_scenario_a_classroom_and_student_group_lifecycle(): void
     {
-        // 1. Authorized Teacher creates a Classroom in School A
-        $createClassResponse = $this->actingAs($this->teacherA)->post(route('classes.store'), [
+        // 1. Only School Admin / Superuser creates a Classroom; Guru gets 403
+        $this->actingAs($this->teacherA)->post(route('classes.store'), [
+            'name' => 'XII ATPH 1 Ditolak Guru',
+            'academic_year' => '2026/2027',
+        ])->assertForbidden();
+
+        $createClassResponse = $this->actingAs($this->adminA)->post(route('classes.store'), [
             'name' => 'XII ATPH 1 Unggulan',
             'academic_year' => '2026/2027',
             'department' => 'Agribisnis Tanaman Pangan & Hortikultura',
+            'homeroom_teacher_id' => $this->teacherA->id,
             'description' => 'Kelas peminatan smart greenhouse',
         ]);
         $createClassResponse->assertRedirect(route('classes.index'));
@@ -322,7 +340,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         $classroom = Classroom::where('name', 'XII ATPH 1 Unggulan')->firstOrFail();
         $this->assertEquals($this->schoolA->id, $classroom->school_id);
 
-        // 2. Teacher creates a Student Group within the Classroom
+        // 2. Assigned Homeroom Teacher creates a Student Group within the Classroom
         $createGroupResponse = $this->actingAs($this->teacherA)->post(route('classes.groups.store', $classroom->id), [
             'name' => 'Kelompok 1 - Smart Drip',
             'assigned_kit' => $this->deviceA->code,
@@ -333,9 +351,16 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         $this->assertEquals($classroom->id, $group->classroom_id);
         $this->assertEquals($this->schoolA->id, $group->school_id);
 
-        // 3. Teacher allocates Student A to Classroom and Group
-        $allocateResponse = $this->from(route('classes.index'))
+        // 3. Guru cannot move a student from outside the classroom (403); School Admin allocates Student A across classrooms
+        $this->from(route('classes.index'))
             ->actingAs($this->teacherA)
+            ->post(route('students.allocate', $this->studentA->id), [
+                'classroom_id' => $classroom->id,
+                'student_group_id' => $group->id,
+            ])->assertForbidden();
+
+        $allocateResponse = $this->from(route('classes.index'))
+            ->actingAs($this->adminA)
             ->post(route('students.allocate', $this->studentA->id), [
                 'classroom_id' => $classroom->id,
                 'student_group_id' => $group->id,
@@ -365,10 +390,14 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
     public function test_scenario_b_schedule_creation_and_conflict_prevention(): void
     {
         $practicumDate = now()->addDays(3)->toDateString();
+        $classroomA = Classroom::where('school_id', $this->schoolA->id)
+            ->where('homeroom_teacher_id', $this->teacherA->id)
+            ->firstOrFail();
 
-        // 1. Teacher creates a valid practicum schedule
+        // 1. Homeroom teacher creates a valid practicum schedule for their assigned classroom
         $scheduleResponse = $this->actingAs($this->teacherA)->post(route('schedules.store'), [
             'title' => 'Praktikum Sensor pH Tanah',
+            'classroom_id' => $classroomA->id,
             'activity_date' => $practicumDate,
             'start_time' => '08:00',
             'end_time' => '10:00',
@@ -388,6 +417,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         // 2. Conflict Check 1: Overlapping time on the same Trainer Kit must be rejected
         $collisionResponse1 = $this->actingAs($this->teacherA)->post(route('schedules.store'), [
             'title' => 'Sesi Bentrok Kit',
+            'classroom_id' => $classroomA->id,
             'activity_date' => $practicumDate,
             'start_time' => '09:00', // overlaps 08:00 - 10:00
             'end_time' => '11:00',
@@ -400,6 +430,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         // 3. Conflict Check 2: End time must be greater than start time
         $invalidTimeResponse = $this->actingAs($this->teacherA)->post(route('schedules.store'), [
             'title' => 'Sesi Jam Terbalik',
+            'classroom_id' => $classroomA->id,
             'activity_date' => $practicumDate,
             'start_time' => '14:00',
             'end_time' => '13:00', // invalid!
@@ -410,6 +441,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         // 4. Conflict Check 3: Cross-school device booking must be rejected
         $crossDeviceResponse = $this->actingAs($this->teacherA)->post(route('schedules.store'), [
             'title' => 'Sesi Booking Kit Sekolah B',
+            'classroom_id' => $classroomA->id,
             'activity_date' => $practicumDate,
             'start_time' => '13:00',
             'end_time' => '15:00',
@@ -423,6 +455,21 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
      */
     public function test_scenario_c_practicum_lks_submission_and_rubric_grading(): void
     {
+        $classroomA = Classroom::where('school_id', $this->schoolA->id)
+            ->where('homeroom_teacher_id', $this->teacherA->id)
+            ->firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $this->schoolA->id,
+            'classroom_id' => $classroomA->id,
+            'module_practicum_id' => $this->module1->id,
+            'device_id' => $this->deviceA->id,
+            'title' => 'Sesi Praktikum Modul 1',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '07:00',
+            'end_time' => '23:00',
+        ]);
+
         // 1. Telemetry Reading fixture for snapshot evidence
         $reading = TelemetryReading::create([
             'device_id' => $this->deviceA->id,
