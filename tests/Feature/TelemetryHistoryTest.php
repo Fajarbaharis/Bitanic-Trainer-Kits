@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,6 +14,8 @@ class TelemetryHistoryTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
+    private User $student;
 
     protected function setUp(): void
     {
@@ -25,6 +28,11 @@ class TelemetryHistoryTest extends TestCase
             'status' => 'active',
         ]);
         $this->school->update(['status' => 'active']);
+
+        $this->student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->school->id,
+        ]);
     }
 
     public function test_history_page_renders_successfully_with_anomaly_hub_and_table(): void
@@ -53,7 +61,7 @@ class TelemetryHistoryTest extends TestCase
             'recorded_at' => now()->subMinutes(2),
         ]);
 
-        $response = $this->get(route('telemetry.history'));
+        $response = $this->actingAs($this->student)->get(route('telemetry.history'));
 
         $response->assertStatus(200);
         $response->assertSee('Riwayat Telemetri');
@@ -115,12 +123,12 @@ class TelemetryHistoryTest extends TestCase
         ]);
 
         // Filter only anomaly
-        $responseAnomaly = $this->get(route('telemetry.history', ['status' => 'anomaly']));
+        $responseAnomaly = $this->actingAs($this->student)->get(route('telemetry.history', ['status' => 'anomaly']));
         $responseAnomaly->assertStatus(200);
         $responseAnomaly->assertSee('KIT-02');
 
         // Filter only device A
-        $responseDevA = $this->get(route('telemetry.history', ['device_id' => $deviceA->id]));
+        $responseDevA = $this->actingAs($this->student)->get(route('telemetry.history', ['device_id' => $deviceA->id]));
         $responseDevA->assertStatus(200);
         $responseDevA->assertSee('KIT-01');
     }
@@ -161,11 +169,11 @@ class TelemetryHistoryTest extends TestCase
             'recorded_at' => now()->subHours(1),
         ]);
 
-        $resHardware = $this->get(route('telemetry.history', ['provenance' => 'hardware']));
+        $resHardware = $this->actingAs($this->student)->get(route('telemetry.history', ['provenance' => 'hardware']));
         $resHardware->assertOk();
         $resHardware->assertSee('Hardware');
 
-        $resSim = $this->get(route('telemetry.history', ['provenance' => 'simulation']));
+        $resSim = $this->actingAs($this->student)->get(route('telemetry.history', ['provenance' => 'simulation']));
         $resSim->assertOk();
         $resSim->assertSee('Simulasi');
     }
@@ -195,7 +203,7 @@ class TelemetryHistoryTest extends TestCase
             'recorded_at' => now(),
         ]);
 
-        $response = $this->get(route('telemetry.history.export'));
+        $response = $this->actingAs($this->student)->get(route('telemetry.history.export'));
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
@@ -250,7 +258,7 @@ class TelemetryHistoryTest extends TestCase
             'recorded_at' => now()->subDays(5),
         ]);
 
-        $response = $this->get(route('telemetry.history', [
+        $response = $this->actingAs($this->student)->get(route('telemetry.history', [
             'device_id' => $device->id,
             'range' => '24h',
         ]));

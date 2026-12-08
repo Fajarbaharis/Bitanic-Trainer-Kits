@@ -41,14 +41,14 @@ class RoleBasedNavigationTest extends TestCase
         // Learning items present
         $response->assertSee('Dashboard');
         $response->assertSee('Monitoring IoT');
-        $response->assertSee('Modul Praktikum');
-        $response->assertSee('Jadwal Praktikum');
+        $response->assertSee('Kegiatan Praktikum');
         $response->assertSee('Laporan Praktikum Saya');
+        $response->assertDontSee('Jadwal Praktikum');
         $response->assertDontSee('Rapor Saya');
 
         // Administrative / Teacher-only items absent from Siswa sidebar
         $response->assertDontSee('href="'.url('/analytics').'"', false);
-        $response->assertSee('href="'.url('/telemetry/history').'"', false);
+        $response->assertDontSee('href="'.url('/telemetry/history').'"', false);
         $response->assertDontSee('href="'.url('/media').'"', false);
         $response->assertDontSee('href="'.url('/trainer-kits').'"', false);
         $response->assertDontSee('href="'.url('/users-data').'"', false);
@@ -76,17 +76,17 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Monitoring IoT');
         $response->assertSee('Laporan Praktikum');
         $response->assertSee('Media Tanam');
-        $response->assertSee('Jenis Tanah');
-        $response->assertSee('Jenis Tanaman');
         $response->assertSee('Logout');
         $response->assertDontSee('Workspace Guru Sedang Dirancang Ulang');
 
         // Items outside Guru scope remain hidden
+        $response->assertDontSee('Jenis Tanah');
+        $response->assertDontSee('Jenis Tanaman');
         $response->assertDontSee('Manajemen Kelas');
         $response->assertDontSee('Analitik Agronomi');
         $response->assertDontSee('Riwayat Telemetri');
         $response->assertDontSee('Rapor Kompetensi');
-        $response->assertDontSee('Trainer Kit');
+        $response->assertDontSee('Armada Trainer Kit');
         $response->assertDontSee('href="'.url('/users-data').'"', false);
 
         // Superuser-only macro items absent
@@ -141,7 +141,7 @@ class RoleBasedNavigationTest extends TestCase
 
         // Single-school operational items absent from primary sidebar
         $response->assertDontSee('Jadwal Praktikum');
-        $response->assertDontSee('Laporan LKS');
+        $response->assertDontSee('Laporan Praktikum');
         $response->assertDontSee('Rapor Kompetensi');
     }
 }

@@ -289,6 +289,7 @@
         </div>
     </div>
 
+    <x-one-time-credential-banner />
     <x-validation-errors />
 
     <!-- Key Associated Resource Metric Cards (4 Cards) -->

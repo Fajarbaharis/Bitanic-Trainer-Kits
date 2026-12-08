@@ -310,10 +310,16 @@
                 <input type="text" name="phone" placeholder="Contoh: 08123456789" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Awal <span class="text-rose-500">*</span></label>
-                <input type="password" name="password" required minlength="8" placeholder="Minimal 8 karakter" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
-                <p class="text-[11px] text-slate-400 mt-1">Admin wajib mengganti kata sandi ini pada saat login perdana.</p>
+            <div x-data="{ showAdminPwd: false }">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Awal (Opsional)</label>
+                <div class="relative">
+                    <input :type="showAdminPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk generate otomatis oleh sistem" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                    <button type="button" @click="showAdminPwd = !showAdminPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showAdminPwd ? 'Sembunyikan password' : 'Lihat password'">
+                        <i x-show="!showAdminPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                        <i x-show="showAdminPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">Kosongkan untuk <strong>password acak aman otomatis</strong>, atau isi min. 8 karakter (huruf besar, kecil, &amp; angka). Admin wajib mengganti sandi saat login perdana.</p>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
@@ -376,7 +382,7 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Baru (Opsional)</label>
                 <input type="password" name="password" id="edit_admin_password" minlength="8" placeholder="Kosongkan jika tidak ingin mengubah" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
-                <p class="text-[11px] text-slate-400 mt-1">Isi minimal 8 karakter hanya jika ingin mengganti kata sandi admin.</p>
+                <p class="text-[11px] text-slate-400 mt-1">Jika diisi, gunakan min. 8 karakter kombinasi huruf besar, kecil, &amp; angka; admin wajib ganti sandi pada login berikutnya.</p>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">

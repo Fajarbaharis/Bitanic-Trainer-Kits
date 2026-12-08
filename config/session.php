@@ -169,7 +169,12 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
+    'secure' => match (true) {
+        is_bool(env('SESSION_SECURE_COOKIE')) => env('SESSION_SECURE_COOKIE'),
+        in_array(strtolower(trim((string) env('SESSION_SECURE_COOKIE', ''))), ['1', 'true', 'yes', 'on'], true) => true,
+        in_array(strtolower(trim((string) env('SESSION_SECURE_COOKIE', ''))), ['0', 'false', 'no', 'off'], true) => false,
+        default => env('APP_ENV') === 'production',
+    },
 
     /*
     |--------------------------------------------------------------------------

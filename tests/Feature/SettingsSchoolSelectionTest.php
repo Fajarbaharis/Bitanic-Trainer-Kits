@@ -31,10 +31,9 @@ class SettingsSchoolSelectionTest extends TestCase
         $response = $this->actingAs($superuser)->get(route('settings.index'));
 
         $response->assertOk();
-        $response->assertSee('Pilih sekolah untuk melanjutkan');
-        $response->assertSee('Pilih sekolah aktif...');
+        $response->assertSee('Pengaturan Operasional Platform');
+        $response->assertSee('Lingkup: Platform Pusat');
         $response->assertDontSee('<span>Simpan Pengaturan</span>', false);
-        $response->assertDontSee('Rekam Jejak Aktivitas (Audit Trail)');
     }
 
     public function test_superuser_without_school_context_and_no_active_schools_sees_empty_state(): void
@@ -50,7 +49,8 @@ class SettingsSchoolSelectionTest extends TestCase
         $response = $this->actingAs($superuser)->get(route('settings.index'));
 
         $response->assertOk();
-        $response->assertSee('Belum ada sekolah aktif terdaftar');
+        $response->assertSee('Pengaturan Operasional Platform');
+        $response->assertSee('Lingkup: Platform Pusat');
         $response->assertDontSee('<span>Simpan Pengaturan</span>', false);
     }
 

@@ -95,12 +95,10 @@ class TrainerKitManagerTenancyAndSecurityTest extends TestCase
         DeviceApiKey::generateForDevice($this->deviceB);
     }
 
-    public function test_guest_can_access_kits_index_and_sees_default_school_kits(): void
+    public function test_guest_is_redirected_to_login_from_kits_index(): void
     {
         $response = $this->get(route('kits.index'));
-        $response->assertOk();
-        $response->assertSee('TK-FLEET-A1');
-        $response->assertDontSee('TK-FLEET-B1');
+        $response->assertRedirect(route('login'));
     }
 
     public function test_teacher_without_school_or_with_inactive_school_fails_closed(): void
@@ -206,30 +204,8 @@ class TrainerKitManagerTenancyAndSecurityTest extends TestCase
 
         $activeKeyPrefix = $this->deviceA->activeApiKey->key_prefix;
 
-        // 1. Guest access
-        $guestResponse = $this->get(route('kits.index'));
-        $guestResponse->assertOk();
-        $guestResponse->assertSee('TK-FLEET-A1');
-        $guestResponse->assertDontSee('10.14.0.21');
-        $guestResponse->assertDontSee('02:00:00:00:00:21');
-        $guestResponse->assertDontSee('ESP32-PRIVATE-2.4');
-        $guestResponse->assertDontSee($activeKeyPrefix);
-        $guestResponse->assertSee('Dikelola Guru / Teknisi Lab');
-
-        $guestKit = $guestResponse->viewData('kits')->first();
-        $this->assertNull($guestKit->ip_address);
-        $this->assertNull($guestKit->mac_address);
-        $this->assertNull($guestKit->firmware_version);
-        $this->assertNull($guestKit->connection_config);
-        $this->assertFalse($guestKit->relationLoaded('activeApiKey'));
-        $this->assertFalse($guestKit->relationLoaded('apiKeys'));
-        $guestKitJson = $guestKit->toJson();
-        $this->assertStringNotContainsString('ip_address', $guestKitJson);
-        $this->assertStringNotContainsString('mac_address', $guestKitJson);
-        $this->assertStringNotContainsString('firmware_version', $guestKitJson);
-        $this->assertStringNotContainsString('connection_config', $guestKitJson);
-        $this->assertStringNotContainsString('private-network-secret', $guestKitJson);
-        $this->assertStringNotContainsString('activeApiKey', $guestKitJson);
+        // 1. Guest access disabled — redirects to login
+        $this->get(route('kits.index'))->assertRedirect(route('login'));
 
         // 2. Student access
         $studentResponse = $this->actingAs($student)->get(route('kits.index'));
@@ -292,11 +268,8 @@ class TrainerKitManagerTenancyAndSecurityTest extends TestCase
             'name' => 'Siswa Lab A',
         ]);
 
-        // 1. Guest cannot see reboot or rotate key actions
-        $guestResponse = $this->get(route('kits.index'));
-        $guestResponse->assertOk();
-        $guestResponse->assertDontSee(route('kits.reboot', $this->deviceA));
-        $guestResponse->assertDontSee(route('kits.api-key.rotate', $this->deviceA));
+        // 1. Guest redirects to login
+        $this->get(route('kits.index'))->assertRedirect(route('login'));
 
         // 2. Student cannot see reboot or rotate key actions
         $studentResponse = $this->actingAs($student)->get(route('kits.index'));

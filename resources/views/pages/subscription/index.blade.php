@@ -17,10 +17,10 @@
                 <span class="text-xs font-semibold text-slate-600">SMK Pertanian ATPH 4.0</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
-                Paket Langganan &amp; Kuota AI Gemini
+                Paket Langganan &amp; Akses Laboratorium
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-                Tingkatkan kuota rekomendasi AI agronomi dan aktifkan fitur evaluasi rubrik 4-skala terbobot untuk guru pembimbing dan laboratorium SMK.
+                Tingkatkan kuota layanan agronomi dan aktifkan fitur evaluasi rubrik 4-skala terbobot untuk guru pembimbing dan laboratorium SMK.
             </p>
         </div>
 
@@ -34,7 +34,7 @@
                 <span class="w-2.5 h-2.5 rounded-full {{ $activeSub ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
             </div>
             <div class="text-[11px] font-mono text-emerald-700 font-semibold flex items-center justify-between pt-1 border-t border-slate-200/60">
-                <span>Sisa Kuota AI:</span>
+                <span>Sisa Kuota Layanan:</span>
                 <span>{{ $remainingQuota === null ? 'Unlimited' : $remainingQuota . ' Kuota' }}</span>
             </div>
         </div>
@@ -76,7 +76,7 @@
                     <ul class="space-y-2.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
                         <li class="flex items-center gap-2">
                             <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                            <span><strong>{{ $plan->features['ai_quota'] == 0 ? 'Unlimited' : $plan->features['ai_quota'] }} Kuota</strong> Rekomendasi AI Gemini</span>
+                            <span><strong>{{ $plan->features['ai_quota'] == 0 ? 'Unlimited' : $plan->features['ai_quota'] }} Kuota</strong> Layanan Agronomi (Arsip)</span>
                         </li>
                         <li class="flex items-center gap-2">
                             <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>

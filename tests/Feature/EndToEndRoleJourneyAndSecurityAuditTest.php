@@ -276,10 +276,15 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
     public function test_journey_teacher_practicum_scheduling_and_grading_lifecycle(): void
     {
         $school = School::factory()->create(['status' => 'active']);
+        $schoolAdmin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
         $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
 
-        $classroom = Classroom::create(['name' => 'XI ATPH 1', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'name' => 'XI ATPH 1',
+            'school_id' => $school->id,
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $device = Device::create(['code' => 'TK-EDU-01', 'name' => 'Meja Praktik ATPH', 'school_id' => $school->id, 'is_active' => true]);
         $group = StudentGroup::create([
             'classroom_id' => $classroom->id,
@@ -297,10 +302,12 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
             'assigned_kit_id' => $device->code,
         ]);
 
-        $this->actingAs($teacher);
+        // 1. School Admin creates a custom module for the school with rubric; teacher is read-only (403)
+        $this->actingAs($teacher)
+            ->post(route('modules.store'), ['title' => 'Ditolak'])
+            ->assertForbidden();
 
-        // 1. Teacher creates a custom module for the school with rubric
-        $createModuleResponse = $this->post(route('modules.store'), [
+        $createModuleResponse = $this->actingAs($schoolAdmin)->post(route('modules.store'), [
             'title' => 'Teknik Pengukuran EC & pH Larutan Nutrisi',
             'meeting_number' => 15,
             'duration_minutes' => 90,
@@ -321,6 +328,7 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
             ],
         ]);
         $createModuleResponse->assertRedirect();
+        $this->actingAs($teacher);
         $module = ModulePracticum::where('title', 'Teknik Pengukuran EC & pH Larutan Nutrisi')->firstOrFail();
         $this->assertEquals($school->id, $module->school_id);
         $this->assertFalse((bool) $module->is_global);
@@ -410,9 +418,10 @@ class EndToEndRoleJourneyAndSecurityAuditTest extends TestCase
         $modulesResponse = $this->get(route('modules.index'));
         $modulesResponse->assertStatus(200);
 
-        // 2. Student CANNOT access teacher/admin routes (RBAC Fail-Closed)
+        // 2. Student redirected from /classes to own classroom, and CANNOT access teacher/admin routes (RBAC Fail-Closed)
+        $this->get(route('classes.index'))->assertRedirect(route('classes.show', $classroom->id));
+
         $restrictedRoutes = [
-            route('classes.index'),
             route('master.schools.index'),
             route('settings.index'),
             route('master.trainer-kits.index'),

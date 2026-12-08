@@ -25,10 +25,10 @@ flowchart TB
         HTTPS_API --> AuthMiddleware
     end
 
-    subgraph App["3. Bitanic Application Server (Laravel 12 / PHP 8.2+)"]
+    subgraph App["3. Bitanic Application Server (Laravel 12 / PHP 8.3+ & CI 8.4)"]
         Controllers["Thin Controllers<br/>(HTTP Routing & Request Validation)"]
         Actions["Single-Responsibility Actions<br/>(IngestTelemetry, CreateSchedule, GradeReport)"]
-        Services["Domain Services<br/>(AgronomicThreshold, DeviceAvailability, AI)"]
+        Services["Domain Services<br/>(AgronomicThreshold, DeviceAvailability, Licensing)"]
         Events["Event System & Real-Time<br/>(SensorData, AuditLogTrigger)"]
 
         AuthMiddleware --> Controllers
@@ -39,7 +39,7 @@ flowchart TB
 
     subgraph Data["4. Persistence & Storage Tier"]
         PG[("PostgreSQL 17+ Multi-Tenant<br/>(Composite Indexes, JSONB, Triggers)")]
-        RedisQueue[("Redis Queue & Cache<br/>(Async AI Recommendation, Rate Limiting)")]
+        RedisQueue[("Queue & Cache Store<br/>(License Reminders, Rate Limiting)")]
         Services --> PG
         Actions --> PG
         Services --> RedisQueue

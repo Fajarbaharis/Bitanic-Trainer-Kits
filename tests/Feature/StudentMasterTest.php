@@ -367,7 +367,7 @@ class StudentMasterTest extends TestCase
         $response->assertSessionHasNoErrors();
 
         $user = User::where('email', 'siswa.nis@smk.id')->firstOrFail();
-        $this->assertTrue(Hash::check($nis, $user->password));
+        $this->assertFalse(Hash::check($nis, $user->password));
         $this->assertTrue($user->must_change_password);
     }
 

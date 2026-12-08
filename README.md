@@ -2,11 +2,11 @@
 ### Platform Edukasi Pertanian Presisi & Stasiun Praktikum IoT Vokasi SMK Pertanian / ATPH 4.0
 
 [![Laravel 12](https://img.shields.io/badge/Laravel-12.x-FF2D20?style=flat&logo=laravel&logoColor=white)](https://laravel.com)
-[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat&logo=php&logoColor=white)](https://php.net)
+[![PHP 8.3+ / CI 8.4](https://img.shields.io/badge/PHP-8.3%2B%20%7C%20CI%208.4-777BB4?style=flat&logo=php&logoColor=white)](https://php.net)
 [![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17.x-336791?style=flat&logo=postgresql&logoColor=white)](https://postgresql.org)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.x-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
-[![CI](https://github.com/JexyDev/Bitanic/actions/workflows/ci.yml/badge.svg)](https://github.com/JexyDev/Bitanic/actions/workflows/ci.yml)
-[![Security](https://github.com/JexyDev/Bitanic/actions/workflows/security.yml/badge.svg)](https://github.com/JexyDev/Bitanic/actions/workflows/security.yml)
+[![CI](https://github.com/Fajarbaharis/Bitanic-Trainer-Kits/actions/workflows/ci.yml/badge.svg)](https://github.com/Fajarbaharis/Bitanic-Trainer-Kits/actions/workflows/ci.yml)
+[![Security](https://github.com/Fajarbaharis/Bitanic-Trainer-Kits/actions/workflows/security.yml/badge.svg)](https://github.com/Fajarbaharis/Bitanic-Trainer-Kits/actions/workflows/security.yml)
 [![Code Style: Pint](https://img.shields.io/badge/code%20style-Pint-success?style=flat&logo=php&logoColor=white)](CONTRIBUTING.md)
 
 ---
@@ -29,7 +29,7 @@ Untuk memahami arsitektur, skema basis data, hak akses, dan alur operasional sis
 |:---:|---|---|
 | **01** | [**01_ARSITEKTUR_SISTEM.md**](docs/01_ARSITEKTUR_SISTEM.md) | Arsitektur 3-Tier Modular (Controller-Action-Service), batas platform vs tenant, aliran data telemetri, dan prinsip *fail-closed multi-tenancy*. |
 | **02** | [**02_SKEMA_DATABASE_DAN_ERD.md**](docs/02_SKEMA_DATABASE_DAN_ERD.md) | Diagram Relasi Entitas (ERD), kamus data seluruh tabel (PostgreSQL), tipe atribut, dan strategi *composite indexing* kecepatan tinggi. |
-| **03** | [**03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md**](docs/03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md) | Matriks hak akses untuk 5 peran (`superuser`, `admin_sekolah`, `guru`, `siswa`, `guest`), kebijakan ganti kata sandi awal, dan pencegahan IDOR. |
+| **03** | [**03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md**](docs/03_MATRIKS_ROLE_DAN_HAK_AKSES_RBAC.md) | Matriks hak akses peran aktif (`superuser`/`admin`, `super_admin_sekolah`/`admin_sekolah`, `guru`, `siswa`, serta akses publik terbatas kiosk/QR), kebijakan ganti kata sandi awal, dan pencegahan IDOR. |
 | **04** | [**04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md**](docs/04_ALUR_BISNIS_DAN_WORKFLOW_EDUKASI.md) | Siklus onboarding sekolah, manajemen kelas & kelompok, jadwal praktikum, pengumpulan LKS, hingga penilaian rubrik 4-skala. |
 | **05** | [**05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md**](docs/05_SPESIFIKASI_IOT_DAN_PROTOKOL_HARDWARE.md) | Spesifikasi Trainer Kit, peta register Modbus RS485 RTU sensor 7-in-1, aktuator relai, kalibrasi software linear, dan REST Ingestion API. |
 | **06** | [**06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md**](docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md) | Panduan instalasi lokal, perintah artisan, menjalankan test suite PHPUnit, linter Pint, dan konfigurasi server produksi (Nginx/Supervisor/Cron). |
@@ -51,7 +51,7 @@ Untuk memahami arsitektur, skema basis data, hak akses, dan alur operasional sis
 - **Isolasi Multi-Tenant & Perlindungan Zero-IDOR**:
   Setiap query dan aksi dibatasi ketat oleh identitas sekolah (`school_id`). Guru atau admin satu sekolah tidak dapat mengakses atau memanipulasi data sekolah lain.
 - **Pembersihan Metadata Sensitif Jaringan**:
-  Tampilan publik dan siswa secara otomatis menghapus alamat IP internal (`192.168.x.x`), MAC address mikrokontroler, dan kunci API demi keamanan jaringan fisik lab sekolah.
+  Tampilan publik kiosk/QR dan siswa secara otomatis menghapus alamat IP internal (`192.168.x.x`), MAC address mikrokontroler, dan kunci API demi keamanan jaringan fisik lab sekolah.
 
 ---
 
@@ -60,10 +60,10 @@ Untuk memahami arsitektur, skema basis data, hak akses, dan alur operasional sis
 ### 4.1 Instalasi Lokal
 ```bash
 # 1. Klon & masuk ke direktori
-git clone https://github.com/JexyDev/Bitanic.git
-cd Bitanic
+git clone https://github.com/Fajarbaharis/Bitanic-Trainer-Kits.git
+cd Bitanic-Trainer-Kits
 
-# 2. Pasang dependensi
+# 2. Pasang dependensi (gunakan --no-dev -o di server runtime PHP 8.3; CI/dev penuh memakai PHP 8.4)
 composer install
 npm ci
 

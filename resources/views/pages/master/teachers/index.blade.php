@@ -5,9 +5,11 @@
     showCreateModal: false,
     showEditModal: false,
     showImportModal: false,
+    showPendingExportModal: false,
     importLoading: false,
     importError: null,
     importPreview: null,
+    importResult: null,
     uploadProgress: false,
 
     async handleFileSelect(e) {
@@ -17,6 +19,7 @@
         this.importLoading = true;
         this.importError = null;
         this.importPreview = null;
+        this.importResult = null;
 
         const formData = new FormData();
         formData.append('file', file);
@@ -69,8 +72,14 @@
             });
             const data = await res.json();
             if (res.ok) {
-                window.notifyAfterReload?.('success', data.message || `Berhasil mengimpor ${validRows.length} data guru.`);
-                window.location.reload();
+                this.uploadProgress = false;
+                if (data.credentials_download_url) {
+                    this.importResult = data;
+                    this.importPreview = null;
+                } else {
+                    window.notifyAfterReload?.('success', data.message || `Berhasil mengimpor ${validRows.length} data guru.`);
+                    window.location.reload();
+                }
             } else {
                 this.importError = data.message || 'Gagal mengeksekusi impor data.';
                 this.uploadProgress = false;
@@ -79,6 +88,19 @@
             this.importError = 'Terjadi kesalahan sistem saat mengeksekusi impor.';
             this.uploadProgress = false;
         }
+    },
+    resetPasswordModal: {
+        open: false,
+        actionUrl: '',
+        teacherName: '',
+        teacherEmail: '',
+    },
+
+    confirmResetPassword(url, name, email) {
+        this.resetPasswordModal.actionUrl = url;
+        this.resetPasswordModal.teacherName = name;
+        this.resetPasswordModal.teacherEmail = email;
+        this.resetPasswordModal.open = true;
     },
     departmentsList: {{ Js::from($departments->map(fn($d) => ['id' => (int) $d->id, 'name' => $d->name, 'code' => $d->code])) }},
     classroomsList: {{ Js::from($classrooms->map(fn($c) => ['id' => (int) $c->id, 'name' => $c->name, 'department_id' => $c->department_id ? (int) $c->department_id : null, 'homeroom_teacher_id' => $c->homeroom_teacher_id ? (int) $c->homeroom_teacher_id : null, 'homeroom_teacher_name' => $c->homeroomTeacher?->name])) }},
@@ -232,6 +254,19 @@
 
             <button
                 type="button"
+                @click="showPendingExportModal = true"
+                class="px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-900 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs cursor-pointer"
+                title="Reset &amp; unduh kredensial guru yang belum pernah login (.xlsx)"
+            >
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-700"></i>
+                <span>Kredensial (.xlsx)</span>
+                @if(($pendingActivationTotal ?? 0) > 0)
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">{{ $pendingActivationTotal }}</span>
+                @endif
+            </button>
+
+            <button
+                type="button"
                 @click="showImportModal = true"
                 class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-2 transition-colors border border-slate-200/80 shadow-2xs cursor-pointer"
             >
@@ -250,6 +285,7 @@
         </div>
     </div>
 
+    <x-one-time-credential-banner />
     <x-validation-errors />
 
     <!-- Sub-Navigation Tabs -->
@@ -439,11 +475,27 @@
                                         Nonaktif
                                     </span>
                                 @endif
+                                @if($teacher->must_change_password)
+                                    <div class="mt-1">
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80" title="Guru belum pernah login pertama kali untuk mengganti password awalnya">Belum Ganti Sandi</span>
+                                    </div>
+                                @endif
                             </td>
 
                             <!-- Aksi (Pop-up Modal Trigger) -->
                             <td class="py-3 px-4 text-right">
                                 <div class="flex items-center justify-end gap-1">
+                                    <!-- Reset Password Button (Opens Confirmation Modal) -->
+                                    <button
+                                        type="button"
+                                        @click="confirmResetPassword('{{ route('master.teachers.reset-password', $teacher->id) }}', @js($teacher->name), @js($teacher->email))"
+                                        class="p-1.5 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
+                                        title="Buat Password Awal Baru"
+                                        aria-label="Reset password {{ $teacher->name }}"
+                                    >
+                                        <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                                    </button>
+
                                     <!-- Edit Button (Opens Edit Modal) -->
                                     <button
                                         type="button"
@@ -563,13 +615,13 @@
                             <div x-data="{ showPwd: false }">
                                 <label class="block text-xs font-semibold text-slate-700 mb-1">Password Awal (Opsional)</label>
                                 <div class="relative">
-                                    <input :type="showPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk pakai NIP / NUPTK" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
+                                    <input :type="showPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk generate otomatis oleh sistem" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
                                     <button type="button" @click="showPwd = !showPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showPwd ? 'Sembunyikan password' : 'Lihat password'">
                                         <i x-show="!showPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
                                         <i x-show="showPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </div>
-                                <p class="mt-1 text-[11px] text-slate-500">Login pertama menggunakan <strong>Email Resmi</strong> dan password <strong>NIP / NUPTK</strong> (jika kolom ini dikosongkan).</p>
+                                <p class="mt-1 text-[11px] text-slate-500">Kosongkan untuk membuat <strong>password acak aman otomatis</strong> (unduh 1× &amp; wajib ganti sandi saat login perdana).</p>
                             </div>
                         </div>
                     </div>
@@ -722,7 +774,7 @@
                                         <i x-show="showEditPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </div>
-                                <p class="mt-1 text-[11px] text-slate-500">Biarkan kosong apabila password guru saat ini tidak perlu diganti.</p>
+                                <p class="mt-1 text-[11px] text-slate-500">Biarkan kosong jika tidak diganti. Jika diisi, gunakan min. 8 karakter kombinasi huruf besar, kecil, &amp; angka (bukan NIP/NUPTK); guru wajib ganti sandi saat login berikutnya.</p>
                             </div>
                         </div>
 
@@ -915,22 +967,135 @@
                     </div>
                 </template>
 
+                <x-import-credentials-result />
+
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                    <button type="button" @click="showImportModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
+                    <template x-if="!importResult">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" @click="showImportModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                @click="submitImport()"
+                                :disabled="!importPreview || (importPreview.valid_count ?? importPreview.summary?.valid_count ?? 0) === 0 || uploadProgress"
+                                class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 text-white font-semibold text-xs transition-colors shadow-2xs flex items-center gap-2 cursor-pointer"
+                            >
+                                <i x-show="uploadProgress" data-lucide="loader" class="w-4 h-4 animate-spin"></i>
+                                <i x-show="!uploadProgress" data-lucide="check" class="w-4 h-4"></i>
+                                <span x-text="uploadProgress ? 'Menyimpan...' : 'Impor Data Guru'"></span>
+                            </button>
+                        </div>
+                    </template>
+                    <template x-if="importResult">
+                        <button type="button" @click="window.location.reload()" class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors cursor-pointer">
+                            Selesai &amp; Muat Ulang
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ekspor Kredensial Guru Belum Aktivasi (.xlsx) -->
+    <div
+        x-show="showPendingExportModal"
+        x-cloak
+        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        @keydown.escape.window="showPendingExportModal = false"
+    >
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Ekspor Kredensial Guru (.xlsx)</h3>
+                        <p class="text-xs text-slate-500">Buat ulang &amp; unduh kredensial awal guru yang belum aktivasi</p>
+                    </div>
+                </div>
+                <button type="button" @click="showPendingExportModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('master.teachers.export-pending-credentials') }}" data-turbo="false" @submit="setTimeout(() => showPendingExportModal = false, 400)" class="space-y-4">
+                @csrf
+                @if(!empty($selectedSchoolId))
+                    <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
+                @endif
+
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                    <p class="font-semibold">Cara Kerja Aman:</p>
+                    <p>Sistem akan membuatkan <strong>password acak baru</strong> hanya untuk guru yang belum pernah login &amp; mengganti password awalnya, lalu mengunduh file Excel (.xlsx) rapi. Guru yang sudah ganti password tidak akan ter-reset.</p>
+                </div>
+
+                <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 flex items-center justify-between">
+                    <span>Guru yang akan dibuatkan kredensial:</span>
+                    <span class="font-bold text-slate-900">{{ (int) ($pendingActivationTotal ?? 0) }} guru</span>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" @click="showPendingExportModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs cursor-pointer">
                         Batal
                     </button>
                     <button
-                        type="button"
-                        @click="submitImport()"
-                        :disabled="!importPreview || (importPreview.valid_count ?? importPreview.summary?.valid_count ?? 0) === 0 || uploadProgress"
-                        class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 text-white font-semibold text-xs transition-colors shadow-2xs flex items-center gap-2 cursor-pointer"
+                        type="submit"
+                        @if((int) ($pendingActivationTotal ?? 0) === 0) disabled @endif
+                        class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer"
                     >
-                        <i x-show="uploadProgress" data-lucide="loader" class="w-4 h-4 animate-spin"></i>
-                        <i x-show="!uploadProgress" data-lucide="check" class="w-4 h-4"></i>
-                        <span x-text="uploadProgress ? 'Menyimpan...' : 'Impor Data Guru'"></span>
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                        <span>Generate &amp; Unduh (.xlsx)</span>
                     </button>
                 </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Reset Password Guru -->
+    <div
+        x-show="resetPasswordModal.open"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+        @keydown.escape.window="resetPasswordModal.open = false"
+    >
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
+            <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="key-round" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Buat Password Awal Baru?</h3>
+                        <p class="text-xs text-slate-500">Konfirmasi reset kata sandi guru</p>
+                    </div>
+                </div>
+                <button type="button" @click="resetPasswordModal.open = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
             </div>
+
+            <div class="space-y-2 text-xs text-slate-600">
+                <p>Anda akan membuatkan password acak baru untuk guru:</p>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="font-bold text-slate-900" x-text="resetPasswordModal.teacherName"></p>
+                    <p class="font-mono text-[11px] text-slate-500" x-text="resetPasswordModal.teacherEmail"></p>
+                </div>
+                <p class="text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                    Password lama guru ini tidak akan bisa digunakan lagi, dan guru wajib mengganti password saat login berikutnya.
+                </p>
+            </div>
+
+            <form method="POST" :action="resetPasswordModal.actionUrl" data-turbo="false" class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                @csrf
+                <button type="button" @click="resetPasswordModal.open = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-2xs cursor-pointer">
+                    Ya, Buat Password Baru
+                </button>
+            </form>
         </div>
     </div>
 

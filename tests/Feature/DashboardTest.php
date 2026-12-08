@@ -15,6 +15,7 @@ use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -38,6 +39,27 @@ class DashboardTest extends TestCase
                 'province' => 'Jawa Barat',
                 'status' => 'active',
             ]);
+    }
+
+    private function scheduleDeviceForTeacher(User $teacher, Device $device): void
+    {
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id ?? $device->school_id,
+            'name' => 'XI ATPH '.$device->code,
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id ?? $device->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi '.$device->code,
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+        ]);
     }
 
     public function test_dashboard_renders_successfully(): void
@@ -96,6 +118,7 @@ class DashboardTest extends TestCase
         ]);
 
         $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $this->scheduleDeviceForTeacher($guru, $device);
         $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
@@ -103,7 +126,6 @@ class DashboardTest extends TestCase
         $response->assertSee('v2.4.1');
         $response->assertSee('Derajat Keasaman (pH)');
         $response->assertSee('Konduktivitas Listrik (EC)');
-        $response->assertSee('Glosarium');
     }
 
     public function test_iot_monitoring_empty_state_shows_honest_copy(): void
@@ -112,8 +134,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
-        $response->assertSee('Belum Ada Transmisi Data');
-        $response->assertSee('Menunggu Telemetri');
+        $response->assertSee('Tidak Ada Sesi Praktikum Aktif Saat Ini');
     }
 
     public function test_iot_monitoring_marks_offline_after_heartbeat_timeout(): void
@@ -128,15 +149,17 @@ class DashboardTest extends TestCase
         ]);
 
         $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $this->scheduleDeviceForTeacher($guru, $device);
         $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
-        $response->assertSee('Offline');
+        $response->assertSee('Alat Tidak Terhubung');
     }
 
     public function test_analytics_route_renders_the_analytics_page(): void
     {
-        $response = $this->get('/analytics');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/analytics');
 
         $response->assertStatus(200);
         $response->assertSee('Analitik Agronomi');
@@ -193,7 +216,7 @@ class DashboardTest extends TestCase
 
     public function test_iot_monitoring_unknown_device_id_falls_back_to_first_active_kit(): void
     {
-        Device::create([
+        $firstKit = Device::create([
             'school_id' => $this->defaultSchool->id,
             'code' => 'TK-FIRST',
             'name' => 'First Active Trainer Kit',
@@ -202,7 +225,8 @@ class DashboardTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/iot-monitoring?device_id=999999');
+        $admin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($admin)->get('/iot-monitoring?device_id=999999');
 
         $response->assertOk();
         $response->assertSee('TK-FIRST');
@@ -293,9 +317,13 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Belum ada Trainer Kit terdaftar');
+        $response->assertSee('Dashboard Guru Pembimbing');
+        $response->assertSee('Admin sekolah belum menugaskan kelas bimbingan kepada Anda.');
         $response->assertDontSee('Semua Siap Pakai');
-        $response->assertSee('Belum Ada Trainer Kit Terdaftar');
+
+        $this->actingAs($teacher)->get('/trainer-kits')
+            ->assertOk()
+            ->assertSee('Belum Ada Unit Trainer Kit Terdaftar');
 
         // No fabricated values anywhere on the page
         $content = (string) $response->getContent();
@@ -313,6 +341,12 @@ class DashboardTest extends TestCase
             'status' => 'active',
         ]);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id, 'name' => 'Pak Budi Handoko']);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH Jadwal',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $device = Device::create([
             'school_id' => $school->id,
             'code' => 'TK-SCHED-01',
@@ -323,6 +357,7 @@ class DashboardTest extends TestCase
         $nextWeek = now()->addDays(7);
         $schedule = ActivitySchedule::create([
             'school_id' => $school->id,
+            'classroom_id' => $classroom->id,
             'device_id' => $device->id,
             'title' => 'Praktikum Minggu Depan',
             'activity_date' => $nextWeek->toDateString(),
@@ -337,10 +372,9 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
+        $response->assertViewHas('isScheduleToday', false);
+        $response->assertSee('Tidak ada jadwal praktikum kelas binaan hari ini');
         $response->assertSee('Praktikum Minggu Depan');
-        $response->assertSee($nextWeek->format('d/m/Y'));
-        $response->assertDontSee('Hari Ini');
-        $response->assertSee('Pak Budi Handoko');
     }
 
     public function test_dashboard_card_3_renders_student_scoped_view_for_siswa(): void
@@ -382,10 +416,14 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($student)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Laporan Praktikum Saya');
+        $response->assertSee('Dashboard Siswa Masih Dikembangkan');
         $response->assertDontSee('LKS Menunggu Review');
-        $response->assertSee('1</span>', false); // 1 Laporan Terkumpul for this student
         $response->assertDontSee('4 Laporan Praktikan');
+
+        $this->actingAs($student)->get('/reports')
+            ->assertOk()
+            ->assertSee('Laporan Praktikum Saya')
+            ->assertDontSee('4 Laporan Praktikan');
     }
 
     public function test_dashboard_card_4_does_not_raise_critical_anomalies_for_offline_or_stale_telemetry(): void
@@ -418,10 +456,8 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
-        // Should NOT trigger active anomaly alerts since device is offline / stale
-        // Honest state: offline fleet means monitoring data is unavailable, not "normal"
-        $response->assertSee('Data Pemantauan Tidak Tersedia');
-        $response->assertSee('Semua unit Trainer Kit sedang offline');
+        $response->assertViewHas('hasFreshHardwareTelemetry', false);
+        $response->assertViewHas('anomalies', []);
         $response->assertDontSee('Perlu Intervensi');
         $response->assertDontSee('Kemasaman masam ekstrem');
 
@@ -444,9 +480,9 @@ class DashboardTest extends TestCase
 
         $responseFresh = $this->actingAs($teacher)->get('/');
         $responseFresh->assertOk();
-        $responseFresh->assertSee('Perlu Intervensi');
-        $responseFresh->assertSee('TK-ONLINE-FRESH');
-        $responseFresh->assertSee('Kemasaman masam ekstrem');
+        $responseFresh->assertViewHas('hasFreshHardwareTelemetry', true);
+        $responseFresh->assertViewHas('affectedStationsCount', 1);
+        $responseFresh->assertViewHas('anomalies', fn ($anomalies) => count($anomalies) >= 1 && $anomalies[0]['device'] === 'TK-ONLINE-FRESH');
     }
 
     public function test_dashboard_does_not_flag_fresh_simulation_readings_as_hardware_anomalies(): void
@@ -478,7 +514,8 @@ class DashboardTest extends TestCase
 
         $response->assertOk();
         // Simulation telemetry is not verified hardware data; no normality claim is made
-        $response->assertSee('Data Pemantauan Tidak Tersedia');
+        $response->assertViewHas('hasFreshHardwareTelemetry', false);
+        $response->assertViewHas('anomalies', []);
         $response->assertDontSee('Pantauan Normal');
         $response->assertDontSee('Kemasaman masam ekstrem');
     }
@@ -513,11 +550,8 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
-        $response->assertSeeText('2 parameter melewati ambang pada data terbaru');
-        $this->assertMatchesRegularExpression(
-            '/font-tabular[^>]*>\s*1\s*<\/span>\s*<span[^>]*>unit terdampak/s',
-            $response->getContent(),
-        );
+        $response->assertViewHas('affectedStationsCount', 1);
+        $response->assertViewHas('criticalAlertsCount', 2);
         $response->assertDontSee('2 Stasiun Meja');
     }
 
@@ -547,8 +581,8 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Rata-rata Kehadiran Siswa');
-        $response->assertSee('95.0');
+        $response->assertSee('Rata-rata Hadir');
+        $response->assertViewHas('attendanceDisplayPercent', 95.0);
     }
 
     public function test_superuser_sees_school_names_on_devices_in_fleet(): void
@@ -682,9 +716,7 @@ class DashboardTest extends TestCase
         $response->assertSee('Status Lisensi LMS Nasional');
         $response->assertSee('Inventori &amp; Aktivasi Trainer Kit', false);
         $response->assertSee('SMK Pertanian Nusantara Test');
-        $response->assertSee('NPSN 20209999');
         $response->assertSee('TK-MACRO-01');
-        $response->assertSee(route('master.schools.show', $school->id));
         $response->assertDontSee('macro-distribution-map');
         $response->assertDontSee('focusSchoolOnDashboardMap');
     }
@@ -773,8 +805,8 @@ class DashboardTest extends TestCase
 
         $response = $this->actingAs($guru)->get('/');
         $response->assertOk();
-        $response->assertSee('Rata-rata Kehadiran Siswa');
-        $response->assertSee('93.0');
+        $response->assertSee('Rata-rata Hadir');
+        $response->assertViewHas('attendanceDisplayPercent', 93.0);
     }
 
     public function test_dashboard_no_longer_uses_kondisi_optimal_copy(): void
@@ -808,8 +840,8 @@ class DashboardTest extends TestCase
         $content = (string) $response->getContent();
         // The prohibited phrase "Kondisi Optimal" must not appear
         $this->assertStringNotContainsString('Kondisi Optimal', $content);
-        // Verified hardware telemetry with no breach: state only what was actually checked
-        $this->assertStringContainsString('Tidak Ada Anomali Terdeteksi', $content);
+        $response->assertViewHas('hasFreshHardwareTelemetry', true);
+        $response->assertViewHas('anomalies', []);
     }
 
     public function test_dashboard_uses_resolved_is_online_not_raw_status(): void
@@ -823,7 +855,7 @@ class DashboardTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
 
         // Device with stale last_seen_at should show offline via resolved is_online
-        Device::create([
+        $device = Device::create([
             'school_id' => $school->id,
             'code' => 'TK-STALE-STATUS',
             'name' => 'Meja Stale',
@@ -831,12 +863,13 @@ class DashboardTest extends TestCase
             'status' => 'online', // raw DB value says online but heartbeat stale
             'last_seen_at' => now()->subMinutes(20),
         ]);
+        $this->scheduleDeviceForTeacher($teacher, $device);
 
         $response = $this->actingAs($teacher)->get('/');
         $response->assertOk();
 
         $content = (string) $response->getContent();
-        // Should show as offline in the fleet table (derived from is_online)
+        // Should show as offline in the scheduled kit strip (derived from is_online)
         $this->assertStringContainsString('Offline', $content);
         $this->assertStringNotContainsString('>Online<', $content);
     }
