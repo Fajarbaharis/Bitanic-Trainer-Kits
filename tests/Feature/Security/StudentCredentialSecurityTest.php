@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class StudentCredentialSecurityTest extends TestCase
@@ -18,6 +19,7 @@ class StudentCredentialSecurityTest extends TestCase
     {
         return School::create([
             'name' => $name,
+            'slug' => Str::slug($name).'-'.$npsn,
             'npsn' => $npsn,
             'status' => 'active',
         ]);

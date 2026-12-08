@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\User\UpdateOwnPasswordAction;
 use App\Actions\User\UpdateOwnProfileAction;
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;

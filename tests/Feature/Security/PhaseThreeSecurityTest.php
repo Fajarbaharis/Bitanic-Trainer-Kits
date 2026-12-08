@@ -70,7 +70,7 @@ class PhaseThreeSecurityTest extends TestCase
 
     public function test_device_ingest_rate_limiter_blocks_excessive_requests(): void
     {
-        $school = School::create(['name' => 'SMK Rate', 'npsn' => '30000001', 'status' => 'active']);
+        $school = School::create(['name' => 'SMK Rate', 'slug' => 'smk-rate-30000001', 'npsn' => '30000001', 'status' => 'active']);
         $device = Device::create(['school_id' => $school->id, 'code' => 'TK-RATE-01', 'name' => 'Kit 1', 'is_active' => true]);
         $issued = DeviceApiKey::generateForDevice($device);
 
@@ -87,7 +87,7 @@ class PhaseThreeSecurityTest extends TestCase
 
     public function test_email_change_requires_current_password_while_name_change_does_not(): void
     {
-        $school = School::create(['name' => 'SMK Profile', 'npsn' => '30000002', 'status' => 'active']);
+        $school = School::create(['name' => 'SMK Profile', 'slug' => 'smk-profile-30000002', 'npsn' => '30000002', 'status' => 'active']);
         $user = User::factory()->create([
             'school_id' => $school->id,
             'email' => 'old@profile.test',
