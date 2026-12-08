@@ -22,6 +22,8 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
 
     private User $teacherActive;
 
+    private User $schoolAdminActive;
+
     private User $studentActive;
 
     private User $teacherExpired;
@@ -55,6 +57,11 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
 
         $this->teacherActive = User::factory()->create([
             'role' => 'guru',
+            'school_id' => $this->activeSchool->id,
+        ]);
+
+        $this->schoolAdminActive = User::factory()->create([
+            'role' => 'admin_sekolah',
             'school_id' => $this->activeSchool->id,
         ]);
 
@@ -104,7 +111,7 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
     {
         $pdfFile = UploadedFile::fake()->create('panduan_praktikum_atph.pdf', 500, 'application/pdf');
 
-        $response = $this->actingAs($this->teacherActive)->post('/modules', [
+        $response = $this->actingAs($this->schoolAdminActive)->post('/modules', [
             'code' => 'MOD-TEST-01',
             'title' => 'Praktikum Sensor Modbus RS485 & Flow Rate',
             'description' => 'Panduan komprehensif praktikum monitoring irigasi presisi.',
@@ -189,7 +196,7 @@ class ModulePdfViewerAndLicenseLockTest extends TestCase
 
         Storage::disk('public')->assertExists($storedPath);
 
-        $response = $this->actingAs($this->teacherActive)->put(route('modules.update', $module->id), [
+        $response = $this->actingAs($this->schoolAdminActive)->put(route('modules.update', $module->id), [
             'title' => 'Modul Tanpa PDF',
             'duration_minutes' => 90,
             'badge' => 'Hardware & K3',
