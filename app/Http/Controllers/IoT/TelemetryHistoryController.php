@@ -11,6 +11,7 @@ use App\Models\TelemetryReading;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Agronomy\AnomalyAlertEvaluator;
 use App\Services\Hardware\DeviceAvailabilityResolver;
+use App\Services\System\PlatformSimulationService;
 use App\Services\Tenancy\SchoolContextResolver;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -180,7 +181,7 @@ class TelemetryHistoryController extends Controller
 
         $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
         $thresholds = $thresholdResolver->resolveForSchool($targetSchoolId);
-        $simulationEnabled = app(\App\Services\System\PlatformSimulationService::class)->isEnabled();
+        $simulationEnabled = app(PlatformSimulationService::class)->isEnabled();
         $canInspectRaw = $user !== null && in_array($user->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
         $canSimulate = $simulationEnabled && $canInspectRaw;
 
@@ -224,7 +225,7 @@ class TelemetryHistoryController extends Controller
         Request $request,
         SchoolContextResolver $contextResolver,
         SimulateBatchTelemetryAction $action,
-        \App\Services\System\PlatformSimulationService $simulationService
+        PlatformSimulationService $simulationService
     ): RedirectResponse {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);

@@ -73,6 +73,7 @@ class PostgresScheduleConcurrencyRaceTest extends TestCase
             $classroom = Classroom::create([
                 'school_id' => $school->id,
                 'name' => 'Automated concurrency '.$token,
+                'homeroom_teacher_id' => $teacher->id,
             ]);
 
             $statePath = $paths['state'];

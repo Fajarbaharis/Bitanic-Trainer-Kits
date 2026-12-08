@@ -177,6 +177,8 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::post('/master-data/guru', [TeacherMasterController::class, 'store'])->name('master.teachers.store');
     Route::put('/master-data/guru/{user}', [TeacherMasterController::class, 'update'])->name('master.teachers.update');
     Route::match(['PATCH', 'POST'], '/master-data/guru/{user}/toggle-status', [TeacherMasterController::class, 'toggleStatus'])->name('master.teachers.toggle-status');
+    Route::post('/master-data/guru/{user}/reset-password', [TeacherMasterController::class, 'resetPassword'])->name('master.teachers.reset-password');
+    Route::post('/master-data/guru/export-pending-credentials', [TeacherMasterController::class, 'exportPendingCredentials'])->name('master.teachers.export-pending-credentials');
     Route::delete('/master-data/guru/{user}', [TeacherMasterController::class, 'destroy'])->name('master.teachers.destroy');
 
     // Master Siswa
@@ -260,8 +262,10 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
 Route::middleware('throttle:kiosk')->group(function () {
     Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
     Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
+});
 
-    // 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+// 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+Route::middleware('throttle:kit-spec')->group(function () {
     Route::get('/unit/{serial}', [TrainerKitSpecificationController::class, 'show'])
         ->where('serial', '[^/]+')
         ->name('kit.spec');

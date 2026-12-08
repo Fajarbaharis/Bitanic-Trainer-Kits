@@ -4,29 +4,28 @@ Dokumen ini menjelaskan model otorisasi, hierarki peran (*role hierarchy*), matr
 
 ---
 
-## 1. Definisi 5 Peran Pengguna (User Roles)
+## 1. Definisi Peran Pengguna (User Roles)
 
-Sistem Bitanic mengimplementasikan 5 peran pengguna dengan batas kewenangan (*boundaries*) yang jelas:
+Sistem Bitanic mengimplementasikan hierarki peran pengguna dengan batas kewenangan (*boundaries*) yang jelas (portal LMS mewajibkan login; akses publik tanpa login dibatasi ke layar kiosk `/display/{device:code}` dan kartu spesifikasi QR `/unit/{serial}`):
 
 ```mermaid
 graph TD
-    Superuser["1. Superuser<br/>(Platform Administrator)"]
-    AdminSekolah["2. Admin Sekolah<br/>(Head of Lab / School IT)"]
+    Superuser["1. Superuser / Legacy Admin<br/>(Platform Administrator)"]
+    AdminSekolah["2. Admin Sekolah / Super Admin Sekolah<br/>(Head of Lab / School IT)"]
     Guru["3. Guru<br/>(Vocational Instructor ATPH)"]
     Siswa["4. Siswa<br/>(Practicum Student)"]
-    Guest["5. Guest<br/>(Public / Lab Screen)"]
+    Publik["5. Publik Terbatas<br/>(Kiosk Display & QR Spec Only)"]
 
     Superuser -.->|Otoritas Platform Global| AdminSekolah
     AdminSekolah -->|Kelola Rombel, User & Meja| Guru
     Guru -->|Jadwal, Modul & Penilaian LKS| Siswa
-    Guest -.->|Katalog Publik & Mode Tamu| Siswa
 ```
 
-1. **`superuser`**: Administrator utama platform Bitanic. Bertanggung jawab atas pengelolaan multi-sekolah, master wilayah, inventaris serial hardware, lisensi institusi, dan audit global. Superuser tidak terikat pada satu sekolah tunggal (`school_id = NULL`), namun dapat memilih konteks sekolah yang ingin ditinjau melalui parameter pencarian eksplisit.
-2. **`admin_sekolah`**: Administrator tingkat tenant (sekolah). Bertanggung jawab atas manajemen pengguna sekolah (import/export guru dan siswa), rombongan belajar (kelas), kelompok siswa, pengaturan tahun ajaran, dan status armada kit sekolahnya. **Tidak memiliki hak akses mutasi katalog master global atau lisensi.**
-3. **`guru`**: Pengajar vokasi bidang keahlian Agribisnis Tanaman Pangan dan Hortikultura (ATPH). Bertanggung jawab atas pembuatan modul praktikum kustom, penjadwalan meja kit di laboratorium, pemantauan telemetri waktu-nyata, penilaian LKS siswa dengan rubrik 4-skala, dan evaluasi rekomendasi agronomi.
+1. **`superuser`** *(serta kompatibilitas legacy `admin`)*: Administrator utama platform Bitanic. Bertanggung jawab atas pengelolaan multi-sekolah, master wilayah, inventaris serial hardware, lisensi institusi, dan audit global. Superuser tidak terikat pada satu sekolah tunggal (`school_id = NULL`), namun dapat memilih konteks sekolah melalui parameter eksplisit.
+2. **`admin_sekolah`** *(termasuk `super_admin_sekolah`)*: Administrator tingkat tenant (sekolah). Bertanggung jawab atas manajemen pengguna sekolah (import/export guru dan siswa), rombongan belajar (kelas), kelompok siswa, pengaturan tahun ajaran, dan status armada kit sekolahnya. **Tidak memiliki hak akses mutasi katalog master global atau lisensi.**
+3. **`guru`**: Pengajar vokasi bidang keahlian Agribisnis Tanaman Pangan dan Hortikultura (ATPH). Bertanggung jawab atas pembuatan modul praktikum kustom, penjadwalan meja kit di laboratorium, pemantauan telemetri waktu-nyata, dan penilaian LKS siswa dengan rubrik 4-skala.
 4. **`siswa`**: Peserta didik praktikum. Berhak melihat materi praktikum, mengoperasikan meja kit yang dialokasikan, mengumpulkan lembar kerja digital (LKS) beserta bukti telemetri sensor, dan meninjau portofolio rapor kompetensinya sendiri.
-5. **`guest`**: Pengguna publik atau layar penampil display lab tanpa login. Diberikan hak akses baca-saja (*read-only*) untuk modul publik dan stasiun meja kit sekolah bawaan, dengan penyaringan metadata sensitif.
+5. **Publik tanpa login**: Terbatas read-only pada layar kiosk Mini PC (`/display/{device:code}` bertoken) dan kartu spesifikasi fisik QR (`/unit/{serial}`), tanpa eksposur data sensitif jaringan.
 
 ---
 

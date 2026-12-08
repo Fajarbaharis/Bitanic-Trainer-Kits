@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Device;
 use App\Models\School;
+use App\Models\TrainerKitInventory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -52,25 +53,28 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
             'name' => 'Superuser Matrix',
         ]);
 
-        Device::create([
+        $device = Device::create([
             'school_id' => $this->school->id,
             'code' => 'TK-MATRIX-01',
             'name' => 'Meja Matrix 01',
             'is_active' => true,
+        ]);
+        $device->forceFill(['kiosk_token' => 'matrix-kiosk-token'])->save();
+
+        TrainerKitInventory::create([
+            'serial_number' => 'BTK-MATRIX-01',
+            'model_name' => 'Bitanic Trainer Kit v2.0',
+            'status' => TrainerKitInventory::STATUS_ACTIVATED,
+            'school_id' => $this->school->id,
         ]);
     }
 
     public function test_guest_public_routes_return_ok(): void
     {
         $publicRoutes = [
-            '/',
-            '/iot-monitoring',
-            '/analytics',
-            '/telemetry/history',
-            '/modules',
-            '/schedules',
-            '/trainer-kits',
             '/login',
+            '/display/TK-MATRIX-01?token=matrix-kiosk-token',
+            '/unit/BTK-MATRIX-01',
         ];
 
         foreach ($publicRoutes as $uri) {
@@ -82,6 +86,13 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     public function test_guest_protected_routes_redirect_to_login(): void
     {
         $protectedRoutes = [
+            '/',
+            '/iot-monitoring',
+            '/analytics',
+            '/telemetry/history',
+            '/modules',
+            '/schedules',
+            '/trainer-kits',
             '/reports',
             '/users-data',
             '/classes',
@@ -100,10 +111,11 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Students have access to student-scoped views
         $this->actingAs($this->student)->get('/reports')->assertOk();
+        $this->actingAs($this->student)->get('/classes')->assertOk();
 
-        // Students are strictly blocked from educator and admin interfaces
+        // Students are strictly blocked from educator and admin interfaces/mutations
         $this->actingAs($this->student)->get('/users-data')->assertForbidden();
-        $this->actingAs($this->student)->get('/classes')->assertForbidden();
+        $this->actingAs($this->student)->post('/classes', [])->assertForbidden();
         $this->actingAs($this->student)->get('/settings')->assertForbidden();
         $this->actingAs($this->student)->get('/media')->assertForbidden();
         $this->actingAs($this->student)->get('/media/create')->assertForbidden();

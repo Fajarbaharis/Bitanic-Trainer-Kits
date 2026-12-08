@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\User;
+use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -84,7 +86,18 @@ class SchoolTenancyTest extends TestCase
 
         $teacherA = User::factory()->create(['role' => 'guru', 'school_id' => $schoolA->id]);
         $teacherB = User::factory()->create(['role' => 'guru', 'school_id' => $schoolB->id]);
+        $classroomA = Classroom::create([
+            'school_id' => $schoolA->id,
+            'name' => 'XI ATPH Tenancy',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacherA->id,
+        ]);
         $studentA = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolA->id]);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroomA->id,
+        ]);
         $studentB = User::factory()->create(['role' => 'siswa', 'school_id' => $schoolB->id]);
         $deviceA = Device::create([
             'school_id' => $schoolA->id,

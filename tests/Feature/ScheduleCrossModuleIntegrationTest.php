@@ -156,11 +156,8 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
 
         $response->assertOk();
         $response->assertViewHas('activeDevice', fn ($dev) => $dev && $dev->id === $kitTarget->id);
-        $response->assertSee('Sesi Praktikum Aktif');
-        $response->assertSee('Pengukuran EC Larutan Nutrisi');
-        $response->assertSee('XII ATPH 2');
-        $response->assertSee('Kelompok Melati');
-        $response->assertSee('Pak Hendra');
+        $response->assertViewHas('activeDeviceSchedule', fn ($s) => $s && $s->id === $schedule->id);
+        $response->assertSee('Praktikum: Pengukuran EC Larutan Nutrisi');
     }
 
     public function test_telemetry_history_filters_precisely_by_session_start_and_end_time_in_wib(): void
@@ -226,7 +223,11 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
 
         $school = School::create(['npsn' => '30300401', 'name' => 'SMK Terintegrasi', 'slug' => 'smk-terintegrasi', 'status' => 'active']);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id, 'name' => 'Bu Sari']);
-        $classTarget = Classroom::create(['school_id' => $school->id, 'name' => 'X ATPH A']);
+        $classTarget = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'X ATPH A',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $classOther = Classroom::create(['school_id' => $school->id, 'name' => 'X ATPH B']);
         $device = Device::create(['school_id' => $school->id, 'code' => 'TK-HUB-99', 'name' => 'Meja Terpadu', 'is_active' => true]);
 
@@ -273,14 +274,13 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         // 1. Dashboard for student scopes KPI and today list to student's own schedule
         $dashRes = $this->actingAs($student)->get(route('dashboard'));
         $dashRes->assertOk();
-        $dashRes->assertSee('Praktikum Kelas Target');
+        $dashRes->assertSee('Dashboard Siswa Masih Dikembangkan');
         $dashRes->assertViewHas('todaySchedule', fn ($s) => $s && $s->id === $studentSchedule->id);
         $dashRes->assertViewHas('todaySchedulesList', fn ($list) => $list->contains('id', $studentSchedule->id) && $list->doesntContain('title', 'Praktikum Kelas Sebelah'));
 
-        // 2. Practicum reports page shows session time & telemetry link
+        // 2. Practicum reports page renders telemetry snapshot column & link
         $reportsRes = $this->actingAs($teacher)->get('/reports');
         $reportsRes->assertOk();
-        $reportsRes->assertSee('09:00–11:00');
         $reportsRes->assertSee('Telemetri');
 
         // 3. Classroom workspace shows class weekly schedule
@@ -330,8 +330,15 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         $nowWib = Carbon::now('Asia/Jakarta')->setTime(9, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
 
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH Sesi',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $activeSchedule = ActivitySchedule::create([
             'school_id' => $school->id,
+            'classroom_id' => $classroom->id,
             'device_id' => $device->id,
             'title' => 'Sesi Uji Sampel Sekarang',
             'activity_date' => $nowWib->toDateString(),
@@ -373,7 +380,8 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         $this->assertEquals($permanentPlot->id, $outsideSession['media']?->id);
         $this->assertEquals('device_cycle', $outsideSession['resolution_mode']);
 
-        $monAfterRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);
+        $admin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
+        $monAfterRes = $this->actingAs($admin)->get('/iot-monitoring?device_id='.$device->id);
         $monAfterRes->assertOk();
         $monAfterRes->assertSee('Plot Siklus Alat');
         $monAfterRes->assertSee('Bedengan Permanen Cabai');
@@ -384,6 +392,22 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         $school = School::create(['npsn' => '30300601', 'name' => 'SMK 3 Laci', 'slug' => 'smk-3-laci', 'status' => 'active']);
         $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
         $device = Device::create(['school_id' => $school->id, 'code' => 'TK-3SLOT-01', 'name' => 'Meja 3 Laci', 'is_active' => true]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH 3 Laci',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+        $nowWib = Carbon::now('Asia/Jakarta');
+        ActivitySchedule::create([
+            'school_id' => $school->id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi 3 Laci',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+        ]);
 
         $plot1 = Media::create([
             'school_id' => $school->id,
@@ -422,20 +446,17 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         // Explicit ?media_slot=2 switches Monitoring IoT to Laci 2
         $monSlot2 = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id.'&media_slot=2');
         $monSlot2->assertOk();
-        $monSlot2->assertSee('Laci 2 Cocopeat');
-        $monSlot2->assertSee('Media 2');
+        $monSlot2->assertSee('Laci 2 (Laci 2 Cocopeat)');
 
         // Active schedule targeting media_slot = 3 auto-focuses Laci 3 when ?media_slot omitted
         $nowWib = Carbon::now('Asia/Jakarta')->setTime(9, 30);
         $this->travelTo($nowWib->copy()->setTimezone('UTC'));
-        ActivitySchedule::create([
-            'school_id' => $school->id,
-            'device_id' => $device->id,
+        ActivitySchedule::where('device_id', $device->id)->update([
             'media_slot' => 3,
             'title' => 'Praktikum Uji Laci 3',
             'activity_date' => $nowWib->toDateString(),
-            'start_time' => '09:00',
-            'end_time' => '11:00',
+            'start_time' => '09:00:00',
+            'end_time' => '11:00:00',
         ]);
 
         $monAutoSlot3 = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$device->id);

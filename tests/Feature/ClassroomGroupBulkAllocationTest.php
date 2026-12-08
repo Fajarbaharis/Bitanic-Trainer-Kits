@@ -72,6 +72,7 @@ class ClassroomGroupBulkAllocationTest extends TestCase
             'school_id' => $this->schoolA->id,
             'name' => 'X ATPH 1',
             'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $this->guruA->id,
             'is_active' => true,
         ]);
 

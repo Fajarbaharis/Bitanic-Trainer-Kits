@@ -77,7 +77,7 @@ graph LR
 ### 6. [06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md](file:///docs/06_PANDUAN_DEVELOPER_DAN_DEPLOYMENT.md)
 - **Fokus**: Panduan praktis bagi tim pengembang perangkat lunak, instruksi pengujian kualitas (QC), dan deployment ke peladen produksi.
 - **Topik Utama**:
-  - Prasyarat sistem (PHP 8.2+, PostgreSQL 17+, Node.js 20+, Composer 2.x).
+  - Prasyarat sistem (PHP 8.3+ runtime produksi / PHP 8.4 CI, PostgreSQL 17+, Node.js 20+, Composer 2.x).
   - Langkah setup lokal dan migrasi database.
   - Perintah pengujian test suite otomatis (631+ tests, SQLite in-memory dan PostgreSQL `pgsql_testing`).
   - Linter PSR-12 dengan Laravel Pint.

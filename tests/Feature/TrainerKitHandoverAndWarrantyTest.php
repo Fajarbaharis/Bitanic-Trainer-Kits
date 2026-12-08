@@ -643,14 +643,14 @@ class TrainerKitHandoverAndWarrantyTest extends TestCase
         ]);
 
         // 1. Filter active
-        $resActive = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['warranty_status' => 'active']));
+        $resActive = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'school_owned', 'warranty_status' => 'active']));
         $resActive->assertStatus(200);
         $activeSerials = $resActive->viewData('inventories')->pluck('serial_number');
         $this->assertTrue($activeSerials->contains('BTK-WARR-ACTIVE'));
         $this->assertFalse($activeSerials->contains('BTK-WARR-EXPIRED'));
 
         // 2. Filter expired
-        $resExpired = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['warranty_status' => 'expired']));
+        $resExpired = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'school_owned', 'warranty_status' => 'expired']));
         $resExpired->assertStatus(200);
         $expiredSerials = $resExpired->viewData('inventories')->pluck('serial_number');
         $this->assertTrue($expiredSerials->contains('BTK-WARR-EXPIRED'));

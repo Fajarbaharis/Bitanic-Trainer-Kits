@@ -28,7 +28,7 @@ Core responsibilities:
 - Monitoring, analitik, jadwal, rapor kompetensi, direktori, raw Modbus debugger
 - Multi-school ready schema; MVP serves one active school
 
-**Stack**: Laravel 12 (PHP 8.2+), PostgreSQL 17/18, Tailwind CSS v4, Alpine.js, ApexCharts, Vite 6.  
+**Stack**: Laravel 12 (PHP 8.3+ runtime / 8.4 CI), PostgreSQL 17/18, Tailwind CSS v4, Alpine.js, ApexCharts, Vite 6.  
 **Pattern**: 3-Tier Modular — Thin Controllers → Clean Actions/Services → PostgreSQL Models with composite indexes.
 
 **Baseline assets (immutable)**: `upi-edge/` folder and `dump_upiedge.sql` — must remain pure, no destructive changes.
@@ -55,7 +55,7 @@ Core responsibilities:
 | **Telemetry Provenance** | Every reading tagged `hardware | simulation | fixture`; only authenticated device ingress sets `hardware` and updates `last_seen_at` |
 | **Heartbeat/Availability** | `DeviceAvailabilityResolver` — configurable per-device/school/global timeout (default 900s); simulation/fixture never forge heartbeat |
 | **Hardware Safety** | No endpoint claims physical actuation without positive device ACK; relay/reboot/calibration remain simulation-only until firmware/transport/ACK verified |
-| **Async AI** | Gemini via queue job (`GenerateCropRecommendationJob`); ticket poll pattern; no blocking HTTP |
+| **Async Jobs** | Queue jobs via database/Redis driver (e.g. `SendSchoolLicenseReminderJob`); legacy Gemini AI feature decommissioned |
 
 ---
 
@@ -117,9 +117,10 @@ Never touch `bitanic_db` (development) from tests.
 | Role | Scope | Key Routes |
 |------|-------|------------|
 | `superuser`/`admin` | All schools, settings, audit, API keys, imports | `/settings`, `/users-data`, `/trainer-kits` (mutations) |
+| `admin_sekolah` / `super_admin_sekolah` | Own school, teachers, students, classes, schedules | `/master-data/guru`, `/master-data/siswa`, `/classes`, `/schedules` |
 | `guru` | Own school, classes, schedules, grading, relay (sim), calibration | `/schedules` (CRUD), `/reports` (grade), `/modules` (grade), `/iot-monitoring` |
 | `siswa` | Own school, own reports, allocated monitoring, LKS submit | `/modules` (submit), `/reports` (own), `/assessment` (self) |
-| Guest | Public catalogue, monitoring (default school, restricted metadata), analytics, history | `/`, `/modules`, `/analytics`, `/telemetry/history`, `/iot-monitoring`, `/trainer-kits` (read) |
+| Publik tanpa login | Read-only lab kiosk display (token-protected) & QR unit spec card | `/display/{device:code}`, `/unit/{serial}` |
 
 **Middleware**: `auth`, `role:...`, `device.key` (API), `EnsurePasswordIsChanged`, `AuthenticateDeviceApiKey`.
 
@@ -190,15 +191,14 @@ ONE PAGE → IMPLEMENT → TEST → SCREENSHOT → PO REVIEW → APPROVAL → NE
 
 ---
 
-## 14. Verified Quality Gates (Current HEAD `345eb73`)
+## 14. Verified Quality Gates (`fix/btn-scr-2026-002-remediation`)
 
 | Gate | Result |
 |------|--------|
-| PHPUnit (SQLite) | 370 tests / 1960 assertions / 5 skipped — PASS |
-| PHPUnit (PostgreSQL `bitanic_test`) | 351 tests / 1913 assertions / 4 skipped — PASS |
+| PHPUnit (SQLite) | Pending GitHub CI (`pdo_sqlite` extension not installed in local PHP 8.4 runtime) |
+| PHPUnit (PostgreSQL `bitanic_test`) | 893 passed / 5862 assertions / 10 skipped (130.81s) — PASS |
 | Pint (`--test`) | PASS |
-| `npm run build` | 5.71s — PASS |
-| Browser smoke (guest 16 routes) | HTTP 200, 0 console errors, 0 failed requests |
+| `npm run build` | 27.25s — PASS |
 | Baseline assets | `git status --short -- upi-edge dump_upiedge.sql` — clean |
 
 ---

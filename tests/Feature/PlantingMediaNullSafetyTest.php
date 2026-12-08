@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
+use App\Models\Device;
 use App\Models\Media;
+use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Services\PlantConditionEvaluator;
@@ -33,16 +37,48 @@ class PlantingMediaNullSafetyTest extends TestCase
     {
         $this->assertEquals(0, TelemetryReading::count());
 
+        $school = School::create([
+            'npsn' => '30300555',
+            'name' => 'SMK Null Safety',
+            'slug' => 'smk-null-safety',
+            'status' => 'active',
+        ]);
+
         $user = User::create([
             'name' => 'Guru Pertanian',
             'email' => 'guru@bitanic.test',
             'password' => bcrypt('password'),
             'role' => 'guru',
-            'school_id' => 1,
+            'school_id' => $school->id,
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'X ATPH 1',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $user->id,
+        ]);
+
+        $device = Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-NULL-SAFE',
+            'name' => 'Trainer Kit Null Safe',
+            'is_active' => true,
+        ]);
+
+        ActivitySchedule::create([
+            'school_id' => $school->id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $device->id,
+            'title' => 'Praktikum Aktif Null Safety',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
         ]);
 
         $response = $this->actingAs($user)->post('/media', [
             'name' => 'Plot A1 Cabai Hidroponik',
+            'device_id' => $device->id,
             'plants' => ['Cabai Rawit', 'Bawang Merah'],
         ]);
 

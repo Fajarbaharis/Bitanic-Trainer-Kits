@@ -29,7 +29,8 @@ class ActivityScheduleTest extends TestCase
 
     public function test_schedules_index_renders_timeline_and_trainer_kits(): void
     {
-        $response = $this->get(route('schedules.index'));
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $response = $this->actingAs($teacher)->get(route('schedules.index'));
 
         $response->assertStatus(200);
         $response->assertSee('Jadwal Praktikum');
@@ -57,36 +58,26 @@ class ActivityScheduleTest extends TestCase
         $this->actingAs($student)->post(route('schedules.store'), $payload)->assertStatus(403);
     }
 
-    public function test_guest_schedule_page_uses_default_school_without_exposing_other_schools(): void
+    public function test_guest_schedule_page_redirects_to_login(): void
     {
-        $otherSchool = School::create([
-            'npsn' => '20200999',
-            'name' => 'SMK Other School',
-            'slug' => 'smk-other-schedule-school',
-            'status' => 'active',
-        ]);
-        Device::create([
-            'school_id' => $otherSchool->id,
-            'code' => 'TK-OTHER-SCHOOL',
-            'name' => 'Other School Trainer Kit',
-            'is_active' => true,
-        ]);
-
         $response = $this->get(route('schedules.index'));
 
-        $response->assertOk();
-        $response->assertSee('TK-01');
-        $response->assertDontSee('TK-OTHER-SCHOOL');
-        $response->assertDontSee('Other School Trainer Kit');
+        $response->assertRedirect('/login');
     }
 
     public function test_teacher_can_create_schedule_with_kit_allocation(): void
     {
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit = Device::where('code', 'TK-01')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XII ATPH 1',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
 
         $response = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Praktikum Sensor pH — Kelas XII ATPH 1',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => now()->addDay()->toDateString(),
             'start_time' => '08:00',
@@ -114,6 +105,11 @@ class ActivityScheduleTest extends TestCase
     {
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit = Device::where('code', 'TK-02')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Collision',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $date = now()->addDays(2)->toDateString();
 
         // Existing schedule on TK-02 from 08:00 to 11:00
@@ -128,6 +124,7 @@ class ActivityScheduleTest extends TestCase
         // Attempt overlapping session on same TK-02 from 09:30 to 12:00
         $response = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Sesi Bertabrakan Kelas XI',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => $date,
             'start_time' => '09:30',
@@ -144,9 +141,15 @@ class ActivityScheduleTest extends TestCase
     {
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit = Device::where('code', 'TK-03')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Time',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
 
         $response = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Sesi Jam Tidak Valid',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => now()->toDateString(),
             'start_time' => '11:00',
@@ -161,6 +164,11 @@ class ActivityScheduleTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit1 = Device::where('code', 'TK-01')->firstOrFail();
         $kit2 = Device::where('code', 'TK-02')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Guru Collision',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $date = now()->addDays(3)->toDateString();
 
         // Sesi pertama diajar oleh guru pada kit 1 (08:00 - 10:00)
@@ -179,6 +187,7 @@ class ActivityScheduleTest extends TestCase
         // Coba jadwalkan sesi kedua di meja 2 pada jam bertabrakan (09:00 - 11:00) dengan guru yang sama
         $response = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Sesi Guru Bertabrakan di Meja 2',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit2->id,
             'activity_date' => $date,
             'start_time' => '09:00',
@@ -229,7 +238,14 @@ class ActivityScheduleTest extends TestCase
     public function test_authorized_teacher_can_delete_schedule(): void
     {
         $teacher = User::factory()->create(['role' => 'guru']);
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Delete',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $schedule = ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
             'title' => 'Sesi Akan Dihapus',
             'activity_date' => now()->toDateString(),
             'start_time' => '13:00',
@@ -255,6 +271,7 @@ class ActivityScheduleTest extends TestCase
         $classroom = Classroom::create([
             'school_id' => $teacher->school_id,
             'name' => 'XII ATPH 1',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
         $group = StudentGroup::create([
             'school_id' => $teacher->school_id,
@@ -305,6 +322,7 @@ class ActivityScheduleTest extends TestCase
         $classroom = Classroom::create([
             'school_id' => $teacher->school_id,
             'name' => 'X ATPH 2',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
 
         // Existing schedule for classroom on kit1 (08:00 - 10:00)
@@ -341,7 +359,11 @@ class ActivityScheduleTest extends TestCase
         $kit2 = Device::where('code', 'TK-02')->firstOrFail();
         $date = now()->addDays(5)->toDateString();
 
-        $classroom1 = Classroom::create(['school_id' => $teacher->school_id, 'name' => 'XI ATPH 1']);
+        $classroom1 = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH 1',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $group = StudentGroup::create([
             'school_id' => $teacher->school_id,
             'classroom_id' => $classroom1->id,
@@ -362,6 +384,7 @@ class ActivityScheduleTest extends TestCase
         // Attempting overlapping session for the SAME group on kit2 (14:00 - 16:00)
         $response = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Sesi Kelompok Sayur Bertabrakan',
+            'classroom_id' => $classroom1->id,
             'student_group_id' => $group->id,
             'device_id' => $kit2->id,
             'activity_date' => $date,
@@ -380,8 +403,8 @@ class ActivityScheduleTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit = Device::where('code', 'TK-01')->firstOrFail();
 
-        $classroomA = Classroom::create(['school_id' => $teacher->school_id, 'name' => 'Kelas A']);
-        $classroomB = Classroom::create(['school_id' => $teacher->school_id, 'name' => 'Kelas B']);
+        $classroomA = Classroom::create(['school_id' => $teacher->school_id, 'name' => 'Kelas A', 'homeroom_teacher_id' => $teacher->id]);
+        $classroomB = Classroom::create(['school_id' => $teacher->school_id, 'name' => 'Kelas B', 'homeroom_teacher_id' => $teacher->id]);
 
         $groupB = StudentGroup::create([
             'school_id' => $teacher->school_id,
@@ -444,6 +467,11 @@ class ActivityScheduleTest extends TestCase
     {
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit = Device::where('code', 'TK-01')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Modul Order',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
 
         // Create Module 1 and Module 5
         ModulePracticum::create([
@@ -458,6 +486,7 @@ class ActivityScheduleTest extends TestCase
         // Teacher schedules Module 5 directly without prior modules completed
         $response = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Sesi Praktikum Modul 5 Fleksibel',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'module_practicum_id' => $module5->id,
             'activity_date' => now()->addDays(8)->toDateString(),
@@ -479,6 +508,7 @@ class ActivityScheduleTest extends TestCase
         $classroom = Classroom::create([
             'school_id' => $teacher->school_id,
             'name' => 'XII ATPH 3',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
         $group = StudentGroup::create([
             'school_id' => $teacher->school_id,
@@ -517,6 +547,7 @@ class ActivityScheduleTest extends TestCase
         $classroom = Classroom::create([
             'school_id' => $teacher->school_id,
             'name' => 'XII ATPH Concurrency Test',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
 
         $action = app(CreateScheduleAction::class);
@@ -566,10 +597,16 @@ class ActivityScheduleTest extends TestCase
         $teacher = User::factory()->create(['role' => 'guru']);
         $kit1 = Device::where('code', 'TK-01')->firstOrFail();
         $kit2 = Device::where('code', 'TK-02')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Update',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $date = now('Asia/Jakarta')->addDays(3)->toDateString();
 
         $schedule = ActivitySchedule::create([
             'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
             'device_id' => $kit1->id,
             'title' => 'Sesi Awal',
             'activity_date' => $date,
@@ -579,6 +616,7 @@ class ActivityScheduleTest extends TestCase
 
         $response = $this->actingAs($teacher)->put(route('schedules.update', $schedule->id), [
             'title' => 'Sesi Diperbarui',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit2->id,
             'activity_date' => $date,
             'start_time' => '08:30',
@@ -601,6 +639,7 @@ class ActivityScheduleTest extends TestCase
         $classroom = Classroom::create([
             'school_id' => $teacher->school_id,
             'name' => 'XI ATPH Paralel',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
         $group1 = StudentGroup::create([
             'school_id' => $teacher->school_id,
@@ -647,6 +686,11 @@ class ActivityScheduleTest extends TestCase
     {
         $teacher = User::factory()->create(['role' => 'guru']);
         $admin = User::factory()->create(['role' => 'admin', 'school_id' => $teacher->school_id]);
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Past Guard',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $kit = Device::where('code', 'TK-01')->firstOrFail();
         $yesterday = now('Asia/Jakarta')->subDay()->toDateString();
         $tomorrow = now('Asia/Jakarta')->addDay()->toDateString();
@@ -654,6 +698,7 @@ class ActivityScheduleTest extends TestCase
         // Guru cannot store past schedule
         $guruStore = $this->actingAs($teacher)->post(route('schedules.store'), [
             'title' => 'Jadwal Lampau Guru',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => $yesterday,
             'start_time' => '08:00',
@@ -665,6 +710,7 @@ class ActivityScheduleTest extends TestCase
         // Admin CAN store past schedule
         $adminStore = $this->actingAs($admin)->post(route('schedules.store'), [
             'title' => 'Jadwal Lampau Admin',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => $yesterday,
             'start_time' => '08:00',
@@ -676,6 +722,7 @@ class ActivityScheduleTest extends TestCase
         // Guru cannot update existing past schedule
         $guruUpdatePast = $this->actingAs($teacher)->put(route('schedules.update', $pastSchedule->id), [
             'title' => 'Diubah Guru',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => $tomorrow,
             'start_time' => '08:00',
@@ -692,6 +739,7 @@ class ActivityScheduleTest extends TestCase
         // Admin CAN update and delete past schedule
         $this->actingAs($admin)->put(route('schedules.update', $pastSchedule->id), [
             'title' => 'Diubah Admin',
+            'classroom_id' => $classroom->id,
             'device_id' => $kit->id,
             'activity_date' => $yesterday,
             'start_time' => '09:00',
@@ -747,11 +795,13 @@ class ActivityScheduleTest extends TestCase
             'school_id' => $teacher->school_id,
             'department_id' => $deptAtph->id,
             'name' => 'X ATPH Filter',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
         $classApt = Classroom::create([
             'school_id' => $teacher->school_id,
             'department_id' => $deptApt->id,
             'name' => 'X APT Filter',
+            'homeroom_teacher_id' => $teacher->id,
         ]);
 
         $date = now('Asia/Jakarta')->addDay()->toDateString();

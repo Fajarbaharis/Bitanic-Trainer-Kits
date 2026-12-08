@@ -567,9 +567,17 @@ class UserProvisioningAndTenancyContractTest extends TestCase
             'is_active' => true,
         ]);
 
+        $classroomA = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XI ATPH Contract Sched',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacherA->id,
+        ]);
+
         // First schedule
         $resp1 = $this->actingAs($teacherA)->post('/schedules', [
             'title' => 'Praktikum Sesi 1',
+            'classroom_id' => $classroomA->id,
             'activity_date' => now()->addDays(2)->toDateString(),
             'start_time' => '08:00',
             'end_time' => '10:00',
@@ -584,6 +592,7 @@ class UserProvisioningAndTenancyContractTest extends TestCase
         // Overlapping schedule on same device & date
         $respConflict = $this->actingAs($teacherA)->post('/schedules', [
             'title' => 'Praktikum Sesi Bentrok',
+            'classroom_id' => $classroomA->id,
             'activity_date' => now()->addDays(2)->toDateString(),
             'start_time' => '09:00',
             'end_time' => '11:00',
@@ -609,6 +618,18 @@ class UserProvisioningAndTenancyContractTest extends TestCase
             'school_id' => $this->schoolA->id,
         ]);
 
+        $classroomA = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XI ATPH Contract LKS',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacherA->id,
+        ]);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroomA->id,
+        ]);
+
         $module = ModulePracticum::first() ?? ModulePracticum::create([
             'title' => 'Modul LKS Cycle',
             'meeting_number' => 2,
@@ -618,6 +639,16 @@ class UserProvisioningAndTenancyContractTest extends TestCase
                 ['id' => 1, 'name' => 'Kerapian', 'weight' => 50],
                 ['id' => 2, 'name' => 'Ketepatan', 'weight' => 50],
             ],
+        ]);
+
+        ActivitySchedule::create([
+            'school_id' => $this->schoolA->id,
+            'classroom_id' => $classroomA->id,
+            'module_practicum_id' => $module->id,
+            'title' => 'Jadwal LKS Contract',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
         ]);
 
         // 1. Student submits LKS

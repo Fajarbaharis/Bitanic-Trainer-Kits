@@ -122,7 +122,7 @@ class ArchiveAuditLogsCommand extends Command
 
         $disk->put($manifestFile, (string) $manifest);
 
-        $this->info("Berhasil mengarsipkan ".count($archivedIds)." baris ke [{$diskName}]:{$archiveFile} (SHA-256: {$sha256}).");
+        $this->info('Berhasil mengarsipkan '.count($archivedIds)." baris ke [{$diskName}]:{$archiveFile} (SHA-256: {$sha256}).");
 
         if ($prune) {
             try {

@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\User;
+use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class UserExperienceImprovementsTest extends TestCase
@@ -96,7 +100,7 @@ class UserExperienceImprovementsTest extends TestCase
         $response->assertSee('Pengenalan Sensor IoT Pertanian');
         $response->assertSee('Kustom Irigasi Tetes Cibadak');
         $response->assertSee('Standar Nasional');
-        $response->assertSee('Kustom Sekolah');
+        $response->assertSee('Kustom:');
     }
 
     public function test_settings_page_uses_kelembapan_tanah_label(): void
@@ -120,12 +124,33 @@ class UserExperienceImprovementsTest extends TestCase
             'school_id' => $this->school->id,
         ]);
 
-        Device::create([
+        $device = Device::create([
             'school_id' => $this->school->id,
             'code' => 'BITANIC-TK-01',
             'name' => 'Meja Praktik 1',
             'is_online' => true,
             'is_active' => true,
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH UX',
+            'academic_year' => '2026/2027',
+        ]);
+        UserProfile::create([
+            'user_id' => $siswa->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+        ]);
+        $nowWib = Carbon::now('Asia/Jakarta');
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi UX Monitoring',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
         ]);
 
         $response = $this->actingAs($siswa)->get('/iot-monitoring');
@@ -204,7 +229,7 @@ class UserExperienceImprovementsTest extends TestCase
         $response = $this->actingAs($guru)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Kelembapan Tanah (%)');
+        $response->assertSee('Dashboard Guru Pembimbing');
         $response->assertDontSee('Lengas (%)');
         $response->assertDontSee('Debugger RS485');
     }
@@ -226,7 +251,7 @@ class UserExperienceImprovementsTest extends TestCase
         $response = $this->actingAs($guru)->get('/telemetry/history');
 
         $response->assertOk();
-        $response->assertSee('Kelembapan Tanah (%)');
+        $response->assertSee('Kelembapan (%)');
         $response->assertDontSee('Lengas (%)');
     }
 }

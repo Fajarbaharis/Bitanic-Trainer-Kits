@@ -16,8 +16,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class UserDirectoryController extends Controller
@@ -164,7 +164,7 @@ class UserDirectoryController extends Controller
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', Password::min(8)->letters()->mixedCase()->numbers()],
         ]);
 
         if (! empty($validated['password']) && InitialPasswordGenerator::matchesIdentifier($validated['password'], $validated['identifier_number'] ?? null)) {
@@ -243,6 +243,12 @@ class UserDirectoryController extends Controller
         return redirect()->route('users.index', $redirectParams)
             ->with('success', "Akun {$validated['name']} berhasil didaftarkan dan tautan aktivasi telah dikirimkan.")
             ->with('new_student_credential', [
+                'title' => match ($validated['role']) {
+                    'guru' => 'Kredensial Awal Guru (Sekali Lihat — Segera Catat/Bagikan)',
+                    'siswa' => 'Kredensial Awal Siswa (Sekali Lihat — Segera Catat/Bagikan)',
+                    default => 'Kredensial Awal Administrator (Sekali Lihat — Segera Catat/Bagikan)',
+                },
+                'identifier_label' => $validated['role'] === 'siswa' ? 'NIS' : ($validated['role'] === 'guru' ? 'NIP/NUPTK' : 'ID'),
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
                 'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : '—',
@@ -294,7 +300,7 @@ class UserDirectoryController extends Controller
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')->where('school_id', $targetSchoolId)],
             'student_group_id' => ['nullable', 'integer', Rule::exists('student_groups', 'id')->where('school_id', $targetSchoolId)],
             'assigned_kit_id' => ['nullable', 'string', 'max:100'],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', Password::min(8)->letters()->mixedCase()->numbers()],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -302,7 +308,18 @@ class UserDirectoryController extends Controller
             return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
         }
 
-        DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser) {
+        $newPassword = ! empty($validated['password']) ? $validated['password'] : null;
+        if ($newPassword !== null && (
+            InitialPasswordGenerator::matchesIdentifier($newPassword, $validated['identifier_number'] ?? null)
+            || InitialPasswordGenerator::matchesIdentifier($newPassword, $user->profile?->identifier_number)
+            || InitialPasswordGenerator::matchesIdentifier($newPassword, $validated['email'])
+        )) {
+            return back()->withErrors([
+                'password' => 'Kata sandi baru tidak boleh sama dengan NIS/NIP atau email pengguna.',
+            ])->withInput();
+        }
+
+        DB::transaction(function () use ($validated, $user, $targetSchoolId, $currentUser, $newPassword) {
             $userData = [
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
@@ -313,8 +330,9 @@ class UserDirectoryController extends Controller
                 $userData['is_active'] = (bool) $validated['is_active'];
             }
 
-            if (! empty($validated['password'])) {
-                $userData['password'] = Hash::make($validated['password']);
+            if ($newPassword !== null) {
+                $userData['password'] = Hash::make($newPassword);
+                $userData['must_change_password'] = true;
             }
 
             $user->update($userData);
@@ -349,6 +367,40 @@ class UserDirectoryController extends Controller
             ]);
         });
 
+        $credentialFlash = null;
+        if ($newPassword !== null) {
+            $classroomName = ! empty($validated['classroom_id'])
+                ? (Classroom::where('id', $validated['classroom_id'])->value('name') ?? 'Tanpa Kelas')
+                : ($user->profile?->class_grade ?? 'Tanpa Kelas');
+
+            $identifierValue = ! empty($validated['identifier_number'])
+                ? trim($validated['identifier_number'])
+                : ($user->profile?->identifier_number ?? '—');
+
+            $downloadUrl = InitialPasswordGenerator::issueOneTimeDownloadUrl($currentUser->id, [[
+                'classroom' => $classroomName,
+                'name' => $user->name,
+                'email' => $user->email,
+                'identifier_number' => $identifierValue,
+                'role' => $user->role,
+                'initial_password' => $newPassword,
+            ]]);
+
+            $credentialFlash = [
+                'title' => match ($user->role) {
+                    'guru' => 'Kredensial Awal Guru (Sekali Lihat — Segera Catat/Bagikan)',
+                    'siswa' => 'Kredensial Awal Siswa (Sekali Lihat — Segera Catat/Bagikan)',
+                    default => 'Kredensial Awal Administrator (Sekali Lihat — Segera Catat/Bagikan)',
+                },
+                'identifier_label' => $user->role === 'siswa' ? 'NIS' : ($user->role === 'guru' ? 'NIP/NUPTK' : 'ID'),
+                'name' => $user->name,
+                'email' => $user->email,
+                'identifier_number' => $identifierValue,
+                'password' => $newPassword,
+                'download_url' => $downloadUrl,
+            ];
+        }
+
         $redirectTo = $request->input('redirect_to');
         if ($redirectTo) {
             $parsedHost = parse_url($redirectTo, PHP_URL_HOST);
@@ -359,15 +411,23 @@ class UserDirectoryController extends Controller
                 && (in_array($currentHost, ['localhost', '127.0.0.1', '::1'], true) || in_array($appHost, ['localhost', '127.0.0.1', '::1'], true));
 
             if (str_starts_with($redirectTo, '/') || ! $parsedHost || $parsedHost === $currentHost || $parsedHost === $appHost || $isLoopback) {
-                return redirect($redirectTo)
+                $response = redirect($redirectTo)
                     ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
+
+                return $credentialFlash !== null
+                    ? $response->with('new_student_credential', $credentialFlash)
+                    : $response;
             }
         }
 
         $redirectParams = $currentUser->isSuperuser() ? ['school_id' => $targetSchoolId] : [];
 
-        return redirect()->route('users.index', $redirectParams)
+        $response = redirect()->route('users.index', $redirectParams)
             ->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
+
+        return $credentialFlash !== null
+            ? $response->with('new_student_credential', $credentialFlash)
+            : $response;
     }
 
     /**

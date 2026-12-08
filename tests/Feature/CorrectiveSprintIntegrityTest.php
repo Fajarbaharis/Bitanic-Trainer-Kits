@@ -3,16 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\DeviceApiKey;
 use App\Models\ModulePracticum;
 use App\Models\ScheduleParticipant;
 use App\Models\StudentReport;
-use App\Models\SubscriptionPlan;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Models\UserProfile;
-use App\Models\UserSubscription;
 use Database\Seeders\ModulePracticumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -74,20 +73,39 @@ class CorrectiveSprintIntegrityTest extends TestCase
 
     public function test_student_cannot_submit_lks_with_unallocated_kit_or_schedule_of_another_student(): void
     {
+        $classroomA = Classroom::create(['name' => 'XI ATPH Integrity', 'academic_year' => '2026/2027']);
         $studentA = User::factory()->create(['role' => 'siswa']);
         $studentB = User::factory()->create(['role' => 'siswa']);
         $kit1 = Device::create(['code' => 'TK-VOKASI-01', 'name' => 'Meja 1', 'is_active' => true]);
         $kit2 = Device::create(['code' => 'TK-VOKASI-02', 'name' => 'Meja 2', 'is_active' => true]);
-        UserProfile::create(['user_id' => $studentA->id, 'type' => 'siswa', 'assigned_kit_id' => 'TK-VOKASI-01']);
+        UserProfile::create([
+            'user_id' => $studentA->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroomA->id,
+            'assigned_kit_id' => 'TK-VOKASI-01',
+        ]);
         $module = ModulePracticum::firstOrFail();
+
+        ActivitySchedule::create([
+            'school_id' => $studentA->school_id,
+            'classroom_id' => $classroomA->id,
+            'module_practicum_id' => $module->id,
+            'device_id' => $kit1->id,
+            'title' => 'Praktikum Sesi Kelas A',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
+        ]);
 
         $this->actingAs($studentA)->post(route('modules.submit-lks', $module->id), [
             'device_id' => $kit2->id, 'lks_answers' => ['q1' => 'Mencoba ambil data meja teman'],
         ])->assertSessionHasErrors('device_id');
 
         $scheduleB = ActivitySchedule::create([
-            'device_id' => $kit2->id, 'title' => 'Praktikum Sesi Kelompok B', 'activity_date' => today(),
-            'start_time' => '08:00', 'end_time' => '23:59',
+            'school_id' => $studentB->school_id,
+            'device_id' => $kit2->id, 'module_practicum_id' => $module->id,
+            'title' => 'Praktikum Sesi Kelompok B', 'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00', 'end_time' => '23:59',
         ]);
         ScheduleParticipant::create(['activity_schedule_id' => $scheduleB->id, 'user_id' => $studentB->id, 'role' => 'siswa']);
 
@@ -192,10 +210,24 @@ class CorrectiveSprintIntegrityTest extends TestCase
     public function test_iot_monitoring_marks_stale_telemetry_unavailable_for_live_status(): void
     {
         $teacher = User::factory()->create(['role' => 'guru']);
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Monitoring',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
         $device = Device::create([
             'school_id' => $teacher->school_id,
             'code' => 'TK-STALE', 'name' => 'Meja Offline', 'is_active' => true,
             'last_seen_at' => now()->subHours(2),
+        ]);
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $device->id,
+            'title' => 'Sesi Monitoring Aktif',
+            'activity_date' => now('Asia/Jakarta')->toDateString(),
+            'start_time' => '00:00',
+            'end_time' => '23:59',
         ]);
         TelemetryReading::create([
             'device_id' => $device->id, 'ph' => 6.2, 'temperature' => 24.0, 'humidity' => 60.0,

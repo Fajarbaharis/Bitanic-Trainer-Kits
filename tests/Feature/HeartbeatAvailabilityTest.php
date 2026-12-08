@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Actions\Telemetry\IngestTelemetryAction;
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\User;
@@ -279,8 +281,8 @@ class HeartbeatAvailabilityTest extends TestCase
         // 1. Dashboard: should report 1 online out of 2 total
         $dashboardRes = $this->actingAs($teacher)->get('/');
         $dashboardRes->assertOk();
-        $dashboardRes->assertSee('Unit Online');
-        $dashboardRes->assertSee('/ 2');
+        $dashboardRes->assertViewHas('onlineKitsCount', 1);
+        $dashboardRes->assertViewHas('totalKitsCount', 2);
 
         // 2. Trainer Kit Manager: stats online must be 1, not 2!
         $kitsRes = $this->actingAs($teacher)->get('/trainer-kits');
@@ -289,10 +291,27 @@ class HeartbeatAvailabilityTest extends TestCase
             return $stats['total'] === 2 && $stats['online'] === 1;
         });
 
-        // 3. IoT Monitoring: Kit 2 must resolve to offline
+        // 3. IoT Monitoring: Kit 2 must resolve to offline when teacher has active schedule
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Sync',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+        $nowWib = $now->copy()->timezone('Asia/Jakarta');
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $kit2->id,
+            'title' => 'Sesi Sync Kit 2',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+        ]);
+
         $iotRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$kit2->id);
         $iotRes->assertOk();
-        $iotRes->assertSee('Offline');
+        $iotRes->assertSee('Alat Tidak Terhubung');
     }
 
     public function test_legacy_import_does_not_forge_heartbeat_timestamp(): void

@@ -33,7 +33,7 @@ class MidtransSandboxEndToEndTest extends TestCase
         $response = $this->get(route('subscription.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Paket Langganan &amp; Kuota AI Gemini', false);
+        $response->assertSee('Paket Langganan &amp; Akses Laboratorium', false);
         $response->assertSee('Siswa Praktikan (Starter)');
         $response->assertSee('Guru Pembimbing (Pro Educator)');
         $response->assertSee('Laboratorium SMK 4.0 (Lab Enterprise)');

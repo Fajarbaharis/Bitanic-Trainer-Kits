@@ -19,10 +19,18 @@ class ClassroomManagementTest extends TestCase
 
     public function test_teacher_can_crud_classrooms(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
+        $school = School::factory()->create(['status' => 'active']);
+        $admin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
 
-        // 1. Create Class
-        $response = $this->actingAs($teacher)->post(route('classes.store'), [
+        // Guru cannot create classroom (only admin_sekolah / superuser)
+        $this->actingAs($teacher)->post(route('classes.store'), [
+            'name' => 'XII ATPH Guru Ditolak',
+            'academic_year' => '2026/2027',
+        ])->assertForbidden();
+
+        // 1. Create Class (School Admin)
+        $response = $this->actingAs($admin)->post(route('classes.store'), [
             'name' => 'XII ATPH 1',
             'department' => 'Agribisnis Tanaman Pangan & Hortikultura',
             'academic_year' => '2026/2027',
@@ -33,8 +41,8 @@ class ClassroomManagementTest extends TestCase
 
         $classroom = Classroom::where('name', 'XII ATPH 1')->firstOrFail();
 
-        // 2. Update Class
-        $updateResponse = $this->actingAs($teacher)->put(route('classes.update', $classroom->id), [
+        // 2. Update Class (School Admin)
+        $updateResponse = $this->actingAs($admin)->put(route('classes.update', $classroom->id), [
             'name' => 'XII ATPH 1 Unggulan',
             'department' => 'Agribisnis Tanaman Pangan & Hortikultura',
             'academic_year' => '2026/2027',
@@ -42,19 +50,20 @@ class ClassroomManagementTest extends TestCase
         $updateResponse->assertRedirect(route('classes.index'));
         $this->assertDatabaseHas('classrooms', ['name' => 'XII ATPH 1 Unggulan']);
 
-        // 3. Delete Class
-        $deleteResponse = $this->actingAs($teacher)->delete(route('classes.destroy', $classroom->id));
+        // 3. Delete Class (School Admin)
+        $deleteResponse = $this->actingAs($admin)->delete(route('classes.destroy', $classroom->id));
         $deleteResponse->assertRedirect(route('classes.index'));
         $this->assertDatabaseMissing('classrooms', ['id' => $classroom->id]);
     }
 
     public function test_teacher_can_crud_student_groups_with_trainer_kit(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
         $this->actingAs($teacher);
 
-        $classroom = Classroom::create(['name' => 'XI ATPH 2', 'school_id' => $teacher->school_id]);
-        $device = Device::create(['code' => 'TK-GRP-01', 'name' => 'Meja Kelompok 1', 'is_active' => true, 'school_id' => $teacher->school_id]);
+        $classroom = Classroom::create(['name' => 'XI ATPH 2', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
+        $device = Device::create(['code' => 'TK-GRP-01', 'name' => 'Meja Kelompok 1', 'is_active' => true, 'school_id' => $school->id]);
 
         // 1. Create Group
         $response = $this->post(route('classes.groups.store', $classroom->id), [
@@ -86,15 +95,16 @@ class ClassroomManagementTest extends TestCase
 
     public function test_teacher_can_allocate_student_to_class_group_and_trainer_kit(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
-        UserProfile::create(['user_id' => $student->id, 'type' => 'siswa']);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 3', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
+        UserProfile::create(['user_id' => $student->id, 'type' => 'siswa', 'classroom_id' => $classroom->id]);
 
-        $classroom = Classroom::create(['name' => 'X ATPH 3', 'school_id' => $teacher->school_id]);
-        $device = Device::create(['code' => 'TK-ALLOC-01', 'name' => 'Meja Praktik 1', 'is_active' => true, 'school_id' => $teacher->school_id]);
+        $device = Device::create(['code' => 'TK-ALLOC-01', 'name' => 'Meja Praktik 1', 'is_active' => true, 'school_id' => $school->id]);
         $group = StudentGroup::create([
             'classroom_id' => $classroom->id,
-            'school_id' => $teacher->school_id,
+            'school_id' => $school->id,
             'name' => 'Kelompok Bedengan 3A',
             'device_id' => $device->id,
         ]);
@@ -116,20 +126,22 @@ class ClassroomManagementTest extends TestCase
 
     public function test_teacher_can_view_classes_index(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        Classroom::create(['name' => 'X ATPH 1', 'school_id' => $teacher->school_id]);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        Classroom::create(['name' => 'X ATPH 1', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
 
         $response = $this->actingAs($teacher)->get(route('classes.index'));
         $response->assertStatus(200);
         $response->assertSee('X ATPH 1');
-        $response->assertSee('Manajemen Kelas');
+        $response->assertSee('Kelas Saya');
     }
 
     public function test_cannot_delete_classroom_with_assigned_students(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
-        $classroom = Classroom::create(['name' => 'XII ATPH 3', 'school_id' => $teacher->school_id]);
+        $school = School::factory()->create(['status' => 'active']);
+        $admin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $classroom = Classroom::create(['name' => 'XII ATPH 3', 'school_id' => $school->id]);
 
         UserProfile::create([
             'user_id' => $student->id,
@@ -137,24 +149,25 @@ class ClassroomManagementTest extends TestCase
             'classroom_id' => $classroom->id,
         ]);
 
-        $response = $this->actingAs($teacher)->delete(route('classes.destroy', $classroom->id));
+        $response = $this->actingAs($admin)->delete(route('classes.destroy', $classroom->id));
         $response->assertSessionHasErrors(['classroom']);
         $this->assertDatabaseHas('classrooms', ['id' => $classroom->id]);
     }
 
     public function test_student_allocation_validates_group_kit_mismatch(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
-        UserProfile::create(['user_id' => $student->id, 'type' => 'siswa']);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 4', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
+        UserProfile::create(['user_id' => $student->id, 'type' => 'siswa', 'classroom_id' => $classroom->id]);
 
-        $classroom = Classroom::create(['name' => 'X ATPH 4', 'school_id' => $teacher->school_id]);
-        $device1 = Device::create(['code' => 'TK-GRP-01', 'name' => 'Meja 1', 'is_active' => true, 'school_id' => $teacher->school_id]);
-        $device2 = Device::create(['code' => 'TK-GRP-02', 'name' => 'Meja 2', 'is_active' => true, 'school_id' => $teacher->school_id]);
+        $device1 = Device::create(['code' => 'TK-GRP-01', 'name' => 'Meja 1', 'is_active' => true, 'school_id' => $school->id]);
+        Device::create(['code' => 'TK-GRP-02', 'name' => 'Meja 2', 'is_active' => true, 'school_id' => $school->id]);
 
         $group = StudentGroup::create([
             'classroom_id' => $classroom->id,
-            'school_id' => $teacher->school_id,
+            'school_id' => $school->id,
             'name' => 'Kelompok 1',
             'device_id' => $device1->id,
         ]);
@@ -202,12 +215,13 @@ class ClassroomManagementTest extends TestCase
 
     public function test_updating_group_name_synchronizes_assigned_student_profiles(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
-        $classroom = Classroom::create(['name' => 'X ATPH 5', 'school_id' => $teacher->school_id]);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 5', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
         $group = StudentGroup::create([
             'classroom_id' => $classroom->id,
-            'school_id' => $teacher->school_id,
+            'school_id' => $school->id,
             'name' => 'Kelompok Lama',
         ]);
 
@@ -231,12 +245,13 @@ class ClassroomManagementTest extends TestCase
 
     public function test_deleting_group_safely_unassigns_students_without_deleting_profiles(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
-        $classroom = Classroom::create(['name' => 'X ATPH 6', 'school_id' => $teacher->school_id]);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 6', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
         $group = StudentGroup::create([
             'classroom_id' => $classroom->id,
-            'school_id' => $teacher->school_id,
+            'school_id' => $school->id,
             'name' => 'Kelompok Dihapus',
         ]);
 
@@ -261,12 +276,13 @@ class ClassroomManagementTest extends TestCase
 
     public function test_teacher_can_unassign_student_from_group(): void
     {
-        $teacher = User::factory()->create(['role' => 'guru']);
-        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $teacher->school_id]);
-        $classroom = Classroom::create(['name' => 'X ATPH 7', 'school_id' => $teacher->school_id]);
+        $school = School::factory()->create(['status' => 'active']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $student = User::factory()->create(['role' => 'siswa', 'school_id' => $school->id]);
+        $classroom = Classroom::create(['name' => 'X ATPH 7', 'school_id' => $school->id, 'homeroom_teacher_id' => $teacher->id]);
         $group = StudentGroup::create([
             'classroom_id' => $classroom->id,
-            'school_id' => $teacher->school_id,
+            'school_id' => $school->id,
             'name' => 'Kelompok 7A',
         ]);
 

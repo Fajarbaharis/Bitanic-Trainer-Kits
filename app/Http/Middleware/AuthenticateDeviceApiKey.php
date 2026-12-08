@@ -5,10 +5,15 @@ namespace App\Http\Middleware;
 use App\Models\DeviceApiKey;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
 class AuthenticateDeviceApiKey
 {
+    private const MAX_FAILED_ATTEMPTS_PER_MINUTE = 30;
+
+    private const DECAY_SECONDS = 60;
+
     /**
      * Handle an incoming request.
      *
@@ -16,38 +21,37 @@ class AuthenticateDeviceApiKey
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $rawKey = $request->header('X-Device-Key');
+        $failKey = 'device-auth-fail:'.$request->ip();
 
-        if (! $rawKey) {
+        if (RateLimiter::tooManyAttempts($failKey, self::MAX_FAILED_ATTEMPTS_PER_MINUTE)) {
+            $retryAfter = max(1, RateLimiter::availableIn($failKey));
+
             return response()->json([
                 'success' => false,
-                'message' => 'Missing or invalid X-Device-Key header.',
-            ], 401);
+                'message' => 'Too many failed device authentication attempts. Please retry later.',
+            ], 429)->header('Retry-After', (string) $retryAfter);
         }
 
-        $keyHash = hash('sha256', trim($rawKey));
+        $rawKey = trim((string) $request->header('X-Device-Key', ''));
+
+        if ($rawKey === '') {
+            return $this->unauthorizedResponse($failKey, 'Missing or invalid X-Device-Key header.');
+        }
+
+        $keyHash = hash('sha256', $rawKey);
         $apiKey = DeviceApiKey::with('device')->where('key_hash', $keyHash)->first();
 
         if (! $apiKey) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized: Invalid device API key.',
-            ], 401);
+            return $this->unauthorizedResponse($failKey, 'Unauthorized: Invalid device API key.');
         }
 
         if ($apiKey->revoked_at !== null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized: Device API key has been revoked.',
-            ], 401);
+            return $this->unauthorizedResponse($failKey, 'Unauthorized: Device API key has been revoked.');
         }
 
         $device = $apiKey->device;
         if (! $device || ! $device->is_active) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized: Device is inactive or disabled.',
-            ], 401);
+            return $this->unauthorizedResponse($failKey, 'Unauthorized: Device is inactive or disabled.');
         }
 
         // Record last used timestamp silently
@@ -58,5 +62,15 @@ class AuthenticateDeviceApiKey
         $request->attributes->set('device_api_key', $apiKey);
 
         return $next($request);
+    }
+
+    private function unauthorizedResponse(string $failKey, string $message): Response
+    {
+        RateLimiter::hit($failKey, self::DECAY_SECONDS);
+
+        return response()->json([
+            'success' => false,
+            'message' => $message,
+        ], 401);
     }
 }

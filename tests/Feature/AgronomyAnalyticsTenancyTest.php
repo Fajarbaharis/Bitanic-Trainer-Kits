@@ -130,12 +130,10 @@ class AgronomyAnalyticsTenancyTest extends TestCase
         ]);
     }
 
-    public function test_guest_can_access_analytics_and_sees_default_school_devices(): void
+    public function test_guest_is_redirected_to_login_from_analytics(): void
     {
         $response = $this->get('/analytics');
-        $response->assertOk();
-        $response->assertViewIs('pages.analytics.agronomy-analytics');
-        $response->assertSee('TK-ANA-A1');
+        $response->assertRedirect('/login');
     }
 
     public function test_teacher_without_school_or_with_inactive_school_fails_closed(): void
