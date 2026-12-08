@@ -5,6 +5,10 @@
     <!-- Header & Context Toolbar -->
     <div class="space-y-3">
         <div class="space-y-0.5">
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('iot')],
+                ['label' => 'Analitik Agronomi'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
                 Analitik agronomi
             </h1>
@@ -26,7 +30,7 @@
                     <select
                         id="device_id"
                         name="device_id"
-                        onchange="this.form.submit()"
+                        onchange="this.form.requestSubmit()"
                         class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs cursor-pointer min-w-[220px]"
                     >
                         @forelse($devices as $dev)
@@ -70,7 +74,7 @@
                     <select
                         id="school_id"
                         name="school_id"
-                        onchange="this.form.submit()"
+                        onchange="this.form.requestSubmit()"
                         class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs cursor-pointer"
                     >
                         <option value="">Semua Sekolah</option>
@@ -100,6 +104,21 @@
             </div>
         </div>
     </div>
+
+    <!-- Konteks Plot Media Tanam & Evaluasi Komoditas Aktif -->
+    <x-agronomy-plot-context
+        :media="$activeMedia ?? null"
+        :evaluations="$mediaEvaluations ?? []"
+        :device="$selectedDevice ?? null"
+        :totalPlots="$deviceMediasCount ?? 0"
+        context="analytics"
+        :schoolId="$selectedSchoolId ?? null"
+        :resolutionMode="$mediaResolutionMode ?? null"
+        :selectedSlot="$selectedMediaSlot ?? null"
+        :slotContexts="$mediaSlotContexts ?? []"
+        :thresholdSource="$thresholdSource ?? null"
+        :isExplicitSlotFilter="$isExplicitSlotFilter ?? false"
+    />
 
     <!-- Section 1: Tren Parameter -->
     <div
@@ -144,7 +163,7 @@
             <div class="flex flex-col items-center justify-center h-48 bg-slate-50/60 rounded-xl border border-dashed border-slate-200 text-center p-6 space-y-1.5">
                 <div class="p-3 bg-white rounded-lg border border-slate-200/90 shadow-2xs space-y-0.5">
                     <p class="text-xs font-bold text-slate-800">Belum ada rekaman telemetri</p>
-                    <p class="text-[11px] text-slate-400">Garis tren muncul setelah stasiun meja praktik mengirim data.</p>
+                    <p class="text-[11px] text-slate-400">Garis tren muncul setelah Unit Trainer Kit mengirim data.</p>
                 </div>
             </div>
         @else

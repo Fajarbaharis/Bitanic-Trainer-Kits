@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\ActivitySchedule;
+use App\Models\AuditLog;
+use App\Models\Classroom;
 use App\Models\Device;
 use App\Models\ModulePracticum;
+use App\Models\Province;
+use App\Models\Regency;
 use App\Models\School;
 use App\Models\StudentReport;
 use App\Models\TelemetryReading;
@@ -61,18 +65,7 @@ class DashboardTest extends TestCase
 
         $response = $this->get('/');
 
-        $response->assertStatus(200);
-        // Guest dashboard is a product introduction, not an operational fleet view
-        $response->assertSee('Dashboard');
-        $response->assertSee('Apa yang Bisa Dilakukan dengan Bitanic');
-        $response->assertSee('Armada Trainer Kit');
-
-        // New shared layout: mobile header replaces old topbar
-        // On desktop the header is hidden (lg:hidden), so we check for sidebar presence instead
-        $content = (string) $response->getContent();
-        $this->assertStringNotContainsString('Live', $content);
-        $this->assertStringNotContainsString('-54 dBm', $content);
-        $this->assertStringNotContainsString('94%', $content);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_iot_monitoring_page_renders_real_time_workstation(): void
@@ -102,7 +95,8 @@ class DashboardTest extends TestCase
             'humidity' => 45.0,
         ]);
 
-        $response = $this->get('/iot-monitoring');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
         $response->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
@@ -114,7 +108,8 @@ class DashboardTest extends TestCase
 
     public function test_iot_monitoring_empty_state_shows_honest_copy(): void
     {
-        $response = $this->get('/iot-monitoring');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
         $response->assertSee('Belum Ada Transmisi Data');
@@ -132,7 +127,8 @@ class DashboardTest extends TestCase
             'last_seen_at' => now()->subMinutes(20),
         ]);
 
-        $response = $this->get('/iot-monitoring');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $response = $this->actingAs($guru)->get('/iot-monitoring');
 
         $response->assertStatus(200);
         $response->assertSee('Offline');
@@ -159,10 +155,7 @@ class DashboardTest extends TestCase
 
         $response = $this->get('/');
 
-        $response->assertStatus(200);
-        $response->assertSee('Dashboard');
-        $response->assertSee('Armada Trainer Kit');
-        $response->assertDontSee('Parameter Sensor Tanah 7-in-1');
+        $response->assertRedirect(route('login'));
     }
 
     public function test_practicum_reports_route_renders_report_hub(): void
@@ -170,12 +163,12 @@ class DashboardTest extends TestCase
         $response = $this->actingAs(User::factory()->create(['role' => 'guru']))->get('/reports');
 
         $response->assertStatus(200);
-        $response->assertSee('Laporan LKS');
+        $response->assertSee('Laporan Praktikum');
     }
 
     public function test_trainer_kits_route_renders_hardware_fleet(): void
     {
-        $response = $this->get('/trainer-kits');
+        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/trainer-kits');
 
         $response->assertStatus(200);
         $response->assertSee('Manajemen Armada Trainer Kit IoT');
@@ -192,7 +185,7 @@ class DashboardTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->get('/analytics?device_id='.$device->id);
+        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/analytics?device_id='.$device->id);
 
         $response->assertOk();
         $response->assertSee('TK-ANALYTICS');
@@ -209,7 +202,7 @@ class DashboardTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->get('/iot-monitoring?device_id=999999');
+        $response = $this->actingAs(User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]))->get('/iot-monitoring?device_id=999999');
 
         $response->assertOk();
         $response->assertSee('TK-FIRST');
@@ -217,9 +210,10 @@ class DashboardTest extends TestCase
 
     public function test_empty_database_renders_all_separated_primary_pages(): void
     {
-        $this->get('/')->assertOk()->assertSee('Dashboard'); // Guest dashboard title
-        $this->get('/iot-monitoring')->assertOk()->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
-        $this->get('/analytics')->assertOk()->assertSee('Analitik Agronomi');
+        $guru = User::factory()->create(['role' => 'guru', 'school_id' => $this->defaultSchool->id]);
+        $this->actingAs($guru)->get('/')->assertOk()->assertSee('Dashboard');
+        $this->actingAs($guru)->get('/iot-monitoring')->assertOk()->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
+        $this->actingAs($guru)->get('/analytics')->assertOk()->assertSee('Analitik Agronomi');
     }
 
     public function test_relay_toggle_endpoint_rejects_unauthenticated_requests(): void
@@ -299,9 +293,9 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($teacher)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Belum ada meja terdaftar');
+        $response->assertSee('Belum ada Trainer Kit terdaftar');
         $response->assertDontSee('Semua Siap Pakai');
-        $response->assertSee('Belum Ada Meja Praktikum IoT Terdaftar');
+        $response->assertSee('Belum Ada Trainer Kit Terdaftar');
 
         // No fabricated values anywhere on the page
         $content = (string) $response->getContent();
@@ -388,7 +382,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($student)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Tugas LKS Saya');
+        $response->assertSee('Laporan Praktikum Saya');
         $response->assertDontSee('LKS Menunggu Review');
         $response->assertSee('1</span>', false); // 1 Laporan Terkumpul for this student
         $response->assertDontSee('4 Laporan Praktikan');
@@ -427,7 +421,7 @@ class DashboardTest extends TestCase
         // Should NOT trigger active anomaly alerts since device is offline / stale
         // Honest state: offline fleet means monitoring data is unavailable, not "normal"
         $response->assertSee('Data Pemantauan Tidak Tersedia');
-        $response->assertSee('Semua meja praktikum sedang offline');
+        $response->assertSee('Semua unit Trainer Kit sedang offline');
         $response->assertDontSee('Perlu Intervensi');
         $response->assertDontSee('Kemasaman masam ekstrem');
 
@@ -521,7 +515,7 @@ class DashboardTest extends TestCase
         $response->assertOk();
         $response->assertSeeText('2 parameter melewati ambang pada data terbaru');
         $this->assertMatchesRegularExpression(
-            '/font-tabular[^>]*>\s*1\s*<\/span>\s*<span[^>]*>meja terdampak/s',
+            '/font-tabular[^>]*>\s*1\s*<\/span>\s*<span[^>]*>unit terdampak/s',
             $response->getContent(),
         );
         $response->assertDontSee('2 Stasiun Meja');
@@ -637,8 +631,6 @@ class DashboardTest extends TestCase
         $dashboard->assertOk();
         $dashboard->assertSee('TK-FILTER-A');
         $dashboard->assertDontSee('TK-FILTER-B');
-        $dashboard->assertSee('Rata-rata Kehadiran Siswa');
-        $dashboard->assertSee('90.0');
 
         $monitoring = $this->get('/iot-monitoring?school_id='.$schoolA->id);
         $monitoring->assertOk();
@@ -684,20 +676,17 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($superuser)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Pusat Kendali Eksekutif &amp; Infrastruktur Nasional', false);
-        $response->assertSee('Sebaran Geografis &amp; Status Lisensi Sekolah Mitra', false);
+        $response->assertSee('Kesiapan Armada Nasional Saat Ini');
+        $response->assertSee('Perlu Tindak Lanjut');
+        $response->assertSee('Ekosistem Sekolah &amp; Pengguna', false);
+        $response->assertSee('Status Lisensi LMS Nasional');
+        $response->assertSee('Inventori &amp; Aktivasi Trainer Kit', false);
         $response->assertSee('SMK Pertanian Nusantara Test');
-        $response->assertSee('NPSN: 20209999');
-        $response->assertSee('Buka Hub Sekolah');
+        $response->assertSee('NPSN 20209999');
+        $response->assertSee('TK-MACRO-01');
         $response->assertSee(route('master.schools.show', $school->id));
-        $response->assertSee('Ahmad Praktikan');
-        $response->assertSee('0012345678');
-        $response->assertSee('macro-distribution-map');
-        $response->assertSee('btn-map-zoom-in');
-        $response->assertSee('btn-map-zoom-out');
-        $response->assertSee('btn-map-fit-bounds');
-        $response->assertSee('btn-map-reset-indonesia');
-        $response->assertSee('focusSchoolOnDashboardMap');
+        $response->assertDontSee('macro-distribution-map');
+        $response->assertDontSee('focusSchoolOnDashboardMap');
     }
 
     public function test_guest_does_not_see_private_network_address_or_school_attendance(): void
@@ -730,16 +719,9 @@ class DashboardTest extends TestCase
             'attendance_percent' => 88.0,
         ]);
 
-        // Guest access
+        // Guest access disabled — redirects to login
         $response = $this->get('/');
-        $response->assertOk();
-
-        // IP address must NOT be exposed to guests
-        $content = (string) $response->getContent();
-        $this->assertStringNotContainsString('192.168.10.50', $content);
-
-        // School-wide attendance aggregate must NOT be exposed to guests
-        $this->assertStringNotContainsString('Kehadiran:', $content);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_siswa_does_not_see_school_attendance_aggregate(): void
@@ -857,5 +839,191 @@ class DashboardTest extends TestCase
         // Should show as offline in the fleet table (derived from is_online)
         $this->assertStringContainsString('Offline', $content);
         $this->assertStringNotContainsString('>Online<', $content);
+    }
+
+    public function test_school_admin_dashboard_renders_executive_kpis_charts_and_tables(): void
+    {
+        $province = Province::firstOrCreate(['code' => '32'], ['name' => 'Jawa Barat']);
+        $regency = Regency::firstOrCreate(['code' => '3202'], ['province_code' => '32', 'name' => 'Kabupaten Sukabumi']);
+
+        $school = School::create([
+            'npsn' => '20200201',
+            'name' => 'SMK Admin Dashboard',
+            'slug' => 'smk-admin-dashboard',
+            'province_code' => $province->code,
+            'regency_code' => $regency->code,
+            'status' => 'active',
+        ]);
+
+        $admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+
+        $teacher = User::factory()->create([
+            'name' => 'Budi Agronomi',
+            'role' => 'guru',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH 1',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $student = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+
+        UserProfile::create([
+            'user_id' => $student->id,
+            'type' => 'siswa',
+            'classroom_id' => $classroom->id,
+            'attendance_percent' => 95.0,
+        ]);
+
+        $device = Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-ADMIN-01',
+            'name' => 'Meja Uji Admin',
+            'is_active' => true,
+            'last_seen_at' => now(),
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'hardware',
+            'ph' => 6.4,
+            'humidity' => 58.0,
+            'temperature' => 27.0,
+            'ec' => 1350.0,
+            'recorded_at' => now()->subMinutes(5),
+        ]);
+
+        AuditLog::create([
+            'school_id' => $school->id,
+            'user_id' => $admin->id,
+            'actor_name' => $admin->name,
+            'actor_role' => 'admin_sekolah',
+            'action' => 'classroom.created',
+            'details' => 'Membuat kelas XI ATPH 1',
+        ]);
+
+        $response = $this->actingAs($admin)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('SMK Admin Dashboard');
+        $response->assertSee('Kesiapan Armada Lab Saat Ini');
+        $response->assertSee('Perlu Tindak Lanjut');
+        $response->assertSee('Kapasitas Akademik');
+        $response->assertSee('admin-telemetry-24h-chart');
+        $response->assertSee('Seberapa jauh ketuntasan LKS per modul?');
+        $response->assertSee('XI ATPH 1');
+        $response->assertSee('TK-ADMIN-01');
+        $response->assertSee('Membuat kelas XI ATPH 1');
+        $response->assertDontSee('Lisensi Aktif');
+        $response->assertDontSee('Kelas &amp; Kelompok', false);
+        $response->assertDontSee('Pusat Kendali');
+    }
+
+    public function test_school_admin_dashboard_enforces_school_tenancy_isolation(): void
+    {
+        $schoolA = School::create([
+            'npsn' => '20200202',
+            'name' => 'SMK Alpha',
+            'slug' => 'smk-alpha-admin',
+            'status' => 'active',
+        ]);
+        $schoolB = School::create([
+            'npsn' => '20200203',
+            'name' => 'SMK Beta',
+            'slug' => 'smk-beta-admin',
+            'status' => 'active',
+        ]);
+
+        $adminA = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $schoolA->id,
+            'password_changed_at' => now(),
+        ]);
+
+        Classroom::create([
+            'school_id' => $schoolA->id,
+            'name' => 'XII ATPH Alpha',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+        Classroom::create([
+            'school_id' => $schoolB->id,
+            'name' => 'XII ATPH Beta Rahasia',
+            'department' => 'ATPH',
+            'academic_year' => '2026/2027',
+        ]);
+
+        Device::create([
+            'school_id' => $schoolB->id,
+            'code' => 'TK-BETA-SECRET',
+            'name' => 'Meja Sekolah Beta',
+            'is_active' => true,
+        ]);
+
+        AuditLog::create([
+            'school_id' => $schoolB->id,
+            'actor_name' => 'Admin Beta',
+            'actor_role' => 'admin_sekolah',
+            'action' => 'secret.beta.action',
+            'details' => 'Aktivitas Rahasia Sekolah Beta',
+        ]);
+
+        $response = $this->actingAs($adminA)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('XII ATPH Alpha');
+        $response->assertDontSee('XII ATPH Beta Rahasia');
+        $response->assertDontSee('TK-BETA-SECRET');
+        $response->assertDontSee('Aktivitas Rahasia Sekolah Beta');
+    }
+
+    public function test_school_admin_dashboard_excludes_simulation_telemetry_from_24h_chart(): void
+    {
+        $school = School::create([
+            'npsn' => '20200204',
+            'name' => 'SMK Provenance Check',
+            'slug' => 'smk-provenance-check',
+            'status' => 'active',
+        ]);
+        $admin = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $school->id,
+            'password_changed_at' => now(),
+        ]);
+        $device = Device::create([
+            'school_id' => $school->id,
+            'code' => 'TK-SIM-ONLY',
+            'name' => 'Meja Simulasi',
+            'is_active' => true,
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'simulation',
+            'ph' => 4.2,
+            'humidity' => 91.0,
+            'temperature' => 33.0,
+            'ec' => 2500.0,
+            'recorded_at' => now()->subMinutes(10),
+        ]);
+
+        $response = $this->actingAs($admin)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Belum ada transmisi hardware dalam 24 jam terakhir');
     }
 }

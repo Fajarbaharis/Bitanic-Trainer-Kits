@@ -9,6 +9,7 @@ use App\Actions\License\RenewSchoolLicenseAction;
 use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\SchoolLicense;
+use App\Services\Hardware\TrainerKitBastNumberGenerator;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,19 +27,41 @@ class MasterLicenseController extends Controller
         Gate::authorize('viewAny', SchoolLicense::class);
 
         $today = Carbon::today()->toDateString();
-        $query = School::with(['license.terms', 'license.latestTerm', 'provinceRelation', 'regencyRelation'])->orderBy('name');
+        $query = School::with(['license.terms', 'license.latestTerm', 'provinceRelation', 'regencyRelation'])
+            ->withCount([
+                'trainerKitInventories',
+                'trainerKitInventories as handed_over_kits_count' => function ($q) {
+                    $q->whereNotNull('handover_date');
+                },
+            ])
+            ->orderBy('name');
 
-        // Search by License Number, School Name, or NPSN
+        // Smart search by License Number, School Name, NPSN, Slug, Region, or Status
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
-            $lowerSearch = '%'.strtolower($search).'%';
-            $query->where(function ($q) use ($lowerSearch) {
-                $q->whereRaw('LOWER(name) LIKE ?', [$lowerSearch])
-                    ->orWhereRaw('LOWER(npsn) LIKE ?', [$lowerSearch])
-                    ->orWhereHas('license', function ($lq) use ($lowerSearch) {
-                        $lq->whereRaw('LOWER(license_number) LIKE ?', [$lowerSearch]);
-                    });
-            });
+            $tokens = array_filter(preg_split('/\s+/', $search));
+
+            foreach ($tokens as $token) {
+                $lowerToken = mb_strtolower($token, 'UTF-8');
+                $like = "%{$lowerToken}%";
+
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(npsn, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(slug, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(province, \'\')) LIKE ?', [$like])
+                        ->orWhereHas('license', function ($lq) use ($like) {
+                            $lq->whereRaw('LOWER(license_number) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('provinceRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        })
+                        ->orWhereHas('regencyRelation', function ($sub) use ($like) {
+                            $sub->whereRaw('LOWER(name) LIKE ?', [$like]);
+                        });
+                });
+            }
         }
 
         // Canonical status conditions aligned strictly with SchoolLicenseResolver semantics
@@ -118,7 +141,7 @@ class MasterLicenseController extends Controller
             $query->whereDoesntHave('license', $activeLicenseCondition);
         }
 
-        $schools = $query->paginate(15)->withQueryString();
+        $schools = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
 
         // Global Metrics across schools (Canonical SchoolLicenseResolver alignment)
         $totalSchools = School::count();
@@ -182,15 +205,18 @@ class MasterLicenseController extends Controller
         Gate::authorize('view', $license);
 
         $license->load([
-            'school',
+            'school.trainerKitInventories',
             'terms.authorizer',
             'logs.user',
             'lastAuthorizedBy',
             'notifications.term',
         ]);
 
+        $suggestedBastNumber = app(TrainerKitBastNumberGenerator::class)->generate();
+
         return view('pages.master.licenses.show', [
             'license' => $license,
+            'suggestedBastNumber' => $suggestedBastNumber,
         ]);
     }
 

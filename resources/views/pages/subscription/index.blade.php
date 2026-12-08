@@ -40,16 +40,6 @@
         </div>
     </div>
 
-    <!-- Alert Success / Notification -->
-    @if(session('success'))
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span class="font-medium">{{ session('success') }}</span>
-            </div>
-        </div>
-    @endif
-
     <!-- Pricing Cards Grid -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         @foreach($plans as $plan)
@@ -109,7 +99,7 @@
                         @if($plan->code === 'plan-lab-enterprise')
                             <li class="flex items-center gap-2">
                                 <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                                <span>Alokasi 6 Meja Trainer Kit Praktik</span>
+                                <span>Alokasi 6 Unit Trainer Kit Praktik</span>
                             </li>
                             <li class="flex items-center gap-2">
                                 <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
@@ -216,7 +206,7 @@
                         window.location.href = "{{ route('subscription.index') }}";
                     },
                     onError: function(result) {
-                        alert('Pembayaran gagal atau dibatalkan.');
+                        window.notify('error', 'Pembayaran gagal atau dibatalkan.');
                     },
                     onClose: function() {
                         // User menutup popup Snap tanpa menyelesaikan

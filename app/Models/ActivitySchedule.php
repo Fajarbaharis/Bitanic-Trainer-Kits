@@ -16,6 +16,7 @@ class ActivitySchedule extends Model
         'classroom_id',
         'student_group_id',
         'device_id',
+        'media_slot',
         'module_practicum_id',
         'title',
         'activity_date',
@@ -28,6 +29,7 @@ class ActivitySchedule extends Model
     {
         return [
             'activity_date' => 'date',
+            'media_slot' => 'integer',
         ];
     }
 
@@ -37,6 +39,10 @@ class ActivitySchedule extends Model
             if (empty($schedule->school_id)) {
                 $schedule->school_id = School::where('slug', 'smk-ppn-1-sukaraja')->value('id') ?? School::first()?->id;
             }
+        });
+
+        static::deleting(function (ActivitySchedule $schedule) {
+            $schedule->media()->update(['activity_schedule_id' => null]);
         });
     }
 

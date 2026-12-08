@@ -23,16 +23,35 @@ if [ "$behind" -gt 0 ]; then
   exit 1
 fi
 
-echo "→ [1/4] Pint (PSR-12 style check)"
+echo "→ [1/5] Pemeriksaan sintaks PHP (php -l)"
+modified_php=$(git diff --name-only "origin/$base_branch...HEAD" | grep -E '\.php$' || true)
+if [ -n "$modified_php" ]; then
+  for f in $modified_php; do
+    if [ -f "$f" ]; then
+      php -l "$f" >/dev/null || {
+        echo "✖ Kesalahan sintaks pada $f" >&2
+        exit 1
+      }
+    fi
+  done
+  echo "✔ Sintaks PHP aman."
+else
+  echo "ℹ Tidak ada file PHP baru untuk diverifikasi."
+fi
+
+echo "→ [2/5] Pint (PSR-12 style check)"
 ./vendor/bin/pint --test
 
-echo "→ [2/4] Composer audit (vulnerability check)"
+echo "→ [3/5] Composer audit (vulnerability check)"
 composer audit --locked --no-interaction
 
-echo "→ [3/4] Build frontend (Vite + Tailwind v4)"
-npm run build >/dev/null
+echo "→ [4/5] Build frontend (Vite + Tailwind v4)"
+if ! npm run build; then
+  echo "✖ Kompilasi frontend gagal. Periksa error di atas sebelum membuka PR." >&2
+  exit 1
+fi
 
-echo "→ [4/4] PHPUnit (SQLite test suite)"
+echo "→ [5/5] PHPUnit (SQLite test suite)"
 php artisan test --exclude-group=external-asset
 
 if [ "${1:-}" = "--with-postgres" ]; then
@@ -40,4 +59,4 @@ if [ "${1:-}" = "--with-postgres" ]; then
   php artisan test --env=pgsql_testing --exclude-group=external-asset
 fi
 
-echo "✔ Semua gate lokal lulus. Push: git push -u origin $branch  lalu buka PR (gh pr create --base $base_branch --fill)."
+echo "✔ Semua gate lokal lulus 100%! Push: git push -u origin $branch  lalu buka PR: gh pr create --base $base_branch --fill"

@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\SchoolLicense;
 use App\Models\SchoolLicenseLog;
 use App\Models\SchoolLicenseTerm;
+use App\Models\TrainerKitInventory;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,7 +40,18 @@ class ActivateFirstYearLicenseAction
             /** @var SchoolLicense $lockedLicense */
             $lockedLicense = SchoolLicense::where('id', $license->id)->lockForUpdate()->firstOrFail();
 
-            // 1. Idempotency and double-activation validation
+            // 1. Hardware BAST handover validation: School must have at least 1 Trainer Kit with completed BAST handover
+            $hasHandoverKit = TrainerKitInventory::where('school_id', $lockedLicense->school_id)
+                ->whereNotNull('handover_date')
+                ->exists();
+
+            if (! $hasHandoverKit) {
+                throw ValidationException::withMessages([
+                    'school_id' => 'Aktivasi lisensi tahun pertama ditolak: Sekolah belum menyelesaikan serah terima fisik (BAST) unit Trainer Kit di Master Inventaris.',
+                ]);
+            }
+
+            // 2. Idempotency and double-activation validation
             $existingTerm = SchoolLicenseTerm::where('license_id', $lockedLicense->id)
                 ->where('term_number', 1)
                 ->first();

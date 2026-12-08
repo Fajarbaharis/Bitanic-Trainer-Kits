@@ -20,15 +20,22 @@ class ModulePracticum extends Model
         'title',
         'subtitle',
         'duration_minutes',
+        'activity_mode',
+        'submission_mode',
+        'k3_gate_enabled',
         'badge',
         'capaian_pembelajaran',
         'tujuan_pembelajaran',
         'alat_bahan',
+        'safety_checklist',
         'theory_summary',
         'wiring_pinout',
         'steps',
         'rubric',
         'lks_questions',
+        'worksheet_schema',
+        'teacher_guide',
+        'pdf_path',
     ];
 
     protected function casts(): array
@@ -39,12 +46,16 @@ class ModulePracticum extends Model
             'created_by' => 'integer',
             'meeting_number' => 'integer',
             'duration_minutes' => 'integer',
+            'k3_gate_enabled' => 'boolean',
             'tujuan_pembelajaran' => 'array',
             'alat_bahan' => 'array',
+            'safety_checklist' => 'array',
             'wiring_pinout' => 'array',
             'steps' => 'array',
             'rubric' => 'array',
             'lks_questions' => 'array',
+            'worksheet_schema' => 'array',
+            'teacher_guide' => 'array',
         ];
     }
 
@@ -75,12 +86,28 @@ class ModulePracticum extends Model
         });
     }
 
+    public static function usesNationalModules(?int $schoolId): bool
+    {
+        if (! $schoolId) {
+            return true;
+        }
+
+        $setting = SchoolSetting::where('school_id', $schoolId)->first(['use_national_modules']);
+
+        return $setting === null ? true : (bool) ($setting->use_national_modules ?? true);
+    }
+
     public function scopeForSchool(Builder $query, ?int $schoolId): Builder
     {
         if (! $schoolId) {
             return $query->where(function (Builder $q) {
                 $q->where('is_global', true)->orWhereNull('school_id');
             });
+        }
+
+        if (! self::usesNationalModules($schoolId)) {
+            return $query->where('is_global', false)
+                ->where('school_id', $schoolId);
         }
 
         return $query->where(function (Builder $q) use ($schoolId) {
@@ -98,5 +125,15 @@ class ModulePracticum extends Model
     public function isGlobal(): bool
     {
         return (bool) $this->is_global || $this->school_id === null;
+    }
+
+    public function isGroupMode(): bool
+    {
+        return ($this->submission_mode ?? 'individual') === 'group';
+    }
+
+    public function usesK3Gate(): bool
+    {
+        return $this->k3_gate_enabled ?? true;
     }
 }

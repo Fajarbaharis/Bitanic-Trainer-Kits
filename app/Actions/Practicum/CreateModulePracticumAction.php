@@ -2,12 +2,15 @@
 
 namespace App\Actions\Practicum;
 
+use App\Actions\Practicum\Concerns\NormalizesModulePayload;
 use App\Models\ModulePracticum;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class CreateModulePracticumAction
 {
+    use NormalizesModulePayload;
+
     /**
      * Create a new Practicum Module with proper tenancy and multi-item structure.
      */
@@ -30,41 +33,14 @@ class CreateModulePracticumAction
             if (! $meetingNumber) {
                 $maxMeeting = ModulePracticum::where('school_id', $schoolId)->max('meeting_number');
                 if (! $maxMeeting) {
-                    $maxMeeting = ModulePracticum::where('is_global', true)->max('meeting_number') ?? 12;
+                    $maxMeeting = (! $isGlobal && $schoolId && ! ModulePracticum::usesNationalModules((int) $schoolId))
+                        ? 0
+                        : (ModulePracticum::where('is_global', true)->max('meeting_number') ?? 12);
                 }
                 $meetingNumber = $maxMeeting + 1;
             }
 
-            // Sanitize list fields
-            $tujuanPembelajaran = array_values(array_filter(
-                (array) ($data['tujuan_pembelajaran'] ?? []),
-                fn ($item) => is_string($item) && trim($item) !== ''
-            ));
-
-            $alatBahan = array_values(array_filter(
-                (array) ($data['alat_bahan'] ?? []),
-                fn ($item) => is_string($item) && trim($item) !== ''
-            ));
-
-            $wiringPinout = array_values(array_filter(
-                (array) ($data['wiring_pinout'] ?? []),
-                fn ($item) => is_array($item) && (! empty($item['pin']) || ! empty($item['component']))
-            ));
-
-            $steps = array_values(array_filter(
-                (array) ($data['steps'] ?? []),
-                fn ($item) => is_array($item) && (! empty($item['title']) || ! empty($item['instruction']))
-            ));
-
-            $rubric = array_values(array_filter(
-                (array) ($data['rubric'] ?? []),
-                fn ($item) => is_array($item) && ! empty($item['name'])
-            ));
-
-            $lksQuestions = array_values(array_filter(
-                (array) ($data['lks_questions'] ?? []),
-                fn ($item) => is_array($item) && ! empty($item['question'])
-            ));
+            $normalized = $this->normalizeStructuredFields($data);
 
             return ModulePracticum::create([
                 'school_id' => $schoolId,
@@ -73,16 +49,23 @@ class CreateModulePracticumAction
                 'meeting_number' => $meetingNumber,
                 'title' => trim($data['title']),
                 'subtitle' => ! empty($data['subtitle']) ? trim($data['subtitle']) : null,
-                'duration_minutes' => (int) ($data['duration_minutes'] ?? 180),
+                'duration_minutes' => (int) ($data['duration_minutes'] ?? 135),
+                'activity_mode' => ! empty($data['activity_mode']) ? trim((string) $data['activity_mode']) : null,
+                'submission_mode' => $normalized['submission_mode'],
+                'k3_gate_enabled' => $normalized['k3_gate_enabled'],
                 'badge' => ! empty($data['badge']) ? trim($data['badge']) : 'Kustom',
                 'capaian_pembelajaran' => ! empty($data['capaian_pembelajaran']) ? trim($data['capaian_pembelajaran']) : null,
-                'tujuan_pembelajaran' => $tujuanPembelajaran,
-                'alat_bahan' => $alatBahan,
+                'tujuan_pembelajaran' => $normalized['tujuan_pembelajaran'],
+                'alat_bahan' => $normalized['alat_bahan'],
+                'safety_checklist' => $normalized['safety_checklist'],
                 'theory_summary' => ! empty($data['theory_summary']) ? trim($data['theory_summary']) : null,
-                'wiring_pinout' => $wiringPinout,
-                'steps' => $steps,
-                'rubric' => $rubric,
-                'lks_questions' => $lksQuestions,
+                'wiring_pinout' => $normalized['wiring_pinout'],
+                'steps' => $normalized['steps'],
+                'rubric' => $normalized['rubric'],
+                'lks_questions' => $normalized['lks_questions'],
+                'worksheet_schema' => $normalized['worksheet_schema'],
+                'teacher_guide' => $normalized['teacher_guide'],
+                'pdf_path' => ! empty($data['pdf_path']) ? $data['pdf_path'] : null,
             ]);
         });
     }

@@ -43,22 +43,21 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertSee('Monitoring IoT');
         $response->assertSee('Modul Praktikum');
         $response->assertSee('Jadwal Praktikum');
-        $response->assertSee('LKS Saya');
-        $response->assertSee('Rapor Saya');
+        $response->assertSee('Laporan Praktikum Saya');
+        $response->assertDontSee('Rapor Saya');
 
         // Administrative / Teacher-only items absent from Siswa sidebar
         $response->assertDontSee('href="'.url('/analytics').'"', false);
-        $response->assertDontSee('href="'.url('/telemetry/history').'"', false);
+        $response->assertSee('href="'.url('/telemetry/history').'"', false);
         $response->assertDontSee('href="'.url('/media').'"', false);
         $response->assertDontSee('href="'.url('/trainer-kits').'"', false);
-        $response->assertDontSee('href="'.url('/raw-logs').'"', false);
         $response->assertDontSee('href="'.url('/users-data').'"', false);
         $response->assertDontSee('href="'.url('/settings').'"', false);
-        $response->assertDontSee('Fleet Trainer Kit');
+        $response->assertDontSee('Inventaris Trainer Kit');
         $response->assertDontSee('Sekolah Mitra');
     }
 
-    public function test_guru_sidebar_has_teaching_and_grading_tools(): void
+    public function test_guru_sidebar_shows_only_dashboard_and_logout_during_redesign(): void
     {
         $guru = User::factory()->create([
             'role' => 'guru',
@@ -69,25 +68,31 @@ class RoleBasedNavigationTest extends TestCase
 
         $response->assertOk();
 
-        // Operational teaching items
+        // Final redesigned Guru navigation
         $response->assertSee('Dashboard');
-        $response->assertSee('Monitoring IoT');
-        $response->assertSee('Media Tanam');
-        $response->assertSee('Analitik Agronomi');
-        $response->assertSee('Riwayat Telemetri');
-        $response->assertSee('Modul Praktikum');
+        $response->assertSee('Kelas Saya');
         $response->assertSee('Jadwal Praktikum');
-        $response->assertSee('Kelas');
-        $response->assertSee('Laporan LKS');
-        $response->assertSee('Rapor Kompetensi');
-        $response->assertSee('Trainer Kit');
-        $response->assertSee('Debugger RS485');
-        $response->assertSee('Direktori');
+        $response->assertSee('Modul Praktikum');
+        $response->assertSee('Monitoring IoT');
+        $response->assertSee('Laporan Praktikum');
+        $response->assertSee('Media Tanam');
+        $response->assertSee('Jenis Tanah');
+        $response->assertSee('Jenis Tanaman');
+        $response->assertSee('Logout');
+        $response->assertDontSee('Workspace Guru Sedang Dirancang Ulang');
+
+        // Items outside Guru scope remain hidden
+        $response->assertDontSee('Manajemen Kelas');
+        $response->assertDontSee('Analitik Agronomi');
+        $response->assertDontSee('Riwayat Telemetri');
+        $response->assertDontSee('Rapor Kompetensi');
+        $response->assertDontSee('Trainer Kit');
+        $response->assertDontSee('href="'.url('/users-data').'"', false);
 
         // Superuser-only macro items absent
         $response->assertDontSee('Dashboard Pusat');
         $response->assertDontSee('Sekolah Mitra');
-        $response->assertDontSee('Fleet Trainer Kit');
+        $response->assertDontSee('Inventaris Trainer Kit');
     }
 
     public function test_admin_sekolah_sidebar_includes_license_and_institutional_management(): void
@@ -101,11 +106,12 @@ class RoleBasedNavigationTest extends TestCase
 
         $response->assertOk();
 
-        $response->assertSee('Administrasi Sekolah');
+        $response->assertSee('Master Data');
+        $response->assertSee('Data Guru &amp; Siswa', false);
+        $response->assertSee('Administrasi &amp; Lisensi', false);
         $response->assertSee('Status Lisensi');
         $response->assertSee(route('school.license.show'));
-        $response->assertSee('Trainer Kit');
-        $response->assertSee('Direktori');
+        $response->assertSee('Armada Trainer Kit');
         $response->assertSee('Pengaturan');
     }
 
@@ -121,12 +127,16 @@ class RoleBasedNavigationTest extends TestCase
 
         // Macro platform navigation
         $response->assertSee('Platform Pusat');
-        $response->assertSee('Dashboard Pusat');
+        $response->assertSee('Dashboard');
+        $response->assertSee('Kemitraan &amp; Wilayah', false);
         $response->assertSee('Sekolah Mitra');
-        $response->assertSee('Wilayah &amp; Peta', false);
+        $response->assertSee('Lisensi &amp; Aset Kit', false);
         $response->assertSee('Lisensi LMS');
-        $response->assertSee('Fleet Trainer Kit');
-        $response->assertSee('Debugger RS485');
+        $response->assertSee('Inventaris Trainer Kit');
+        $response->assertSee('Standar Agronomi');
+        $response->assertSee('Jenis Tanaman');
+        $response->assertSee('Jenis Tanah');
+        $response->assertSee('Tata Kelola Sistem');
         $response->assertSee('Pengaturan &amp; Audit', false);
 
         // Single-school operational items absent from primary sidebar

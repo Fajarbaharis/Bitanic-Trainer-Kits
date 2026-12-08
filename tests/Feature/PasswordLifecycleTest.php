@@ -62,7 +62,6 @@ class PasswordLifecycleTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->post(route('password.first_change.update'), [
-            'current_password' => 'Bitanic@Initial123',
             'password' => 'BitanicP@ssw0rd2026!Secured',
             'password_confirmation' => 'BitanicP@ssw0rd2026!Secured',
         ]);
@@ -80,32 +79,30 @@ class PasswordLifecycleTest extends TestCase
         $allowedResponse->assertOk();
     }
 
-    public function test_update_initial_password_fails_if_current_password_is_wrong_or_rules_violated(): void
+    public function test_update_initial_password_fails_if_rules_violated_or_unconfirmed(): void
     {
         $user = User::factory()->create([
             'password' => Hash::make('Bitanic@Initial123'),
             'must_change_password' => true,
         ]);
 
-        // Wrong current password
-        $response = $this->actingAs($user)->post(route('password.first_change.update'), [
-            'current_password' => 'WrongPassword',
-            'password' => 'BitanicP@ssw0rd2026!Secured',
-            'password_confirmation' => 'BitanicP@ssw0rd2026!Secured',
-        ]);
-
-        $response->assertSessionHasErrors(['current_password']);
-        $user->refresh();
-        $this->assertTrue($user->must_change_password);
-
-        // Weak password (too short or missing symbols)
+        // Weak password (too short or missing uppercase/numbers)
         $weakResponse = $this->actingAs($user)->post(route('password.first_change.update'), [
-            'current_password' => 'Bitanic@Initial123',
             'password' => 'simple123',
             'password_confirmation' => 'simple123',
         ]);
 
         $weakResponse->assertSessionHasErrors(['password']);
+        $user->refresh();
+        $this->assertTrue($user->must_change_password);
+
+        // Password not confirmed
+        $mismatchResponse = $this->actingAs($user)->post(route('password.first_change.update'), [
+            'password' => 'ValidPass123',
+            'password_confirmation' => 'DifferentPass123',
+        ]);
+
+        $mismatchResponse->assertSessionHasErrors(['password']);
         $user->refresh();
         $this->assertTrue($user->must_change_password);
     }

@@ -279,7 +279,7 @@ class HeartbeatAvailabilityTest extends TestCase
         // 1. Dashboard: should report 1 online out of 2 total
         $dashboardRes = $this->actingAs($teacher)->get('/');
         $dashboardRes->assertOk();
-        $dashboardRes->assertSee('Meja Online');
+        $dashboardRes->assertSee('Unit Online');
         $dashboardRes->assertSee('/ 2');
 
         // 2. Trainer Kit Manager: stats online must be 1, not 2!

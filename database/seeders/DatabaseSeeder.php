@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             IndonesianRegionsSeeder::class,
             SubscriptionPlanSeeder::class,
             ModulePracticumSeeder::class,
+            SoilAndCropMasterSeeder::class,
         ]);
 
         // 2. Production & Staging Safety Gate: NEVER seed demo accounts, shared passwords, or simulated hardware

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Classroom;
 use App\Models\School;
 use App\Models\User;
 use App\Models\UserProfile;
@@ -204,5 +205,55 @@ class UserDirectoryTest extends TestCase
         $adminFilterResponse->assertOk();
         $adminFilterResponse->assertSee('Administrator Bitanic');
         $adminFilterResponse->assertDontSee('Guru Kedua Lainnya');
+    }
+
+    public function test_superuser_can_delete_user_with_homeroom_in_directory(): void
+    {
+        $school = School::create([
+            'npsn' => '20200408',
+            'name' => 'SMK Super Delete Test',
+            'slug' => 'smk-super-delete-test',
+            'status' => 'active',
+        ]);
+
+        $superuser = User::factory()->create(['role' => 'superuser']);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH Super',
+            'department' => 'ATPH',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $response = $this->actingAs($superuser)->delete(route('users.destroy', $teacher->id));
+
+        $response->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $teacher->id]);
+        $this->assertNull($classroom->fresh()->homeroom_teacher_id);
+    }
+
+    public function test_admin_sekolah_cannot_delete_user_with_homeroom_in_directory(): void
+    {
+        $school = School::create([
+            'npsn' => '20200409',
+            'name' => 'SMK Admin Delete Test',
+            'slug' => 'smk-admin-delete-test',
+            'status' => 'active',
+        ]);
+
+        $admin = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
+        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $classroom = Classroom::create([
+            'school_id' => $school->id,
+            'name' => 'XI ATPH Admin',
+            'department' => 'ATPH',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $response = $this->actingAs($admin)->delete(route('users.destroy', $teacher->id));
+
+        $response->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id' => $teacher->id]);
+        $this->assertEquals($teacher->id, $classroom->fresh()->homeroom_teacher_id);
     }
 }

@@ -100,7 +100,8 @@ class SchoolSettingsAndAuditTrailTest extends TestCase
 
         $this->actingAs($superuser)
             ->get(route('settings.index'))
-            ->assertStatus(403);
+            ->assertOk()
+            ->assertSee('Pilih sekolah untuk melanjutkan');
 
         $this->actingAs($superuser)
             ->post(route('settings.update'), $this->validSettingsPayload())

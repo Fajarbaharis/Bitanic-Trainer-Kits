@@ -2,10 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
-use App\Models\Province;
 use App\Models\School;
-use App\Models\SchoolSetting;
+use App\Models\SchoolLicense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -87,15 +85,54 @@ class SchoolMasterCrudTest extends TestCase
         $response = $this->actingAs($this->superuser)
             ->get(route('master.schools.index'))
             ->assertOk()
-            ->assertSee('Master Sekolah (Tenant Registry)')
+            ->assertSee('Direktori Sekolah Mitra')
             ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja')
             ->assertSee('20200001');
 
-        // Test search
+        // Test smart search: case-insensitive, multi-token, regency/city, NPSN
         $this->actingAs($this->superuser)
-            ->get(route('master.schools.index', ['search' => 'Sukaraja']))
+            ->get(route('master.schools.index', ['search' => 'sukaraja']))
             ->assertOk()
             ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja');
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.index', ['search' => 'smk sukaraja']))
+            ->assertOk()
+            ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja');
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.index', ['search' => 'sukabumi']))
+            ->assertOk()
+            ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja');
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.index', ['search' => '20200001']))
+            ->assertOk()
+            ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja');
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.index', ['search' => 'NonExistentSchool123XYZ']))
+            ->assertOk()
+            ->assertDontSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja')
+            ->assertSee('Tidak ada sekolah yang ditemukan');
+
+        // Test filtering by province and regency
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.index', [
+                'province_code' => $this->school->province_code,
+                'regency_code' => $this->school->regency_code,
+            ]))
+            ->assertOk()
+            ->assertSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja');
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.index', [
+                'province_code' => $this->school->province_code,
+                'regency_code' => '9999', // Non-matching regency
+            ]))
+            ->assertOk()
+            ->assertDontSee('SMK Pertanian Pembangunan Negeri 1 Sukaraja')
+            ->assertSee('Tidak ada sekolah yang ditemukan');
     }
 
     public function test_superuser_can_create_new_school_with_valid_hierarchy(): void
@@ -146,17 +183,16 @@ class SchoolMasterCrudTest extends TestCase
         ]);
     }
 
-    public function test_superuser_can_create_new_school_with_auto_license_activation(): void
+    public function test_superuser_can_create_new_school_without_premature_license_activation(): void
     {
         $payload = [
-            'name' => 'SMK Pertanian Auto Lisensi',
+            'name' => 'SMK Pertanian Tanpa Lisensi Prematur',
             'npsn' => '20202099',
-            'slug' => 'smk-pertanian-auto-lisensi',
+            'slug' => 'smk-pertanian-tanpa-lisensi-prematur',
             'province_code' => '32',
             'regency_code' => '3202',
             'district_code' => '3202210',
             'status' => 'active',
-            'auto_activate_license' => '1',
         ];
 
         $response = $this->actingAs($this->superuser)
@@ -165,14 +201,11 @@ class SchoolMasterCrudTest extends TestCase
         $response->assertRedirect(route('master.schools.index'))
             ->assertSessionHas('success');
 
-        $createdSchool = School::where('slug', 'smk-pertanian-auto-lisensi')->first();
+        $createdSchool = School::where('slug', 'smk-pertanian-tanpa-lisensi-prematur')->first();
         $this->assertNotNull($createdSchool);
 
-        $license = $createdSchool->license;
-        $this->assertNotNull($license);
-        $this->assertSame('active', $license->status);
-        $this->assertCount(1, $license->terms);
-        $this->assertSame('initial_included', $license->terms->first()->term_type);
+        // Decoupled license: newly registered school does not auto-provision license until BAST handover
+        $this->assertNull(SchoolLicense::where('school_id', $createdSchool->id)->first());
     }
 
     public function test_unique_npsn_validation(): void
@@ -209,6 +242,75 @@ class SchoolMasterCrudTest extends TestCase
         $this->assertDatabaseHas('schools', [
             'slug' => 'smk-pertanian-mandiri',
             'npsn' => null,
+        ]);
+    }
+
+    public function test_npsn_must_be_strictly_eight_digits(): void
+    {
+        // Letters rejected
+        $payloadLetter = [
+            'name' => 'SMK Validasi NPSN Huruf',
+            'npsn' => '2020ABCD',
+            'slug' => 'smk-npsn-huruf',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadLetter)
+            ->assertSessionHasErrors(['npsn' => 'NPSN harus berupa 8 digit angka.']);
+
+        // Less than 8 digits rejected
+        $payloadShort = [
+            'name' => 'SMK Validasi NPSN Pendek',
+            'npsn' => '12345',
+            'slug' => 'smk-npsn-pendek',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadShort)
+            ->assertSessionHasErrors(['npsn' => 'NPSN harus berupa 8 digit angka.']);
+    }
+
+    public function test_phone_validation_accepts_valid_format_and_rejects_alphabetic(): void
+    {
+        // Alphabetic characters rejected
+        $payloadInvalid = [
+            'name' => 'SMK Validasi Telepon Salah',
+            'npsn' => '20209991',
+            'phone' => '0812-ABCD-1234',
+            'slug' => 'smk-validasi-telepon-salah',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadInvalid)
+            ->assertSessionHasErrors(['phone']);
+
+        // Valid formatted phone accepted
+        $payloadValid = [
+            'name' => 'SMK Validasi Telepon Benar',
+            'npsn' => '20209992',
+            'phone' => '+62 (22) 123-4567',
+            'slug' => 'smk-validasi-telepon-benar',
+            'province_code' => '32',
+            'regency_code' => '3202',
+            'status' => 'active',
+        ];
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), $payloadValid)
+            ->assertRedirect(route('master.schools.index'));
+
+        $this->assertDatabaseHas('schools', [
+            'slug' => 'smk-validasi-telepon-benar',
+            'phone' => '+62 (22) 123-4567',
         ]);
     }
 
@@ -325,7 +427,7 @@ class SchoolMasterCrudTest extends TestCase
         ]);
     }
 
-    public function test_school_update_can_activate_unlicensed_school(): void
+    public function test_school_update_preserves_unlicensed_state_until_bast(): void
     {
         $newSchool = School::create([
             'name' => 'SMK Tanpa Lisensi Awal',
@@ -338,12 +440,11 @@ class SchoolMasterCrudTest extends TestCase
         $this->assertNull($newSchool->license);
 
         $payload = [
-            'name' => 'SMK Tanpa Lisensi Awal (Aktifkan)',
+            'name' => 'SMK Tanpa Lisensi Awal (Update)',
             'slug' => 'smk-tanpa-lisensi-awal',
             'province_code' => '32',
             'regency_code' => '3202',
             'status' => 'active',
-            'auto_activate_license' => '1',
         ];
 
         $response = $this->actingAs($this->superuser)
@@ -353,10 +454,8 @@ class SchoolMasterCrudTest extends TestCase
             ->assertSessionHas('success');
 
         $newSchool->refresh();
-        $license = $newSchool->license;
-        $this->assertNotNull($license);
-        $this->assertSame('active', $license->status);
-        $this->assertCount(1, $license->terms);
+        // Decoupled license: update does not auto-provision license until BAST handover
+        $this->assertNull(SchoolLicense::where('school_id', $newSchool->id)->first());
     }
 
     public function test_school_with_associated_records_cannot_be_hard_deleted(): void

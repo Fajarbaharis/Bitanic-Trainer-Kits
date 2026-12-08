@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Actions\Schedule\CreateScheduleAction;
 use App\Models\ActivitySchedule;
 use App\Models\Classroom;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\StudentGroup;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\TrainerKitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -542,5 +544,248 @@ class ActivityScheduleTest extends TestCase
             'start_time' => '09:00',
             'end_time' => '11:00',
         ], $teacher);
+    }
+
+    public function test_weekly_board_renders_all_seven_days_even_for_empty_future_week(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $nextMonday = now('Asia/Jakarta')->addWeeks(2)->startOfWeek(Carbon::MONDAY)->toDateString();
+
+        $response = $this->actingAs($teacher)->get(route('schedules.index', ['week' => $nextMonday]));
+
+        $response->assertOk();
+        foreach (['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as $dayName) {
+            $response->assertSee($dayName);
+        }
+        $response->assertSee('Status Jadwal Kelas (Pekan Ini)');
+        $response->assertSee('Status Pemakaian Unit Trainer Kit (Pekan Ini)');
+    }
+
+    public function test_teacher_can_update_existing_schedule_without_self_collision(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $kit1 = Device::where('code', 'TK-01')->firstOrFail();
+        $kit2 = Device::where('code', 'TK-02')->firstOrFail();
+        $date = now('Asia/Jakarta')->addDays(3)->toDateString();
+
+        $schedule = ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'device_id' => $kit1->id,
+            'title' => 'Sesi Awal',
+            'activity_date' => $date,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+
+        $response = $this->actingAs($teacher)->put(route('schedules.update', $schedule->id), [
+            'title' => 'Sesi Diperbarui',
+            'device_id' => $kit2->id,
+            'activity_date' => $date,
+            'start_time' => '08:30',
+            'end_time' => '10:30',
+        ]);
+
+        $response->assertRedirect(route('schedules.index'));
+        $this->assertDatabaseHas('activity_schedules', [
+            'id' => $schedule->id,
+            'title' => 'Sesi Diperbarui',
+            'device_id' => $kit2->id,
+        ]);
+    }
+
+    public function test_teacher_can_create_parallel_multi_group_and_multi_kit_allocations_at_same_time(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $kit1 = Device::where('code', 'TK-01')->firstOrFail();
+        $kit2 = Device::where('code', 'TK-02')->firstOrFail();
+        $classroom = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'name' => 'XI ATPH Paralel',
+        ]);
+        $group1 = StudentGroup::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $kit1->id,
+            'name' => 'Kelompok 1',
+        ]);
+        $group2 = StudentGroup::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classroom->id,
+            'device_id' => $kit2->id,
+            'name' => 'Kelompok 2',
+        ]);
+
+        $date = now('Asia/Jakarta')->addDays(4)->toDateString();
+
+        $response = $this->actingAs($teacher)->post(route('schedules.store'), [
+            'title' => 'Praktikum Paralel',
+            'classroom_id' => $classroom->id,
+            'activity_date' => $date,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+            'allocations' => [
+                ['student_group_id' => $group1->id, 'device_id' => $kit1->id],
+                ['student_group_id' => $group2->id, 'device_id' => $kit2->id],
+            ],
+        ]);
+
+        $response->assertRedirect(route('schedules.index'));
+        $this->assertSame(2, ActivitySchedule::where('title', 'Praktikum Paralel')->count());
+        $this->assertDatabaseHas('activity_schedules', [
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group1->id,
+            'device_id' => $kit1->id,
+        ]);
+        $this->assertDatabaseHas('activity_schedules', [
+            'classroom_id' => $classroom->id,
+            'student_group_id' => $group2->id,
+            'device_id' => $kit2->id,
+        ]);
+    }
+
+    public function test_guru_cannot_create_update_or_delete_past_schedule_while_admin_can(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $admin = User::factory()->create(['role' => 'admin', 'school_id' => $teacher->school_id]);
+        $kit = Device::where('code', 'TK-01')->firstOrFail();
+        $yesterday = now('Asia/Jakarta')->subDay()->toDateString();
+        $tomorrow = now('Asia/Jakarta')->addDay()->toDateString();
+
+        // Guru cannot store past schedule
+        $guruStore = $this->actingAs($teacher)->post(route('schedules.store'), [
+            'title' => 'Jadwal Lampau Guru',
+            'device_id' => $kit->id,
+            'activity_date' => $yesterday,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+        $guruStore->assertSessionHasErrors('activity_date');
+        $this->assertDatabaseMissing('activity_schedules', ['title' => 'Jadwal Lampau Guru']);
+
+        // Admin CAN store past schedule
+        $adminStore = $this->actingAs($admin)->post(route('schedules.store'), [
+            'title' => 'Jadwal Lampau Admin',
+            'device_id' => $kit->id,
+            'activity_date' => $yesterday,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+        $adminStore->assertRedirect(route('schedules.index'));
+        $pastSchedule = ActivitySchedule::where('title', 'Jadwal Lampau Admin')->firstOrFail();
+
+        // Guru cannot update existing past schedule
+        $guruUpdatePast = $this->actingAs($teacher)->put(route('schedules.update', $pastSchedule->id), [
+            'title' => 'Diubah Guru',
+            'device_id' => $kit->id,
+            'activity_date' => $tomorrow,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+        $guruUpdatePast->assertSessionHasErrors('activity_date');
+        $this->assertSame('Jadwal Lampau Admin', $pastSchedule->fresh()->title);
+
+        // Guru cannot delete past schedule
+        $guruDeletePast = $this->actingAs($teacher)->delete(route('schedules.destroy', $pastSchedule->id));
+        $guruDeletePast->assertSessionHasErrors('schedule');
+        $this->assertDatabaseHas('activity_schedules', ['id' => $pastSchedule->id]);
+
+        // Admin CAN update and delete past schedule
+        $this->actingAs($admin)->put(route('schedules.update', $pastSchedule->id), [
+            'title' => 'Diubah Admin',
+            'device_id' => $kit->id,
+            'activity_date' => $yesterday,
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+        ])->assertRedirect(route('schedules.index'));
+        $this->assertSame('Diubah Admin', $pastSchedule->fresh()->title);
+
+        $this->actingAs($admin)->delete(route('schedules.destroy', $pastSchedule->id))
+            ->assertRedirect(route('schedules.index'));
+        $this->assertDatabaseMissing('activity_schedules', ['id' => $pastSchedule->id]);
+    }
+
+    public function test_weekly_board_hides_past_card_action_buttons_for_guru_only(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $admin = User::factory()->create(['role' => 'admin', 'school_id' => $teacher->school_id]);
+        $kit = Device::where('code', 'TK-01')->firstOrFail();
+        $lastMonday = now('Asia/Jakarta')->subWeek()->startOfWeek(Carbon::MONDAY)->toDateString();
+
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'device_id' => $kit->id,
+            'title' => 'Sesi Minggu Lalu',
+            'activity_date' => $lastMonday,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+
+        $guruView = $this->actingAs($teacher)->get(route('schedules.index', ['week' => $lastMonday]));
+        $guruView->assertOk();
+        $guruView->assertDontSee('title="Edit slot ini"', false);
+        $guruView->assertDontSee('title="Hapus slot ini"', false);
+
+        $adminView = $this->actingAs($admin)->get(route('schedules.index', ['week' => $lastMonday]));
+        $adminView->assertOk();
+        $adminView->assertSee('title="Edit slot ini"', false);
+        $adminView->assertSee('title="Hapus slot ini"', false);
+    }
+
+    public function test_schedules_index_cascades_department_filter_before_classroom_filter(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+        $deptAtph = Department::firstOrCreate(
+            ['school_id' => $teacher->school_id, 'code' => 'ATPH'],
+            ['name' => 'Agribisnis Tanaman Pangan']
+        );
+        $deptApt = Department::firstOrCreate(
+            ['school_id' => $teacher->school_id, 'code' => 'APT'],
+            ['name' => 'Agribisnis Perbenihan Tanaman']
+        );
+
+        $classAtph = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'department_id' => $deptAtph->id,
+            'name' => 'X ATPH Filter',
+        ]);
+        $classApt = Classroom::create([
+            'school_id' => $teacher->school_id,
+            'department_id' => $deptApt->id,
+            'name' => 'X APT Filter',
+        ]);
+
+        $date = now('Asia/Jakarta')->addDay()->toDateString();
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classAtph->id,
+            'title' => 'Sesi Khusus ATPH',
+            'activity_date' => $date,
+            'start_time' => '08:00',
+            'end_time' => '09:30',
+        ]);
+        ActivitySchedule::create([
+            'school_id' => $teacher->school_id,
+            'classroom_id' => $classApt->id,
+            'title' => 'Sesi Khusus APT',
+            'activity_date' => $date,
+            'start_time' => '10:00',
+            'end_time' => '11:30',
+        ]);
+
+        $noDeptRes = $this->actingAs($teacher)->get(route('schedules.index', ['week' => $date]));
+        $noDeptRes->assertOk();
+        $noDeptRes->assertSee('— Pilih Jurusan dulu —');
+
+        $withDeptRes = $this->actingAs($teacher)->get(route('schedules.index', [
+            'week' => $date,
+            'department_id' => $deptAtph->id,
+        ]));
+        $withDeptRes->assertOk();
+        $withDeptRes->assertSee('Sesi Khusus ATPH');
+        $boardTitles = collect($withDeptRes->viewData('weekDays'))
+            ->flatMap(fn (array $day) => collect($day['schedules'] ?? [])->pluck('title'))
+            ->all();
+        $this->assertContains('Sesi Khusus ATPH', $boardTitles);
+        $this->assertNotContains('Sesi Khusus APT', $boardTitles);
     }
 }

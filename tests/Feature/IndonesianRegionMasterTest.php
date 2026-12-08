@@ -182,7 +182,7 @@ class IndonesianRegionMasterTest extends TestCase
             ->assertSee('JAWA BARAT');
 
         $this->actingAs($this->superuser)
-            ->get(route('master.regions.index', ['level' => 'regencies', 'province_code' => '32']))
+            ->get(route('master.regions.index', ['level' => 'regencies', 'province_code' => '32', 'per_page' => 50]))
             ->assertOk()
             ->assertSee('KABUPATEN SUKABUMI');
 

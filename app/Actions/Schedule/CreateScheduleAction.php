@@ -54,9 +54,15 @@ class CreateScheduleAction
                 if ($creator && $creator->role !== 'superuser'
                     && (! $creator->school_id || (int) $device->school_id !== (int) $creator->school_id)) {
                     throw ValidationException::withMessages([
-                        'device_id' => 'Meja Trainer Kit tersebut bukan milik sekolah Anda.',
+                        'device_id' => 'Unit Trainer Kit tersebut bukan milik sekolah Anda.',
                     ]);
                 }
+            }
+
+            if ($creator && $creator->isGuru() && ! $classroomId) {
+                throw ValidationException::withMessages([
+                    'classroom_id' => 'Guru pembimbing wajib memilih kelas bimbingan untuk jadwal praktikum.',
+                ]);
             }
 
             $classroom = null;
@@ -66,6 +72,12 @@ class CreateScheduleAction
                     && (! $creator->school_id || (int) $classroom->school_id !== (int) $creator->school_id)) {
                     throw ValidationException::withMessages([
                         'classroom_id' => 'Kelas tersebut bukan milik sekolah Anda.',
+                    ]);
+                }
+
+                if ($creator && $creator->isGuru() && (int) $classroom->homeroom_teacher_id !== (int) $creator->id) {
+                    throw ValidationException::withMessages([
+                        'classroom_id' => 'Anda hanya dapat menjadwalkan kelas yang ditugaskan kepada Anda.',
                     ]);
                 }
             }
@@ -120,22 +132,28 @@ class CreateScheduleAction
 
                 if ($hasKitConflict) {
                     throw ValidationException::withMessages([
-                        'device_id' => 'Meja Trainer Kit tersebut telah dialokasikan untuk sesi praktikum lain pada rentang jam tersebut. Silakan pilih meja atau jam lain.',
+                        'device_id' => 'Unit Trainer Kit tersebut telah dialokasikan untuk sesi praktikum lain pada rentang jam tersebut. Silakan pilih unit atau jam lain.',
                     ]);
                 }
             }
 
-            // 2. Cek tabrakan jadwal guru pembimbing jika ada
+            // 2. Cek tabrakan jadwal guru pembimbing (kecuali jika menjadwalkan kelas berbeda pada alat berbeda)
             if ($creator && in_array($creator->role, ['guru', 'superuser'])) {
-                $hasTeacherConflict = ActivitySchedule::whereDate('activity_date', $date)
+                $teacherConflictQuery = ActivitySchedule::whereDate('activity_date', $date)
                     ->whereHas('participants', function ($query) use ($creator) {
                         $query->where('user_id', $creator->id)
                             ->where('role', 'guru');
                     })
-                    ->where($timeOverlap)
-                    ->exists();
+                    ->where($timeOverlap);
 
-                if ($hasTeacherConflict) {
+                if ($classroomId && $deviceId) {
+                    $teacherConflictQuery->where(function ($q) use ($classroomId) {
+                        $q->whereNull('classroom_id')
+                            ->orWhere('classroom_id', $classroomId);
+                    });
+                }
+
+                if ($teacherConflictQuery->exists()) {
                     throw ValidationException::withMessages([
                         'start_time' => 'Guru pembimbing telah memiliki jadwal sesi praktikum lain pada rentang jam tersebut.',
                     ]);
@@ -175,6 +193,7 @@ class CreateScheduleAction
                 'classroom_id' => $classroomId,
                 'student_group_id' => $studentGroupId,
                 'device_id' => $deviceId,
+                'media_slot' => ($deviceId && ! empty($data['media_slot'])) ? (int) $data['media_slot'] : null,
                 'module_practicum_id' => $modulePracticumId,
                 'title' => $data['title'],
                 'activity_date' => $date,

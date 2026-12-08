@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="turbo-cache-control" content="no-preview">
 
     <title>{{ $title ?? 'Bitanic' }} — Precision Agriculture LMS</title>
 
@@ -14,15 +15,27 @@
     <!-- Scripts & Styles via Vite -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    <script>
+        // Pre-hydration state to avoid layout shift on page load
+        (function() {
+            try {
+                window.__bitanic_sidebar_collapsed = localStorage.getItem('bitanic_sidebar_collapsed') === 'true';
+            } catch (e) {
+                window.__bitanic_sidebar_collapsed = false;
+            }
+        })();
+    </script>
+
     @stack('styles')
 </head>
 <body
     class="h-full font-sans text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900 bg-slate-50"
     x-data="{
         sidebarOpen: false,
-        sidebarCollapsed: false,
+        sidebarCollapsed: window.__bitanic_sidebar_collapsed ?? false,
         aiDrawerOpen: false,
         isCompact: false,
+        showLogoutModal: false,
         init() {
             const mq = window.matchMedia('(max-width: 1023px)');
             const sync = (e) => {
@@ -41,7 +54,7 @@
             localStorage.setItem('bitanic_sidebar_collapsed', this.sidebarCollapsed ? 'true' : 'false');
         }
     }"
-    @keydown.escape.window="sidebarOpen = false"
+    @keydown.escape.window="sidebarOpen = false; showLogoutModal = false"
     @open-ai-drawer.window="aiDrawerOpen = true"
     @close-ai-drawer.window="aiDrawerOpen = false"
 >
@@ -51,7 +64,7 @@
 
         <!-- Main Content Area -->
         <div
-            class="flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ease-in-out"
+            class="flex-1 flex flex-col min-w-0"
             :class="sidebarCollapsed ? 'lg:pl-28' : 'lg:pl-72'"
         >
             <!-- Mobile Navigation Bar (compact viewports only) -->
@@ -80,20 +93,10 @@
                 <span class="w-9" aria-hidden="true"></span>
             </header>
 
-            <!-- Global Flash Messages -->
-            @foreach (['success' => ['check-circle-2', 'emerald'], 'warning' => ['alert-triangle', 'amber'], 'error' => ['alert-octagon', 'rose']] as $key => [$icon, $tone])
-                @if(session($key))
-                    <div class="mx-4 sm:mx-6 mt-4 p-4 rounded-lg bg-{{ $tone }}-50 border border-{{ $tone }}-200 flex items-center justify-between text-xs text-{{ $tone }}-800" role="alert">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="{{ $icon }}" class="w-4 h-4 text-{{ $tone }}-600 shrink-0"></i>
-                            <span class="font-medium">{{ session($key) }}</span>
-                        </div>
-                        <button type="button" @click="$el.parentElement.remove()" class="text-{{ $tone }}-600 hover:text-{{ $tone }}-800" aria-label="Tutup notifikasi">
-                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-                @endif
-            @endforeach
+            <!-- Global Floating Flash & Event Toast Notification -->
+            @unless(request()->routeIs('irrigation.*'))
+                @include('components.toast-notifications')
+            @endunless
 
             <!-- Main Page Content -->
             <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6" role="main">
@@ -104,19 +107,19 @@
             <!-- Clean Footer -->
             <footer class="h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
                 <div class="flex items-center gap-2">
-                    <span class="font-semibold text-slate-700">BITANIC Platform</span>
-                    <span>•</span>
-                    <span>Laboratorium IoT SMK Pertanian Presisi</span>
+                    <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
+                    <span class="hidden sm:inline">•</span>
+                    <span class="hidden sm:inline">Laboratorium IoT SMK Pertanian Presisi</span>
                 </div>
                 <div>
-                    <span>Versi 2.0 (LMS Edition)</span>
+                    <span>{{ $platformBranding['version'] ?? 'Versi 2.0 (LMS Edition)' }}</span>
                 </div>
             </footer>
         </div>
     </div>
 
-    <!-- Slide-Over Drawer AI Gemini -->
-    @include('components.slide-over-ai')
+    <!-- Global Action Confirmation Modal (4 Categories) -->
+    <x-action-confirm-modal />
 
     @stack('scripts')
 </body>

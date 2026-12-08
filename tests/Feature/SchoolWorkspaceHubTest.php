@@ -149,26 +149,30 @@ class SchoolWorkspaceHubTest extends TestCase
         $response->assertSee('SMK Pertanian Workspace Hub Testing');
         $response->assertSee('20205555');
         $response->assertSee('School Workspace Hub');
-        $response->assertSee(url('/?school_id='.$this->school->id));
 
         // Tab titles
         $response->assertSee('Profil &amp; Lisensi', false);
         $response->assertSee('Kelas &amp; Siswa', false);
         $response->assertSee('Guru &amp; Admin', false);
-        $response->assertSee('Trainer Kit Meja', false);
+        $response->assertSee('Trainer Kit', false);
         $response->assertSee('Jadwal Lab', false);
-        $response->assertSee('Laporan LKS &amp; Rapor', false);
+        $response->assertSee('Laporan Praktikum');
 
         // Content verification
         $response->assertSee('BITANIC-HUB-2026-TEST');
-        $response->assertSee('XII ATPH 1 Unggulan');
-        $response->assertSee('Randi Siswa Praktikan');
-        $response->assertSee('0098765432');
         $response->assertSee('Bambang Guru ATPH');
         $response->assertSee('Siti Admin Sekolah');
         $response->assertSee('TK-HUB-01');
         $response->assertSee('Praktikum Sensor Tanah &amp; pH Modbus', false);
         $response->assertSee('88.5');
+
+        // Drill-down to classroom workspace confirms class & student details
+        $classResponse = $this->actingAs($this->superuser)
+            ->get(route('master.schools.show', ['school' => $this->school, 'tab' => 'classes', 'classroom_id' => $classroom->id]));
+        $classResponse->assertOk();
+        $classResponse->assertSee('XII ATPH 1 Unggulan');
+        $classResponse->assertSee('Randi Siswa Praktikan');
+        $classResponse->assertSee('0098765432');
     }
 
     public function test_guest_and_unauthorized_roles_cannot_access_school_workspace_hub(): void
@@ -204,7 +208,7 @@ class SchoolWorkspaceHubTest extends TestCase
             'slug' => 'smk-baru-belum-terisi',
             'city' => 'Tasikmalaya',
             'province' => 'Jawa Barat',
-            'status' => 'active',
+            'status' => 'inactive',
         ]);
 
         $response = $this->actingAs($this->superuser)
@@ -212,13 +216,11 @@ class SchoolWorkspaceHubTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('SMK Baru Belum Terisi');
-        $response->assertSee('Belum Memiliki Lisensi LMS Terdaftar');
-        $response->assertSee('Belum ada kelas yang terdaftar');
-        $response->assertSee('Belum ada data siswa terdaftar');
-        $response->assertSee('Belum Ada Akun Admin Sekolah Terdaftar');
+        $response->assertSee('Sekolah Ini Belum Memiliki Registri Lisensi LMS');
+        $response->assertSee('Belum ada Program Keahlian / Jurusan');
         $response->assertSee('Belum ada Trainer Kit yang dialokasikan');
-        $response->assertSee('Belum ada agenda jadwal praktikum');
-        $response->assertSee('Belum ada laporan LKS terkumpul');
+        $response->assertSee('Belum ada laporan praktikum terkumpul');
+        $response->assertSee('Belum ada modul praktikum yang terhubung dengan sekolah ini.');
     }
 
     public function test_superuser_can_provision_school_admin_account_from_hub(): void

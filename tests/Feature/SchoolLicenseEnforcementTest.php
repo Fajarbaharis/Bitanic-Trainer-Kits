@@ -29,8 +29,33 @@ class SchoolLicenseEnforcementTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_license_enforcement_disabled_by_default_permits_all_operations(): void
+    public function test_license_enforcement_config_defaults_to_true_outside_testing(): void
     {
+        $originalAppEnv = $_ENV['APP_ENV'] ?? 'testing';
+        $originalLicenseEnv = $_ENV['LICENSE_ENFORCEMENT_ENABLED'] ?? null;
+
+        unset($_ENV['LICENSE_ENFORCEMENT_ENABLED'], $_SERVER['LICENSE_ENFORCEMENT_ENABLED']);
+        putenv('LICENSE_ENFORCEMENT_ENABLED');
+
+        $_ENV['APP_ENV'] = 'local';
+        $_SERVER['APP_ENV'] = 'local';
+        putenv('APP_ENV=local');
+
+        $config = require config_path('license.php');
+        $this->assertTrue($config['enforcement_enabled']);
+
+        $_ENV['APP_ENV'] = $originalAppEnv;
+        $_SERVER['APP_ENV'] = $originalAppEnv;
+        putenv("APP_ENV={$originalAppEnv}");
+        if ($originalLicenseEnv !== null) {
+            $_ENV['LICENSE_ENFORCEMENT_ENABLED'] = $originalLicenseEnv;
+            putenv("LICENSE_ENFORCEMENT_ENABLED={$originalLicenseEnv}");
+        }
+    }
+
+    public function test_license_enforcement_can_be_disabled_via_config(): void
+    {
+        config(['license.enforcement_enabled' => false]);
         $this->assertFalse(config('license.enforcement_enabled'));
 
         $school = School::create([
@@ -64,7 +89,7 @@ class SchoolLicenseEnforcementTest extends TestCase
             'status' => 'expired',
         ]);
 
-        // When enforcement is disabled (default), guru can still navigate
+        // When enforcement is explicitly disabled via config, guru can still navigate
         $response = $this->actingAs($guru)->get('/schedules');
         $response->assertStatus(200);
     }
@@ -94,7 +119,7 @@ class SchoolLicenseEnforcementTest extends TestCase
         $response->assertStatus(200);
 
         $response = $this->get('/');
-        $response->assertStatus(200);
+        $response->assertRedirect(route('login'));
     }
 
     public function test_enforcement_enabled_redirects_guru_and_siswa_to_expired_notice(): void
@@ -381,5 +406,166 @@ class SchoolLicenseEnforcementTest extends TestCase
         // Immediately on the next request, Siswa access is restored!
         $afterResponse = $this->actingAs($siswa)->get('/reports');
         $afterResponse->assertStatus(200);
+    }
+
+    public function test_uninitialized_license_redirects_guru_and_siswa_to_notice_page(): void
+    {
+        config(['license.enforcement_enabled' => true]);
+
+        $school = School::create([
+            'npsn' => '88000007',
+            'name' => 'SMK Pertanian Majalengka',
+            'slug' => 'smk-pertanian-majalengka',
+            'status' => 'active',
+        ]);
+
+        $guru = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => User::ROLE_GURU,
+            'is_active' => true,
+        ]);
+
+        $siswa = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => User::ROLE_SISWA,
+            'is_active' => true,
+        ]);
+
+        // No SchoolLicense created for this school
+
+        $responseGuru = $this->actingAs($guru)->get('/schedules');
+        $responseGuru->assertRedirect(route('school.license.expired'));
+
+        $responseSiswa = $this->actingAs($siswa)->get('/reports');
+        $responseSiswa->assertRedirect(route('school.license.expired'));
+
+        $noticeResponse = $this->actingAs($guru)->get('/school/license-expired');
+        $noticeResponse->assertStatus(200);
+        $noticeResponse->assertSee('LMS Sekolah Belum Diinisialisasi');
+        $noticeResponse->assertSee('Belum Diinisialisasi');
+    }
+
+    public function test_uninitialized_license_allows_school_admin_settings_and_license_page_only(): void
+    {
+        config(['license.enforcement_enabled' => true]);
+
+        $school = School::create([
+            'npsn' => '88000008',
+            'name' => 'SMK Pertanian Subang',
+            'slug' => 'smk-pertanian-subang',
+            'status' => 'active',
+        ]);
+
+        $admin = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => User::ROLE_ADMIN_SEKOLAH,
+            'is_active' => true,
+        ]);
+
+        // No SchoolLicense created
+
+        // Admin can view license page
+        $licenseView = $this->actingAs($admin)->get('/school/license');
+        $licenseView->assertStatus(200);
+        $licenseView->assertSee('Lisensi LMS Belum Diinisialisasi');
+
+        // Admin can view settings
+        $settingsView = $this->actingAs($admin)->get('/settings');
+        $settingsView->assertStatus(200);
+
+        // Admin cannot view operational pages (redirected to license show with error)
+        $userDir = $this->actingAs($admin)->get('/users-data');
+        $userDir->assertRedirect(route('school.license.show'));
+        $userDir->assertSessionHas('error');
+    }
+
+    public function test_pending_license_redirects_guru_and_siswa_to_notice_page(): void
+    {
+        config(['license.enforcement_enabled' => true]);
+
+        $school = School::create([
+            'npsn' => '88000009',
+            'name' => 'SMK Pertanian Kuningan',
+            'slug' => 'smk-pertanian-kuningan',
+            'status' => 'active',
+        ]);
+
+        $guru = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => User::ROLE_GURU,
+            'is_active' => true,
+        ]);
+
+        // License starts in future (test now is 2026-06-01)
+        $license = SchoolLicense::create([
+            'school_id' => $school->id,
+            'license_number' => 'LIC-SMK-2026-PEND01',
+            'status' => SchoolLicense::STATUS_PENDING,
+            'start_date' => '2026-07-01',
+            'expiration_date' => '2027-07-01',
+        ]);
+
+        SchoolLicenseTerm::create([
+            'license_id' => $license->id,
+            'term_number' => 1,
+            'term_type' => SchoolLicenseTerm::TYPE_INITIAL_INCLUDED,
+            'start_date' => '2026-07-01',
+            'expiration_date' => '2027-07-01',
+            'status' => 'pending',
+        ]);
+
+        $response = $this->actingAs($guru)->get('/schedules');
+        $response->assertRedirect(route('school.license.expired'));
+
+        $noticeResponse = $this->actingAs($guru)->get('/school/license-expired');
+        $noticeResponse->assertStatus(200);
+        $noticeResponse->assertSee('Lisensi Menunggu Tanggal Efektif');
+        $noticeResponse->assertSee('Menunggu Efektif (Pending)');
+    }
+
+    public function test_pending_license_allows_school_admin_settings_and_license_page_only(): void
+    {
+        config(['license.enforcement_enabled' => true]);
+
+        $school = School::create([
+            'npsn' => '88000010',
+            'name' => 'SMK Pertanian Pangandaran',
+            'slug' => 'smk-pertanian-pangandaran',
+            'status' => 'active',
+        ]);
+
+        $admin = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => User::ROLE_ADMIN_SEKOLAH,
+            'is_active' => true,
+        ]);
+
+        $license = SchoolLicense::create([
+            'school_id' => $school->id,
+            'license_number' => 'LIC-SMK-2026-PEND02',
+            'status' => SchoolLicense::STATUS_PENDING,
+            'start_date' => '2026-07-01',
+            'expiration_date' => '2027-07-01',
+        ]);
+
+        SchoolLicenseTerm::create([
+            'license_id' => $license->id,
+            'term_number' => 1,
+            'term_type' => SchoolLicenseTerm::TYPE_INITIAL_INCLUDED,
+            'start_date' => '2026-07-01',
+            'expiration_date' => '2027-07-01',
+            'status' => 'pending',
+        ]);
+
+        $licenseView = $this->actingAs($admin)->get('/school/license');
+        $licenseView->assertStatus(200);
+        $licenseView->assertSee('Menunggu Efektif');
+
+        $settingsView = $this->actingAs($admin)->get('/settings');
+        $settingsView->assertStatus(200);
+
+        $userDir = $this->actingAs($admin)->get('/users-data');
+        $userDir->assertRedirect(route('school.license.show'));
+        $userDir->assertSessionHas('error');
     }
 }

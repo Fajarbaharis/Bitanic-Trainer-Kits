@@ -190,6 +190,7 @@ class TelemetryHistoryTest extends TestCase
             'nitrogen' => 55.0,
             'phosphorus' => 28.0,
             'potassium' => 115.0,
+            'flow_rate' => 2.5,
             'raw_payload' => ['sample' => 'test'],
             'recorded_at' => now(),
         ]);
@@ -203,9 +204,63 @@ class TelemetryHistoryTest extends TestCase
         $content = $response->streamedContent();
         $this->assertStringContainsString('Waktu Pengukuran (WIB)', $content);
         $this->assertStringContainsString('pH Tanah', $content);
+        $this->assertStringContainsString('Debit Air (L/min)', $content);
         $this->assertStringContainsString('Asal Data', $content);
         $this->assertStringContainsString('Status Kondisi', $content);
         $this->assertStringContainsString('KIT-01', $content);
         $this->assertStringContainsString('6.20', $content);
+        $this->assertStringContainsString('2.5', $content);
+    }
+
+    public function test_history_supports_quick_range_and_realtime_auto_submit_filters(): void
+    {
+        $device = Device::create([
+            'school_id' => $this->school->id,
+            'code' => 'KIT-RNG',
+            'name' => 'Meja Praktik Range',
+            'connection_type' => 'wifi',
+            'is_active' => true,
+        ]);
+
+        // Recent reading (within 24h)
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'hardware',
+            'ph' => 6.4,
+            'ec' => 1400.0,
+            'humidity' => 55.0,
+            'temperature' => 25.0,
+            'nitrogen' => 60.0,
+            'phosphorus' => 35.0,
+            'potassium' => 140.0,
+            'recorded_at' => now()->subHours(2),
+        ]);
+
+        // Older reading (5 days ago)
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'hardware',
+            'ph' => 6.8,
+            'ec' => 1500.0,
+            'humidity' => 58.0,
+            'temperature' => 26.0,
+            'nitrogen' => 65.0,
+            'phosphorus' => 38.0,
+            'potassium' => 145.0,
+            'recorded_at' => now()->subDays(5),
+        ]);
+
+        $response = $this->get(route('telemetry.history', [
+            'device_id' => $device->id,
+            'range' => '24h',
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('24 Jam Terakhir (WIB)');
+        $response->assertSee('6,4');
+        $response->assertDontSee('6,8');
+        $response->assertSee('onchange="this.form.requestSubmit()"', false);
+        $response->assertDontSee('Tambah 10 Data Simulasi');
+        $response->assertDontSee('Export CSV');
     }
 }

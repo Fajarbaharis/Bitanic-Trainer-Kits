@@ -28,12 +28,12 @@ class PlantingMediaPolicy
             return false;
         }
 
-        if (! $user->school_id) {
+        if (! $user->effectiveSchoolId()) {
             return false;
         }
 
         if ($media !== null) {
-            return (int) $user->school_id === (int) $media->school_id;
+            return (int) $user->effectiveSchoolId() === (int) $media->school_id;
         }
 
         return true;

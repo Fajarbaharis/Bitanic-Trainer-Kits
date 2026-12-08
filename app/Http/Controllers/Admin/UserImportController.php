@@ -4,35 +4,33 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\User\BulkImportUsersAction;
 use App\Http\Controllers\Controller;
+use App\Services\Excel\ExcelTemplateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
 class UserImportController extends Controller
 {
     /**
-     * Download a sample CSV template for importing students and teachers.
+     * Download the official Bitanic Excel (.xlsx) template for importing students or teachers.
      */
-    public function template(): StreamedResponse
+    public function template(Request $request, ExcelTemplateService $excelService): BinaryFileResponse
     {
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="template_import_siswa_guru_bitanic.csv"',
-        ];
+        $type = strtolower((string) $request->query('type', 'siswa'));
 
-        return response()->stream(function () {
-            $handle = fopen('php://output', 'w');
-            // Header baris CSV
-            fputcsv($handle, ['nama', 'email', 'role', 'nisn_nip', 'kelas', 'kelompok', 'trainer_kit']);
-            // Contoh baris Siswa
-            fputcsv($handle, ['Ahmad Fauzi', 'ahmad.fauzi@siswa.smk.belajar.id', 'siswa', '0051234567', 'X ATPH 1', 'Kelompok 1', 'BITANIC-TK-01']);
-            fputcsv($handle, ['Siti Rahmawati', 'siti.rahma@siswa.smk.belajar.id', 'siswa', '0051234568', 'X ATPH 1', 'Kelompok 1', 'BITANIC-TK-01']);
-            // Contoh baris Guru
-            fputcsv($handle, ['Budi Santoso, S.P.', 'budi.santoso@guru.smk.belajar.id', 'guru', '198501012010011001', '', '', '']);
-            fclose($handle);
-        }, 200, $headers);
+        if ($type === 'guru') {
+            $filePath = $excelService->generateTeacherTemplate();
+            $filename = 'template_import_guru_bitanic.xlsx';
+        } else {
+            $filePath = $excelService->generateStudentTemplate();
+            $filename = 'template_import_siswa_bitanic.xlsx';
+        }
+
+        return response()->download($filePath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 
     public function preview(Request $request, BulkImportUsersAction $action): JsonResponse
@@ -42,26 +40,29 @@ class UserImportController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang berwenang mengimpor akun pengguna.');
         }
 
-        if (! $user->isSuperuser() && ! $user->school_id) {
+        if (! $user->isSuperuser() && ! $user->effectiveSchoolId()) {
             abort(403, 'Akses impor pengguna memerlukan asosiasi sekolah yang valid.');
         }
 
         $validated = $request->validate([
             'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:10240'],
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
+            'default_role' => ['nullable', 'string', 'in:siswa,guru'],
         ]);
 
         $targetSchoolId = ($user && ! $user->isSuperuser())
-            ? $user->school_id
+            ? $user->effectiveSchoolId()
             : ($request->input('school_id') ? (int) $request->input('school_id') : $user?->school_id);
 
+        $defaultRole = $validated['default_role'] ?? null;
+
         try {
-            $result = $action->preview($validated['file'], $targetSchoolId);
+            $result = $action->preview($validated['file'], $targetSchoolId, $defaultRole);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
             report($exception);
-            throw ValidationException::withMessages(['file' => 'Berkas tidak dapat dibaca. Pastikan CSV atau XLSX memiliki baris header dan format yang valid.']);
+            throw ValidationException::withMessages(['file' => 'Berkas tidak dapat dibaca. Pastikan berkas Excel (.xlsx) memiliki baris header dan format yang valid.']);
         }
 
         return response()->json($result);
@@ -74,27 +75,39 @@ class UserImportController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang berwenang mengimpor akun pengguna.');
         }
 
-        if (! $user->isSuperuser() && ! $user->school_id) {
+        if (! $user->isSuperuser() && ! $user->effectiveSchoolId()) {
             abort(403, 'Akses impor pengguna memerlukan asosiasi sekolah yang valid.');
         }
 
         $validated = $request->validate([
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
+            'default_role' => ['nullable', 'string', 'in:siswa,guru'],
             'rows' => ['required', 'array', 'min:1', 'max:500'],
             'rows.*.name' => ['required', 'string', 'max:255'],
             'rows.*.email' => ['required', 'email', 'max:255'],
-            'rows.*.role' => ['required', 'in:siswa,guru'],
+            'rows.*.role' => ['nullable', 'in:siswa,guru'],
             'rows.*.identifier_number' => ['nullable', 'string', 'max:100'],
+            'rows.*.phone' => ['nullable', 'string', 'max:50'],
             'rows.*.class_grade' => ['nullable', 'string', 'max:100'],
             'rows.*.group_name' => ['nullable', 'string', 'max:100'],
             'rows.*.assigned_kit' => ['nullable', 'string', 'max:100'],
         ]);
 
         $targetSchoolId = ($user && ! $user->isSuperuser())
-            ? $user->school_id
+            ? $user->effectiveSchoolId()
             : ($request->input('school_id') ? (int) $request->input('school_id') : $user?->school_id);
 
-        $result = $action->execute($validated['rows'], $targetSchoolId, $user);
+        $defaultRole = $validated['default_role'] ?? null;
+
+        $rows = array_map(function ($row) use ($defaultRole) {
+            if (empty($row['role']) && $defaultRole) {
+                $row['role'] = $defaultRole;
+            }
+
+            return $row;
+        }, $validated['rows']);
+
+        $result = $action->execute($rows, $targetSchoolId, $user);
 
         return response()->json($result);
     }

@@ -36,7 +36,7 @@ class ModulePracticumPolicy
         }
 
         // Must belong to the same school
-        return $user->school_id && (int) $user->school_id === (int) $module->school_id;
+        return $user->effectiveSchoolId() && (int) $user->effectiveSchoolId() === (int) $module->school_id;
     }
 
     /**
@@ -48,8 +48,8 @@ class ModulePracticumPolicy
             return true;
         }
 
-        // Teachers and school admins can create custom modules for their school
-        return ($user->isGuru() || $user->isAdmin()) && (bool) $user->school_id;
+        // School admins can create custom modules for their school (guru is read-only)
+        return $user->isAdmin() && (bool) $user->effectiveSchoolId();
     }
 
     /**
@@ -62,15 +62,15 @@ class ModulePracticumPolicy
             return true;
         }
 
-        // Teachers/Admins cannot mutate core/global modules directly
+        // Admins cannot mutate core/global modules directly
         if ($module->isGlobal()) {
             return false;
         }
 
-        // For school custom modules, must be teacher/admin of that school
-        return ($user->isGuru() || $user->isAdmin())
-            && $user->school_id
-            && (int) $user->school_id === (int) $module->school_id;
+        // For school custom modules, must be admin of that school (guru is read-only)
+        return $user->isAdmin()
+            && $user->effectiveSchoolId()
+            && (int) $user->effectiveSchoolId() === (int) $module->school_id;
     }
 
     /**
@@ -87,9 +87,9 @@ class ModulePracticumPolicy
             return false;
         }
 
-        return ($user->isGuru() || $user->isAdmin())
-            && $user->school_id
-            && (int) $user->school_id === (int) $module->school_id;
+        return $user->isAdmin()
+            && $user->effectiveSchoolId()
+            && (int) $user->effectiveSchoolId() === (int) $module->school_id;
     }
 
     /**
@@ -101,6 +101,6 @@ class ModulePracticumPolicy
             return true;
         }
 
-        return ($user->isGuru() || $user->isAdmin()) && (bool) $user->school_id;
+        return $user->isAdmin() && (bool) $user->effectiveSchoolId();
     }
 }

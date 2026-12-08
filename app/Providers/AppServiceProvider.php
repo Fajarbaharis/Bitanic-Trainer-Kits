@@ -4,23 +4,31 @@ namespace App\Providers;
 
 use App\Models\ActivitySchedule;
 use App\Models\Classroom;
+use App\Models\CropType;
 use App\Models\Device;
+use App\Models\IrrigationSchedule;
 use App\Models\Media;
 use App\Models\ModulePracticum;
 use App\Models\School;
 use App\Models\SchoolLicense;
+use App\Models\SoilType;
 use App\Models\StudentReport;
 use App\Models\TrainerKitInventory;
 use App\Policies\ActivitySchedulePolicy;
 use App\Policies\ClassroomPolicy;
+use App\Policies\CropTypePolicy;
 use App\Policies\DevicePolicy;
+use App\Policies\IrrigationPolicy;
 use App\Policies\ModulePracticumPolicy;
 use App\Policies\PlantingMediaPolicy;
 use App\Policies\SchoolLicensePolicy;
 use App\Policies\SchoolPolicy;
+use App\Policies\SoilTypePolicy;
 use App\Policies\StudentReportPolicy;
 use App\Policies\TrainerKitInventoryPolicy;
+use App\Services\System\PlatformBrandingService;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -47,5 +55,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TrainerKitInventory::class, TrainerKitInventoryPolicy::class);
         Gate::policy(SchoolLicense::class, SchoolLicensePolicy::class);
         Gate::policy(ModulePracticum::class, ModulePracticumPolicy::class);
+        Gate::policy(CropType::class, CropTypePolicy::class);
+        Gate::policy(SoilType::class, SoilTypePolicy::class);
+        Gate::policy(IrrigationSchedule::class, IrrigationPolicy::class);
+
+        View::composer(['auth.login', 'layouts.app', 'components.sidebar'], function ($view): void {
+            $view->with('platformBranding', app(PlatformBrandingService::class)->get());
+        });
     }
 }

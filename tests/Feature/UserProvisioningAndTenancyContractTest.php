@@ -405,7 +405,7 @@ class UserProvisioningAndTenancyContractTest extends TestCase
         $this->assertTrue(in_array($responseDel->status(), [403, 404], true));
     }
 
-    public function test_student_personal_data_isolation_on_reports_and_assessment(): void
+    public function test_student_personal_data_isolation_on_reports(): void
     {
         $studentA1 = User::create([
             'name' => 'Siswa A1 Isolasi',
@@ -450,12 +450,6 @@ class UserProvisioningAndTenancyContractTest extends TestCase
         $respReports->assertOk();
         $respReports->assertSee('Siswa A1 Isolasi');
         $respReports->assertDontSee('Siswa A2 Isolasi');
-
-        // Student A1 visiting assessment sees ONLY their own grade
-        $respAssess = $this->actingAs($studentA1)->get('/assessment');
-        $respAssess->assertOk();
-        $respAssess->assertSee('Siswa A1 Isolasi');
-        $respAssess->assertDontSee('Siswa A2 Isolasi');
     }
 
     public function test_school_scoped_csv_exports_contain_only_own_school_data(): void
@@ -468,14 +462,14 @@ class UserProvisioningAndTenancyContractTest extends TestCase
             'school_id' => $this->schoolA->id,
         ]);
 
-        User::create([
+        $studentA = User::create([
             'name' => 'Siswa Unik Sekolah A',
             'email' => 'siswa.unik.a@bitanic.test',
             'password' => Hash::make('P@ssword123!'),
             'role' => 'siswa',
             'school_id' => $this->schoolA->id,
         ]);
-        User::create([
+        $studentB = User::create([
             'name' => 'Siswa Unik Sekolah B',
             'email' => 'siswa.unik.b@bitanic.test',
             'password' => Hash::make('P@ssword123!'),
@@ -483,8 +477,29 @@ class UserProvisioningAndTenancyContractTest extends TestCase
             'school_id' => $this->schoolB->id,
         ]);
 
-        // Admin Sekolah A exports assessment CSV
-        $resp = $this->actingAs($adminA)->get('/assessment/export');
+        $module = ModulePracticum::first() ?? ModulePracticum::create([
+            'title' => 'Modul 1 Export',
+            'meeting_number' => 1,
+            'description' => 'Test Desc',
+            'duration_minutes' => 90,
+            'rubric' => [],
+        ]);
+
+        StudentReport::create([
+            'user_id' => $studentA->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+            'lks_answers' => ['q1' => 'Jawaban A'],
+        ]);
+        StudentReport::create([
+            'user_id' => $studentB->id,
+            'module_id' => $module->id,
+            'status' => 'submitted',
+            'lks_answers' => ['q1' => 'Jawaban B'],
+        ]);
+
+        // Admin Sekolah A exports reports CSV
+        $resp = $this->actingAs($adminA)->get('/reports/export');
         $resp->assertOk();
         $content = $resp->streamedContent();
         $this->assertStringContainsString('Siswa Unik Sekolah A', $content);
@@ -626,37 +641,6 @@ class UserProvisioningAndTenancyContractTest extends TestCase
         $report->refresh();
         $this->assertEquals('graded', $report->status);
         $this->assertEquals(100.0, (float) $report->final_grade);
-    }
-
-    public function test_competency_assessment_honors_provenance_without_historical_fallback(): void
-    {
-        $student = User::create([
-            'name' => 'Siswa Tanpa LKS',
-            'email' => 'siswa.nolks@bitanic.test',
-            'password' => Hash::make('P@ssword123!'),
-            'role' => 'siswa',
-            'school_id' => $this->schoolA->id,
-        ]);
-
-        // Historical profile grade
-        UserProfile::create([
-            'user_id' => $student->id,
-            'type' => 'siswa',
-            'average_grade' => 88.5,
-            'competency_predicative' => 'A',
-        ]);
-
-        $teacher = User::create([
-            'name' => 'Guru Penilai',
-            'email' => 'guru.penilai@bitanic.test',
-            'password' => Hash::make('P@ssword123!'),
-            'role' => 'guru',
-            'school_id' => $this->schoolA->id,
-        ]);
-
-        $resp = $this->actingAs($teacher)->get('/assessment');
-        $resp->assertOk();
-        $resp->assertDontSee('88.5');
     }
 
     public function test_device_reboot_and_calibration_simulation(): void

@@ -46,6 +46,42 @@
         this.showEditModal = true;
     },
 
+    deleteModal: {
+        open: false,
+        title: '',
+        itemName: '',
+        itemDetails: '',
+        actionUrl: '',
+        countdown: 5,
+        timer: null,
+        startTimer() {
+            this.countdown = 5;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = setInterval(() => {
+                if (this.countdown > 0) {
+                    this.countdown--;
+                } else {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            }, 1000);
+        },
+        close() {
+            this.open = false;
+            if (this.timer) clearInterval(this.timer);
+            this.timer = null;
+        }
+    },
+
+    confirmDelete(url, title, name, details) {
+        this.deleteModal.actionUrl = url;
+        this.deleteModal.title = title;
+        this.deleteModal.itemName = name;
+        this.deleteModal.itemDetails = details;
+        this.deleteModal.open = true;
+        this.deleteModal.startTimer();
+    },
+
     async handleFileSelect(e) {
         const file = e.target.files[0];
         if (!file) return;
@@ -103,6 +139,7 @@
             });
             const data = await res.json();
             if (res.ok) {
+                window.notifyAfterReload?.('success', data.message || `Berhasil mengimpor ${validRows.length} data pengguna.`);
                 window.location.reload();
             } else {
                 this.importError = data.message || 'Gagal melakukan eksekusi import.';
@@ -117,8 +154,12 @@
     <!-- Page Header (Unboxed, Bitanic Standard) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+            <x-breadcrumb :items="[
+                ['label' => \App\Support\BreadcrumbGroup::for('users')],
+                ['label' => 'Master Data Pengguna'],
+            ]" />
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-                Direktori
+                Master Data Pengguna
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
                 Data pengguna dan keanggotaan institusi sekolah
@@ -132,7 +173,7 @@
                     @if($currentRole)<input type="hidden" name="role" value="{{ $currentRole }}">@endif
                     @if($search !== '')<input type="hidden" name="q" value="{{ $search }}">@endif
                     <label for="school_id" class="text-xs text-slate-500 font-medium">Sekolah:</label>
-                    <select id="school_id" name="school_id" onchange="this.form.submit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
+                    <select id="school_id" name="school_id" onchange="this.form.requestSubmit()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] shadow-2xs">
                         <option value="">Semua Sekolah</option>
                         @foreach($schools as $school)
                             <option value="{{ $school->id }}" {{ (string) $selectedSchoolId === (string) $school->id ? 'selected' : '' }}>{{ $school->name }}</option>
@@ -166,27 +207,7 @@
         </div>
     </div>
 
-    <!-- Flash Messages -->
-    @if (session('success'))
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    @if ($errors->any())
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-            <div class="font-bold flex items-center gap-1.5">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0"></i>
-                <span>Perhatian: Ada kesalahan validasi</span>
-            </div>
-            <ul class="list-disc list-inside space-y-0.5 text-rose-700">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    <x-validation-errors />
 
     <!-- Summary Metrics Strip (Restrained, Bitanic Standard) -->
     <div class="grid grid-cols-3 gap-3">
@@ -228,42 +249,64 @@
             </a>
             <a
                 href="{{ url('/users-data?role=admin' . ($selectedSchoolId ? '&school_id=' . $selectedSchoolId : '')) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ in_array($currentRole, ['admin', 'admin_sekolah', 'superuser'], true) ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ in_array($currentRole, ['admin', 'admin_sekolah', 'super_admin_sekolah', 'superuser'], true) ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
             >
                 Admin
             </a>
         </div>
 
         <!-- Search Input -->
-        <form method="GET" action="{{ url('/users-data') }}" class="flex items-center gap-2">
+        <form
+            id="users-filter-form"
+            method="GET"
+            action="{{ url('/users-data') }}"
+            data-turbo-frame="users_table"
+            data-turbo-action="advance"
+            x-data="{
+                search: '{{ addslashes($search ?? '') }}',
+                isSearching: false
+            }"
+            @turbo:submit-start.window="if ($event.detail?.form?.id === 'users-filter-form') isSearching = true"
+            @turbo:submit-end.window="if ($event.detail?.form?.id === 'users-filter-form') isSearching = false"
+            class="flex items-center gap-2 w-full sm:w-auto"
+        >
             @if($currentRole)
                 <input type="hidden" name="role" value="{{ $currentRole }}">
             @endif
             @if($isSuperuser && $selectedSchoolId)
                 <input type="hidden" name="school_id" value="{{ $selectedSchoolId }}">
             @endif
-            <div class="relative">
+            <div class="relative w-full sm:w-72">
+                <i data-lucide="search" x-show="!isSearching" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <svg x-show="isSearching" x-cloak class="w-4 h-4 text-emerald-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
                 <input
                     type="text"
                     name="q"
+                    x-model="search"
+                    @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
-                    placeholder="Cari nama, NISN, NIP..."
-                    class="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] w-56 sm:w-64"
+                    placeholder="Cari nama, NISN, NIP, kelas..."
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 >
-                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5"></i>
+                <button
+                    type="button"
+                    x-show="search && search.length > 0"
+                    x-cloak
+                    @click="search = ''; $nextTick(() => { $el.form.requestSubmit(); })"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                    title="Bersihkan pencarian"
+                >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold transition-colors shadow-2xs">
-                Cari
-            </button>
-            @if($search)
-                <a href="{{ url('/users-data' . ($currentRole ? '?role=' . $currentRole : '') . ($selectedSchoolId ? ($currentRole ? '&' : '?') . 'school_id=' . $selectedSchoolId : '')) }}" class="text-xs text-slate-500 hover:text-slate-800 font-medium">
-                    Reset
-                </a>
-            @endif
         </form>
     </div>
 
     <!-- Users Table -->
+    <turbo-frame id="users_table" target="_top">
     <div class="bg-white border border-slate-200/80 rounded-xl shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
@@ -274,7 +317,7 @@
                         <th class="py-3 px-4">Nomor Identitas</th>
                         <th class="py-3 px-4">Kelas / Kelompok</th>
                         <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-center">Meja Kit</th>
+                        <th class="py-3 px-4 text-center">Unit Kit</th>
                         @if($isAdmin)
                             <th class="py-3 px-4 text-right">Aksi</th>
                         @endif
@@ -298,6 +341,10 @@
                                 @elseif($u->role === 'superuser')
                                     <span class="px-2 py-0.5 rounded text-[10px] font-medium uppercase bg-slate-200 text-slate-800 border border-slate-300/60">
                                         Superuser
+                                    </span>
+                                @elseif($u->role === 'super_admin_sekolah')
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-medium uppercase bg-emerald-100 text-emerald-800 border border-emerald-200/80">
+                                        Super Admin Sekolah
                                     </span>
                                 @elseif($u->role === 'admin_sekolah' || $u->role === 'admin')
                                     <span class="px-2 py-0.5 rounded text-[10px] font-medium uppercase bg-slate-200 text-slate-800 border border-slate-300/60">
@@ -359,7 +406,7 @@
                             </td>
                             @if($isAdmin)
                                 <td class="py-3 px-4 text-right">
-                                    @if($isSuperuser || !in_array($u->role, ['superuser', 'admin', 'admin_sekolah']))
+                                    @if($isSuperuser || !in_array($u->role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah']))
                                         <div class="flex items-center justify-end gap-1.5">
                                             <button
                                                 type="button"
@@ -370,28 +417,33 @@
                                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                             </button>
                                             @if($u->id !== auth()->id())
-                                                <form method="POST" action="{{ route('users.toggle-status', $u->id) }}" onsubmit="return confirm('Ubah status aktif akun ini?')">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg transition-colors {{ ($u->is_active ?? true) ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50' }}"
-                                                        title="{{ ($u->is_active ?? true) ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
-                                                    >
-                                                        <i data-lucide="{{ ($u->is_active ?? true) ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
-                                                <form method="POST" action="{{ route('users.destroy', $u->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun ini secara permanen?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button
-                                                        type="submit"
-                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                                        title="Hapus Akun"
-                                                    >
-                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    type="button"
+                                                    @click="$dispatch('open-confirm-modal', {
+                                                        actionUrl: '{{ route('users.toggle-status', $u->id) }}',
+                                                        method: 'PATCH',
+                                                        theme: 'info',
+                                                        countdown: 0,
+                                                        title: 'Ubah Status Akun Pengguna',
+                                                        badge: 'Status Akun',
+                                                        itemName: '{{ $u->name }} ({{ $u->email }})',
+                                                        itemDetails: 'Mengubah status akun menjadi {{ ($u->is_active ?? true) ? 'Nonaktif (pengguna tidak akan dapat masuk ke sistem)' : 'Aktif (pengguna dapat masuk kembali ke sistem)' }}.',
+                                                        confirmText: 'Ya, {{ ($u->is_active ?? true) ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}'
+                                                    })"
+                                                    class="p-1.5 rounded-lg transition-colors cursor-pointer {{ ($u->is_active ?? true) ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50' }}"
+                                                    title="{{ ($u->is_active ?? true) ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}"
+                                                >
+                                                    <i data-lucide="{{ ($u->is_active ?? true) ? 'user-x' : 'user-check' }}" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="confirmDelete('{{ route('users.destroy', $u->id) }}', 'Hapus Akun Pengguna', '{{ $u->name }} ({{ $u->email }})', 'Menghapus akun ini akan menghapus hak akses login dan seluruh profil terkait. Tindakan ini permanen.')"
+                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                                    title="Hapus Akun"
+                                                    aria-label="Hapus {{ $u->name }}"
+                                                >
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
                                             @endif
                                         </div>
                                     @else
@@ -411,12 +463,9 @@
             </table>
         </div>
 
-        @if($users->hasPages())
-            <div class="p-4 border-t border-slate-100">
-                {{ $users->links() }}
-            </div>
-        @endif
+        <x-table-pagination :paginator="$users" />
     </div>
+    </turbo-frame>
 
     @if($isAdmin)
         <!-- Modal: Tambah Pengguna Baru -->
@@ -425,7 +474,7 @@
             x-cloak
             class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-            <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showCreateModal = false">
+            <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <h3 class="font-bold text-slate-900 text-base">Tambah Pengguna Baru</h3>
@@ -515,7 +564,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Meja Trainer Kit</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit</label>
                             <select name="assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
                                 <option value="">-- Bebas --</option>
                                 @foreach($devices as $dev)
@@ -544,7 +593,7 @@
             x-cloak
             class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-            <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200" @click.outside="showEditModal = false">
+            <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <h3 class="font-bold text-slate-900 text-base">Edit Data Pengguna</h3>
@@ -578,6 +627,7 @@
                                 <option value="guru">Guru Pembimbing</option>
                                 @if($isSuperuser)
                                     <option value="admin_sekolah">Admin Sekolah</option>
+                                    <option value="super_admin_sekolah">Super Admin Sekolah</option>
                                 @endif
                             </select>
                         </div>
@@ -625,7 +675,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Meja Trainer Kit</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Trainer Kit</label>
                             <select name="assigned_kit_id" x-model="editUserData.assigned_kit_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none font-mono">
                                 <option value="">-- Bebas --</option>
                                 @foreach($devices as $dev)
@@ -649,7 +699,7 @@
             x-cloak
             class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-            <div class="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200 max-h-[90vh] flex flex-col" @click.outside="showImportModal = false">
+            <div class="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200 max-h-[90vh] flex flex-col">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
                     <div>
                         <h3 class="font-bold text-slate-900 text-base">Bulk Import Akun Pengguna (Siswa &amp; Guru)</h3>
@@ -756,5 +806,8 @@
             </div>
         </div>
     @endif
+
+    <!-- Modal Konfirmasi Hapus dengan Countdown 5 Detik -->
+    <x-delete-confirm-modal />
 </div>
 @endsection

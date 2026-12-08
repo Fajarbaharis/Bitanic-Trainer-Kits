@@ -22,9 +22,9 @@ while IFS=$'\t' read -r pr_number pr_branch pr_base pr_author pr_title; do
   echo "-----------------------------------------------------------------"
   echo "🔍 Memeriksa PR #$pr_number: '$pr_title' (oleh $pr_author, branch: $pr_branch -> $pr_base)..."
 
-  # Promosi ke main memerlukan peninjauan rilis produksi
-  if [ "$pr_base" = "main" ]; then
-    echo "  🛡️ PR menuju 'main' adalah rilis produksi. Memerlukan approval manual rilis. Dilewati."
+  # Promosi ke staging atau main memerlukan peninjauan manual (QC / Pimpinan)
+  if [[ "$pr_base" == "main" || "$pr_base" == "staging" ]]; then
+    echo "  🛡️ PR menuju '$pr_base' memerlukan approval manual (QC / Pimpinan). Dilewati dari auto-merge."
     continue
   fi
 

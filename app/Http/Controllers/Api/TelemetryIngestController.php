@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Hardware\IngestManualHexFrameAction;
 use App\Actions\Telemetry\IngestTelemetryAction;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\SerialDebugLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TelemetryIngestController extends Controller
 {
-    public function store(Request $request, IngestTelemetryAction $action): JsonResponse
+    public function store(Request $request, IngestTelemetryAction $action, IngestManualHexFrameAction $serialAction): JsonResponse
     {
         $request->validate([
             'soilrs485' => 'required|array',
@@ -23,6 +25,13 @@ class TelemetryIngestController extends Controller
             'soilrs485.Ph' => 'nullable|numeric',
             'soilrs485.Temperature' => 'nullable|numeric',
             'soilrs485.Humidity' => 'nullable|numeric',
+            'soilrs485.FlowRate' => 'nullable|numeric',
+            'soilrs485.flow_rate' => 'nullable|numeric',
+            'soilrs485.Debit' => 'nullable|numeric',
+            'flow_rate' => 'nullable|numeric',
+            'FlowRate' => 'nullable|numeric',
+            'debit' => 'nullable|numeric',
+            'raw_frame_hex' => 'nullable|string|max:512',
         ]);
 
         /** @var Device $device */
@@ -53,6 +62,16 @@ class TelemetryIngestController extends Controller
 
         $reading = $action->execute($device, $request->all(), provenance: 'hardware');
 
+        if ($request->filled('raw_frame_hex')) {
+            $serialAction->execute(
+                $device,
+                (string) $request->input('raw_frame_hex'),
+                null,
+                SerialDebugLog::PROVENANCE_HARDWARE,
+                'hardware_ingest'
+            );
+        }
+
         $formatReading = static fn ($val): ?float => $val !== null ? (float) $val : null;
 
         return response()->json([
@@ -70,6 +89,7 @@ class TelemetryIngestController extends Controller
                     'ph' => $formatReading($reading->ph),
                     'temperature' => $formatReading($reading->temperature),
                     'humidity' => $formatReading($reading->humidity),
+                    'flow_rate' => $formatReading($reading->flow_rate),
                 ],
                 'threshold_flags' => $reading->threshold_flags,
             ],
