@@ -191,15 +191,14 @@ ONE PAGE → IMPLEMENT → TEST → SCREENSHOT → PO REVIEW → APPROVAL → NE
 
 ---
 
-## 14. Verified Quality Gates (Current HEAD `345eb73`)
+## 14. Verified Quality Gates (`fix/btn-scr-2026-002-remediation`)
 
 | Gate | Result |
 |------|--------|
-| PHPUnit (SQLite) | 370 tests / 1960 assertions / 5 skipped — PASS |
-| PHPUnit (PostgreSQL `bitanic_test`) | 351 tests / 1913 assertions / 4 skipped — PASS |
+| PHPUnit (SQLite) | Pending GitHub CI (`pdo_sqlite` extension not installed in local PHP 8.4 runtime) |
+| PHPUnit (PostgreSQL `bitanic_test`) | 893 passed / 5862 assertions / 10 skipped (130.81s) — PASS |
 | Pint (`--test`) | PASS |
-| `npm run build` | 5.71s — PASS |
-| Browser smoke (guest 16 routes) | HTTP 200, 0 console errors, 0 failed requests |
+| `npm run build` | 27.25s — PASS |
 | Baseline assets | `git status --short -- upi-edge dump_upiedge.sql` — clean |
 
 ---
