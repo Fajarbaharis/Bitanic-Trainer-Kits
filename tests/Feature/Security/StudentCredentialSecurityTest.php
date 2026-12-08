@@ -260,13 +260,11 @@ class StudentCredentialSecurityTest extends TestCase
         UserProfile::create(['user_id' => $safe->id, 'type' => 'siswa', 'identifier_number' => '87654321']);
 
         $this->artisan('bitanic:reset-default-nis-passwords', ['--dry-run' => true])
-            ->expectsOutputToContain('Ditemukan 1 akun')
-            ->expectsOutputToContain('siswa: 1')
+            ->expectsOutputToContain('Ditemukan 1 akun dengan kata sandi awal masih sama dengan NIS/NIP (siswa: 1).')
             ->assertExitCode(0);
 
         $this->artisan('bitanic:reset-default-nis-passwords')
-            ->expectsOutputToContain('Berhasil mereset 1 akun')
-            ->expectsOutputToContain('siswa: 1')
+            ->expectsOutputToContain('Berhasil mereset 1 akun ke kata sandi acak baru (siswa: 1).')
             ->assertExitCode(0);
 
         $vulnerable->refresh();

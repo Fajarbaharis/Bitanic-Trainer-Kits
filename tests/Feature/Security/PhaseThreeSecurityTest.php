@@ -144,20 +144,21 @@ class PhaseThreeSecurityTest extends TestCase
     public function test_kiosk_rate_limiter_is_scoped_per_device_and_separated_from_kit_spec(): void
     {
         $school = School::create(['name' => 'SMK Kiosk Lab', 'slug' => 'smk-kiosk-30000005', 'npsn' => '30000005', 'status' => 'active']);
-        Device::create([
+        $device1 = Device::create([
             'school_id' => $school->id,
             'code' => 'TK-KIOSK-01',
             'name' => 'Kiosk 1',
             'is_active' => true,
-            'kiosk_token' => 'kiosk-secret-one',
         ]);
-        Device::create([
+        $device1->forceFill(['kiosk_token' => 'kiosk-secret-one'])->save();
+
+        $device2 = Device::create([
             'school_id' => $school->id,
             'code' => 'TK-KIOSK-02',
             'name' => 'Kiosk 2',
             'is_active' => true,
-            'kiosk_token' => 'kiosk-secret-two',
         ]);
+        $device2->forceFill(['kiosk_token' => 'kiosk-secret-two'])->save();
         TrainerKitInventory::create([
             'serial_number' => 'BTK-SPEC-RATE-01',
             'model_name' => 'Bitanic Trainer Kit v2.0',
