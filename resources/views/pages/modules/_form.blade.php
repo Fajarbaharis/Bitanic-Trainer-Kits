@@ -4,10 +4,10 @@
     $mod = $module ?? null;
 
     // Determine initial tab (jump to first tab containing server-side validation errors)
-    $identityErrorKeys = ['title', 'subtitle', 'meeting_number', 'duration_minutes', 'activity_mode', 'badge', 'school_id', 'is_global', 'pdf_file'];
+    $identityErrorKeys = ['title', 'subtitle', 'meeting_number', 'duration_minutes', 'activity_mode', 'submission_mode', 'k3_gate_enabled', 'badge', 'school_id', 'is_global', 'pdf_file'];
     $curriculumErrorKeys = ['capaian_pembelajaran', 'tujuan_pembelajaran', 'alat_bahan', 'safety_checklist', 'theory_summary'];
     $technicalErrorKeys = ['wiring_pinout', 'steps'];
-    $evaluationErrorKeys = ['rubric', 'lks_questions'];
+    $evaluationErrorKeys = ['rubric', 'lks_questions', 'teacher_guide'];
 
     $errorKeys = isset($errors) ? $errors->keys() : [];
     $hasTabError = [
@@ -31,6 +31,16 @@
     $resolvedSchoolId = (string) old('school_id', $isEditMode ? ($mod->school_id ?? '') : '');
     $resolvedDuration = old('duration_minutes', $isEditMode ? $mod->duration_minutes : '');
     $resolvedActivityMode = old('activity_mode', $isEditMode ? ($mod->activity_mode ?? '') : '');
+    $resolvedSubmissionMode = old('submission_mode', $isEditMode ? ($mod->submission_mode ?? 'individual') : 'individual');
+    if (! in_array($resolvedSubmissionMode, ['individual', 'group'], true)) {
+        $resolvedSubmissionMode = 'individual';
+    }
+    $resolvedK3GateEnabled = filter_var(old('k3_gate_enabled', $isEditMode ? ($mod->usesK3Gate() ? '1' : '0') : '1'), FILTER_VALIDATE_BOOLEAN);
+
+    $existingGuide = $isEditMode ? ($mod->teacher_guide ?? []) : [];
+    $prepChecklistSeed = old('teacher_guide.prep_checklist', ! empty($existingGuide['prep_checklist']) ? $existingGuide['prep_checklist'] : ['']);
+    $targetNotesSeed = (string) old('teacher_guide.target_notes', $existingGuide['target_notes'] ?? '');
+    $answerKeysSeed = (array) old('teacher_guide.answer_keys', $existingGuide['answer_keys'] ?? []);
 
     $blankWiring = [['pin' => '', 'port' => '', 'component' => '', 'functionDesc' => '']];
     $blankSteps = [['stepNumber' => 1, 'title' => '', 'instruction' => '']];
@@ -38,6 +48,7 @@
         'id' => 'r1',
         'name' => '',
         'weight' => '',
+        'is_k3_gate' => true,
         'criteria' => ['score4' => '', 'score3' => '', 'score2' => '', 'score1' => ''],
     ]];
     $blankQuestions = [['id' => 'q1', 'question' => '']];
@@ -411,6 +422,52 @@
                             menit
                         </span>
                     </div>
+                </div>
+
+                {{-- Baris 4: Mode Pengumpulan LKS & Gerbang Wajib Lulus K3 --}}
+                <div class="space-y-1.5 md:col-span-6">
+                    <span class="text-xs font-semibold text-slate-700 block">Mode Pengumpulan LKS Siswa</span>
+                    <input type="hidden" name="submission_mode" :value="submissionMode" />
+                    <div class="grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            @click="submissionMode = 'individual'"
+                            :class="submissionMode === 'individual'
+                                ? 'border-emerald-600 bg-emerald-50/70 text-emerald-950 ring-1 ring-emerald-600'
+                                : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-50'"
+                            class="px-3 py-2 rounded-xl border text-left transition-all cursor-pointer"
+                        >
+                            <div class="text-xs font-bold">Individu</div>
+                            <div class="text-[10px] text-slate-500">Setiap siswa kirim LKS</div>
+                        </button>
+                        <button
+                            type="button"
+                            @click="submissionMode = 'group'"
+                            :class="submissionMode === 'group'
+                                ? 'border-indigo-600 bg-indigo-50/70 text-indigo-950 ring-1 ring-indigo-600'
+                                : 'border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-50'"
+                            class="px-3 py-2 rounded-xl border text-left transition-all cursor-pointer"
+                        >
+                            <div class="text-xs font-bold">Kelompok (Ketua)</div>
+                            <div class="text-[10px] text-slate-500">Hanya Ketua yang kirim</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 md:col-span-6">
+                    <span class="text-xs font-semibold text-slate-700 block">Kebijakan Penilaian K3 &amp; KKTP</span>
+                    <input type="hidden" name="k3_gate_enabled" :value="k3GateEnabled ? '1' : '0'" />
+                    <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-amber-200/80 bg-amber-50/50 cursor-pointer hover:bg-amber-50 transition-colors">
+                        <input
+                            type="checkbox"
+                            x-model="k3GateEnabled"
+                            class="mt-0.5 rounded border-amber-400 text-amber-700 focus:ring-amber-600 cursor-pointer"
+                        />
+                        <span class="text-[11px] leading-snug text-slate-700">
+                            <strong class="text-amber-950 block">Aktifkan Gerbang K3 Wajib Lulus</strong>
+                            Jika aspek K3 bernilai 1 (Belum Kompeten), nilai akhir otomatis ditahan maks. 69 (Remedial K3).
+                        </span>
+                    </label>
                 </div>
             </div>
         </div>
@@ -918,7 +975,7 @@
                         <i data-lucide="award" class="w-4 h-4 text-emerald-600"></i>
                         <span>Rubrik Penilaian Guru 4-Skala (Bagian K)</span>
                     </h2>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Opsional. Jika diisi, total bobot seluruh kriteria aktif harus berjumlah tepat 100%.</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Skala konversi 4=100 · 3=85 · 2=70 · 1=55 (KKTP ≥ 75). Total bobot kriteria aktif harus tepat 100%.</p>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     <span
@@ -966,6 +1023,11 @@
                                     :name="'rubric[' + index + '][id]'"
                                     :value="r.id"
                                 />
+                                <input
+                                    type="hidden"
+                                    :name="'rubric[' + index + '][is_k3_gate]'"
+                                    :value="r.isK3Gate ? '1' : '0'"
+                                />
                                 <button
                                     type="button"
                                     @click="r.expanded = !r.expanded"
@@ -990,7 +1052,17 @@
                                 />
                             </div>
 
-                            <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                            <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
+                                <label
+                                    x-show="k3GateEnabled"
+                                    class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-semibold cursor-pointer"
+                                    :class="r.isK3Gate ? 'bg-amber-100 border-amber-300 text-amber-950' : 'bg-white border-slate-200 text-slate-600'"
+                                    title="Tandai aspek ini sebagai syarat Wajib Lulus K3"
+                                >
+                                    <input type="checkbox" x-model="r.isK3Gate" class="rounded border-amber-400 text-amber-700 focus:ring-amber-600 cursor-pointer" />
+                                    <span>Wajib K3</span>
+                                </label>
+
                                 <div class="flex items-center gap-1">
                                     <label class="text-[11px] text-slate-500 font-medium">Bobot:</label>
                                     <input
@@ -1051,7 +1123,7 @@
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                                 <div class="space-y-1">
-                                    <span class="font-bold text-emerald-800 text-[11px] block">Skor 4 — Mandiri / Tepat / Aman</span>
+                                    <span class="font-bold text-emerald-800 text-[11px] block">Skor 4 (100%) — Sangat Kompeten</span>
                                     <textarea
                                         :name="'rubric[' + index + '][criteria][score4]'"
                                         x-model="r.criteria.score4"
@@ -1061,7 +1133,7 @@
                                     ></textarea>
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="font-bold text-sky-800 text-[11px] block">Skor 3 — Baik (Koreksi Kecil)</span>
+                                    <span class="font-bold text-sky-800 text-[11px] block">Skor 3 (85%) — Kompeten</span>
                                     <textarea
                                         :name="'rubric[' + index + '][criteria][score3]'"
                                         x-model="r.criteria.score3"
@@ -1071,7 +1143,7 @@
                                     ></textarea>
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="font-bold text-amber-800 text-[11px] block">Skor 2 — Perlu Bimbingan</span>
+                                    <span class="font-bold text-amber-800 text-[11px] block">Skor 2 (70%) — Cukup Kompeten</span>
                                     <textarea
                                         :name="'rubric[' + index + '][criteria][score2]'"
                                         x-model="r.criteria.score2"
@@ -1081,7 +1153,7 @@
                                     ></textarea>
                                 </div>
                                 <div class="space-y-1">
-                                    <span class="font-bold text-rose-800 text-[11px] block">Skor 1 — Belum Memenuhi</span>
+                                    <span class="font-bold text-rose-800 text-[11px] block">Skor 1 (55%) — Belum Kompeten</span>
                                     <textarea
                                         :name="'rubric[' + index + '][criteria][score1]'"
                                         x-model="r.criteria.score1"
@@ -1097,7 +1169,7 @@
             </div>
         </div>
 
-        {{-- Pertanyaan Analisis & Interpretasi (Bagian G LKS) --}}
+        {{-- Pertanyaan Analisis & Interpretasi (Bagian G LKS) + Kunci Acuan Guru --}}
         <div class="p-5 sm:p-6 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
             <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
@@ -1105,7 +1177,7 @@
                         <i data-lucide="help-circle" class="w-4 h-4 text-emerald-600"></i>
                         <span>Pertanyaan Analisis &amp; Interpretasi LKS (Bagian G)</span>
                     </h2>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Pertanyaan analisis hasil praktikum yang akan dijawab siswa di lembar LKS digital.</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Pertanyaan analisis hasil praktikum yang akan dijawab siswa. Kunci acuan di bawah setiap soal hanya tampil untuk guru.</p>
                 </div>
                 <button
                     type="button"
@@ -1116,53 +1188,132 @@
                 </button>
             </div>
 
-            <div class="space-y-2.5">
+            <div class="space-y-3">
                 <template x-for="(q, index) in questionsList" :key="q._uid">
-                    <div class="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <span class="px-2 py-1 rounded-md text-xs font-mono font-bold bg-slate-200 text-slate-700 shrink-0 mt-0.5" x-text="'Q' + (index + 1)"></span>
-                        <input
-                            type="hidden"
-                            :name="'lks_questions[' + index + '][id]'"
-                            :value="q.id"
-                        />
-                        <textarea
-                            :name="'lks_questions[' + index + '][question]'"
-                            x-model="q.question"
-                            rows="2"
-                            placeholder="Tuliskan pertanyaan analisis atau interpretasi untuk dijawab siswa..."
-                            class="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white border border-slate-200 focus:ring-1 focus:ring-emerald-500"
-                        ></textarea>
-                        <div class="flex flex-col sm:flex-row items-center gap-0.5 shrink-0">
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                        <div class="flex items-start gap-2">
+                            <span class="px-2 py-1 rounded-md text-xs font-mono font-bold bg-slate-200 text-slate-700 shrink-0 mt-0.5" x-text="'Q' + (index + 1)"></span>
+                            <input
+                                type="hidden"
+                                :name="'lks_questions[' + index + '][id]'"
+                                :value="q.id"
+                            />
+                            <textarea
+                                :name="'lks_questions[' + index + '][question]'"
+                                x-model="q.question"
+                                rows="2"
+                                placeholder="Tuliskan pertanyaan analisis atau interpretasi untuk dijawab siswa..."
+                                class="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white border border-slate-200 focus:ring-1 focus:ring-emerald-500"
+                            ></textarea>
+                            <div class="flex flex-col sm:flex-row items-center gap-0.5 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="moveItem(questionsList, index, -1)"
+                                    :disabled="index === 0"
+                                    title="Geser ke atas"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                                >
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="moveItem(questionsList, index, 1)"
+                                    :disabled="index === questionsList.length - 1"
+                                    title="Geser ke bawah"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                                >
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="removeQuestion(index)"
+                                    x-show="questionsList.length > 1"
+                                    title="Hapus pertanyaan"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                >
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pl-0 sm:pl-9">
+                            <label class="block text-[10px] font-semibold text-emerald-900 mb-1">
+                                Kunci Acuan Jawaban Guru (Opsional · Tersembunyi dari Siswa)
+                            </label>
+                            <textarea
+                                :name="'teacher_guide[answer_keys][' + q.id + ']'"
+                                x-model="q.answerKey"
+                                rows="2"
+                                placeholder="Ringkasan poin jawaban ideal untuk membantu guru saat mengoreksi LKS..."
+                                class="w-full px-3 py-1.5 text-[11px] rounded-lg bg-emerald-50/40 border border-emerald-200/80 text-slate-800 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-500"
+                            ></textarea>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        {{-- Panduan Persiapan & Catatan Target Guru (Rahasia Pengajar) --}}
+        <div class="p-5 sm:p-6 bg-white rounded-2xl border border-emerald-200/80 shadow-2xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="key-round" class="w-4 h-4 text-emerald-700"></i>
+                        <span>Panduan Persiapan &amp; Target Guru <span class="font-normal text-xs text-slate-400">(Opsional · Khusus Pengajar)</span></span>
+                    </h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Tidak pernah ditampilkan ke akun siswa. Muncul di pratinjau guru dan panel pemeriksaan laporan.</p>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <label for="teacher_guide_target_notes" class="text-xs font-semibold text-slate-700 block">
+                    Catatan Target &amp; Fokus Koreksi Guru
+                </label>
+                <textarea
+                    id="teacher_guide_target_notes"
+                    name="teacher_guide[target_notes]"
+                    x-model="teacherTargetNotes"
+                    rows="2"
+                    placeholder="Contoh: Pastikan siswa mencantumkan satuan aktual (ppm, mS/cm, %), membedakan simulasi vs hardware, dan tidak memalsukan pembacaan sensor..."
+                    class="w-full px-3.5 py-2.5 text-xs rounded-xl bg-slate-50/70 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500"
+                ></textarea>
+            </div>
+
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-slate-700">Daftar Cek Persiapan Lab Sebelum Kelas</span>
+                    <button
+                        type="button"
+                        @click="addPrepItem()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 transition-colors cursor-pointer"
+                    >
+                        <span>+ Tambah Item Persiapan</span>
+                    </button>
+                </div>
+
+                <div class="space-y-2">
+                    <template x-for="(prep, pIdx) in prepList" :key="prep._uid">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 text-center text-[11px] font-tabular font-semibold text-slate-400" x-text="(pIdx + 1) + '.'"></span>
+                            <input
+                                type="text"
+                                name="teacher_guide[prep_checklist][]"
+                                x-model="prep.value"
+                                placeholder="Misal: Kabel listrik & jalur air meja kit diperiksa kering sebelum kelas dimulai"
+                                class="flex-1 px-3 py-1.5 text-xs rounded-lg bg-slate-50 border border-slate-200 focus:bg-white focus:ring-1 focus:ring-emerald-500"
+                            />
                             <button
                                 type="button"
-                                @click="moveItem(questionsList, index, -1)"
-                                :disabled="index === 0"
-                                title="Geser ke atas"
-                                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                            >
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
-                            </button>
-                            <button
-                                type="button"
-                                @click="moveItem(questionsList, index, 1)"
-                                :disabled="index === questionsList.length - 1"
-                                title="Geser ke bawah"
-                                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                            >
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                            </button>
-                            <button
-                                type="button"
-                                @click="removeQuestion(index)"
-                                x-show="questionsList.length > 1"
-                                title="Hapus pertanyaan"
+                                @click="removePrepItem(pIdx)"
+                                x-show="prepList.length > 1"
+                                title="Hapus item persiapan"
                                 class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             >
                                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
                             </button>
                         </div>
-                    </div>
-                </template>
+                    </template>
+                </div>
             </div>
         </div>
     </div>
@@ -1257,11 +1408,13 @@ function moduleForm() {
             || (r?.criteria?.score2 || '').trim()
             || (r?.criteria?.score1 || '').trim()
         );
+        const resolvedId = r?.id ? String(r.id) : ('r' + (idx + 1));
         return {
             _uid: nextUid(),
-            id: r?.id ? String(r.id) : ('r' + (idx + 1)),
+            id: resolvedId,
             name: r?.name ?? '',
             weight: (r?.weight !== undefined && r?.weight !== null && r?.weight !== '') ? Number(r.weight) : '',
+            isK3Gate: r?.is_k3_gate !== undefined ? Boolean(r.is_k3_gate) : (resolvedId === 'r1'),
             expanded: idx === 0 && hasAnyDescriptor,
             criteria: {
                 score4: r?.criteria?.score4 ?? '',
@@ -1272,11 +1425,15 @@ function moduleForm() {
         };
     });
 
-    const normalizeQuestions = (arr) => (Array.isArray(arr) && arr.length ? arr : [{}]).map((q, idx) => ({
-        _uid: nextUid(),
-        id: q?.id ? String(q.id) : ('q' + (idx + 1)),
-        question: q?.question ?? '',
-    }));
+    const normalizeQuestions = (arr, answerKeysMap) => (Array.isArray(arr) && arr.length ? arr : [{}]).map((q, idx) => {
+        const resolvedId = q?.id ? String(q.id) : ('q' + (idx + 1));
+        return {
+            _uid: nextUid(),
+            id: resolvedId,
+            question: q?.question ?? '',
+            answerKey: (answerKeysMap && typeof answerKeysMap[resolvedId] === 'string') ? answerKeysMap[resolvedId] : '',
+        };
+    });
 
     return {
         tabs: ['identity', 'curriculum', 'technical', 'evaluation'],
@@ -1288,6 +1445,9 @@ function moduleForm() {
         title: @js((string) old('title', $isEditMode ? $mod->title : '')),
         badge: @js((string) old('badge', $isEditMode ? $mod->badge : '')),
         durationMinutes: @js((string) $resolvedDuration),
+        submissionMode: @js($resolvedSubmissionMode),
+        k3GateEnabled: {{ $resolvedK3GateEnabled ? 'true' : 'false' }},
+        teacherTargetNotes: @js($targetNotesSeed),
         pdfError: '',
         pdfDragOver: false,
         selectedPdfName: '',
@@ -1298,10 +1458,11 @@ function moduleForm() {
         tujuanList: normalizeStrings(@json($tujuanSeed)),
         alatList: normalizeStrings(@json($alatSeed)),
         safetyList: normalizeStrings(@json($safetySeed)),
+        prepList: normalizeStrings(@json($prepChecklistSeed)),
         wiringList: normalizeWiring(@json($wiringSeed)),
         stepsList: normalizeSteps(@json($stepsSeed)),
         rubricList: normalizeRubric(@json($rubricSeed)),
-        questionsList: normalizeQuestions(@json($questionsSeed)),
+        questionsList: normalizeQuestions(@json($questionsSeed), @json($answerKeysSeed)),
 
         get nextTabLabel() {
             const labels = {
@@ -1446,6 +1607,13 @@ function moduleForm() {
             });
         },
 
+        addPrepItem() {
+            this.prepList.push({ _uid: nextUid(), value: '' });
+        },
+        removePrepItem(index) {
+            this.prepList.splice(index, 1);
+        },
+
         addWiring() {
             this.wiringList.push({ _uid: nextUid(), pin: '', port: '', component: '', functionDesc: '' });
         },
@@ -1495,6 +1663,7 @@ function moduleForm() {
                 id: 'r' + (maxNum + 1),
                 name: '',
                 weight: (this.totalRubricWeight > 0 && remaining > 0) ? remaining : '',
+                isK3Gate: false,
                 expanded: false,
                 criteria: { score4: '', score3: '', score2: '', score1: '' },
             });
@@ -1526,6 +1695,7 @@ function moduleForm() {
                     id: 'r1',
                     name: 'Keselamatan dan ketaatan SOP',
                     weight: 25,
+                    isK3Gate: true,
                     criteria: {
                         score4: 'Menerapkan seluruh prosedur K3 secara mandiri, tepat, dan aman tanpa pelanggaran.',
                         score3: 'Mematuhi SOP dan K3 dengan baik dengan sedikit koreksi dari guru.',
@@ -1537,6 +1707,7 @@ function moduleForm() {
                     id: 'r2',
                     name: 'Akurasi pencatatan dan satuan',
                     weight: 25,
+                    isK3Gate: false,
                     criteria: {
                         score4: 'Mencatat data lengkap dengan satuan, waktu, dan identitas sampel/alat secara tepat.',
                         score3: 'Pencatatan data baik dan akurat dengan koreksi minor pada format atau satuan.',
@@ -1548,6 +1719,7 @@ function moduleForm() {
                     id: 'r3',
                     name: 'Penguasaan materi dan analisis',
                     weight: 25,
+                    isK3Gate: false,
                     criteria: {
                         score4: 'Menganalisis temuan dengan logis, menjelaskan keterbatasan data, dan tepat konsep.',
                         score3: 'Memahami materi inti dan menjawab pertanyaan analisis dengan baik.',
@@ -1559,6 +1731,7 @@ function moduleForm() {
                     id: 'r4',
                     name: 'Kelengkapan luaran dan kerja sama',
                     weight: 25,
+                    isK3Gate: false,
                     criteria: {
                         score4: 'Seluruh luaran lengkap, rapi, tepat waktu, dan pembagian peran kelompok berjalan baik.',
                         score3: 'Luaran lengkap dengan perbaikan minor dan koordinasi tim berjalan baik.',
@@ -1585,6 +1758,7 @@ function moduleForm() {
                 _uid: nextUid(),
                 id: 'q' + (maxNum + 1),
                 question: '',
+                answerKey: '',
             });
         },
         removeQuestion(index) {

@@ -91,12 +91,18 @@
             return data.length > 0 && data.some(pt => pt && pt.y !== null);
         },
 
-        formatTimestamp(ts) {
+        formatTimestamp(ts, withSeconds = false) {
             if (!ts) return '';
             try {
                 const d = new Date(ts);
                 if (isNaN(d.getTime())) return ts;
-                return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                if (withSeconds) {
+                    const ss = String(d.getSeconds()).padStart(2, '0');
+                    return `${hh}:${mm}:${ss}`;
+                }
+                return `${hh}:${mm}`;
             } catch (e) {
                 return ts;
             }
@@ -254,12 +260,24 @@
                     toolbar: { show: false },
                     fontFamily: 'Inter, sans-serif',
                     zoom: { enabled: false },
-                    animations: { speed: 400 }
+                    animations: {
+                        enabled: true,
+                        easing: 'easeinout',
+                        speed: 350,
+                        dynamicAnimation: { enabled: true, speed: 350 }
+                    }
                 },
                 series: series,
                 xaxis: {
                     categories: categories,
-                    labels: { style: { fontFamily: 'JetBrains Mono', fontSize: '11px', colors: '#64748b' } },
+                    tickAmount: 5,
+                    labels: {
+                        rotate: 0,
+                        trim: false,
+                        hideOverlappingLabels: true,
+                        minHeight: 28,
+                        style: { fontFamily: 'JetBrains Mono', fontSize: '11px', colors: '#64748b' }
+                    },
                     axisBorder: { show: false },
                     axisTicks: { show: false }
                 },
@@ -287,6 +305,56 @@
             };
         },
 
+        appendTelemetryPoint(detail) {
+            if (!detail || !detail.recorded_at_iso || !detail.telemetry) return;
+            const ts = detail.recorded_at_iso;
+            const t = detail.telemetry;
+            const mapping = {
+                ph: t.ph,
+                moisture: t.humidity,
+                humidity: t.humidity,
+                ec: t.ec,
+                temperature: t.temperature,
+                nitrogen: t.nitrogen,
+                phosphorus: t.phosphorus,
+                potassium: t.potassium,
+                flow_rate: t.flow_rate
+            };
+
+            if (!this.initialData || typeof this.initialData !== 'object') {
+                this.initialData = {};
+            }
+
+            Object.entries(mapping).forEach(([key, val]) => {
+                if (!this.initialData[key] || !Array.isArray(this.initialData[key].values)) {
+                    this.initialData[key] = { values: [] };
+                }
+                const arr = this.initialData[key].values;
+                const last = arr[arr.length - 1];
+                if (!last || last.x !== ts) {
+                    arr.push({ x: ts, y: val !== undefined ? val : null });
+                    if (arr.length > 30) {
+                        arr.shift();
+                    }
+                }
+            });
+
+            if (!this.hasData()) return;
+
+            if (!this.chartInstance) {
+                this.updateChart();
+                return;
+            }
+
+            const options = this.getChartOptions();
+            this.chartInstance.updateOptions({
+                xaxis: options.xaxis,
+                yaxis: options.yaxis,
+                annotations: options.annotations
+            }, false, false);
+            this.chartInstance.updateSeries(options.series, true);
+        },
+
         updateChart() {
             const el = document.getElementById('{{ $chartId }}');
             if (!el || typeof ApexCharts === 'undefined') return;
@@ -309,6 +377,7 @@
         }
     }"
     x-init="initChart()"
+    @telemetry-updated.window="appendTelemetryPoint($event.detail)"
 >
     <!-- Header: Title, Repositioned AI Action & Time Range -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -331,6 +400,7 @@
             </button>
             @endif
 
+            @if($enableRangeNavigation)
             <!-- Time Range Selector -->
             <div class="flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-mono">
                 <button
@@ -358,6 +428,7 @@
                     class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors"
                 >7H</button>
             </div>
+            @endif
         </div>
     </div>
 

@@ -171,6 +171,7 @@ class TeacherMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->put(route('master.teachers.update', $this->guruA->id), [
             'name' => 'Guru A Updated',
             'email' => 'guru.a@smk.id',
+            'identifier_number' => '198501012010011001',
             'specialization' => 'Aeroponik Modern',
         ]);
 
@@ -214,6 +215,7 @@ class TeacherMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
             'name' => 'Guru Redirect Hub',
             'email' => 'guru.redirect@smk.id',
+            'identifier_number' => '199101012020011004',
             'redirect_to' => $targetHub,
         ]);
 
@@ -230,6 +232,7 @@ class TeacherMasterTest extends TestCase
             ->post(route('master.teachers.store', [], false), [
                 'name' => 'Guru Localhost Hub',
                 'email' => 'guru.localhost@smk.id',
+                'identifier_number' => '199101012020011005',
                 'redirect_to' => $targetUrl,
             ]);
 
@@ -241,6 +244,7 @@ class TeacherMasterTest extends TestCase
         $response = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
             'name' => 'Guru Malicious Redirect',
             'email' => 'guru.malicious@smk.id',
+            'identifier_number' => '199101012020011006',
             'redirect_to' => 'https://malicious-attacker.com/evil',
         ]);
 
@@ -332,6 +336,7 @@ class TeacherMasterTest extends TestCase
             'school_id' => $this->schoolA->id,
             'name' => 'Guru Pembimbing Multi',
             'email' => 'pembimbing.multi@smk.id',
+            'identifier_number' => '199201012020011007',
             'classroom_ids' => [$class1->id, $class2->id],
         ]);
 
@@ -346,6 +351,7 @@ class TeacherMasterTest extends TestCase
         $updateRes = $this->actingAs($this->adminA)->put(route('master.teachers.update', $teacher->id), [
             'name' => 'Guru Pembimbing Multi',
             'email' => 'pembimbing.multi@smk.id',
+            'identifier_number' => '199201012020011007',
             'sync_classrooms' => '1',
             'classroom_ids' => [$class2->id, $class3->id],
         ]);
@@ -356,5 +362,90 @@ class TeacherMasterTest extends TestCase
         $this->assertNull($class1->fresh()->homeroom_teacher_id);
         $this->assertEquals($teacher->id, $class2->fresh()->homeroom_teacher_id);
         $this->assertEquals($teacher->id, $class3->fresh()->homeroom_teacher_id);
+    }
+
+    public function test_create_teacher_without_password_uses_nip_as_default_password(): void
+    {
+        $nip = '198805122015011008';
+
+        $response = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
+            'name' => 'Guru Default NIP',
+            'email' => 'guru.nip@smk.id',
+            'identifier_number' => $nip,
+        ]);
+
+        $response->assertRedirect(route('master.teachers.index'));
+        $response->assertSessionHasNoErrors();
+
+        $user = User::where('email', 'guru.nip@smk.id')->firstOrFail();
+        $this->assertTrue(Hash::check($nip, $user->password));
+        $this->assertTrue($user->must_change_password);
+    }
+
+    public function test_create_teacher_with_custom_password_uses_custom_password(): void
+    {
+        $customPassword = 'CustomPassword123!';
+
+        $response = $this->actingAs($this->superuser)->post(route('master.teachers.store'), [
+            'school_id' => $this->schoolA->id,
+            'name' => 'Guru Custom Password',
+            'email' => 'guru.custom@smk.id',
+            'identifier_number' => '198905122015011009',
+            'password' => $customPassword,
+        ]);
+
+        $response->assertRedirect(route('master.teachers.index', ['school_id' => $this->schoolA->id]));
+        $response->assertSessionHasNoErrors();
+
+        $user = User::where('email', 'guru.custom@smk.id')->firstOrFail();
+        $this->assertTrue(Hash::check($customPassword, $user->password));
+        $this->assertFalse(Hash::check('198905122015011009', $user->password));
+        $this->assertTrue($user->must_change_password);
+    }
+
+    public function test_create_teacher_requires_identifier_number(): void
+    {
+        $response = $this->actingAs($this->adminA)->post(route('master.teachers.store'), [
+            'name' => 'Guru Tanpa NIP',
+            'email' => 'guru.nonip@smk.id',
+        ]);
+
+        $response->assertSessionHasErrors('identifier_number');
+        $this->assertDatabaseMissing('users', ['email' => 'guru.nonip@smk.id']);
+    }
+
+    public function test_update_teacher_without_password_preserves_existing_password(): void
+    {
+        $response = $this->actingAs($this->adminA)->put(route('master.teachers.update', $this->guruA->id), [
+            'name' => 'Guru A Tetap Password',
+            'email' => 'guru.a@smk.id',
+            'identifier_number' => '198501012010011001',
+            'password' => '',
+        ]);
+
+        $response->assertRedirect(route('master.teachers.index'));
+        $response->assertSessionHasNoErrors();
+
+        $this->guruA->refresh();
+        $this->assertTrue(Hash::check('Secret123456!', $this->guruA->password));
+    }
+
+    public function test_update_teacher_with_new_password_changes_password(): void
+    {
+        $newPassword = 'NewTeacherPass99!';
+
+        $response = $this->actingAs($this->superuser)->put(route('master.teachers.update', $this->guruA->id), [
+            'name' => 'Guru A Password Baru',
+            'email' => 'guru.a@smk.id',
+            'identifier_number' => '198501012010011001',
+            'password' => $newPassword,
+        ]);
+
+        $response->assertRedirect(route('master.teachers.index', ['school_id' => $this->schoolA->id]));
+        $response->assertSessionHasNoErrors();
+
+        $this->guruA->refresh();
+        $this->assertTrue(Hash::check($newPassword, $this->guruA->password));
+        $this->assertFalse(Hash::check('Secret123456!', $this->guruA->password));
     }
 }

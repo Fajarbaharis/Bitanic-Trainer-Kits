@@ -138,12 +138,6 @@ class SchoolTenancyTest extends TestCase
             ->assertDontSee($studentB->name);
 
         $this->actingAs($teacherA)
-            ->get(route('assessment.index'))
-            ->assertOk()
-            ->assertSee($studentA->name)
-            ->assertDontSee($studentB->name);
-
-        $this->actingAs($teacherA)
             ->get(route('schedules.index'))
             ->assertOk()
             ->assertDontSee('Sesi privat sekolah B');
@@ -238,10 +232,6 @@ class SchoolTenancyTest extends TestCase
 
         $this->actingAs($teacher)
             ->get(route('reports.index'))
-            ->assertForbidden();
-
-        $this->actingAs($teacher)
-            ->get(route('assessment.index'))
             ->assertForbidden();
 
         $this->actingAs($teacher)

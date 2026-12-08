@@ -25,8 +25,8 @@ class SchoolLicensePolicy
         }
 
         // Admin Sekolah may view only their own school license
-        if (in_array($user->role, ['admin_sekolah', 'admin']) && $user->school_id !== null) {
-            return (int) $user->school_id === (int) $license->school_id;
+        if (in_array($user->role, ['admin_sekolah', 'admin', 'super_admin_sekolah'], true) && $user->effectiveSchoolId() !== null) {
+            return (int) $user->effectiveSchoolId() === (int) $license->school_id;
         }
 
         return false;

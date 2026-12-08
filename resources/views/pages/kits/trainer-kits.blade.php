@@ -245,8 +245,8 @@
                 $activeDrawers = $kit->activeMedia->keyBy('media_slot');
                 $filledDrawerCount = $activeDrawers->count();
                 $canManageKiosk = Auth::check()
-                    && in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'guru'], true)
-                    && (Auth::user()->isSuperuser() || (int) Auth::user()->school_id === (int) $kit->school_id);
+                    && in_array(Auth::user()->role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah', 'guru'], true)
+                    && (Auth::user()->isSuperuser() || (int) Auth::user()->effectiveSchoolId() === (int) $kit->school_id);
                 $hasOverflowMenu = !auth()->user()?->isSiswa()
                     || !empty($canViewSensitiveMetadata)
                     || !empty($canManageKits)

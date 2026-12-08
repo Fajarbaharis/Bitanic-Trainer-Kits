@@ -209,11 +209,12 @@
                             $sessionStatus = 'upcoming';
                         }
                         $deviceCodes = $sessionGroup->pluck('device.code')->filter()->unique()->values();
+                        $isGuruOwnedSession = ! empty($isGuru) && isset($ownedClassroomIds) && in_array((int) ($sched->classroom_id ?? 0), $ownedClassroomIds, true);
                     @endphp
 
                     <div
-                        x-data="{ expanded: {{ $sessionStatus === 'ongoing' ? 'true' : 'false' }} }"
-                        class="rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition-colors overflow-hidden"
+                        x-data="{ expanded: false }"
+                        class="rounded-xl border transition-colors overflow-hidden {{ $isGuruOwnedSession ? 'border-emerald-300 border-l-4 border-l-emerald-600 bg-emerald-50/55 hover:bg-emerald-50/85 hover:border-emerald-400' : 'border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300' }}"
                     >
                         <!-- Compact Summary Header (Always Visible) -->
                         <button
@@ -223,7 +224,7 @@
                             class="w-full text-left p-2.5 space-y-1 cursor-pointer focus:outline-none"
                         >
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-slate-900 font-tabular">
+                                <span class="text-xs font-bold {{ $isGuruOwnedSession ? 'text-emerald-950' : 'text-slate-900' }} font-tabular">
                                     {{ substr((string) $sched->start_time, 0, 5) }} – {{ substr((string) $sched->end_time, 0, 5) }}
                                 </span>
                                 <div class="flex items-center gap-1.5 shrink-0">
@@ -245,7 +246,7 @@
                                 </div>
                             </div>
 
-                            <p class="text-xs font-bold text-slate-900 leading-snug truncate" title="{{ $sched->title }}">
+                            <p class="text-xs font-bold {{ $isGuruOwnedSession ? 'text-emerald-950' : 'text-slate-900' }} leading-snug truncate" title="{{ $sched->title }}">
                                 {{ $sched->title }}
                             </p>
 
@@ -254,7 +255,7 @@
                                     @if($sched->classroom || $isParallel)
                                         <div class="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500">
                                             @if($sched->classroom)
-                                                <span class="font-medium text-slate-700">{{ $sched->classroom->name }}</span>
+                                                <span class="font-medium {{ $isGuruOwnedSession ? 'text-emerald-900 font-semibold' : 'text-slate-700' }}">{{ $sched->classroom->name }}</span>
                                             @endif
                                             @if($isParallel)
                                                 <span class="text-slate-300">&bull;</span>
@@ -332,7 +333,7 @@
                                         </div>
 
                                         <div class="flex items-center gap-1 shrink-0">
-                                            @if($sessionItem->device)
+                                            @if($sessionItem->device && empty($isGuru))
                                                 <a
                                                     href="{{ route('telemetry.history', array_filter(['device_id' => $sessionItem->device->id, 'start_date' => $day['date'], 'end_date' => $day['date'], 'school_id' => !empty($isSuperuser) ? $sessionItem->school_id : null])) }}"
                                                     class="p-1 rounded-md text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
@@ -341,7 +342,10 @@
                                                     <i data-lucide="database" class="w-3.5 h-3.5"></i>
                                                 </a>
                                             @endif
-                                            @if($canMutateDay)
+                                            @php
+                                                $canMutateSession = $canMutateDay && (empty($isGuru) || (isset($ownedClassroomIds) && in_array((int) $sessionItem->classroom_id, $ownedClassroomIds, true)));
+                                            @endphp
+                                            @if($canMutateSession)
                                                 <button
                                                     type="button"
                                                     @click='openEditModal(@json($sessionItemJson))'

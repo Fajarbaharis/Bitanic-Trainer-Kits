@@ -378,7 +378,7 @@ class PlantConditionEvaluator
                 ->where('activity_schedule_id', $resolvedSchedule->id)
                 ->where(fn ($q) => $q->where('device_id', $device->id)->orWhereNull('device_id'))
                 ->when($validSlot !== null, function ($q) use ($validSlot): void {
-                    $q->where(fn ($sq) => $sq->where('media_slot', $validSlot)->orWhereNull('media_slot'));
+                    $q->where('media_slot', $validSlot);
                 })
                 ->latest()
                 ->first();

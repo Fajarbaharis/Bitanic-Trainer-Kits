@@ -24,7 +24,7 @@ class SchoolPolicy
             return true;
         }
 
-        return (int) $user->school_id === (int) $school->id;
+        return (int) $user->effectiveSchoolId() === (int) $school->id;
     }
 
     /**
@@ -45,7 +45,7 @@ class SchoolPolicy
         }
 
         // Tenant admins can only update their own school via tenant settings
-        return $user->isAdmin() && (int) $user->school_id === (int) $school->id;
+        return $user->isAdmin() && (int) $user->effectiveSchoolId() === (int) $school->id;
     }
 
     /**

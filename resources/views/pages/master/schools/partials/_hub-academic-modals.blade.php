@@ -432,4 +432,157 @@
         </form>
     </div>
 </div>
+
+{{-- 8. Modal: Pilih Ketua Kelompok (Hanya Anggota Kelompok) --}}
+<div x-show="showLeaderModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-bold text-slate-900">Pilih Ketua Kelompok</h3>
+                <p class="text-xs text-slate-500 mt-0.5" x-text="'Kelompok: ' + leaderGroupData.name"></p>
+            </div>
+            <button type="button" @click="showLeaderModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form :action="'{{ url('/groups') }}/' + leaderGroupData.id + '/leader'" method="POST" class="space-y-4">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'groups'], false) }}">
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ketua Kelompok (Anggota Aktif)</label>
+                <select name="leader_id" x-model="leaderGroupData.leader_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                    <option value="">-- Tanpa Ketua --</option>
+                    <template x-for="member in leaderGroupData.members" :key="member.id">
+                        <option :value="String(member.id)" x-text="member.name"></option>
+                    </template>
+                </select>
+                <p class="text-[11px] text-slate-400 mt-1">Hanya siswa yang sudah tergabung di kelompok ini yang dapat dipilih sebagai ketua.</p>
+            </div>
+
+            <div class="pt-1 flex items-center justify-end gap-2">
+                <button type="button" @click="showLeaderModal = false" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#082819] transition-colors shadow-2xs cursor-pointer">Simpan Ketua</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- 9. Modal: Daftar Anggota Kelompok --}}
+<div x-show="showMembersModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-bold text-slate-900">Anggota Kelompok</h3>
+                <p class="text-xs text-slate-500 mt-0.5" x-text="membersGroupData.name + ' (' + membersGroupData.members.length + ' Siswa)'"></p>
+            </div>
+            <button type="button" @click="showMembersModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <div class="max-h-72 overflow-y-auto space-y-1.5 pr-1">
+            <template x-if="membersGroupData.members.length === 0">
+                <p class="text-xs text-slate-400 italic py-4 text-center">Belum ada anggota di kelompok ini.</p>
+            </template>
+            <template x-for="member in membersGroupData.members" :key="member.id">
+                <div class="flex items-center justify-between gap-2 text-xs py-2 px-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-medium text-slate-800 truncate" x-text="member.name"></span>
+                        <template x-if="membersGroupData.leader_id === member.id">
+                            <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold shrink-0">Ketua</span>
+                        </template>
+                    </div>
+                    <form method="POST" :action="'{{ url('/students') }}/' + member.id + '/unassign-group'" class="shrink-0">
+                        @csrf
+                        <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'groups'], false) }}">
+                        <button type="submit" class="text-slate-400 hover:text-rose-600 text-xs px-1.5 py-0.5 rounded hover:bg-rose-50 cursor-pointer" title="Keluarkan dari kelompok">×</button>
+                    </form>
+                </div>
+            </template>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end">
+            <button type="button" @click="showMembersModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Tutup</button>
+        </div>
+    </div>
+</div>
+
+{{-- 10. Modal: Edit Data Siswa --}}
+<div
+    x-show="showEditStudentModal"
+    x-cloak
+    class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+>
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-xl border border-slate-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+                <h3 class="font-bold text-slate-900 text-base">Edit Data Siswa</h3>
+                <p class="text-xs text-slate-500">Perbarui identitas dan status akun siswa</p>
+            </div>
+            <button type="button" @click="showEditStudentModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <form :action="'{{ url('/master-data/siswa') }}/' + editStudentData.id" method="POST" class="space-y-3.5">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="school_id" value="{{ $school->id }}">
+            <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'classes', 'classroom_id' => $selectedClassroom->id, 'class_tab' => 'students'], false) }}">
+            <input type="hidden" name="department_id" :value="editStudentData.department_id">
+            <input type="hidden" name="classroom_id" :value="editStudentData.classroom_id">
+            <input type="hidden" name="student_group_id" :value="editStudentData.student_group_id">
+            <input type="hidden" name="assigned_kit_id" :value="editStudentData.assigned_kit_id">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+                    <input type="text" name="name" x-model="editStudentData.name" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Email *</label>
+                    <input type="email" name="email" x-model="editStudentData.email" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">NISN / NIS</label>
+                    <input type="text" name="identifier_number" x-model="editStudentData.identifier_number" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kontak (WA)</label>
+                    <input type="text" name="phone" x-model="editStudentData.phone" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none">
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-slate-700">Status Akun</p>
+                        <p class="text-[11px] text-slate-500" x-text="editStudentData.is_active ? 'Akun aktif dan dapat login.' : 'Akun nonaktif dan tidak dapat login.'"></p>
+                    </div>
+                    <input type="hidden" name="is_active" :value="editStudentData.is_active ? 1 : 0">
+                    <button
+                        type="button"
+                        role="switch"
+                        @click="editStudentData.is_active = !Boolean(editStudentData.is_active)"
+                        class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20"
+                        :class="Boolean(editStudentData.is_active) ? 'bg-emerald-500' : 'bg-slate-300'"
+                        :aria-checked="Boolean(editStudentData.is_active).toString()"
+                        aria-label="Ubah status aktif akun siswa"
+                    >
+                        <span
+                            class="inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform"
+                            :style="Boolean(editStudentData.is_active) ? 'transform: translateX(1.5rem)' : 'transform: translateX(0.25rem)'"
+                        ></span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button type="button" @click="showEditStudentModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white font-semibold text-xs transition-colors shadow-2xs cursor-pointer">
+                    Perbarui Data
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 @endif

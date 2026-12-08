@@ -203,6 +203,27 @@ class RecordBatchTrainerKitHandoverAction
                     $lockedInventory->refresh();
                 }
 
+                // Automatically mark unit as operationally activated upon BAST handover
+                if ($lockedInventory->status !== TrainerKitInventory::STATUS_ACTIVATED) {
+                    $preActivateStatus = $lockedInventory->status;
+                    $lockedInventory->status = TrainerKitInventory::STATUS_ACTIVATED;
+                    $lockedInventory->save();
+
+                    TrainerKitLifecycleLog::create([
+                        'inventory_id' => $lockedInventory->id,
+                        'user_id' => $recordedBy,
+                        'action' => 'ACTIVATED',
+                        'from_status' => $preActivateStatus,
+                        'to_status' => TrainerKitInventory::STATUS_ACTIVATED,
+                        'from_school_id' => $schoolId,
+                        'to_school_id' => $schoolId,
+                        'from_device_id' => $lockedInventory->device_id,
+                        'to_device_id' => $lockedInventory->device_id,
+                        'details' => "Unit otomatis aktif operasional setelah BAST kolektif {$bastNumber} dicatat.",
+                        'created_at' => now(),
+                    ]);
+                }
+
                 $createdHandovers->push($handover);
             }
 

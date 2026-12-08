@@ -169,15 +169,13 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             $this->get($uri)->assertOk("Guest should access public route: {$uri}");
         }
 
-        $protectedRoutes = ['/reports', '/assessment', '/assessment/export', '/users-data', '/classes', '/settings', '/media', '/media/create'];
+        $protectedRoutes = ['/reports', '/users-data', '/classes', '/settings', '/media', '/media/create'];
         foreach ($protectedRoutes as $uri) {
             $this->get($uri)->assertRedirect('/login', "Guest must be redirected to /login for: {$uri}");
         }
 
         // B. Siswa (Student) Access Matrix
         $this->actingAs($this->studentA)->get('/reports')->assertOk();
-        $this->actingAs($this->studentA)->get('/assessment')->assertOk();
-        $this->actingAs($this->studentA)->get('/assessment/export')->assertOk();
         $this->actingAs($this->studentA)->get("/modules/{$this->module1->id}")->assertOk();
 
         // Siswa must be forbidden from administrative and teacher management routes
@@ -197,8 +195,6 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         $this->actingAs($this->teacherA)->get('/media/create')->assertOk();
         $this->actingAs($this->teacherA)->get('/schedules')->assertOk();
         $this->actingAs($this->teacherA)->get('/reports')->assertOk();
-        $this->actingAs($this->teacherA)->get('/assessment')->assertOk();
-        $this->actingAs($this->teacherA)->get('/assessment/export')->assertOk();
         $this->actingAs($this->teacherA)->get('/users-data')->assertOk();
 
         // Teachers are forbidden from superuser-level mutations
@@ -213,7 +209,6 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         $this->actingAs($this->adminA)->get('/media')->assertOk();
         $this->actingAs($this->adminA)->get('/users-data')->assertOk();
         $this->actingAs($this->adminA)->get('/reports')->assertOk();
-        $this->actingAs($this->adminA)->get('/assessment')->assertOk();
 
         // E. Superuser Access Matrix
         // Superuser has global access across all pages
@@ -222,7 +217,6 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
         $this->actingAs($this->superuser)->get('/media')->assertOk();
         $this->actingAs($this->superuser)->get('/users-data')->assertOk();
         $this->actingAs($this->superuser)->get('/reports')->assertOk();
-        $this->actingAs($this->superuser)->get('/assessment')->assertOk();
     }
 
     /**
@@ -491,57 +485,6 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             'lks_answers' => ['q' => 'overwriting graded report attempt'],
         ]);
         $resubmitResponse->assertSessionHasErrors('lks_answers');
-    }
-
-    /**
-     * ACADEMIC SCENARIO D: Verified Gradebook Aggregation and Export.
-     */
-    public function test_scenario_d_competency_assessment_gradebook_and_csv_export(): void
-    {
-        // 1. Create two distinct graded reports for Student A
-        // Module 1 grade: 90.0, Module 2 grade: 100.0 => Average: 95.0 (Predikat A)
-        StudentReport::create([
-            'user_id' => $this->studentA->id,
-            'module_id' => $this->module1->id,
-            'status' => 'graded',
-            'final_grade' => 90.0,
-            'graded_by' => $this->teacherA->id,
-            'graded_at' => now(),
-        ]);
-        StudentReport::create([
-            'user_id' => $this->studentA->id,
-            'module_id' => $this->module2->id,
-            'status' => 'graded',
-            'final_grade' => 100.0,
-            'graded_by' => $this->teacherA->id,
-            'graded_at' => now(),
-        ]);
-
-        // Student A profile has an old unverified grade of 65.0
-        $this->studentA->profile->update([
-            'average_grade' => 65.0,
-            'competency_predicative' => 'C',
-        ]);
-
-        // 2. View Competency Assessment page
-        $response = $this->actingAs($this->teacherA)->get('/assessment');
-        $response->assertOk();
-        $response->assertSee($this->studentA->name);
-
-        // The page must display the live verified average (95.0), NOT the obsolete profile grade (65.0)
-        $response->assertSee('95.0');
-        $response->assertDontSee('65.0');
-
-        // 3. Export Gradebook to CSV
-        $export = $this->actingAs($this->teacherA)->get('/assessment/export');
-        $export->assertOk();
-        $csv = $export->streamedContent();
-
-        $this->assertStringContainsString($this->studentA->name, $csv);
-        $this->assertStringContainsString('95.0', $csv);
-        $this->assertStringNotContainsString('65.0', $csv);
-        // Cross-school student B must NOT appear in School A's export
-        $this->assertStringNotContainsString($this->studentB->name, $csv);
     }
 
     /**

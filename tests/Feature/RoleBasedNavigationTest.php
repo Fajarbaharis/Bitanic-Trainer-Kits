@@ -57,7 +57,7 @@ class RoleBasedNavigationTest extends TestCase
         $response->assertDontSee('Sekolah Mitra');
     }
 
-    public function test_guru_sidebar_has_teaching_and_grading_tools(): void
+    public function test_guru_sidebar_shows_only_dashboard_and_logout_during_redesign(): void
     {
         $guru = User::factory()->create([
             'role' => 'guru',
@@ -68,18 +68,25 @@ class RoleBasedNavigationTest extends TestCase
 
         $response->assertOk();
 
-        // Operational teaching items
+        // Final redesigned Guru navigation
         $response->assertSee('Dashboard');
-        $response->assertSee('Monitoring IoT');
-        $response->assertSee('Media Tanam');
-        $response->assertSee('Analitik Agronomi');
-        $response->assertSee('Riwayat Telemetri');
-        $response->assertSee('Modul Praktikum');
+        $response->assertSee('Kelas Saya');
         $response->assertSee('Jadwal Praktikum');
-        $response->assertSee('Kelas');
+        $response->assertSee('Modul Praktikum');
+        $response->assertSee('Monitoring IoT');
         $response->assertSee('Laporan Praktikum');
+        $response->assertSee('Media Tanam');
+        $response->assertSee('Jenis Tanah');
+        $response->assertSee('Jenis Tanaman');
+        $response->assertSee('Logout');
+        $response->assertDontSee('Workspace Guru Sedang Dirancang Ulang');
+
+        // Items outside Guru scope remain hidden
+        $response->assertDontSee('Manajemen Kelas');
+        $response->assertDontSee('Analitik Agronomi');
+        $response->assertDontSee('Riwayat Telemetri');
         $response->assertDontSee('Rapor Kompetensi');
-        $response->assertSee('Trainer Kit');
+        $response->assertDontSee('Trainer Kit');
         $response->assertDontSee('href="'.url('/users-data').'"', false);
 
         // Superuser-only macro items absent

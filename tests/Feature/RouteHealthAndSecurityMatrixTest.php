@@ -83,8 +83,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         $protectedRoutes = [
             '/reports',
-            '/assessment',
-            '/assessment/export',
             '/users-data',
             '/classes',
             '/settings',
@@ -102,8 +100,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Students have access to student-scoped views
         $this->actingAs($this->student)->get('/reports')->assertOk();
-        $this->actingAs($this->student)->get('/assessment')->assertOk();
-        $this->actingAs($this->student)->get('/assessment/export')->assertOk();
 
         // Students are strictly blocked from educator and admin interfaces
         $this->actingAs($this->student)->get('/users-data')->assertForbidden();
@@ -124,8 +120,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Teachers have access to educational and academic management
         $this->actingAs($this->teacher)->get('/reports')->assertOk();
-        $this->actingAs($this->teacher)->get('/assessment')->assertOk();
-        $this->actingAs($this->teacher)->get('/assessment/export')->assertOk();
         $this->actingAs($this->teacher)->get('/users-data')->assertOk();
         $this->actingAs($this->teacher)->get('/classes')->assertOk();
         $this->actingAs($this->teacher)->get('/media')->assertOk();
@@ -142,8 +136,6 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
     {
         // Superusers have access to all routes including settings
         $this->actingAs($this->superuser)->get('/reports')->assertOk();
-        $this->actingAs($this->superuser)->get('/assessment')->assertOk();
-        $this->actingAs($this->superuser)->get('/assessment/export')->assertOk();
         $this->actingAs($this->superuser)->get('/users-data')->assertOk();
         $this->actingAs($this->superuser)->get('/classes')->assertOk();
         $this->actingAs($this->superuser)->get('/settings')->assertOk();

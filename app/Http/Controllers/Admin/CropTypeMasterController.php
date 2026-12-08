@@ -75,7 +75,7 @@ class CropTypeMasterController extends Controller
                 $schoolCountQuery->where('school_id', (int) $schoolFilter);
             }
         } else {
-            $schoolCountQuery->where('school_id', $user->school_id);
+            $schoolCountQuery->where('school_id', $user->effectiveSchoolId());
         }
         $schoolCount = $schoolCountQuery->count();
 
@@ -100,7 +100,7 @@ class CropTypeMasterController extends Controller
                     $tabCountQuery->where('school_id', (int) $schoolFilter);
                 }
             } else {
-                $tabCountQuery->where('school_id', $user->school_id);
+                $tabCountQuery->where('school_id', $user->effectiveSchoolId());
             }
         }
 
@@ -161,7 +161,7 @@ class CropTypeMasterController extends Controller
                     $query->where('school_id', (int) $schoolFilter);
                 }
             } else {
-                $query->where('is_global', false)->where('school_id', $user->school_id);
+                $query->where('is_global', false)->where('school_id', $user->effectiveSchoolId());
             }
         }
 
@@ -222,7 +222,7 @@ class CropTypeMasterController extends Controller
 
         $isCategoryCreate = $user->isSuperuser() && $request->input('create_mode') === 'category';
         $isGlobal = $user->isSuperuser() && ($isCategoryCreate || $request->input('target_scope', 'national') === 'national');
-        $schoolId = $isGlobal ? null : (int) ($user->isSuperuser() ? $request->input('school_id') : $user->school_id);
+        $schoolId = $isGlobal ? null : (int) ($user->isSuperuser() ? $request->input('school_id') : $user->effectiveSchoolId());
 
         if ($isCategoryCreate) {
             $validatedCat = $request->validate([

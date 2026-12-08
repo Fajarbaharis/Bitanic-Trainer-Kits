@@ -67,6 +67,12 @@ class UpdateScheduleAction
                 }
             }
 
+            if ($actor && $actor->isGuru() && ! $classroomId) {
+                throw ValidationException::withMessages([
+                    'classroom_id' => 'Guru pembimbing wajib memilih kelas bimbingan untuk jadwal praktikum.',
+                ]);
+            }
+
             if ($classroomId) {
                 $classroom = Classroom::whereKey($classroomId)->lockForUpdate()->firstOrFail();
                 if ($actor && ! $actor->isSuperuser() && (! $actor->school_id || (int) $classroom->school_id !== (int) $actor->school_id)) {
@@ -77,6 +83,11 @@ class UpdateScheduleAction
                 if ($targetSchoolId && (int) $classroom->school_id !== (int) $targetSchoolId) {
                     throw ValidationException::withMessages([
                         'classroom_id' => 'Kelas harus berada pada sekolah yang sama dengan jadwal.',
+                    ]);
+                }
+                if ($actor && $actor->isGuru() && (int) $classroom->homeroom_teacher_id !== (int) $actor->id) {
+                    throw ValidationException::withMessages([
+                        'classroom_id' => 'Anda hanya dapat menjadwalkan kelas yang ditugaskan kepada Anda.',
                     ]);
                 }
             }

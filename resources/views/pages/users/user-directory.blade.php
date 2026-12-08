@@ -249,7 +249,7 @@
             </a>
             <a
                 href="{{ url('/users-data?role=admin' . ($selectedSchoolId ? '&school_id=' . $selectedSchoolId : '')) }}"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ in_array($currentRole, ['admin', 'admin_sekolah', 'superuser'], true) ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ in_array($currentRole, ['admin', 'admin_sekolah', 'super_admin_sekolah', 'superuser'], true) ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
             >
                 Admin
             </a>
@@ -342,6 +342,10 @@
                                     <span class="px-2 py-0.5 rounded text-[10px] font-medium uppercase bg-slate-200 text-slate-800 border border-slate-300/60">
                                         Superuser
                                     </span>
+                                @elseif($u->role === 'super_admin_sekolah')
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-medium uppercase bg-emerald-100 text-emerald-800 border border-emerald-200/80">
+                                        Super Admin Sekolah
+                                    </span>
                                 @elseif($u->role === 'admin_sekolah' || $u->role === 'admin')
                                     <span class="px-2 py-0.5 rounded text-[10px] font-medium uppercase bg-slate-200 text-slate-800 border border-slate-300/60">
                                         {{ $u->role === 'admin_sekolah' ? 'Admin Sekolah' : 'Admin' }}
@@ -402,7 +406,7 @@
                             </td>
                             @if($isAdmin)
                                 <td class="py-3 px-4 text-right">
-                                    @if($isSuperuser || !in_array($u->role, ['superuser', 'admin', 'admin_sekolah']))
+                                    @if($isSuperuser || !in_array($u->role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah']))
                                         <div class="flex items-center justify-end gap-1.5">
                                             <button
                                                 type="button"
@@ -623,6 +627,7 @@
                                 <option value="guru">Guru Pembimbing</option>
                                 @if($isSuperuser)
                                     <option value="admin_sekolah">Admin Sekolah</option>
+                                    <option value="super_admin_sekolah">Super Admin Sekolah</option>
                                 @endif
                             </select>
                         </div>

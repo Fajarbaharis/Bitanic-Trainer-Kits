@@ -47,9 +47,6 @@
             </div>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
                 {{ $inventory->model_name }} • {{ $inventory->hardware_revision ?? 'rev1.0' }}
-                @if($inventory->batch_number)
-                    • <span class="font-mono">Batch {{ $inventory->batch_number }}</span>
-                @endif
             </p>
         </div>
 
@@ -74,7 +71,8 @@
         </div>
     </div>
 
-    <!-- Lifecycle Progress & Guided Action Card -->
+    <!-- Lifecycle Progress & Guided Action Card (hidden once all steps are complete) -->
+    @if(! ($inventory->status === 'activated' && ! empty($inventory->handover_date)))
     <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
         <!-- Progress Steps Bar -->
         <div class="border-b border-slate-100 pb-4">
@@ -163,9 +161,9 @@
                         <i data-lucide="building-2" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h4 class="text-xs font-bold text-blue-900">Dimiliki oleh {{ $inventory->school?->name }} (Menunggu Serah Terima Fisik)</h4>
+                        <h4 class="text-xs font-bold text-blue-900">Dimiliki oleh {{ $inventory->school?->name }} (Menunggu BAST Fisik)</h4>
                         <p class="text-xs text-blue-800/90 mt-0.5 leading-relaxed">
-                            Unit telah sah dimiliki sekolah. Langkah Superuser berikutnya adalah mencatat BAST serah terima fisik saat barang tiba di sekolah agar unit otomatis aktif dan siap pakai (plug-and-play) di akun sekolah.
+                            Unit telah sah dimiliki sekolah. Catat BAST serah terima fisik saat barang tiba di sekolah untuk memulai garansi 1 tahun sekaligus mengaktifkan unit secara otomatis (siap pakai).
                         </p>
                     </div>
                 </div>
@@ -177,13 +175,13 @@
                             class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-2xs transition-colors cursor-pointer"
                         >
                             <i data-lucide="file-check" class="w-4 h-4"></i>
-                            <span>Catat BAST &amp; Mulai Garansi</span>
+                            <span>Catat BAST &amp; Aktifkan Unit</span>
                         </button>
                     @endif
                 </div>
             </div>
         @elseif($inventory->status === 'assigned')
-            <!-- State 3: Assigned to operational unit but not yet activated -->
+            <!-- State 3: Assigned to operational unit (awaiting BAST or legacy activation) -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-indigo-50/50 border border-indigo-200">
                 <div class="flex items-start gap-3">
                     <div class="p-2 rounded-lg bg-indigo-100 text-indigo-700 shrink-0 mt-0.5">
@@ -192,7 +190,11 @@
                     <div>
                         <h4 class="text-xs font-bold text-indigo-900">Terhubung ke Unit Sekolah: {{ $inventory->device?->name }} ({{ $inventory->device?->code }})</h4>
                         <p class="text-xs text-indigo-800/90 mt-0.5 leading-relaxed">
-                            Unit telah tersinkron ke perangkat operasional sekolah. Pastikan BAST fisik telah tercatat untuk memicu garansi 1 tahun, lalu lakukan aktivasi unit untuk memulai operasional praktikum.
+                            @if(! $inventory->handover_date)
+                                Unit telah terhubung ke perangkat sekolah. Catat BAST serah terima fisik untuk memulai garansi 1 tahun sekaligus menandai unit aktif operasional.
+                            @else
+                                BAST fisik sudah tercatat. Klik Aktivasi Operasional untuk menyelaraskan status unit menjadi aktif operasional.
+                            @endif
                         </p>
                     </div>
                 </div>
@@ -204,17 +206,18 @@
                             class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-2xs transition-colors cursor-pointer"
                         >
                             <i data-lucide="file-check" class="w-4 h-4"></i>
-                            <span>Catat BAST &amp; Mulai Garansi</span>
+                            <span>Catat BAST &amp; Aktifkan Unit</span>
+                        </button>
+                    @else
+                        <button
+                            type="button"
+                            @click="activateModalOpen = true"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-2xs transition-colors cursor-pointer"
+                        >
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span>Aktivasi Operasional</span>
                         </button>
                     @endif
-                    <button
-                        type="button"
-                        @click="activateModalOpen = true"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-2xs transition-colors cursor-pointer"
-                    >
-                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                        <span>Aktivasi Operasional</span>
-                    </button>
                 </div>
             </div>
         @elseif($inventory->status === 'activated')
@@ -296,6 +299,7 @@
             </div>
         @endif
     </div>
+    @endif
 
     <!-- Information Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -323,10 +327,6 @@
                     <div>
                         <span class="text-slate-400 block text-[11px]">Revisi Hardware</span>
                         <span class="font-mono text-slate-800">{{ $inventory->hardware_revision ?? 'rev1.0' }}</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-400 block text-[11px]">Batch Produksi</span>
-                        <span class="font-mono text-slate-800">{{ $inventory->batch_number ?? '—' }}</span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">Waktu Pendaftaran</span>
@@ -456,13 +456,6 @@
                             </div>
                         </div>
 
-                        <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200/70 text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
-                            <i data-lucide="info" class="w-4 h-4 shrink-0 text-amber-700 mt-0.5"></i>
-                            <div>
-                                <strong>Kontrak Garansi Hardware 1 Tahun:</strong> Garansi berlaku selama 1 tahun kalender terhitung sejak tanggal serah terima fisik (BAST) yang dikonfirmasi Superuser. Tanggal penjualan atau aktivasi platform tidak otomatis memicu masa garansi.
-                            </div>
-                        </div>
-
                         <!-- Warranty Correction History -->
                         @if($inventory->warrantyLogs->isNotEmpty())
                             <div class="pt-2">
@@ -515,8 +508,110 @@
 
         </div>
 
-        <!-- Col 3: Lifecycle Audit Trail Timeline -->
+        <!-- Col 3: QR Code Label & Lifecycle Audit Trail Timeline -->
         <div class="space-y-6">
+            @php
+                $qrSpecUrl = rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $inventory->serial_number], false);
+            @endphp
+            <div
+                x-data="{
+                    qrUrl: @js($qrSpecUrl),
+                    serial: @js($inventory->serial_number),
+                    model: @js($inventory->model_name),
+                    qrDataUrl: '',
+                    init() {
+                        const renderQr = () => {
+                            if (window.QRCode) {
+                                window.QRCode.toDataURL(this.qrUrl, {
+                                    width: 240,
+                                    margin: 1,
+                                    color: { dark: '#0c3c26', light: '#ffffff' }
+                                }).then(url => { this.qrDataUrl = url; });
+                            } else {
+                                setTimeout(renderQr, 80);
+                            }
+                        };
+                        renderQr();
+                    },
+                    printSticker() {
+                        if (!this.qrDataUrl) return;
+                        const w = window.open('', '_blank', 'width=420,height=420');
+                        if (!w) return;
+                        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${this.serial}</title><style>
+                            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
+                            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
+                            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
+                            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
+                            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
+                            .model { font-size: 11px; color: #475569; margin-top: 4px; }
+                            @media print { body { padding: 0; } }
+                        </style></head><body>
+                            <div class='label'>
+                                <div class='brand'>BITANIC TRAINER KIT</div>
+                                <img src='${this.qrDataUrl}' alt='QR ${this.serial}' />
+                                <div class='serial'>${this.serial}</div>
+                                <div class='model'>${this.model}</div>
+                            </div>
+                            <script>window.onload = () => { window.print(); };<\/script>
+                        </body></html>`);
+                        w.document.close();
+                    }
+                }"
+                class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4"
+            >
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                        <i data-lucide="qr-code" class="w-4 h-4 text-[#0c3c26]"></i>
+                        <span>Label QR Unit</span>
+                    </div>
+                    <a
+                        href="{{ $qrSpecUrl }}"
+                        target="_blank"
+                        class="text-[11px] font-semibold text-emerald-700 hover:underline"
+                    >
+                        Buka Kartu Spec ↗
+                    </a>
+                </div>
+
+                <div class="flex flex-col items-center text-center space-y-2.5">
+                    <div class="p-3 rounded-xl border border-slate-200 bg-white">
+                        <img
+                            x-show="qrDataUrl"
+                            x-cloak
+                            :src="qrDataUrl"
+                            alt="QR Code {{ $inventory->serial_number }}"
+                            class="w-36 h-36 object-contain"
+                        >
+                        <div x-show="!qrDataUrl" class="w-36 h-36 flex items-center justify-center text-[11px] text-slate-400">
+                            Memuat QR...
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-mono text-xs font-bold text-slate-900">{{ $inventory->serial_number }}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Scan untuk melihat spesifikasi &amp; status garansi</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                    <a
+                        :href="qrDataUrl || '#'"
+                        :download="'QR-' + serial.replace(/\s+/g, '-') + '.png'"
+                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Unduh PNG</span>
+                    </a>
+                    <button
+                        type="button"
+                        @click="printSticker()"
+                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Cetak Stiker</span>
+                    </button>
+                </div>
+            </div>
+
             <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center gap-2 text-slate-900 font-bold text-sm">
@@ -632,22 +727,12 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Batch Number</label>
-                            <input
-                                type="text"
-                                name="batch_number"
-                                value="{{ old('batch_number', $inventory->batch_number) }}"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
-                            >
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Operasional</label>
-                            <select
-                                name="status"
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-                            >
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status Operasional</label>
+                        <select
+                            name="status"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                        >
                                 <option value="registered" {{ $inventory->status === 'registered' ? 'selected' : '' }}>Stok Pabrik (Registered)</option>
                                 <option value="sold" {{ $inventory->status === 'sold' ? 'selected' : '' }}>Terjual (Sold)</option>
                                 <option value="assigned" {{ $inventory->status === 'assigned' ? 'selected' : '' }}>Terhubung Unit Aktif (Assigned)</option>
@@ -656,7 +741,6 @@
                                 <option value="decommissioned" {{ $inventory->status === 'decommissioned' ? 'selected' : '' }}>Dipensiunkan (Decommissioned)</option>
                             </select>
                         </div>
-                    </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tambahan</label>

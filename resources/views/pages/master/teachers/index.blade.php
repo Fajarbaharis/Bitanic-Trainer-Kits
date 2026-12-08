@@ -89,6 +89,7 @@
         name: '',
         email: '',
         identifier_number: '',
+        password: '',
         phone: '',
         department_id: '',
         department: '',
@@ -128,6 +129,7 @@
             name: t.name,
             email: t.email,
             identifier_number: p ? (p.identifier_number || '') : '',
+            password: '',
             phone: p ? (p.phone || '') : '',
             department_id: deptId,
             department: p ? (p.department || '') : '',
@@ -549,13 +551,25 @@
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK</label>
-                                    <input type="text" name="identifier_number" placeholder="19800512 200501 1 003" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK <span class="text-rose-500">*</span></label>
+                                    <input type="text" name="identifier_number" required placeholder="19800512 200501 1 003" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / Kontak</label>
                                     <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
                                 </div>
+                            </div>
+
+                            <div x-data="{ showPwd: false }">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Password Awal (Opsional)</label>
+                                <div class="relative">
+                                    <input :type="showPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk pakai NIP / NUPTK" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
+                                    <button type="button" @click="showPwd = !showPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showPwd ? 'Sembunyikan password' : 'Lihat password'">
+                                        <i x-show="!showPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                        <i x-show="showPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                                <p class="mt-1 text-[11px] text-slate-500">Login pertama menggunakan <strong>Email Resmi</strong> dan password <strong>NIP / NUPTK</strong> (jika kolom ini dikosongkan).</p>
                             </div>
                         </div>
                     </div>
@@ -690,13 +704,25 @@
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK</label>
-                                    <input type="text" name="identifier_number" x-model="editTeacherData.identifier_number" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all font-mono">
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK <span class="text-rose-500">*</span></label>
+                                    <input type="text" name="identifier_number" x-model="editTeacherData.identifier_number" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all font-mono">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / Kontak</label>
                                     <input type="text" name="phone" x-model="editTeacherData.phone" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all font-mono">
                                 </div>
+                            </div>
+
+                            <div x-data="{ showEditPwd: false }">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru (Opsional)</label>
+                                <div class="relative">
+                                    <input :type="showEditPwd ? 'text' : 'password'" name="password" x-model="editTeacherData.password" minlength="8" autocomplete="new-password" placeholder="Kosongkan jika tidak ingin mengubah password" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
+                                    <button type="button" @click="showEditPwd = !showEditPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showEditPwd ? 'Sembunyikan password' : 'Lihat password'">
+                                        <i x-show="!showEditPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                        <i x-show="showEditPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                                <p class="mt-1 text-[11px] text-slate-500">Biarkan kosong apabila password guru saat ini tidak perlu diganti.</p>
                             </div>
                         </div>
 

@@ -142,6 +142,10 @@ class TelemetryHistoryController extends Controller
         $endTime = is_string($request->query('end_time')) && $request->query('end_time') !== ''
             ? substr($request->query('end_time'), 0, 5)
             : null;
+        $selectedRange = $request->query('range', 'all');
+        if (! in_array($selectedRange, ['all', '24h', '7d', '30d'], true)) {
+            $selectedRange = 'all';
+        }
         $periodLabel = 'Semua Riwayat Waktu';
 
         if ($validationError === null) {
@@ -163,6 +167,12 @@ class TelemetryHistoryController extends Controller
             } elseif ($request->filled('end_date')) {
                 $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
                     .($endTime ? " {$endTime}" : '').' (WIB)';
+            } elseif ($selectedRange === '24h') {
+                $periodLabel = '24 Jam Terakhir (WIB)';
+            } elseif ($selectedRange === '7d') {
+                $periodLabel = '7 Hari Terakhir (WIB)';
+            } elseif ($selectedRange === '30d') {
+                $periodLabel = '30 Hari Terakhir (WIB)';
             }
         } else {
             $periodLabel = 'Filter Tanggal Tidak Valid';
@@ -170,7 +180,9 @@ class TelemetryHistoryController extends Controller
 
         $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
         $thresholds = $thresholdResolver->resolveForSchool($targetSchoolId);
-        $canSimulate = $user !== null && in_array($user->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
+        $simulationEnabled = app(\App\Services\System\PlatformSimulationService::class)->isEnabled();
+        $canInspectRaw = $user !== null && in_array($user->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
+        $canSimulate = $simulationEnabled && $canInspectRaw;
 
         return view('pages.telemetry.history', [
             'readings' => $readings,
@@ -183,6 +195,8 @@ class TelemetryHistoryController extends Controller
             'thresholds' => $thresholds,
             'filteredStats' => $filteredStats,
             'canSimulate' => $canSimulate,
+            'canInspectRaw' => $canInspectRaw,
+            'simulationEnabled' => $simulationEnabled,
             'activeAlerts' => $activeAlerts,
             'alertDevice' => $alertDevice,
             'isFreshAlert' => $isFreshAlert,
@@ -191,6 +205,7 @@ class TelemetryHistoryController extends Controller
             'onlineDevicesCount' => $onlineDevicesCount,
             'schoolTotalReadings' => $schoolTotalReadings,
             'periodLabel' => $periodLabel,
+            'selectedRange' => $selectedRange,
             'selectedDevice' => $request->query('device_id'),
             'startDate' => $startDate,
             'endDate' => $endDate,
@@ -208,10 +223,21 @@ class TelemetryHistoryController extends Controller
     public function simulate(
         Request $request,
         SchoolContextResolver $contextResolver,
-        SimulateBatchTelemetryAction $action
+        SimulateBatchTelemetryAction $action,
+        \App\Services\System\PlatformSimulationService $simulationService
     ): RedirectResponse {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
+
+        if (! $simulationService->isEnabled()) {
+            return redirect()
+                ->route('telemetry.history', array_filter([
+                    'school_id' => $context->isSuperuser ? $context->selectedSchoolId : null,
+                    'device_id' => $request->input('device_id') ?: null,
+                ]))
+                ->with('error', 'Mode Simulasi Global sedang nonaktif. Aktifkan terlebih dahulu oleh Superuser di menu Pengaturan.');
+        }
+
         $targetSchoolId = $context->targetSchoolId;
 
         $devicesQuery = Device::query()
@@ -300,10 +326,12 @@ class TelemetryHistoryController extends Controller
             'end_time' => ['nullable', 'string', 'max:10'],
             'status' => ['nullable', 'in:all,normal,anomaly'],
             'provenance' => ['nullable', 'in:all,hardware,simulation,fixture'],
+            'range' => ['nullable', 'in:all,24h,7d,30d'],
             'school_id' => ['nullable', 'integer'],
         ], [
             'status.in' => 'Pilihan status kondisi tidak valid.',
             'provenance.in' => 'Pilihan asal data tidak valid.',
+            'range.in' => 'Pilihan rentang cepat tidak valid.',
         ]);
 
         if ($validator->fails()) {
@@ -446,6 +474,18 @@ class TelemetryHistoryController extends Controller
                 $query->where('recorded_at', '<=', $endUtc);
             } catch (\Throwable) {
                 return $query->whereRaw('1 = 0');
+            }
+        }
+
+        // 2b. Quick time range preset when explicit dates are not provided
+        if (! $request->filled('start_date') && ! $request->filled('end_date')) {
+            $range = $request->query('range', 'all');
+            if ($range === '24h') {
+                $query->where('recorded_at', '>=', now()->subHours(24));
+            } elseif ($range === '7d') {
+                $query->where('recorded_at', '>=', now()->subDays(7));
+            } elseif ($range === '30d') {
+                $query->where('recorded_at', '>=', now()->subDays(30));
             }
         }
 

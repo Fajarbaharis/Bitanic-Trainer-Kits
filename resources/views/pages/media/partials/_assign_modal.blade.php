@@ -92,8 +92,8 @@
         class="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
         @assign-modal-reset.window="resetAssignForm($event.detail)"
         x-data="{
-            assignMode: @js(old('assign_mode', 'recipe')),
-            selectedRecipeId: @js((string) old('recipe_id', '')),
+            assignMode: @js(old('assign_mode', 'quick_create')),
+            selectedMediaId: @js((string) old('media_id', '')),
             mediaSearch: '',
             quickName: @js((string) old('name', '')),
             quickSoilId: @js((string) old('soil_type_id', '')),
@@ -125,13 +125,13 @@
                 k_min: @js(old('custom_k_min', 120)),
                 k_max: @js(old('custom_k_max', 220))
             },
-            allAssignableRecipes: @js($assignableRecipes ?? []),
+            savedMedias: @js($assignableMedias ?? []),
             quickCatalog: @js($assignCropCatalogItems),
             quickCategoryPresets: @js($assignCategoryPresets),
 
             resetAssignForm(target) {
-                this.assignMode = this.scopedRecipesForTarget(target).length > 0 ? 'recipe' : 'quick_create';
-                this.selectedRecipeId = '';
+                this.assignMode = 'quick_create';
+                this.selectedMediaId = '';
                 this.mediaSearch = '';
                 this.quickName = '';
                 this.quickSoilId = '';
@@ -245,13 +245,13 @@
                     notes
                 };
             },
-            scopedRecipesForTarget(target) {
+            scopedSavedMediasForTarget(target) {
                 const sid = target?.school_id ? Number(target.school_id) : null;
-                return this.allAssignableRecipes.filter((item) => !sid || Number(item.school_id) === sid);
+                return this.savedMedias.filter((item) => !sid || Number(item.school_id) === sid);
             },
-            get filteredAssignableRecipes() {
+            get filteredSavedMedias() {
                 const q = (this.mediaSearch || '').trim().toLowerCase();
-                return this.scopedRecipesForTarget(this.assignTarget).filter((item) => {
+                return this.scopedSavedMediasForTarget(this.assignTarget).filter((item) => {
                     if (!q) return true;
                     const haystack = (item.name + ' ' + item.primary_plant + ' ' + item.soil_name).toLowerCase();
                     return haystack.includes(q);
@@ -268,7 +268,7 @@
                     }
                     return Boolean(this.quickSoilId) || Boolean(this.quickCropId) || (this.quickPlant || '').trim() !== '';
                 }
-                return String(this.selectedRecipeId || '') !== '';
+                return String(this.selectedMediaId || '') !== '';
             }
         }"
     >
@@ -312,123 +312,203 @@
                     <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 flex items-start gap-2">
                         <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
                         <span>
-                            Laci ini sedang ditempati oleh <strong x-text="assignTarget.current_media_name"></strong>. Memasang racikan baru akan mengganti isi laci ini tanpa memengaruhi laci lain ataupun daftar <strong>Master Racikan</strong>.
+                            Laci ini sedang ditempati oleh <strong x-text="assignTarget.current_media_name"></strong>. Mendaftarkan media baru akan mengganti isi laci ini tanpa memengaruhi laci lainnya.
                         </span>
                     </div>
                 </template>
 
-                <!-- Mode Switcher -->
-                <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
-                    <button
-                        type="button"
-                        @click="assignMode = 'quick_create'"
-                        :class="assignMode === 'quick_create' ? 'bg-white text-slate-900 shadow-2xs border-slate-200' : 'text-slate-600 hover:text-slate-900 border-transparent'"
-                        class="px-3 py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer"
-                    >
-                        + Buat &amp; Pasang Baru
-                    </button>
-                    <button
-                        type="button"
-                        @click="assignMode = 'recipe'"
-                        :class="assignMode === 'recipe' ? 'bg-white text-slate-900 shadow-2xs border-slate-200' : 'text-slate-600 hover:text-slate-900 border-transparent'"
-                        class="px-3 py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer"
-                    >
-                        Pilih dari Master Racikan
-                    </button>
-                </div>
-
-                <!-- MODE 1: Select Reusable Recipe (Snapshot to Drawer) -->
-                <div x-show="assignMode === 'recipe'" class="space-y-4">
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600">
-                        Memasang racikan akan memulai <strong>siklus tanam baru</strong> khusus untuk laci ini (umur tanam HST dihitung terpisah dan tidak mencabut laci lain yang memakai racikan sama).
-                    </div>
-
-                    <div class="relative">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                        <input
-                            type="text"
-                            x-model="mediaSearch"
-                            placeholder="Cari nama racikan, jenis tanah, atau tanaman..."
-                            class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26]"
+                @if(!empty($isGuru))
+                    <!-- Mode Switcher (Khusus Guru: Daftar Baru atau Pasang Media Tersimpan dengan HST Berjalan) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-slate-100/90 border border-slate-200/80">
+                        <button
+                            type="button"
+                            @click="assignMode = 'quick_create'"
+                            :class="assignMode === 'quick_create'
+                                ? 'bg-white text-slate-900 shadow-xs border-slate-200 ring-1 ring-slate-900/5'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50 border-transparent'"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer"
                         >
+                            <span
+                                :class="assignMode === 'quick_create' ? 'bg-[#0c3c26] text-white' : 'bg-slate-200/80 text-slate-600'"
+                                class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                            >
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block text-xs font-bold leading-tight">Daftarkan Media Baru</span>
+                                <span class="block text-[11px] text-slate-500 mt-0.5 truncate">Buat &amp; tanam siklus baru di laci ini</span>
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="assignMode = 'existing'"
+                            :class="assignMode === 'existing'
+                                ? 'bg-white text-slate-900 shadow-xs border-slate-200 ring-1 ring-slate-900/5'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50 border-transparent'"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer"
+                        >
+                            <span class="flex items-center gap-3 min-w-0">
+                                <span
+                                    :class="assignMode === 'existing' ? 'bg-emerald-700 text-white' : 'bg-slate-200/80 text-slate-600'"
+                                    class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                                >
+                                    <i data-lucide="sprout" class="w-4 h-4"></i>
+                                </span>
+                                <span class="min-w-0">
+                                    <span class="block text-xs font-bold leading-tight">Media Tersimpan</span>
+                                    <span class="block text-[11px] text-slate-500 mt-0.5 truncate">Pasang ulang dengan HST terus berjalan</span>
+                                </span>
+                            </span>
+                            <span
+                                :class="assignMode === 'existing' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-slate-200/80 text-slate-700 border-transparent'"
+                                class="px-2 py-0.5 rounded-full border text-[11px] font-bold font-tabular shrink-0"
+                                x-text="scopedSavedMediasForTarget(assignTarget).length"
+                            ></span>
+                        </button>
                     </div>
 
-                    <div class="max-h-64 overflow-y-auto space-y-2 pr-1">
-                        <template x-if="filteredAssignableRecipes.length === 0">
-                            <div class="p-6 rounded-xl border border-dashed border-slate-200 text-center space-y-2">
-                                <p class="text-xs text-slate-500">
-                                    Belum ada racikan media yang cocok di Master Racikan sekolah ini.
+                    <!-- MODE 1 (Guru Only): Select Saved Unmounted Media (HST terus berjalan) -->
+                    <div x-show="assignMode === 'existing'" x-cloak class="space-y-4">
+                        <div class="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-950">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                            </span>
+                            <div class="space-y-0.5">
+                                <div class="font-semibold text-emerald-900">Umur Tanam (HST) Terus Berjalan</div>
+                                <p class="text-[11px] text-emerald-800/90 leading-relaxed">
+                                    Pilih salah satu media tanaman yang pernah Anda simpan dari laci sebelumnya. Tanggal tanam awalnya tetap terjaga dan tidak di-reset saat dipasang kembali.
                                 </p>
+                            </div>
+                        </div>
+
+                        <!-- Search & Counter Toolbar -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div class="relative flex-1">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input
+                                    type="text"
+                                    x-model="mediaSearch"
+                                    placeholder="Cari nama media, jenis tanah, atau komoditas tanaman..."
+                                    class="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors"
+                                >
+                                <button
+                                    type="button"
+                                    x-show="mediaSearch && mediaSearch.length > 0"
+                                    x-cloak
+                                    @click="mediaSearch = ''"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                                    title="Bersihkan pencarian"
+                                >
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <div class="text-[11px] text-slate-500 font-medium font-tabular shrink-0 px-1">
+                                Menampilkan <span class="font-bold text-slate-800" x-text="filteredSavedMedias.length"></span> dari <span class="font-bold text-slate-800" x-text="scopedSavedMediasForTarget(assignTarget).length"></span> media
+                            </div>
+                        </div>
+
+                        <!-- Empty States -->
+                        <template x-if="scopedSavedMediasForTarget(assignTarget).length === 0">
+                            <div class="py-10 px-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 text-center space-y-3">
+                                <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200 shadow-2xs text-slate-400 flex items-center justify-center mx-auto">
+                                    <i data-lucide="sprout" class="w-5 h-5"></i>
+                                </div>
+                                <div class="space-y-1 max-w-sm mx-auto">
+                                    <h4 class="text-xs font-bold text-slate-900">Belum ada media tersimpan</h4>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                                        Saat Anda mengosongkan laci yang sedang aktif, data tanamannya otomatis tersimpan di sini dengan HST yang terus berjalan.
+                                    </p>
+                                </div>
                                 <button
                                     type="button"
                                     @click="assignMode = 'quick_create'"
-                                    class="px-3 py-1.5 rounded-lg bg-[#0c3c26] text-white text-xs font-semibold cursor-pointer"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold transition-colors cursor-pointer"
                                 >
-                                    + Buat &amp; Pasang Baru
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                    <span>Daftarkan Media Baru</span>
                                 </button>
                             </div>
                         </template>
 
-                        <template x-for="item in filteredAssignableRecipes" :key="item.id">
-                            <label
-                                class="flex items-start justify-between gap-3 p-3 rounded-xl border transition-colors cursor-pointer"
-                                :class="String(selectedRecipeId) === String(item.id)
-                                    ? 'border-[#0c3c26] bg-emerald-50/60 ring-1 ring-[#0c3c26]/20'
-                                    : 'border-slate-200 bg-white hover:bg-slate-50/70'"
-                            >
-                                <div class="flex items-start gap-2.5 min-w-0">
+                        <template x-if="scopedSavedMediasForTarget(assignTarget).length > 0 && filteredSavedMedias.length === 0">
+                            <div class="py-8 px-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/40 text-center space-y-2.5">
+                                <p class="text-xs text-slate-600">
+                                    Tidak ada media tersimpan yang cocok dengan kata kunci "<span class="font-semibold text-slate-900" x-text="mediaSearch"></span>".
+                                </p>
+                                <button
+                                    type="button"
+                                    @click="mediaSearch = ''"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                                >
+                                    Reset Pencarian
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- Saved Media Card Grid -->
+                        <div x-show="filteredSavedMedias.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
+                            <template x-for="item in filteredSavedMedias" :key="item.id">
+                                <label
+                                    class="group relative flex flex-col justify-between gap-3 p-4 rounded-xl border transition-all cursor-pointer"
+                                    :class="String(selectedMediaId) === String(item.id)
+                                        ? 'border-[#0c3c26] bg-emerald-50/50 ring-2 ring-[#0c3c26]/15 shadow-2xs'
+                                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'"
+                                >
                                     <input
                                         type="radio"
-                                        name="recipe_id"
+                                        name="media_id"
                                         :value="item.id"
-                                        x-model="selectedRecipeId"
-                                        :disabled="assignMode !== 'recipe'"
-                                        class="mt-0.5 text-[#0c3c26] focus:ring-[#0c3c26]"
+                                        x-model="selectedMediaId"
+                                        :disabled="assignMode !== 'existing'"
+                                        class="sr-only"
                                     >
-                                    <div class="min-w-0 space-y-1">
-                                        <div class="text-xs font-bold text-slate-900 truncate" x-text="item.name"></div>
-                                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                                            <span class="font-semibold text-emerald-800" x-text="item.primary_plant"></span>
-                                            <span x-text="'· ' + item.soil_name"></span>
+
+                                    <div class="flex items-start justify-between gap-2.5">
+                                        <div class="flex items-start gap-2.5 min-w-0">
+                                            <span
+                                                :class="String(selectedMediaId) === String(item.id)
+                                                    ? 'border-[#0c3c26] bg-[#0c3c26] text-white'
+                                                    : 'border-slate-300 bg-white text-transparent group-hover:border-slate-400'"
+                                                class="w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center shrink-0 transition-colors"
+                                            >
+                                                <i data-lucide="check" class="w-2.5 h-2.5"></i>
+                                            </span>
+                                            <div class="min-w-0">
+                                                <div class="text-xs font-bold text-slate-900 leading-snug line-clamp-2" x-text="item.name"></div>
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
 
-                                <div class="shrink-0 text-right">
-                                    <template x-if="item.active_slots_count > 0">
-                                        <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 font-tabular" x-text="'Dipakai di ' + item.active_slots_count + ' laci'"></span>
-                                    </template>
-                                    <template x-if="!item.active_slots_count || item.active_slots_count === 0">
-                                        <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            Siap pasang
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-tabular shrink-0">
+                                            <span x-text="'HST ' + (item.days_since_planted ?? 0) + ' hr'"></span>
                                         </span>
-                                    </template>
-                                </div>
-                            </label>
-                        </template>
-                    </div>
-                    @error('recipe_id')
-                        <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
-                    @enderror
+                                    </div>
 
-                    <!-- Tanggal Mulai Tanam (Mode Pilih Master Racikan) -->
-                    <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                            <label for="assign_existing_planted_at" class="block text-xs font-semibold text-slate-700">
-                                Tanggal Mulai Tanam Laci Ini (untuk hitung HST)
-                            </label>
-                            <p class="text-[11px] text-slate-500">Mulai menghitung umur tanam (HST) khusus untuk laci yang sedang dipasang.</p>
+                                    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-600">
+                                        <span class="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                                            <i data-lucide="sprout" class="w-3 h-3 text-emerald-600 shrink-0"></i>
+                                            <span x-text="item.primary_plant"></span>
+                                        </span>
+                                        <span class="inline-flex items-center gap-1 text-slate-600">
+                                            <i data-lucide="layers" class="w-3 h-3 text-slate-400 shrink-0"></i>
+                                            <span x-text="item.soil_name"></span>
+                                        </span>
+                                        <template x-if="item.planted_at_formatted">
+                                            <span class="inline-flex items-center gap-1 text-slate-500 font-tabular">
+                                                <i data-lucide="calendar" class="w-3 h-3 text-slate-400 shrink-0"></i>
+                                                <span x-text="item.planted_at_formatted"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </label>
+                            </template>
                         </div>
-                        <input
-                            type="date"
-                            id="assign_existing_planted_at"
-                            name="planted_at"
-                            :disabled="assignMode !== 'recipe'"
-                            value="{{ old('planted_at', now()->format('Y-m-d')) }}"
-                            class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-tabular"
-                        >
+
+                        @error('media_id')
+                            <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
+                        @enderror
                     </div>
-                </div>
+                @endif
 
                 <!-- MODE 2: Quick Create & Mount (Disamakan 1:1 dengan Form Tambah Media Tanam) -->
                 <div x-show="assignMode === 'quick_create'" x-cloak class="space-y-5">
@@ -533,20 +613,6 @@
                                     Jika diisi, sistem otomatis menghitung <strong>HST (Hari Setelah Tanam)</strong> dan progres menuju panen sesuai standar umur komoditas.
                                 </p>
                             </div>
-
-                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    name="save_as_recipe"
-                                    value="1"
-                                    checked
-                                    :disabled="assignMode !== 'quick_create'"
-                                    class="mt-0.5 rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]"
-                                >
-                                <span class="text-[11px] text-emerald-950 leading-relaxed">
-                                    <strong>Simpan juga ke Master Racikan</strong> agar racikan ini bisa dipakai ulang di laci lain kapan saja.
-                                </span>
-                            </label>
                         </div>
 
                         <!-- PANEL KANAN: Mode Penanaman & Pemilihan 1 Komoditas Bertahap -->
@@ -835,7 +901,7 @@
                     class="px-5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#082819] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                     <i data-lucide="check" class="w-4 h-4"></i>
-                    <span x-text="assignMode === 'quick_create' ? 'Buat & Pasang ke Laci' : 'Pasang ke Laci'">Pasang ke Laci</span>
+                    <span x-text="assignMode === 'quick_create' ? 'Daftarkan & Pasang ke Laci' : 'Pasang Media Tersimpan'">Daftarkan &amp; Pasang ke Laci</span>
                 </button>
             </div>
         </form>

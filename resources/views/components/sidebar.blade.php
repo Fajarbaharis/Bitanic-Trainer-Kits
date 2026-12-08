@@ -1,40 +1,41 @@
 @php
     $user = Auth::user();
-    $isGuest = ! $user;
-    $role = $user?->role ?? 'guest';
+    $role = $user?->role ?? '';
 
     $isSuperuser = $role === 'superuser';
+    $isSuperSchoolAdmin = $role === 'super_admin_sekolah';
     $isGuru = $role === 'guru';
-    $isSchoolAdmin = in_array($role, ['admin', 'admin_sekolah'], true);
+    $isSchoolAdmin = in_array($role, ['admin', 'admin_sekolah', 'super_admin_sekolah'], true);
     $isSiswa = $role === 'siswa';
 
     // Role-aware navigation visibility (mirrors route middleware & POV levels)
-    $canViewDashboard = true; // public
-    $canViewIoT = ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
-    $canViewAnalytics = ! $isSuperuser && ! $isSiswa;
-    $canViewTelemetry = ! $isSuperuser;
+    $canViewDashboard = $user !== null;
+    $canViewIoT = $user !== null && ! $isSuperuser; // Superuser accesses devices via Fleet Kit or School Hub
+    $canViewAnalytics = $user !== null && ! $isSuperuser && ! $isSiswa && ! $isGuru;
+    $canViewTelemetry = $user !== null && ! $isSuperuser && ! $isGuru && ! $isSiswa;
     $canViewSerialDebugger = $user && $isSuperuser;
-    $canViewModules = true; // Vocational curriculum & national 12-module standard
-    $canViewTrainerKits = ! $isSuperuser && ! $isSiswa; // Lab kit manager for teachers & school admins
+    $canViewModules = $user !== null; // Vocational curriculum & student practicum activities
+    $canViewTrainerKits = $user !== null && ! $isSuperuser && ! $isSiswa && ! $isGuru; // Lab kit manager for teachers & school admins
     $canViewSchoolLicense = $isSchoolAdmin; // Status Lisensi Sekolah (Admin Sekolah)
 
-    $canViewSchedules = $user !== null && ! $isSuperuser; // School lab schedules
-    $canViewMedia = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
+    $canViewSchedules = $user !== null && ! $isSuperuser && ! $isSiswa; // School lab schedules
+    $canViewMedia = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true);
     $canViewReports = $user !== null && ! $isSuperuser; // Student practicum reports
-    $canViewClasses = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
-    $canViewUsers = $user && in_array($role, ['guru', 'admin', 'admin_sekolah'], true);
-    $canViewSettings = $user && in_array($role, ['admin', 'admin_sekolah'], true);
+    $canViewClasses = $user && in_array($role, ['siswa', 'guru', 'admin', 'admin_sekolah', 'super_admin_sekolah', 'superuser'], true);
+    $canViewUsers = $user && $isSchoolAdmin;
+    $canViewSettings = $user && $isSchoolAdmin;
     $canViewDataMaster = $user && $isSuperuser;
-    $canViewAgronomicStandards = $user && in_array($role, ['guru', 'admin', 'admin_sekolah', 'superuser', 'siswa'], true);
+    $canViewAgronomicStandards = $user && ($isSchoolAdmin || $isSuperuser);
 
     $currentRoute = Route::currentRouteName() ?? '';
-    $userInitials = $isGuest ? 'U' : strtoupper(substr($user->name ?? 'User', 0, 2));
+    $userInitials = strtoupper(substr($user?->name ?? 'User', 0, 2));
     $userRoleLabel = match ($role) {
         'guru' => 'Guru Pembimbing',
         'superuser' => 'Superuser Platform',
+        'super_admin_sekolah' => 'Super Admin Sekolah',
         'admin_sekolah', 'admin' => 'Admin Sekolah',
         'siswa' => 'Siswa Praktikan',
-        default => 'Pengunjung',
+        default => 'Pengguna Bitanic',
     };
 @endphp
 
@@ -601,7 +602,7 @@
                             </a>
                         @endif
 
-                        @if($canViewMedia)
+                        @if($canViewMedia && ! $isGuru)
                             <!-- Penyiraman -->
                             <a
                                 href="{{ url('/irrigation') }}"
@@ -704,72 +705,75 @@
                 @endif
             @else
                 <!-- Section 2: Akademik (Guru, Siswa, Guest) -->
-                <div class="space-y-1" role="listitem">
-                    <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                        Akademik
-                    </p>
-                    <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
+                @if($canViewClasses || $canViewSchedules || $canViewModules || $canViewReports)
+                    <div class="space-y-1" role="listitem">
+                        <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
+                            Akademik
+                        </p>
+                        <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
 
-                    @if($canViewClasses)
-                        <!-- Manajemen Kelas (Hierarki: Jurusan -> Kelas -> Anggota Siswa & Kelompok) -->
-                        <a
-                            href="{{ url('/classes') }}"
-                            title="Manajemen Kelas"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Manajemen Kelas</span>
-                        </a>
-                    @endif
+                        @if($canViewClasses)
+                            @php $classesLabel = ($isGuru || $isSiswa) ? 'Kelas Saya' : 'Manajemen Kelas'; @endphp
+                            <a
+                                href="{{ url('/classes') }}"
+                                title="{{ $classesLabel }}"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="school" class="w-4.5 h-4.5 shrink-0 {{ Request::is('classes*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $classesLabel }}</span>
+                            </a>
+                        @endif
 
-                    @if($canViewSchedules)
-                        <!-- Jadwal Praktikum -->
-                        <a
-                            href="{{ url('/schedules') }}"
-                            title="Jadwal Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="calendar" class="w-4.5 h-4.5 shrink-0 {{ Request::is('schedules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Jadwal Praktikum</span>
-                        </a>
-                    @endif
+                        @if($canViewSchedules)
+                            <!-- Jadwal Praktikum -->
+                            <a
+                                href="{{ url('/schedules') }}"
+                                title="Jadwal Praktikum"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="calendar" class="w-4.5 h-4.5 shrink-0 {{ Request::is('schedules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">Jadwal Praktikum</span>
+                            </a>
+                        @endif
 
-                    @if($canViewModules)
-                        <!-- Modul Praktikum -->
-                        <a
-                            href="{{ url('/modules') }}"
-                            title="Modul Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">Modul Praktikum</span>
-                        </a>
-                    @endif
+                        @if($canViewModules)
+                            @php $modulesLabel = $isSiswa ? 'Kegiatan Praktikum' : 'Modul Praktikum'; @endphp
+                            <!-- Modul / Kegiatan Praktikum -->
+                            <a
+                                href="{{ url('/modules') }}"
+                                title="{{ $modulesLabel }}"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $modulesLabel }}</span>
+                            </a>
+                        @endif
 
-                    @if($canViewReports)
-                        <!-- Laporan Praktikum -->
-                        <a
-                            href="{{ url('/reports') }}"
-                            title="{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                            class="flex items-center rounded-xl transition-colors group
-                                {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                            aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
-                        >
-                            <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                            <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}</span>
-                        </a>
-                    @endif
-                </div>
+                        @if($canViewReports)
+                            <!-- Laporan Praktikum -->
+                            <a
+                                href="{{ url('/reports') }}"
+                                title="{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                class="flex items-center rounded-xl transition-colors group
+                                    {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                                aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
+                            >
+                                <i data-lucide="file-check" class="w-4.5 h-4.5 shrink-0 {{ Request::is('reports*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                                <span x-show="!sidebarCollapsed" class="text-sm truncate">{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}</span>
+                            </a>
+                        @endif
+                    </div>
+                @endif
 
                 <!-- Section 3: Laboratorium & IoT (Guru, Siswa, Guest) -->
                 @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry)
@@ -908,7 +912,7 @@
                         </a>
                     @endif
 
-                    @if($canViewMedia)
+                    @if($canViewMedia && ! $isGuru)
                         <!-- Penyiraman -->
                         <a
                             href="{{ url('/irrigation') }}"
@@ -971,71 +975,59 @@
     <div class="p-3 border-t border-slate-100 bg-slate-50/70 shrink-0">
         <!-- Expanded Profile View -->
         <div x-show="!sidebarCollapsed" class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <a
+                href="{{ route('profile.edit') }}"
+                title="Pengaturan Profil"
+                aria-label="Pengaturan Profil"
+                aria-current="{{ Request::routeIs('profile.*') ? 'page' : 'false' }}"
+                class="flex items-center gap-2.5 min-w-0 flex-1 rounded-xl p-1 -m-1 transition-colors group {{ Request::routeIs('profile.*') ? 'bg-emerald-50/90 ring-1 ring-emerald-200/80' : 'hover:bg-slate-100/80' }}"
+            >
                 <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
                     {{ $userInitials }}
                 </div>
-                <div class="min-w-0">
-                    <p class="text-xs font-semibold text-slate-900 truncate">
-                        {{ $isGuest ? 'Pengunjung' : ($user->name ?? 'Pengguna Bitanic') }}
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-slate-900 truncate group-hover:text-[#0c3c26]">
+                        {{ $user?->name ?? 'Pengguna Bitanic' }}
                     </p>
                     <p class="text-[11px] text-slate-500 truncate">
                         {{ $userRoleLabel }}
                     </p>
                 </div>
-            </div>
+                <i data-lucide="settings" class="w-3.5 h-3.5 shrink-0 mr-1 {{ Request::routeIs('profile.*') ? 'text-[#0c3c26]' : 'text-slate-400 group-hover:text-slate-600' }}" aria-hidden="true"></i>
+            </a>
 
-            @if(Auth::check())
-                <button
-                    type="button"
-                    @click.stop="showLogoutModal = true"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-                    title="Keluar"
-                    aria-label="Keluar dari Bitanic"
-                >
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                </button>
-            @else
-                <a
-                    href="{{ url('/login') }}"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors shrink-0"
-                    title="Masuk"
-                    aria-label="Masuk ke Bitanic"
-                >
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
-                </a>
-            @endif
+            <button
+                type="button"
+                @click.stop="showLogoutModal = true"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+                title="Keluar"
+                aria-label="Keluar dari Bitanic"
+            >
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
         </div>
 
         <!-- Collapsed Profile View -->
         <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2">
-            <div
-                class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0"
-                title="{{ $isGuest ? 'Pengunjung' : ($user->name ?? 'Pengguna Bitanic') }} ({{ $userRoleLabel }})"
+            <a
+                href="{{ route('profile.edit') }}"
+                class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0 transition-all hover:ring-2 hover:ring-emerald-400/60 {{ Request::routeIs('profile.*') ? 'ring-2 ring-[#0c3c26]' : '' }}"
+                title="Pengaturan Profil — {{ $user?->name ?? 'Pengguna Bitanic' }} ({{ $userRoleLabel }})"
+                aria-label="Pengaturan Profil"
+                aria-current="{{ Request::routeIs('profile.*') ? 'page' : 'false' }}"
             >
                 {{ $userInitials }}
-            </div>
+            </a>
 
-            @if(Auth::check())
-                <button
-                    type="button"
-                    @click.stop="showLogoutModal = true"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                    title="Keluar"
-                    aria-label="Keluar dari Bitanic"
-                >
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                </button>
-            @else
-                <a
-                    href="{{ url('/login') }}"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                    title="Masuk"
-                    aria-label="Masuk ke Bitanic"
-                >
-                    <i data-lucide="log-in" class="w-4 h-4"></i>
-                </a>
-            @endif
+            <button
+                type="button"
+                @click.stop="showLogoutModal = true"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                title="Keluar"
+                aria-label="Keluar dari Bitanic"
+            >
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
         </div>
     </div>
 </aside>

@@ -14,7 +14,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -127,7 +126,7 @@ class TeacherMasterController extends Controller
             }
             $targetSchoolId = (int) $targetSchoolId;
         } else {
-            $targetSchoolId = $currentUser->school_id;
+            $targetSchoolId = $currentUser->effectiveSchoolId();
             if (! $targetSchoolId) {
                 abort(403, 'Akun admin belum diasosiasikan dengan sekolah.');
             }
@@ -137,7 +136,8 @@ class TeacherMasterController extends Controller
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'identifier_number' => ['required', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:50'],
             'department' => ['nullable', 'string', 'max:255'],
             'specialization' => ['nullable', 'string', 'max:255'],
@@ -154,7 +154,9 @@ class TeacherMasterController extends Controller
             ->values()
             ->all();
 
-        $initialPassword = Str::random(16);
+        $initialPassword = ! empty($validated['password'])
+            ? $validated['password']
+            : trim($validated['identifier_number']);
 
         DB::transaction(function () use ($validated, $classroomIds, $targetSchoolId, $currentUser, $initialPassword) {
             $user = User::create([
@@ -170,7 +172,7 @@ class TeacherMasterController extends Controller
             UserProfile::create([
                 'user_id' => $user->id,
                 'type' => 'guru',
-                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'identifier_number' => trim($validated['identifier_number']),
                 'department' => ! empty($validated['department']) ? trim($validated['department']) : null,
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
                 'classroom_id' => $classroomIds[0] ?? null,
@@ -221,7 +223,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat memperbarui data guru.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah data pengguna sekolah lain.');
         }
 
@@ -229,12 +231,13 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Target pengguna bukan merupakan akun guru.');
         }
 
-        $targetSchoolId = $user->school_id ?? $currentUser->school_id;
+        $targetSchoolId = $user->school_id ?? $currentUser->effectiveSchoolId();
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'identifier_number' => ['nullable', 'string', 'max:100'],
+            'identifier_number' => ['required', 'string', 'max:100'],
+            'password' => ['nullable', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:50'],
             'department' => ['nullable', 'string', 'max:255'],
             'specialization' => ['nullable', 'string', 'max:255'],
@@ -270,12 +273,16 @@ class TeacherMasterController extends Controller
                 $userData['is_active'] = (bool) $validated['is_active'];
             }
 
+            if (! empty($validated['password'])) {
+                $userData['password'] = Hash::make($validated['password']);
+            }
+
             $user->update($userData);
 
             $profile = $user->profile()->firstOrCreate([], ['type' => 'guru']);
             $profile->update([
                 'type' => 'guru',
-                'identifier_number' => ! empty($validated['identifier_number']) ? trim($validated['identifier_number']) : null,
+                'identifier_number' => trim($validated['identifier_number']),
                 'department' => ! empty($validated['department']) ? trim($validated['department']) : $profile->department,
                 'specialization' => ! empty($validated['specialization']) ? trim($validated['specialization']) : null,
                 'classroom_id' => $shouldSyncClassrooms ? ($classroomIds[0] ?? null) : $profile->classroom_id,
@@ -325,7 +332,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat mengubah status akun.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah status guru sekolah lain.');
         }
 
@@ -363,7 +370,7 @@ class TeacherMasterController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat menghapus akun guru.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat menghapus guru sekolah lain.');
         }
 

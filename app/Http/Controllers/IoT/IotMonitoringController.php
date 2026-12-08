@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\IoT;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivitySchedule;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
@@ -10,6 +11,7 @@ use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\PlantConditionEvaluator;
+use App\Services\System\PlatformSimulationService;
 use App\Services\Tenancy\SchoolContextResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,8 +28,10 @@ class IotMonitoringController extends Controller
         AgronomicThresholdResolver $thresholdResolver,
         SchoolContextResolver $contextResolver,
         PlantConditionEvaluator $plantEvaluator,
-        ScheduleContextResolver $scheduleResolver
+        ScheduleContextResolver $scheduleResolver,
+        PlatformSimulationService $simulationService
     ): View {
+        $isSimulationMode = $simulationService->isEnabled();
         $deviceId = $request->query('device_id');
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -35,8 +39,70 @@ class IotMonitoringController extends Controller
         $isSuperuser = $context->isSuperuser;
         $schoolId = $user?->school_id;
 
+        $isGuru = (bool) ($user && $user->isGuru());
+        $isSiswa = (bool) ($user && $user->isSiswa());
+        $allowedDeviceIds = [];
+        $isGuruBlockedBySchedule = false;
+        $guruBlockedDeviceCode = null;
+        $isSiswaBlockedBySchedule = false;
+        $siswaBlockedDeviceCode = null;
+
         $query = Device::query()
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId));
+
+        if ($isGuru) {
+            $teacherActiveSchedules = $scheduleResolver->findActiveSchedulesForTeacher($user);
+            $allowedDeviceIds = $teacherActiveSchedules->pluck('device_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($deviceId) {
+                $requestedDevice = (clone $query)
+                    ->where(fn ($q) => $q->where('id', $deviceId)->orWhere('code', $deviceId))
+                    ->first();
+
+                if (! $requestedDevice || ! in_array((int) $requestedDevice->id, $allowedDeviceIds, true)) {
+                    $isGuruBlockedBySchedule = true;
+                    $guruBlockedDeviceCode = $requestedDevice?->code;
+                }
+            } elseif ($allowedDeviceIds === []) {
+                $isGuruBlockedBySchedule = true;
+            }
+
+            $query->whereIn('id', $isGuruBlockedBySchedule ? [-1] : $allowedDeviceIds);
+        } elseif ($isSiswa) {
+            $nowWib = $scheduleResolver->nowWib();
+            $studentActiveQuery = ActivitySchedule::whereDate('activity_date', $nowWib->toDateString())
+                ->whereNotNull('device_id')
+                ->where('start_time', '<=', $nowWib->format('H:i:s'))
+                ->where('end_time', '>=', $nowWib->format('H:i:s'));
+            $scheduleResolver->scopeQueryForStudent($studentActiveQuery, $user);
+
+            $allowedDeviceIds = $studentActiveQuery->pluck('device_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($deviceId) {
+                $requestedDevice = (clone $query)
+                    ->where(fn ($q) => $q->where('id', $deviceId)->orWhere('code', $deviceId))
+                    ->first();
+
+                if (! $requestedDevice || ! in_array((int) $requestedDevice->id, $allowedDeviceIds, true)) {
+                    $isSiswaBlockedBySchedule = true;
+                    $siswaBlockedDeviceCode = $requestedDevice?->code;
+                }
+            } elseif ($allowedDeviceIds === []) {
+                $isSiswaBlockedBySchedule = true;
+            }
+
+            $query->whereIn('id', $isSiswaBlockedBySchedule ? [-1] : $allowedDeviceIds);
+        }
 
         $allRawDevices = (clone $query)->orderBy('code')->get();
         $allDevices = $resolver->applyToCollection($allRawDevices);
@@ -46,8 +112,8 @@ class IotMonitoringController extends Controller
         );
 
         $studentRecommendedSchedule = null;
-        if ($user && $user->isSiswa()) {
-            $studentRecommendedSchedule = $scheduleResolver->findBestTodayForStudent($user);
+        if ($isSiswa && ! $isSiswaBlockedBySchedule) {
+            $studentRecommendedSchedule = $scheduleResolver->findActiveNowForStudent($user);
         }
 
         if ($deviceId) {
@@ -61,8 +127,8 @@ class IotMonitoringController extends Controller
             $activeDevice = (clone $query)->where('is_active', true)->first();
         }
 
-        // Fallback: first active device, or first device, or null if no devices exist
-        if (! $activeDevice) {
+        // Fallback: first active device, or first device, or null if no devices exist (unless schedule-blocked)
+        if (! $activeDevice && ! $isGuruBlockedBySchedule && ! $isSiswaBlockedBySchedule) {
             $activeDevice = (clone $query)->where('is_active', true)->first() ?? (clone $query)->first();
         }
 
@@ -71,11 +137,15 @@ class IotMonitoringController extends Controller
                 ?? $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id))
             : null;
 
-        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlotRaw = $isSiswa ? null : $request->query('media_slot');
         $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
         $selectedMediaSlot = $requestedSlot ?? $activeDeviceSchedule?->media_slot ?? $activeDevice?->active_media_slot;
 
         if ($activeDevice) {
+            if ($isSimulationMode) {
+                $simulationService->tickDeviceIfDue($activeDevice);
+            }
+
             $activeDevice = $resolver->applyToDevice($activeDevice);
             $isDeviceOnline = (bool) $activeDevice->is_online;
 
@@ -104,20 +174,23 @@ class IotMonitoringController extends Controller
             && $latest->recorded_at->greaterThanOrEqualTo(now()->subSeconds($freshTimeout));
 
         $isLive = (bool) ($isDeviceOnline && $isTelemetryFresh && $latest?->isHardware());
+        $isSimulatedLive = (bool) ($isSimulationMode && $latest?->isSimulation());
+        $canEvaluateCondition = $isLive || $isSimulatedLive;
         $hasTelemetry = $latest !== null;
 
         $t = [
-            'nitrogen' => $latest ? (float) $latest->nitrogen : null,
-            'phosphorus' => $latest ? (float) $latest->phosphorus : null,
-            'potassium' => $latest ? (float) $latest->potassium : null,
-            'ph' => $latest ? (float) $latest->ph : null,
-            'ec' => $latest ? (float) $latest->ec : null,
-            'temperature' => $latest ? (float) $latest->temperature : null,
-            'humidity' => $latest ? (float) $latest->humidity : null,
-            'flow_rate' => $latest ? (float) $latest->flow_rate : null,
+            'nitrogen' => $latest?->nitrogen !== null ? (float) $latest->nitrogen : null,
+            'phosphorus' => $latest?->phosphorus !== null ? (float) $latest->phosphorus : null,
+            'potassium' => $latest?->potassium !== null ? (float) $latest->potassium : null,
+            'ph' => $latest?->ph !== null ? (float) $latest->ph : null,
+            'ec' => $latest?->ec !== null ? (float) $latest->ec : null,
+            'temperature' => $latest?->temperature !== null ? (float) $latest->temperature : null,
+            'humidity' => $latest?->humidity !== null ? (float) $latest->humidity : null,
+            'flow_rate' => $latest?->flow_rate !== null ? (float) $latest->flow_rate : null,
             'recorded_at' => $latest?->recorded_at?->diffForHumans() ?? 'Belum Ada Transmisi Data',
             'has_telemetry' => $hasTelemetry,
             'is_live' => $isLive,
+            'is_simulated_live' => $isSimulatedLive,
             'is_fresh' => $isTelemetryFresh,
             'is_online' => $isDeviceOnline,
             'provenance' => $latest?->provenance,
@@ -145,9 +218,9 @@ class IotMonitoringController extends Controller
         $thresholdSource = $thresholdResolver->describeContextSource($thresholdSchoolId, $mediaContext['media']);
         $evaluations = $thresholdResolver->evaluateAll($t, $thresholds);
 
-        // Dynamic anomaly alerts are evaluated only when actual telemetry exists.
+        // Dynamic anomaly alerts are evaluated only when live hardware telemetry OR active simulation mode runs.
         $alerts = [];
-        if ($isLive) {
+        if ($canEvaluateCondition) {
             if ($t['ph'] !== null && $t['ph'] < ($thresholds['ph']['critical_low'] ?? 5.5)) {
                 $alerts[] = [
                     'id' => 'alert-ph',
@@ -183,8 +256,8 @@ class IotMonitoringController extends Controller
             }
         }
 
-        // Soil Health Index (null if no telemetry received)
-        $healthScore = $thresholdResolver->calculateHealthScore($t, $thresholds, $isLive);
+        // Soil Health Index (null if neither hardware live nor active simulation)
+        $healthScore = $thresholdResolver->calculateHealthScore($t, $thresholds, $canEvaluateCondition);
 
         // Summary counts for strip inspection
         $normalCount = 0;
@@ -270,18 +343,240 @@ class IotMonitoringController extends Controller
             'mediaEvaluations' => $mediaContext['evaluations'],
             'mediaResolutionMode' => $mediaContext['resolution_mode'] ?? null,
             'selectedMediaSlot' => $effectiveMediaSlot,
+            'requestedMediaSlot' => $requestedSlot,
+            'slotHasTaggedReadings' => $slotHasTaggedReadings,
             'mediaSlotContexts' => $mediaSlotContexts,
+            'relaysState' => $relaysState,
+            'isLive' => $isLive,
+            'isSimulationMode' => $isSimulationMode,
+            'isSimulatedLive' => $isSimulatedLive,
+            'hasTelemetry' => $hasTelemetry,
             'selectedSchoolId' => $context->selectedSchoolId,
             'activeDeviceSchedule' => $activeDeviceSchedule,
             'activeSchedulesByDeviceId' => $activeSchedulesByDeviceId,
             'studentRecommendedSchedule' => $studentRecommendedSchedule,
+            'isGuruBlockedBySchedule' => $isGuruBlockedBySchedule,
+            'guruBlockedDeviceCode' => $guruBlockedDeviceCode,
+            'isSiswaBlockedBySchedule' => $isSiswaBlockedBySchedule,
+            'siswaBlockedDeviceCode' => $siswaBlockedDeviceCode,
         ]);
     }
 
     /**
-     * API to toggle hardware trainer kit actuator relays.
+     * Lightweight JSON polling endpoint for live /iot-monitoring auto-refresh.
      */
-    public function toggleRelay(Request $request): JsonResponse
+    public function liveTelemetry(
+        Request $request,
+        DeviceAvailabilityResolver $resolver,
+        AgronomicThresholdResolver $thresholdResolver,
+        SchoolContextResolver $contextResolver,
+        PlantConditionEvaluator $plantEvaluator,
+        ScheduleContextResolver $scheduleResolver,
+        PlatformSimulationService $simulationService
+    ): JsonResponse {
+        $isSimulationMode = $simulationService->isEnabled();
+        $deviceId = $request->query('device_id');
+        $user = $request->user();
+        $context = $contextResolver->resolve($request, $user);
+        $targetSchoolId = $context->targetSchoolId;
+
+        $query = Device::query()
+            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId));
+
+        if ($user && $user->isGuru()) {
+            $allowedDeviceIds = $scheduleResolver->findActiveSchedulesForTeacher($user)
+                ->pluck('device_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($deviceId) {
+                $requestedDevice = (clone $query)
+                    ->where(fn ($q) => $q->where('id', $deviceId)->orWhere('code', $deviceId))
+                    ->first();
+
+                if (! $requestedDevice || ! in_array((int) $requestedDevice->id, $allowedDeviceIds, true)) {
+                    return response()->json([
+                        'message' => 'Akses pemantauan alat hanya tersedia saat jadwal praktikum kelas Anda sedang berlangsung.',
+                    ], 403);
+                }
+            }
+
+            if ($allowedDeviceIds === []) {
+                return response()->json([
+                    'has_device' => false,
+                    'blocked_by_schedule' => true,
+                    'is_simulation_mode' => $isSimulationMode,
+                ]);
+            }
+
+            $query->whereIn('id', $allowedDeviceIds);
+        } elseif ($user && $user->isSiswa()) {
+            $nowWib = $scheduleResolver->nowWib();
+            $studentActiveQuery = ActivitySchedule::whereDate('activity_date', $nowWib->toDateString())
+                ->whereNotNull('device_id')
+                ->where('start_time', '<=', $nowWib->format('H:i:s'))
+                ->where('end_time', '>=', $nowWib->format('H:i:s'));
+            $scheduleResolver->scopeQueryForStudent($studentActiveQuery, $user);
+
+            $allowedDeviceIds = $studentActiveQuery->pluck('device_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($deviceId) {
+                $requestedDevice = (clone $query)
+                    ->where(fn ($q) => $q->where('id', $deviceId)->orWhere('code', $deviceId))
+                    ->first();
+
+                if (! $requestedDevice || ! in_array((int) $requestedDevice->id, $allowedDeviceIds, true)) {
+                    return response()->json([
+                        'message' => 'Akses pemantauan alat hanya tersedia saat jadwal praktikum kelas atau kelompok Anda sedang berlangsung.',
+                    ], 403);
+                }
+            }
+
+            if ($allowedDeviceIds === []) {
+                return response()->json([
+                    'has_device' => false,
+                    'blocked_by_schedule' => true,
+                    'is_simulation_mode' => $isSimulationMode,
+                ]);
+            }
+
+            $query->whereIn('id', $allowedDeviceIds);
+        }
+
+        $activeDevice = $deviceId
+            ? (clone $query)->where(fn ($q) => $q->where('id', $deviceId)->orWhere('code', $deviceId))->first()
+            : (clone $query)->where('is_active', true)->first() ?? (clone $query)->first();
+
+        if (! $activeDevice) {
+            return response()->json(['has_device' => false, 'is_simulation_mode' => $isSimulationMode]);
+        }
+
+        if ($isSimulationMode) {
+            $simulationService->tickDeviceIfDue($activeDevice);
+        }
+
+        $activeDevice = $resolver->applyToDevice($activeDevice);
+        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+
+        $slotHasTaggedReadings = $requestedSlot !== null
+            && TelemetryReading::where('device_id', $activeDevice->id)
+                ->where('media_slot', $requestedSlot)
+                ->exists();
+
+        $latest = TelemetryReading::where('device_id', $activeDevice->id)
+            ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot))
+            ->latest('recorded_at')
+            ->first();
+
+        $freshTimeout = $resolver->getTimeoutSeconds($activeDevice);
+        $isFresh = $latest && $latest->recorded_at
+            && $latest->recorded_at->greaterThanOrEqualTo(now()->subSeconds($freshTimeout));
+        $isLive = (bool) ($activeDevice->is_online && $isFresh && $latest?->isHardware());
+        $isSimulatedLive = (bool) ($isSimulationMode && $latest?->isSimulation());
+
+        $t = [
+            'nitrogen' => $latest?->nitrogen !== null ? (float) $latest->nitrogen : null,
+            'phosphorus' => $latest?->phosphorus !== null ? (float) $latest->phosphorus : null,
+            'potassium' => $latest?->potassium !== null ? (float) $latest->potassium : null,
+            'ph' => $latest?->ph !== null ? (float) $latest->ph : null,
+            'ec' => $latest?->ec !== null ? (float) $latest->ec : null,
+            'temperature' => $latest?->temperature !== null ? (float) $latest->temperature : null,
+            'humidity' => $latest?->humidity !== null ? (float) $latest->humidity : null,
+            'flow_rate' => $latest?->flow_rate !== null ? (float) $latest->flow_rate : null,
+        ];
+
+        $activeSchedule = $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id);
+        $mediaContext = $plantEvaluator->resolveForDevice($activeDevice, $latest, $activeSchedule, $requestedSlot);
+        $thresholds = $thresholdResolver->resolveForContext($activeDevice->school_id, $mediaContext['media']);
+        $evaluations = $thresholdResolver->evaluateAll($t, $thresholds);
+        $healthScore = $thresholdResolver->calculateHealthScore($t, $thresholds, $isLive || $isSimulatedLive);
+
+        $normalCount = 0;
+        $warningCount = 0;
+        if ($latest !== null) {
+            foreach ($evaluations as $key => $eval) {
+                $readingVal = match ($key) {
+                    'ph' => $t['ph'],
+                    'moisture' => $t['humidity'],
+                    'ec' => $t['ec'],
+                    'temperature' => $t['temperature'],
+                    'nitrogen' => $t['nitrogen'],
+                    'phosphorus' => $t['phosphorus'],
+                    'potassium' => $t['potassium'],
+                    default => null,
+                };
+                if ($readingVal !== null) {
+                    $eval['is_optimal'] ? $normalCount++ : $warningCount++;
+                }
+            }
+        }
+
+        $provenanceLabel = $latest?->provenance ? match ($latest->provenance) {
+            'hardware' => 'Hardware',
+            'simulation' => 'Simulasi',
+            'fixture' => 'Fixture / Data Uji',
+            default => 'Tidak Diketahui',
+        } : null;
+
+        $healthLabel = $healthScore !== null
+            ? (($isSimulatedLive ? 'Simulasi · ' : '').($healthScore >= 80 ? 'Kondisi Baik' : 'Perlu Penyesuaian'))
+            : 'Menunggu Telemetri Alat';
+
+        return response()->json([
+            'has_device' => true,
+            'device_id' => $activeDevice->id,
+            'device_code' => $activeDevice->code,
+            'device_name' => $activeDevice->name,
+            'is_online' => (bool) $activeDevice->is_online,
+            'is_live' => $isLive,
+            'is_simulation_mode' => $isSimulationMode,
+            'is_simulated_live' => $isSimulatedLive,
+            'has_telemetry' => $latest !== null,
+            'provenance' => $latest?->provenance,
+            'provenance_label' => $provenanceLabel,
+            'recorded_at' => $latest?->recorded_at?->diffForHumans() ?? 'Belum Ada Transmisi Data',
+            'recorded_at_short' => $latest?->recorded_at?->format('d/m H:i:s') ?? '—',
+            'recorded_at_iso' => $latest?->recorded_at?->toIso8601String(),
+            'health_score' => $healthScore,
+            'health_label' => $healthLabel,
+            'normal_count' => $normalCount,
+            'warning_count' => $warningCount,
+            'telemetry' => $t,
+            'evaluations' => [
+                'ph' => $evaluations['ph'] ?? null,
+                'humidity' => $evaluations['moisture'] ?? null,
+                'ec' => $evaluations['ec'] ?? null,
+                'temperature' => $evaluations['temperature'] ?? null,
+                'nitrogen' => $evaluations['nitrogen'] ?? null,
+                'phosphorus' => $evaluations['phosphorus'] ?? null,
+                'potassium' => $evaluations['potassium'] ?? null,
+                'flow_rate' => match (true) {
+                    $t['flow_rate'] === null => ['status' => 'optimal', 'label' => 'Menunggu Sensor'],
+                    $t['flow_rate'] <= 0 => ['status' => 'warning', 'label' => 'Siaga / Nol'],
+                    $t['flow_rate'] < 1.0 => ['status' => 'warning', 'label' => 'Aliran Lemah'],
+                    $t['flow_rate'] > 15.0 => ['status' => 'warning', 'label' => 'Aliran Deras'],
+                    default => ['status' => 'optimal', 'label' => 'Mengalir Normal'],
+                },
+            ],
+            'relays_state' => (array) ($activeDevice->relays_state ?? []),
+        ]);
+    }
+
+    /**
+     * API to toggle trainer kit actuator relays.
+     * Allowed as a simulated actuator toggle ONLY while Global Simulation Mode is active.
+     * In real hardware mode, physical actuation remains locked until ESP32 hardware ACK is wired.
+     */
+    public function toggleRelay(Request $request, PlatformSimulationService $simulationService): JsonResponse
     {
         $validated = $request->validate([
             'device_id' => 'nullable',
@@ -289,18 +584,49 @@ class IotMonitoringController extends Controller
             'state' => 'required|boolean',
         ]);
 
+        $user = $request->user();
         $device = ! empty($validated['device_id']) ? Device::find($validated['device_id']) : null;
+
+        if (! empty($validated['device_id']) && ! $device) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unit Trainer Kit tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($device && $user && ! $user->isSuperuser() && (int) $device->school_id !== (int) $user->effectiveSchoolId()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak: unit ini milik sekolah lain.',
+            ], 403);
+        }
+
+        if ($simulationService->isEnabled() && $device) {
+            $relaysState = (array) ($device->relays_state ?? []);
+            $relaysState[$validated['relay_key']] = (bool) $validated['state'];
+            $device->update(['relays_state' => $relaysState]);
+
+            return response()->json([
+                'success' => true,
+                'is_simulation' => true,
+                'hardware_ack' => false,
+                'relay_key' => $validated['relay_key'],
+                'state' => (bool) $validated['state'],
+                'relays_state' => $relaysState,
+                'message' => 'Simulasi aktif: aktuator '.$validated['relay_key'].' '.($validated['state'] ? 'dinyalakan' : 'dimatikan').' (tanpa menggerakkan alat fisik).',
+            ]);
+        }
+
         $currentState = $device ? ($device->relays_state[$validated['relay_key']] ?? false) : false;
 
-        // In the current phase, hardware MQTT/Modbus transport is simulated and ESP32 physical ACK is not wired.
-        // To maintain data truthfulness, do not mutate relays_state in the database without physical hardware acknowledgement.
+        // Hardware MQTT/Modbus downlink ACK is not wired yet; keep physical mutation blocked in Real Mode.
         return response()->json([
             'success' => false,
             'is_simulation' => true,
             'hardware_ack' => false,
             'relay_key' => $validated['relay_key'],
             'state' => $currentState,
-            'message' => 'Gagal mengubah aktuator '.$validated['relay_key'].': Belum ada konfirmasi ACK fisik dari Trainer Kit ESP32.',
+            'message' => 'Alat fisik belum terhubung untuk kendali langsung (menunggu konfirmasi ACK ESP32).',
         ], 503);
     }
 }

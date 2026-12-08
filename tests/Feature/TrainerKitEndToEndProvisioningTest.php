@@ -99,9 +99,9 @@ class TrainerKitEndToEndProvisioningTest extends TestCase
 
         $kit->refresh();
 
-        // Inventory must now be assigned to an auto-provisioned active workstation with offline honest state
+        // Inventory must now be automatically activated and bound to an active workstation with offline honest state
         $this->assertNotNull($kit->device_id);
-        $this->assertSame(TrainerKitInventory::STATUS_ASSIGNED, $kit->status);
+        $this->assertSame(TrainerKitInventory::STATUS_ACTIVATED, $kit->status);
 
         $device = Device::findOrFail($kit->device_id);
         $this->assertSame($this->schoolA->id, (int) $device->school_id);
@@ -109,7 +109,7 @@ class TrainerKitEndToEndProvisioningTest extends TestCase
         $this->assertSame('offline', $device->status);
         $this->assertSame(1, DeviceApiKey::where('device_id', $device->id)->whereNull('revoked_at')->count());
 
-        // 3. Activate kit operationally
+        // 3. Idempotent re-activation remains valid
         app(ActivateTrainerKitAction::class)->execute($kit, ['user_id' => $this->superuser->id]);
         $this->assertSame(TrainerKitInventory::STATUS_ACTIVATED, $kit->fresh()->status);
 

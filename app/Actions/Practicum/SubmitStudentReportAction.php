@@ -5,11 +5,13 @@ namespace App\Actions\Practicum;
 use App\Models\ActivitySchedule;
 use App\Models\Device;
 use App\Models\ModulePracticum;
+use App\Models\StudentGroup;
 use App\Models\StudentReport;
 use App\Models\StudentReportAttempt;
 use App\Models\TelemetryReading;
 use App\Models\User;
 use App\Services\Academic\ScheduleContextResolver;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -23,52 +25,116 @@ class SubmitStudentReportAction
     }
 
     /**
-     * Submit or save student practicum report with telemetry snapshot and academic integrity enforcement.
-     * BR-203: Each submission appends an immutable attempt record; prior attempts remain unchanged.
+     * Submit or save draft of student practicum report with telemetry snapshot,
+     * K3 safety checks, individual/group authority enforcement, and academic integrity.
+     * BR-203: Each final submission appends an immutable attempt record; prior attempts remain unchanged.
      *
      * @param  array<string, mixed>  $data
      *
+     * @throws AuthorizationException
      * @throws ValidationException
      */
     public function execute(User $user, ModulePracticum $module, array $data): StudentReport
     {
-        if (empty($data['lks_answers']) || ! is_array($data['lks_answers'])) {
+        if (! $user->isSiswa()) {
+            throw new AuthorizationException('Hanya siswa praktikan yang diizinkan mengisi atau mengumpulkan LKS praktikum.');
+        }
+
+        if (! $user->school_id) {
+            throw ValidationException::withMessages([
+                'lks_answers' => 'Pengumpulan laporan memerlukan asosiasi sekolah yang valid.',
+            ]);
+        }
+
+        if ($user->school && $user->school->status !== 'active') {
+            throw ValidationException::withMessages([
+                'lks_answers' => 'Sekolah Anda sedang tidak aktif.',
+            ]);
+        }
+
+        $intent = ($data['submission_intent'] ?? 'submit') === 'draft' ? 'draft' : 'submit';
+        $isDraft = $intent === 'draft';
+
+        $lksAnswers = is_array($data['lks_answers'] ?? null) ? $data['lks_answers'] : [];
+        if (! $isDraft && empty($lksAnswers)) {
             throw new InvalidArgumentException('Jawaban Lembar Kerja Siswa (LKS) wajib diisi.');
         }
 
-        if ($user->role !== 'superuser') {
-            if (! $user->school_id) {
+        $user->loadMissing(['profile.studentGroup.leader']);
+        $profile = $user->profile;
+
+        // 1. Mode Pengerjaan LKS: Individu vs Kelompok (khusus Ketua Kelompok)
+        $isGroupMode = $module->isGroupMode();
+        $studentGroupId = null;
+
+        if ($isGroupMode) {
+            /** @var StudentGroup|null $group */
+            $group = $profile?->studentGroup;
+            if (! $group) {
                 throw ValidationException::withMessages([
-                    'lks_answers' => 'Pengumpulan laporan memerlukan asosiasi sekolah yang valid.',
+                    'lks_answers' => 'Modul ini menggunakan mode kelompok. Anda belum terdaftar ke dalam kelompok praktikum.',
                 ]);
             }
 
-            if ($user->school && $user->school->status !== 'active') {
+            if (! $group->leader_id) {
                 throw ValidationException::withMessages([
-                    'lks_answers' => 'Sekolah Anda sedang tidak aktif.',
+                    'lks_answers' => "Kelompok \"{$group->name}\" belum memiliki Ketua Kelompok. Hubungi guru pembimbing untuk menunjuk ketua.",
                 ]);
             }
+
+            if ((int) $group->leader_id !== (int) $user->id) {
+                $leaderName = $group->leader?->name ?? 'Ketua Kelompok';
+                throw new AuthorizationException(
+                    "Pada modul mode kelompok ini, hanya Ketua Kelompok ({$leaderName}) yang berwenang mengisi dan mengumpulkan laporan."
+                );
+            }
+
+            $studentGroupId = $group->id;
         }
 
-        // Cek laporan yang telah ada untuk modul ini
-        $existingReport = StudentReport::where('user_id', $user->id)
-            ->where('module_id', $module->id)
-            ->first();
+        // Cek laporan yang telah ada untuk modul ini (termasuk laporan kelompok jika mode group)
+        $existingReport = $isGroupMode
+            ? StudentReport::where('module_id', $module->id)->where('student_group_id', $studentGroupId)->first()
+            : StudentReport::where('user_id', $user->id)->where('module_id', $module->id)->first();
 
-        // 1. Integritas Akademik: Jangan izinkan menimpa laporan yang sudah dinilai guru
-        //    Hanya status 'revision' (transisi dari guru) yang mengizinkan resubmisi
+        // 2. Integritas Akademik: Jangan izinkan menimpa laporan yang sudah dinilai guru atau draft menimpa submitted
         if ($existingReport && $existingReport->status === 'graded') {
             throw ValidationException::withMessages([
                 'lks_answers' => 'Laporan Lembar Kerja Siswa (LKS) ini telah dinilai oleh guru dan terkunci demi integritas asesmen akademik.',
             ]);
         }
 
-        // 2. Integritas alokasi Trainer Kit dan validasi hak akses
+        if ($isDraft && $existingReport && $existingReport->status === 'submitted') {
+            throw ValidationException::withMessages([
+                'lks_answers' => 'Laporan yang sudah dikumpulkan tidak dapat dikembalikan ke draft.',
+            ]);
+        }
+
+        // 3. Validasi Checklist K3 Awal saat pengiriman final (jika diaktifkan dari formulir LKS)
+        $safetyChecklist = $module->safety_checklist ?? [];
+        $checkedItems = array_values(array_unique(array_map(
+            fn ($v) => (int) $v,
+            array_filter((array) ($data['safety_checked_items'] ?? []), fn ($v) => is_numeric($v))
+        )));
+
+        if (! $isDraft && ! empty($data['enforce_safety_checklist']) && count($safetyChecklist) > 0) {
+            if (count($checkedItems) < count($safetyChecklist)) {
+                throw ValidationException::withMessages([
+                    'safety_checked_items' => 'Seluruh item pemeriksaan awal Keselamatan Kerja (K3) wajib dicentang sebelum mengumpulkan laporan.',
+                ]);
+            }
+        }
+
+        $safetyPayload = [
+            'checked' => $checkedItems,
+            'total' => count($safetyChecklist),
+            'confirmed_at' => count($checkedItems) > 0 ? now()->toIso8601String() : null,
+        ];
+
+        // 4. Validasi Jadwal & Alokasi Trainer Kit
         $requestedDeviceId = $data['device_id'] ?? null;
         $scheduleId = $data['activity_schedule_id'] ?? null;
-        $profile = $user->profile;
 
-        // Resolusi Trainer Kit dari profil: alokasi langsung (kit kelompok kini diatur melalui Jadwal Praktikum)
         $assignedKitCode = $profile?->assigned_kit_id;
         $profileDevice = null;
         if ($assignedKitCode) {
@@ -77,10 +143,21 @@ class SubmitStudentReportAction
                 : Device::where('code', (string) $assignedKitCode)->first();
         }
 
-        // Cek apakah siswa memiliki jadwal praktikum aktif saat ini (WIB)
-        $activeScheduleToday = $user->isSiswa()
-            ? $this->scheduleResolver->findActiveNowForStudent($user, $module->id)
-            : null;
+        $nowWib = $this->scheduleResolver->nowWib();
+        $todayStr = $nowWib->toDateString();
+
+        // Cek apakah modul sudah pernah / sedang dijadwalkan untuk kelas atau kelompok siswa
+        $hasScheduledModule = ActivitySchedule::where('module_practicum_id', $module->id)
+            ->whereDate('activity_date', '<=', $todayStr);
+        $this->scheduleResolver->scopeQueryForStudent($hasScheduledModule, $user);
+
+        if (! $hasScheduledModule->exists()) {
+            throw ValidationException::withMessages([
+                'lks_answers' => 'Modul ini belum dijadwalkan untuk kelas Anda sehingga pengisian laporan belum dibuka.',
+            ]);
+        }
+
+        $activeScheduleToday = $this->scheduleResolver->findActiveNowForStudent($user, $module->id);
 
         $schedule = null;
         if ($scheduleId) {
@@ -92,21 +169,21 @@ class SubmitStudentReportAction
                 ]);
             }
 
-            if ($schedule->school_id && (! $user->school_id || (int) $schedule->school_id !== (int) $user->school_id)) {
+            if ($schedule->school_id && (int) $schedule->school_id !== (int) $user->school_id) {
                 throw ValidationException::withMessages([
                     'activity_schedule_id' => 'Jadwal praktikum berada di luar domain sekolah Anda.',
                 ]);
             }
 
-            if ($user->isSiswa() && ! $this->scheduleResolver->studentMatchesSchedule($user, $schedule)) {
+            if (! $this->scheduleResolver->studentMatchesSchedule($user, $schedule)) {
                 throw ValidationException::withMessages([
                     'activity_schedule_id' => 'Anda tidak terdaftar sebagai peserta pada jadwal praktikum ini.',
                 ]);
             }
 
-            if ($user->isSiswa() && $this->scheduleResolver->resolveSessionStatus($schedule) !== 'running') {
+            if ($schedule->activity_date && $schedule->activity_date->toDateString() > $todayStr) {
                 throw ValidationException::withMessages([
-                    'activity_schedule_id' => 'Sesi praktikum pada jadwal ini belum dimulai atau telah berakhir.',
+                    'activity_schedule_id' => 'Sesi praktikum pada jadwal ini belum dimulai.',
                 ]);
             }
         }
@@ -123,35 +200,31 @@ class SubmitStudentReportAction
                 ]);
             }
 
-            if ($requestedDevice->school_id && (! $user->school_id || (int) $requestedDevice->school_id !== (int) $user->school_id)) {
+            if ($requestedDevice->school_id && (int) $requestedDevice->school_id !== (int) $user->school_id) {
                 throw ValidationException::withMessages([
                     'device_id' => 'Trainer Kit ini berada di luar domain sekolah Anda.',
                 ]);
             }
 
-            // Siswa tanpa alokasi unit tidak boleh memilih perangkat sembarangan
-            if ($user->isSiswa() && ! $profileDevice && ! $activeScheduleToday && ! $schedule) {
+            if (! $profileDevice && ! $activeScheduleToday && ! $schedule) {
                 throw ValidationException::withMessages([
                     'device_id' => 'Anda belum dialokasikan ke Unit Trainer Kit atau jadwal praktikum oleh guru pembimbing.',
                 ]);
             }
 
-            // Jika jadwal spesifik ditentukan, perangkat harus sesuai dengan jadwal
             if ($schedule && (int) $schedule->device_id !== (int) $requestedDevice->id) {
                 throw ValidationException::withMessages([
                     'device_id' => 'Unit Trainer Kit yang dipilih tidak sesuai dengan jadwal praktikum.',
                 ]);
             }
 
-            // Jika siswa memiliki jadwal aktif hari ini, tidak boleh memilih kit di luar jadwalnya
-            if ($user->isSiswa() && ! $schedule && $activeScheduleToday && (int) $activeScheduleToday->device_id !== (int) $requestedDevice->id) {
+            if (! $schedule && $activeScheduleToday && (int) $activeScheduleToday->device_id !== (int) $requestedDevice->id) {
                 throw ValidationException::withMessages([
                     'device_id' => 'Unit Trainer Kit yang dipilih tidak sesuai dengan alokasi pada jadwal praktikum aktif Anda.',
                 ]);
             }
 
-            // Jika tidak ada jadwal dan siswa memiliki alokasi kit spesifik di profil, tidak boleh memilih kit lain
-            if ($user->isSiswa() && ! $schedule && ! $activeScheduleToday && $profileDevice && $profileDevice->id !== $requestedDevice->id) {
+            if (! $schedule && ! $activeScheduleToday && $profileDevice && $profileDevice->id !== $requestedDevice->id) {
                 throw ValidationException::withMessages([
                     'device_id' => "Unit Trainer Kit {$requestedDevice->code} bukan alokasi unit praktik Anda ({$profileDevice->code}).",
                 ]);
@@ -159,7 +232,6 @@ class SubmitStudentReportAction
 
             $resolvedDevice = $requestedDevice;
         } else {
-            // Resolusi server-side otomatis jika device_id tidak dikirim browser
             if ($schedule) {
                 $resolvedDevice = $schedule->device;
             } elseif ($activeScheduleToday) {
@@ -167,21 +239,14 @@ class SubmitStudentReportAction
                 $scheduleId = $activeScheduleToday->id;
             } elseif ($profileDevice) {
                 $resolvedDevice = $profileDevice;
-            } elseif ($user->isSiswa()) {
-                // Siswa tanpa alokasi meja atau jadwal tidak boleh mengklaim perangkat sembarangan
-                $resolvedDevice = null;
             } else {
-                // Fallback aman untuk demonstrasi guru/admin
-                $resolvedDevice = Device::where('is_active', true)
-                    ->when($user->school_id, fn ($q) => $q->where('school_id', $user->school_id))
-                    ->first();
+                $resolvedDevice = null;
             }
         }
 
         $deviceId = $resolvedDevice?->id;
 
-        // 3. Bukti Telemetri (Telemetry Evidence & Provenance)
-        // When a schedule is active, evidence must fall within the session window (Asia/Jakarta -> UTC).
+        // 5. Bukti Telemetri (Telemetry Evidence & Provenance)
         $resolvedSchedule = $schedule ?? ($activeScheduleToday ?? null);
         $sessionWindow = $resolvedSchedule ? $this->scheduleResolver->resolveSessionWindowUtc($resolvedSchedule) : null;
         $sessionWindowStart = $sessionWindow['start'] ?? null;
@@ -204,7 +269,6 @@ class SubmitStudentReportAction
                 ]);
             }
 
-            // Evidence for a scheduled session must have a timestamp inside that session.
             if ($sessionWindowStart && $sessionWindowEnd) {
                 if ($evidenceReading->recorded_at->lt($sessionWindowStart) || $evidenceReading->recorded_at->gt($sessionWindowEnd)) {
                     throw ValidationException::withMessages([
@@ -215,7 +279,6 @@ class SubmitStudentReportAction
 
             $latestReading = $evidenceReading;
         } elseif ($deviceId) {
-            // Auto-resolve latest reading, scoped to session window if available and never attach undated evidence.
             $readingQuery = TelemetryReading::with('device')
                 ->where('device_id', $deviceId)
                 ->whereNotNull('recorded_at');
@@ -247,7 +310,6 @@ class SubmitStudentReportAction
             ];
             $evidenceReadingId = $latestReading->id;
         } else {
-            // Jujur: Jangan rekayasa angka tiruan jika data belum ditransmisikan
             $snapshot = [
                 'has_telemetry' => false,
                 'message' => ! $deviceId
@@ -258,72 +320,219 @@ class SubmitStudentReportAction
             $evidenceReadingId = null;
         }
 
-        // 4. Atomic Transaction: Create/update report + append immutable attempt
+        // 6. Normalisasi Log Entries, Kesimpulan & Lampiran
+        $logEntries = $this->normalizeLogEntries($data['log_entries'] ?? null);
+        $conclusionData = $this->normalizeConclusionData($data['conclusion_data'] ?? null);
+        $evidenceFiles = $this->mergeEvidenceFiles(
+            $existingReport?->evidence_files,
+            $data['evidence_files'] ?? null
+        );
         $revisionNotes = $data['revision_notes'] ?? ($existingReport?->revision_notes);
 
+        // 7. Atomic Transaction: Create/update report + append immutable attempt (hanya jika submit final)
         return DB::transaction(function () use (
-            $user, $module, $existingReport, $scheduleId, $deviceId,
-            $evidenceReadingId, $data, $snapshot, $revisionNotes
+            $user, $module, $existingReport, $studentGroupId, $scheduleId, $deviceId,
+            $evidenceReadingId, $lksAnswers, $safetyPayload, $logEntries, $conclusionData,
+            $data, $snapshot, $evidenceFiles, $revisionNotes, $isDraft
         ) {
             if ($existingReport) {
-                // Lock the report row to prevent concurrent duplicate attempts
                 $report = StudentReport::whereKey($existingReport->id)->lockForUpdate()->firstOrFail();
 
-                // Re-check graded status under lock (race condition guard)
                 if ($report->status === 'graded') {
                     throw ValidationException::withMessages([
                         'lks_answers' => 'Laporan Lembar Kerja Siswa (LKS) ini telah dinilai oleh guru dan terkunci demi integritas asesmen akademik.',
                     ]);
                 }
 
-                $attemptCount = $report->attempt_count + 1;
+                if ($isDraft && $report->status === 'submitted') {
+                    throw ValidationException::withMessages([
+                        'lks_answers' => 'Laporan yang sudah dikumpulkan tidak dapat dikembalikan ke draft.',
+                    ]);
+                }
+
+                $attemptCount = $isDraft ? (int) $report->attempt_count : ((int) $report->attempt_count + 1);
+                $nextStatus = $isDraft
+                    ? ($report->status === 'revision' ? 'revision' : 'draft')
+                    : 'submitted';
 
                 $report->update([
+                    'user_id' => $user->id,
+                    'student_group_id' => $studentGroupId,
                     'activity_schedule_id' => $scheduleId,
                     'device_id' => $deviceId,
                     'evidence_reading_id' => $evidenceReadingId,
-                    'lks_answers' => $data['lks_answers'],
-                    'observation_notes' => $data['observation_notes'] ?? null,
+                    'lks_answers' => $lksAnswers,
+                    'safety_checked_items' => $safetyPayload,
+                    'log_entries' => $logEntries,
+                    'conclusion_data' => $conclusionData,
+                    'observation_notes' => $data['observation_notes'] ?? ($conclusionData['main_findings'] ?? null),
                     'telemetry_snapshot' => $snapshot,
-                    'status' => 'submitted',
+                    'evidence_files' => $evidenceFiles,
+                    'status' => $nextStatus,
                     'attempt_count' => $attemptCount,
                     'revision_notes' => $revisionNotes,
                 ]);
             } else {
-                $attemptCount = 1;
+                $attemptCount = $isDraft ? 0 : 1;
 
                 $report = StudentReport::create([
                     'user_id' => $user->id,
+                    'student_group_id' => $studentGroupId,
                     'module_id' => $module->id,
                     'activity_schedule_id' => $scheduleId,
                     'device_id' => $deviceId,
                     'evidence_reading_id' => $evidenceReadingId,
-                    'lks_answers' => $data['lks_answers'],
-                    'observation_notes' => $data['observation_notes'] ?? null,
+                    'lks_answers' => $lksAnswers,
+                    'safety_checked_items' => $safetyPayload,
+                    'log_entries' => $logEntries,
+                    'conclusion_data' => $conclusionData,
+                    'observation_notes' => $data['observation_notes'] ?? ($conclusionData['main_findings'] ?? null),
                     'telemetry_snapshot' => $snapshot,
-                    'status' => 'submitted',
+                    'evidence_files' => $evidenceFiles,
+                    'status' => $isDraft ? 'draft' : 'submitted',
                     'attempt_count' => $attemptCount,
                     'revision_notes' => $revisionNotes,
                 ]);
             }
 
-            // Append immutable attempt record
-            StudentReportAttempt::create([
-                'student_report_id' => $report->id,
-                'attempt_number' => $attemptCount,
-                'lks_answers' => $data['lks_answers'],
-                'observation_notes' => $data['observation_notes'] ?? null,
-                'telemetry_snapshot' => $snapshot,
-                'evidence_reading_id' => $evidenceReadingId,
-                'device_id' => $deviceId,
-                'activity_schedule_id' => $scheduleId,
-                'submitted_at' => now(),
-            ]);
+            if (! $isDraft) {
+                StudentReportAttempt::create([
+                    'student_report_id' => $report->id,
+                    'student_group_id' => $studentGroupId,
+                    'attempt_number' => $attemptCount,
+                    'lks_answers' => $lksAnswers,
+                    'safety_checked_items' => $safetyPayload,
+                    'log_entries' => $logEntries,
+                    'conclusion_data' => $conclusionData,
+                    'observation_notes' => $data['observation_notes'] ?? ($conclusionData['main_findings'] ?? null),
+                    'telemetry_snapshot' => $snapshot,
+                    'evidence_files' => $evidenceFiles,
+                    'evidence_reading_id' => $evidenceReadingId,
+                    'device_id' => $deviceId,
+                    'activity_schedule_id' => $scheduleId,
+                    'submitted_at' => now(),
+                ]);
+            }
 
-            // Reload the attempts relationship
             $report->load('attempts');
 
             return $report;
         });
+    }
+
+    /**
+     * @param  mixed  $raw
+     * @return array<string, mixed>|null
+     */
+    protected function normalizeLogEntries(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $rows = [];
+        foreach ((array) ($raw['rows'] ?? []) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $cleanedRow = [];
+            $hasValue = false;
+            foreach ($row as $k => $v) {
+                $str = is_scalar($v) ? trim((string) $v) : '';
+                $cleanedRow[(string) $k] = $str;
+                if ($str !== '') {
+                    $hasValue = true;
+                }
+            }
+
+            if ($hasValue) {
+                $rows[] = $cleanedRow;
+            }
+        }
+
+        $calculations = [];
+        foreach ((array) ($raw['calculations'] ?? []) as $calc) {
+            if (! is_array($calc)) {
+                continue;
+            }
+            $param = trim((string) ($calc['parameter'] ?? ''));
+            $formula = trim((string) ($calc['formula'] ?? ''));
+            $result = trim((string) ($calc['result'] ?? ''));
+            if ($param !== '' || $formula !== '' || $result !== '') {
+                $calculations[] = [
+                    'parameter' => $param,
+                    'formula' => $formula,
+                    'result' => $result,
+                ];
+            }
+        }
+
+        if ($rows === [] && $calculations === []) {
+            return null;
+        }
+
+        return [
+            'rows' => $rows,
+            'calculations' => $calculations,
+        ];
+    }
+
+    /**
+     * @param  mixed  $raw
+     * @return array<string, string>|null
+     */
+    protected function normalizeConclusionData(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $main = trim((string) ($raw['main_findings'] ?? ''));
+        $limitations = trim((string) ($raw['limitations'] ?? ''));
+        $followUp = trim((string) ($raw['follow_up'] ?? ''));
+
+        if ($main === '' && $limitations === '' && $followUp === '') {
+            return null;
+        }
+
+        return [
+            'main_findings' => $main,
+            'limitations' => $limitations,
+            'follow_up' => $followUp,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $existing
+     * @param  mixed  $incoming
+     * @return array<string, mixed>|null
+     */
+    protected function mergeEvidenceFiles(?array $existing, mixed $incoming): ?array
+    {
+        $existingPhotos = is_array($existing['photos'] ?? null) ? $existing['photos'] : [];
+        $incomingPhotos = is_array($incoming['photos'] ?? null) ? $incoming['photos'] : null;
+
+        $photos = $incomingPhotos !== null && count($incomingPhotos) > 0
+            ? array_values(array_merge($existingPhotos, $incomingPhotos))
+            : $existingPhotos;
+
+        if (! empty($incoming['remove_photos']) && is_array($incoming['remove_photos'])) {
+            $removeSet = array_flip($incoming['remove_photos']);
+            $photos = array_values(array_filter($photos, fn ($p) => ! isset($removeSet[$p])));
+        }
+
+        $link = array_key_exists('link', (array) $incoming)
+            ? trim((string) ($incoming['link'] ?? ''))
+            : trim((string) ($existing['link'] ?? ''));
+
+        if ($photos === [] && $link === '') {
+            return null;
+        }
+
+        return [
+            'photos' => $photos,
+            'link' => $link !== '' ? $link : null,
+        ];
     }
 }

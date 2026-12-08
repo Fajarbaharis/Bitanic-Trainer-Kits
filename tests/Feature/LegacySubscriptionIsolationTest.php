@@ -21,7 +21,10 @@ class LegacySubscriptionIsolationTest extends TestCase
 
     public function test_sidebar_does_not_expose_a_subscription_navigation_link(): void
     {
-        $this->get('/')
+        $user = \App\Models\User::factory()->create(['role' => 'superuser', 'school_id' => null]);
+
+        $this->actingAs($user)
+            ->get('/')
             ->assertOk()
             ->assertDontSee('href="/subscription"', false);
     }

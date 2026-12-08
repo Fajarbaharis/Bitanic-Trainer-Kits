@@ -39,14 +39,14 @@ class UserDirectoryController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         $query = User::with(['profile.classroom', 'profile.studentGroup', 'school'])
-            ->whereIn('role', ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah'])
+            ->whereIn('role', ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'])
             ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
             ->orderBy('role')
             ->orderBy('name');
 
-        if ($role && in_array($role, ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah'], true)) {
-            if (in_array($role, ['superuser', 'admin', 'admin_sekolah'], true)) {
-                $query->whereIn('role', ['superuser', 'admin', 'admin_sekolah']);
+        if ($role && in_array($role, ['siswa', 'guru', 'superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true)) {
+            if (in_array($role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true)) {
+                $query->whereIn('role', ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah']);
             } else {
                 $query->where('role', $role);
             }
@@ -84,7 +84,7 @@ class UserDirectoryController extends Controller
             'teachers' => User::where('role', 'guru')
                 ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
                 ->count(),
-            'admins' => User::whereIn('role', ['superuser', 'admin', 'admin_sekolah'])
+            'admins' => User::whereIn('role', ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'])
                 ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId))
                 ->count(),
         ];
@@ -129,14 +129,23 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat menambahkan akun pengguna.');
         }
 
+        $allowedCreateRoles = $currentUser->isSuperuser()
+            ? ['siswa', 'guru', 'super_admin_sekolah']
+            : ['siswa', 'guru'];
+        $isCreatingSuperSchoolAdmin = $currentUser->isSuperuser() && $request->input('role') === 'super_admin_sekolah';
+
         if ($currentUser->isSuperuser()) {
-            $targetSchoolId = $request->input('school_id') ?? $request->query('school_id');
-            if (! $targetSchoolId || ! School::where('id', $targetSchoolId)->where('status', 'active')->exists()) {
-                return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih oleh superuser.'])->withInput();
+            $rawSchoolId = $request->input('school_id') ?? $request->query('school_id');
+            if ($isCreatingSuperSchoolAdmin && ($rawSchoolId === null || $rawSchoolId === '')) {
+                $targetSchoolId = null;
+            } else {
+                if (! $rawSchoolId || ! School::where('id', $rawSchoolId)->where('status', 'active')->exists()) {
+                    return back()->withErrors(['school_id' => 'Target sekolah aktif wajib dipilih oleh superuser.'])->withInput();
+                }
+                $targetSchoolId = (int) $rawSchoolId;
             }
-            $targetSchoolId = (int) $targetSchoolId;
         } else {
-            $targetSchoolId = $currentUser->school_id;
+            $targetSchoolId = $currentUser->effectiveSchoolId();
             if (! $targetSchoolId) {
                 abort(403, 'Akun admin belum diasosiasikan dengan sekolah.');
             }
@@ -146,7 +155,7 @@ class UserDirectoryController extends Controller
             'school_id' => ['nullable', 'integer', 'exists:schools,id'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', 'string', 'in:siswa,guru'],
+            'role' => ['required', 'string', Rule::in($allowedCreateRoles)],
             'identifier_number' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:50'],
             'department' => ['nullable', 'string', 'max:255'],
@@ -224,7 +233,7 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat memperbarui akun pengguna.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah data pengguna sekolah lain.');
         }
 
@@ -239,11 +248,11 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Anda tidak dapat mengubah peran akun Anda sendiri.');
         }
 
-        $targetSchoolId = $user->school_id ?? $currentUser->school_id;
+        $targetSchoolId = $user->school_id ?? $currentUser->effectiveSchoolId();
 
         // Role assignment: Tenant admins can only assign guru or siswa. Privileged role assignment requires superuser.
         $allowedRoles = $currentUser->isSuperuser()
-            ? ['siswa', 'guru', 'admin_sekolah', 'admin']
+            ? ['siswa', 'guru', 'admin_sekolah', 'super_admin_sekolah', 'admin']
             : ['siswa', 'guru'];
 
         $validated = $request->validate([
@@ -343,7 +352,7 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat mengubah status akun.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat mengubah status pengguna sekolah lain.');
         }
 
@@ -382,7 +391,7 @@ class UserDirectoryController extends Controller
             abort(403, 'Akses ditolak: Hanya administrator yang dapat menghapus akun.');
         }
 
-        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->school_id) {
+        if (! $currentUser->isSuperuser() && (int) $user->school_id !== (int) $currentUser->effectiveSchoolId()) {
             abort(403, 'Akses ditolak: Tidak dapat menghapus pengguna sekolah lain.');
         }
 

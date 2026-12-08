@@ -41,8 +41,6 @@
             latitude: config.latitude || '',
             longitude: config.longitude || '',
             regencies: config.regencies || [],
-            slug: config.slug || '',
-            slugManuallyEdited: Boolean(config.slug && config.slug.trim() !== ''),
             searchQuery: '',
             locationSuggestions: [],
             showSuggestions: false,
@@ -58,33 +56,6 @@
             detectedRegionText: '',
             map: null,
             marker: null,
-
-            generateSlug(text) {
-                if (!text) return '';
-                return text
-                    .toString()
-                    .toLowerCase()
-                    .trim()
-                    .replace(/&/g, '-dan-')
-                    .replace(/[^a-z0-9\s-]/g, '')
-                    .replace(/[\s-]+/g, '-')
-                    .replace(/^-+|-+$/g, '');
-            },
-
-            onSchoolNameInput() {
-                if (!this.slugManuallyEdited) {
-                    this.slug = this.generateSlug(this.schoolName);
-                }
-            },
-
-            onSlugInput() {
-                this.slugManuallyEdited = Boolean(this.slug && this.slug.trim() !== '');
-            },
-
-            resetSlugToAuto() {
-                this.slugManuallyEdited = false;
-                this.slug = this.generateSlug(this.schoolName);
-            },
 
             isStep1Finished() {
                 return (this.currentStep > 1) || (Boolean(this.schoolName && this.schoolName.trim() !== '') && this.currentStep !== 1);
@@ -370,7 +341,6 @@
                     }
                     if (!this.schoolName || this.schoolName.trim() === '') {
                         this.schoolName = item.name;
-                        this.onSchoolNameInput();
                     }
                 }
 
@@ -554,7 +524,6 @@
             address: '{{ addslashes(old('address', '')) }}',
             latitude: '{{ old('latitude', '') }}',
             longitude: '{{ old('longitude', '') }}',
-            slug: '{{ addslashes(old('slug', '')) }}',
             regencies: [],
             districts: []
         })"
@@ -690,7 +659,6 @@
                                 id="name"
                                 name="name"
                                 x-model="schoolName"
-                                @input="onSchoolNameInput()"
                                 required
                                 placeholder="Contoh: SMK Negeri 1 Cibadak"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
@@ -733,7 +701,7 @@
                             </select>
                         </div>
 
-                        <div>
+                        <div class="sm:col-span-2">
                             <div class="flex items-center justify-between mb-1">
                                 <label for="phone" class="block text-xs font-semibold text-slate-700">
                                     Nomor Telepon Sekolah
@@ -751,47 +719,6 @@
                                 placeholder="Contoh: 0266-531234"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             >
-                        </div>
-
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <label for="slug" class="block text-xs font-semibold text-slate-700">
-                                    Slug Tenant URL <span class="text-slate-400 font-normal">(Opsional - otomatis dibuat)</span>
-                                </label>
-                                <button
-                                    type="button"
-                                    x-show="slugManuallyEdited && schoolName"
-                                    x-cloak
-                                    @click="resetSlugToAuto()"
-                                    class="text-[11px] text-emerald-700 hover:text-emerald-800 hover:underline font-medium cursor-pointer"
-                                >
-                                    Sinkronkan ulang
-                                </button>
-                            </div>
-                            <input
-                                type="text"
-                                id="slug"
-                                name="slug"
-                                x-model="slug"
-                                @input="onSlugInput()"
-                                placeholder="Contoh: smkn-1-cibadak"
-                                class="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                            >
-                            <div class="flex items-center justify-between text-[11px] mt-1">
-                                <span class="text-slate-400">
-                                    <template x-if="!slugManuallyEdited && slug">
-                                        <span class="text-emerald-600 font-medium">
-                                            Otomatis disinkronkan dari nama sekolah
-                                        </span>
-                                    </template>
-                                    <template x-if="slugManuallyEdited">
-                                        <span class="text-amber-600 flex items-center gap-1 font-medium">
-                                            <svg class="w-3 h-3 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                                            <span>Kustomisasi manual aktif</span>
-                                        </span>
-                                    </template>
-                                </span>
-                            </div>
                         </div>
                     </div>
 

@@ -43,8 +43,6 @@
             longitude: config.longitude || '',
             regencies: config.regencies || [],
             districts: config.districts || [],
-            slug: config.slug || '',
-            slugManuallyEdited: true,
             searchQuery: '',
             locationSuggestions: [],
             showSuggestions: false,
@@ -58,23 +56,6 @@
             detectedRegionText: '',
             map: null,
             marker: null,
-
-            generateSlug(text) {
-                if (!text) return '';
-                return text
-                    .toString()
-                    .toLowerCase()
-                    .trim()
-                    .replace(/&/g, '-dan-')
-                    .replace(/[^a-z0-9\s-]/g, '')
-                    .replace(/[\s-]+/g, '-')
-                    .replace(/^-+|-+$/g, '');
-            },
-
-            syncSlugFromName() {
-                if (!this.schoolName) return;
-                this.slug = this.generateSlug(this.schoolName);
-            },
 
             isStep1Finished() {
                 return Boolean(this.schoolName && this.schoolName.trim() !== '');
@@ -497,7 +478,7 @@
         $initialStep = 1;
         if ($errors->has('province_code') || $errors->has('regency_code') || $errors->has('district_code') || $errors->has('address')) {
             $initialStep = 3;
-        } elseif ($errors->has('name') || $errors->has('status') || $errors->has('npsn') || $errors->has('slug')) {
+        } elseif ($errors->has('name') || $errors->has('status') || $errors->has('npsn')) {
             $initialStep = 1;
         }
     @endphp
@@ -512,7 +493,6 @@
             address: '{{ addslashes(old('address', $school->address ?? '')) }}',
             latitude: '{{ old('latitude', $school->latitude) }}',
             longitude: '{{ old('longitude', $school->longitude) }}',
-            slug: '{{ addslashes(old('slug', $school->slug)) }}',
             regencies: @js($regencies),
             districts: @js($districts)
         })"
@@ -690,7 +670,7 @@
                             </select>
                         </div>
 
-                        <div>
+                        <div class="sm:col-span-2">
                             <div class="flex items-center justify-between mb-1">
                                 <label for="phone" class="block text-xs font-semibold text-slate-700">
                                     Nomor Telepon Sekolah
@@ -708,34 +688,6 @@
                                 placeholder="Contoh: 0266-531234"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             >
-                        </div>
-
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <label for="slug" class="block text-xs font-semibold text-slate-700">
-                                    Slug Tenant URL <span class="text-slate-400 font-normal">(Identitas URL)</span>
-                                </label>
-                                <button
-                                    type="button"
-                                    x-show="schoolName"
-                                    @click="syncSlugFromName()"
-                                    class="text-[11px] text-emerald-700 hover:text-emerald-800 hover:underline font-medium cursor-pointer"
-                                >
-                                    Sinkronkan dari nama
-                                </button>
-                            </div>
-                            <input
-                                type="text"
-                                id="slug"
-                                name="slug"
-                                x-model="slug"
-                                required
-                                placeholder="Contoh: smkn-1-cibadak"
-                                class="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                            >
-                            <div class="text-[11px] text-slate-400 mt-1">
-                                Digunakan sebagai pengenal unik tenant. Perubahan slug akan memengaruhi tautan akses sekolah.
-                            </div>
                         </div>
                     </div>
 

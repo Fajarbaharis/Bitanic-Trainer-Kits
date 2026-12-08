@@ -2,9 +2,9 @@
 
 use App\Http\Controllers\Academic\ActivityScheduleController;
 use App\Http\Controllers\Academic\ClassroomController;
-use App\Http\Controllers\Academic\CompetencyAssessmentController;
 use App\Http\Controllers\Academic\ModulePracticumController;
 use App\Http\Controllers\Academic\PracticumReportController;
+use App\Http\Controllers\Academic\SchoolContextController;
 use App\Http\Controllers\Academic\StudentMasterController;
 use App\Http\Controllers\Academic\TeacherMasterController;
 use App\Http\Controllers\Academic\UserDirectoryController;
@@ -21,6 +21,7 @@ use App\Http\Controllers\Agronomy\AnalyticsController;
 use App\Http\Controllers\Agronomy\PlantingMediaController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\FirstPasswordChangeController;
+use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IoT\DeviceKioskDisplayController;
 use App\Http\Controllers\IoT\IotMonitoringController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\IoT\IrrigationController;
 use App\Http\Controllers\IoT\SerialDebuggerController;
 use App\Http\Controllers\IoT\TelemetryHistoryController;
 use App\Http\Controllers\IoT\TrainerKitManagerController;
+use App\Http\Controllers\IoT\TrainerKitSpecificationController;
 // LEGACY-01: SubscriptionCheckoutController import disabled — routes retired (BR-504)
 // use App\Http\Controllers\SubscriptionCheckoutController;
 use Illuminate\Support\Facades\Route;
@@ -43,22 +45,44 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware('auth')->group(function () {
     Route::get('/password/change-initial', [FirstPasswordChangeController::class, 'edit'])->name('password.first_change');
     Route::post('/password/change-initial', [FirstPasswordChangeController::class, 'update'])->name('password.first_change.update');
+
+    // Self-service Profile & Password Settings
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 });
 
 // 1. Pusat Kendali Laboratorium Vokasi IoT (Dashboard Utama)
-Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/', [DashboardController::class, 'index'])
+    ->middleware('auth')
+    ->name('dashboard');
 
 // 2. Monitoring Stasiun Meja Praktik 7-in-1 Modbus & Kontrol Relai
-Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])->name('iot.index');
-Route::get('/iot', [IotMonitoringController::class, 'index'])->name('iot-monitoring.index');
+Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])
+    ->middleware('auth')
+    ->name('iot.index');
+Route::get('/iot-monitoring/live', [IotMonitoringController::class, 'liveTelemetry'])
+    ->middleware('auth')
+    ->name('iot.live');
+Route::get('/iot', [IotMonitoringController::class, 'index'])
+    ->middleware('auth')
+    ->name('iot-monitoring.index');
 
 // 3. Analitik Agronomi & Dinamika Lahan (Korelasi pH-EC & Suhu-Lengas)
-Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
-Route::redirect('/telemetry/charts', '/analytics')->name('telemetry.charts');
+Route::get('/analytics', [AnalyticsController::class, 'index'])
+    ->middleware('auth')
+    ->name('analytics.index');
+Route::redirect('/telemetry/charts', '/analytics')
+    ->middleware('auth')
+    ->name('telemetry.charts');
 
 // 4. Riwayat Log Telemetri & Anomaly Alert Hub
-Route::get('/telemetry/history', [TelemetryHistoryController::class, 'index'])->name('telemetry.history');
-Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exportCsv'])->name('telemetry.history.export');
+Route::get('/telemetry/history', [TelemetryHistoryController::class, 'index'])
+    ->middleware('auth')
+    ->name('telemetry.history');
+Route::get('/telemetry/history/export', [TelemetryHistoryController::class, 'exportCsv'])
+    ->middleware('auth')
+    ->name('telemetry.history.export');
 Route::post('/telemetry/history/simulate', [TelemetryHistoryController::class, 'simulate'])
     ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
     ->name('telemetry.history.simulate');
@@ -72,14 +96,18 @@ Route::middleware(['auth', 'role:superuser'])->prefix('serial-debugger')->name('
 });
 
 // 5. Kurikulum 12 Modul Praktikum Kurikulum Merdeka & Penilaian LKS
-Route::get('/modules', [ModulePracticumController::class, 'index'])->name('modules.index');
+Route::get('/modules', [ModulePracticumController::class, 'index'])
+    ->middleware('auth')
+    ->name('modules.index');
 Route::get('/modules/create', [ModulePracticumController::class, 'create'])
     ->middleware('auth')
     ->name('modules.create');
 Route::post('/modules', [ModulePracticumController::class, 'store'])
     ->middleware('auth')
     ->name('modules.store');
-Route::get('/modules/{id}', [ModulePracticumController::class, 'show'])->name('modules.show');
+Route::get('/modules/{id}', [ModulePracticumController::class, 'show'])
+    ->middleware('auth')
+    ->name('modules.show');
 Route::get('/modules/{id}/edit', [ModulePracticumController::class, 'edit'])
     ->middleware('auth')
     ->name('modules.edit');
@@ -93,10 +121,10 @@ Route::post('/modules/{id}/clone', [ModulePracticumController::class, 'clone'])
     ->middleware('auth')
     ->name('modules.clone');
 Route::post('/modules/{id}/submit-lks', [ModulePracticumController::class, 'submitLks'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:siswa'])
     ->name('modules.submit-lks');
 Route::post('/modules/{id}/submit-report', [ModulePracticumController::class, 'submitLks'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:siswa'])
     ->name('modules.submit-report');
 Route::post('/modules/reports/{id}/grade', [ModulePracticumController::class, 'grade'])
     ->middleware(['auth', 'role:guru,superuser'])
@@ -106,7 +134,9 @@ Route::post('/modules/reports/{id}/request-revision', [ModulePracticumController
     ->name('modules.request-revision');
 
 // 6. Manajemen Jadwal Praktikum & Alokasi Meja Trainer Kit
-Route::get('/schedules', [ActivityScheduleController::class, 'index'])->name('schedules.index');
+Route::get('/schedules', [ActivityScheduleController::class, 'index'])
+    ->middleware('auth')
+    ->name('schedules.index');
 Route::get('/schedules/availability', [ActivityScheduleController::class, 'availability'])
     ->middleware('auth')
     ->name('schedules.availability');
@@ -125,21 +155,22 @@ Route::get('/reports', [PracticumReportController::class, 'index'])
     ->middleware('auth')
     ->name('reports.index');
 Route::get('/reports/export', [PracticumReportController::class, 'exportCsv'])
-    ->middleware('auth')
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
     ->name('reports.export');
-
-// 8. Rapor Capaian Kompetensi Siswa (Underlying Controller - Hidden from primary UI navigation)
-Route::get('/assessment', [CompetencyAssessmentController::class, 'index'])
+Route::get('/reports/{report}', [PracticumReportController::class, 'show'])
+    ->whereNumber('report')
     ->middleware('auth')
-    ->name('assessment.index');
-Route::get('/assessment/export', [CompetencyAssessmentController::class, 'exportCsv'])
-    ->middleware('auth')
-    ->name('assessment.export');
-Route::post('/assessment/students/{student}/assessment-profile', [CompetencyAssessmentController::class, 'updateStudentProfile'])
-    ->middleware(['auth', 'role:guru'])
-    ->name('assessment.student-profile.update');
+    ->name('reports.show');
+Route::post('/reports/{report}/grade', [PracticumReportController::class, 'grade'])
+    ->whereNumber('report')
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
+    ->name('reports.grade');
+Route::post('/reports/{report}/request-revision', [PracticumReportController::class, 'requestRevision'])
+    ->whereNumber('report')
+    ->middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])
+    ->name('reports.request-revision');
 
-// 9. Master Data Pengguna (Guru & Siswa) - Khusus Admin Sekolah & Superuser
+// 8. Master Data Pengguna (Guru & Siswa) - Khusus Admin Sekolah & Superuser
 Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(function () {
     // Master Guru
     Route::get('/master-data/guru', [TeacherMasterController::class, 'index'])->name('master.teachers.index');
@@ -171,10 +202,13 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::post('/users/import/execute', [UserImportController::class, 'execute'])->name('users.import.execute');
 });
 
-Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
+Route::middleware(['auth', 'role:siswa,guru,admin_sekolah,admin,superuser'])->group(function () {
     Route::get('/classes', [ClassroomController::class, 'index'])->name('classes.index');
-    Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
     Route::get('/classes/{classroom}', [ClassroomController::class, 'show'])->name('classes.show');
+});
+
+Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(function () {
+    Route::post('/classes', [ClassroomController::class, 'store'])->name('classes.store');
     Route::put('/classes/{classroom}', [ClassroomController::class, 'update'])->name('classes.update');
     Route::delete('/classes/{classroom}', [ClassroomController::class, 'destroy'])->name('classes.destroy');
     Route::post('/classes/{classroom}/homeroom', [ClassroomController::class, 'updateHomeroom'])->name('classes.homeroom.update');
@@ -194,7 +228,9 @@ Route::middleware(['auth', 'role:guru,admin_sekolah,admin,superuser'])->group(fu
 });
 
 // 10. Manajemen Armada Trainer Kit Hardware & Kalibrasi Sensor
-Route::get('/trainer-kits', [TrainerKitManagerController::class, 'index'])->name('kits.index');
+Route::get('/trainer-kits', [TrainerKitManagerController::class, 'index'])
+    ->middleware('auth')
+    ->name('kits.index');
 Route::post('/trainer-kits/workstations', [TrainerKitManagerController::class, 'storeWorkstation'])
     ->middleware(['auth', 'role:admin,superuser'])
     ->name('kits.workstations.store');
@@ -221,6 +257,11 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
 Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
 Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
 
+// 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+Route::get('/unit/{serial}', [TrainerKitSpecificationController::class, 'show'])
+    ->where('serial', '[^/]+')
+    ->name('kit.spec');
+
 // 11. Pengaturan Laboratorium & Log Aktivitas (Audit Trail)
 Route::get('/settings', [SettingsAuditController::class, 'index'])
     ->middleware(['auth', 'role:superuser,admin'])
@@ -231,6 +272,18 @@ Route::post('/settings/school', [SettingsAuditController::class, 'updateSchool']
 Route::post('/settings/branding', [SettingsAuditController::class, 'updateBranding'])
     ->middleware(['auth', 'role:superuser'])
     ->name('settings.branding.update');
+Route::post('/settings/trainer-kit-config', [SettingsAuditController::class, 'updateTrainerKitConfig'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.trainer-kit-config.update');
+Route::post('/settings/clear-cache', [SettingsAuditController::class, 'clearCache'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.clear-cache');
+Route::post('/settings/simulation-mode', [SettingsAuditController::class, 'toggleSimulationMode'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.simulation.toggle');
+Route::get('/settings/audit-export', [SettingsAuditController::class, 'exportAudit'])
+    ->middleware(['auth', 'role:superuser'])
+    ->name('settings.audit.export');
 
 // Manajemen Media Tanam (Null-Safe & Tenant-Isolated)
 Route::middleware(['auth', 'role:guru,admin,admin_sekolah,superuser'])->group(function () {
@@ -307,7 +360,7 @@ Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru,siswa'])->pr
     Route::get('/crop-types', [CropTypeMasterController::class, 'index'])->name('crop-types.index');
 });
 
-Route::middleware(['auth', 'role:superuser,admin,admin_sekolah,guru'])->prefix('master')->name('master.')->group(function () {
+Route::middleware(['auth', 'role:superuser,admin,admin_sekolah'])->prefix('master')->name('master.')->group(function () {
     Route::post('/soil-types', [SoilTypeMasterController::class, 'store'])->name('soil-types.store');
     Route::put('/soil-types/{soilType}', [SoilTypeMasterController::class, 'update'])->name('soil-types.update');
     Route::delete('/soil-types/{soilType}', [SoilTypeMasterController::class, 'destroy'])->name('soil-types.destroy');
@@ -325,6 +378,11 @@ Route::get('/school/license', [SchoolLicenseController::class, 'show'])
 Route::get('/school/license-expired', [SchoolLicenseController::class, 'expired'])
     ->middleware('auth')
     ->name('school.license.expired');
+
+// Active School Switcher (Khusus Super Admin Sekolah)
+Route::post('/school-context/switch', [SchoolContextController::class, 'switch'])
+    ->middleware(['auth', 'role:super_admin_sekolah'])
+    ->name('school-context.switch');
 
 // Cascading region options accessible to authenticated users (e.g. for dynamic form selects)
 Route::middleware(['auth'])->prefix('api/regions')->name('api.regions.')->group(function () {

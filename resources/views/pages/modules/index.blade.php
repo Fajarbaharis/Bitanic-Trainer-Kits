@@ -189,6 +189,9 @@
                         $report = $userReports->get($module->id);
                         $isCompleted = $report && $report->status === 'graded';
                         $isSubmitted = $report && $report->status === 'submitted';
+                        $isSiswaUser = Auth::check() && Auth::user()->isSiswa();
+                        $isModuleScheduled = $isSiswaUser && in_array((int) $module->id, $scheduledModuleIds ?? [], true);
+                        $latestModuleSchedule = $isSiswaUser ? ($studentSchedulesByModule->get($module->id)?->first() ?? null) : null;
                     @endphp
                     <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-emerald-300 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
                         <div class="space-y-3">
@@ -227,6 +230,18 @@
                             <div class="p-3 rounded-xl bg-slate-50/75 border border-slate-100 text-xs text-slate-600 line-clamp-2 leading-relaxed">
                                 <span class="font-medium text-slate-800">Capaian:</span> {{ $module->capaian_pembelajaran }}
                             </div>
+
+                            @if($isSiswaUser && $latestModuleSchedule)
+                                <div class="flex items-center gap-1.5 text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-1.5">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                                    <span class="truncate font-medium">
+                                        Jadwal: {{ $latestModuleSchedule->activity_date?->format('d M Y') }}
+                                        @if($latestModuleSchedule->device)
+                                            · {{ $latestModuleSchedule->device->code }}
+                                        @endif
+                                    </span>
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Footer Card: Duration, Status, Action -->
@@ -245,6 +260,15 @@
                                 @elseif($isSubmitted)
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
                                         Menunggu Nilai
+                                    </span>
+                                @elseif($isSiswaUser && $isModuleScheduled)
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <span>Laporan Terbuka</span>
+                                    </span>
+                                @elseif($isSiswaUser)
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                                        <i data-lucide="lock" class="w-3 h-3"></i>
+                                        <span>Belum Dijadwalkan</span>
                                     </span>
                                 @endif
 

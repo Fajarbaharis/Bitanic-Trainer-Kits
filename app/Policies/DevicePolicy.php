@@ -24,7 +24,7 @@ class DevicePolicy
             return true;
         }
 
-        return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -40,7 +40,7 @@ class DevicePolicy
             return false;
         }
 
-        return $user->school_id !== null && $user->school?->status === 'active';
+        return $user->effectiveSchoolId() !== null && $user->effectiveSchool()?->status === 'active';
     }
 
     /**
@@ -49,14 +49,14 @@ class DevicePolicy
     public function update(User $user, Device $device): bool
     {
         if ($user->isSuperuser()) {
-            return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+            return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
         }
 
         if (! $user->isAdmin()) {
             return false;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() !== null && (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -65,14 +65,14 @@ class DevicePolicy
     public function reboot(User $user, Device $device): bool
     {
         if ($user->isSuperuser()) {
-            return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+            return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
         }
 
         if (! $user->isTeacher() && ! $user->isAdmin()) {
             return false;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() !== null && (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -81,14 +81,14 @@ class DevicePolicy
     public function calibrate(User $user, Device $device): bool
     {
         if ($user->isSuperuser()) {
-            return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+            return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
         }
 
         if (! $user->isTeacher() && ! $user->isAdmin()) {
             return false;
         }
 
-        return $user->school_id !== null && (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() !== null && (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 
     /**
@@ -101,6 +101,6 @@ class DevicePolicy
             return false;
         }
 
-        return $user->school_id === null || (int) $user->school_id === (int) $device->school_id;
+        return $user->effectiveSchoolId() === null || (int) $user->effectiveSchoolId() === (int) $device->school_id;
     }
 }

@@ -46,7 +46,7 @@ class ModulePracticumController extends Controller
 
         $usesNationalModules = $isSuperuser
             ? true
-            : ModulePracticum::usesNationalModules($targetSchoolId ?? $user?->school_id);
+            : ModulePracticum::usesNationalModules($targetSchoolId ?? $user?->effectiveSchoolId());
 
         $tab = $request->query('tab', $usesNationalModules ? 'national' : 'school');
         if (! $usesNationalModules) {
@@ -69,7 +69,7 @@ class ModulePracticumController extends Controller
                 $schoolCountQuery->whereNotNull('school_id');
             }
         } else {
-            $schoolCountQuery->where('school_id', $user?->school_id);
+            $schoolCountQuery->where('school_id', $user?->effectiveSchoolId());
         }
         $schoolCount = $schoolCountQuery->count();
 
@@ -87,7 +87,7 @@ class ModulePracticumController extends Controller
                     $query->whereNotNull('school_id');
                 }
             } else {
-                $query->where('school_id', $user?->school_id);
+                $query->where('school_id', $user?->effectiveSchoolId());
             }
         }
 
@@ -108,16 +108,43 @@ class ModulePracticumController extends Controller
         // All available badges for the filter dropdown
         $badgeQuery = ModulePracticum::query()->distinct()->whereNotNull('badge');
         if (! $usesNationalModules && ! $isSuperuser) {
-            $badgeQuery->where('is_global', false)->where('school_id', $user?->school_id);
+            $badgeQuery->where('is_global', false)->where('school_id', $user?->effectiveSchoolId());
         }
         $allBadges = $badgeQuery->pluck('badge')->sort()->values();
 
         // User reports for completion badges if student
         $userReports = $user ? StudentReport::where('user_id', $user->id)->get()->keyBy('module_id') : collect();
 
+        $scheduledModuleIds = [];
+        $studentSchedulesByModule = collect();
+        if ($user && $user->isSiswa()) {
+            $scheduleResolver = app(ScheduleContextResolver::class);
+            $todayStr = $scheduleResolver->nowWib()->toDateString();
+
+            $studentSchedulesQuery = ActivitySchedule::with(['device', 'classroom', 'studentGroup'])
+                ->whereNotNull('module_practicum_id')
+                ->orderByDesc('activity_date')
+                ->orderByDesc('start_time');
+            $scheduleResolver->scopeQueryForStudent($studentSchedulesQuery, $user);
+
+            $allStudentSchedules = $studentSchedulesQuery->get();
+            $scheduledModuleIds = $allStudentSchedules
+                ->filter(fn (ActivitySchedule $s) => $s->activity_date && $s->activity_date->toDateString() <= $todayStr)
+                ->pluck('module_practicum_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $studentSchedulesByModule = $allStudentSchedules->groupBy('module_practicum_id');
+        }
+
         return view('pages.modules.index', [
             'modules' => $modules,
             'userReports' => $userReports,
+            'scheduledModuleIds' => $scheduledModuleIds,
+            'studentSchedulesByModule' => $studentSchedulesByModule,
             'tab' => $tab,
             'usesNationalModules' => $usesNationalModules,
             'nationalCount' => $nationalCount,
@@ -143,7 +170,7 @@ class ModulePracticumController extends Controller
         $schools = $user->isSuperuser() ? School::where('status', 'active')->orderBy('name')->get() : collect();
 
         // Suggest next meeting number
-        $schoolId = $user->isSuperuser() ? null : $user->school_id;
+        $schoolId = $user->isSuperuser() ? null : $user->effectiveSchoolId();
         $maxMeeting = ModulePracticum::where('school_id', $schoolId)->max('meeting_number');
         if (! $maxMeeting) {
             $maxMeeting = ($schoolId && ! ModulePracticum::usesNationalModules((int) $schoolId))
@@ -195,21 +222,19 @@ class ModulePracticumController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat modul praktikum ini.');
         }
 
-        if ($user && $user->role !== 'superuser' && ! $user->school_id) {
+        if ($user && $user->role !== 'superuser' && ! $user->effectiveSchoolId()) {
             abort(403, 'Akses modul dan laporan memerlukan asosiasi sekolah yang valid.');
         }
 
-        $schoolId = $user?->school_id ?? $module->school_id;
-
-        // Current user's own report (if student)
-        $currentReport = $user ? StudentReport::where('user_id', $user->id)
-            ->where('module_id', $module->id)
-            ->first() : null;
+        $schoolId = $user?->effectiveSchoolId() ?? $module->school_id;
 
         // Active schedules & devices for student filling LKS
         $activeSchedules = collect();
         $devices = collect();
         $studentKitInfo = null;
+        $groupSubmissionContext = null;
+        $currentReport = null;
+
         if ($user && $schoolId) {
             $devices = Device::where('school_id', $schoolId)->where('is_active', true)->orderBy('code')->get();
 
@@ -220,44 +245,106 @@ class ModulePracticumController extends Controller
 
             if ($user->isSiswa()) {
                 $scheduleResolver->scopeQueryForStudent($scheduleQuery, $user);
+            } elseif ($user->isGuru()) {
+                $scheduleQuery->whereHas('classroom', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id));
             }
 
             $activeSchedules = $scheduleQuery->take(10)->get();
+        }
 
-            if ($user->isSiswa()) {
-                $user->loadMissing(['profile.studentGroup', 'profile.classroom']);
-                $profile = $user->profile;
-                $assignedKitCode = $profile?->assigned_kit_id;
-                $resolvedDevice = null;
-                if ($assignedKitCode) {
-                    $resolvedDevice = is_numeric($assignedKitCode)
-                        ? Device::where('id', (int) $assignedKitCode)->orWhere('code', (string) $assignedKitCode)->first()
-                        : Device::where('code', (string) $assignedKitCode)->first();
+        $canStudentSubmitLks = false;
+        if ($user && $user->isSiswa()) {
+            $user->loadMissing(['profile.studentGroup.leader', 'profile.studentGroup.profiles.user', 'profile.classroom']);
+            $profile = $user->profile;
+            $assignedKitCode = $profile?->assigned_kit_id;
+            $resolvedDevice = null;
+            if ($assignedKitCode) {
+                $resolvedDevice = is_numeric($assignedKitCode)
+                    ? Device::where('id', (int) $assignedKitCode)->orWhere('code', (string) $assignedKitCode)->first()
+                    : Device::where('code', (string) $assignedKitCode)->first();
+            }
+
+            $activeScheduleToday = $scheduleResolver->findActiveNowForStudent($user, $module->id);
+
+            $studentKitInfo = [
+                'device' => $activeScheduleToday?->device ?? $resolvedDevice,
+                'active_schedule' => $activeScheduleToday,
+                'source' => $activeScheduleToday ? 'schedule' : ($resolvedDevice ? 'profile' : null),
+            ];
+
+            $todayStr = $scheduleResolver->nowWib()->toDateString();
+            $studentModuleScheduleQuery = ActivitySchedule::where('module_practicum_id', $module->id)
+                ->whereDate('activity_date', '<=', $todayStr);
+            $scheduleResolver->scopeQueryForStudent($studentModuleScheduleQuery, $user);
+            $canStudentSubmitLks = $studentModuleScheduleQuery->exists();
+
+            $studentGroup = $profile?->studentGroup;
+            if ($module->isGroupMode()) {
+                $currentReport = $studentGroup
+                    ? StudentReport::with(['attempts', 'studentGroup.leader', 'teacher'])
+                        ->where('module_id', $module->id)
+                        ->where('student_group_id', $studentGroup->id)
+                        ->first()
+                    : null;
+
+                $isLeader = $studentGroup !== null
+                    && $studentGroup->leader_id !== null
+                    && (int) $studentGroup->leader_id === (int) $user->id;
+
+                $blockReason = null;
+                if (! $studentGroup) {
+                    $blockReason = 'Anda belum tergabung ke dalam kelompok praktikum. Hubungi guru pembimbing untuk penempatan kelompok.';
+                } elseif (! $studentGroup->leader_id) {
+                    $blockReason = "Kelompok \"{$studentGroup->name}\" belum memiliki Ketua Kelompok yang ditunjuk oleh guru pembimbing.";
+                } elseif (! $isLeader) {
+                    $leaderName = $studentGroup->leader?->name ?? 'Ketua Kelompok';
+                    $blockReason = "Mode kelompok aktif: pengisian dan pengumpulan LKS dilakukan oleh Ketua Kelompok ({$leaderName}) agar tidak terjadi pengiriman ganda.";
                 }
 
-                $activeScheduleToday = $scheduleResolver->findActiveNowForStudent($user, $module->id);
+                $groupSubmissionContext = [
+                    'is_group_mode' => true,
+                    'group' => $studentGroup,
+                    'leader' => $studentGroup?->leader,
+                    'is_leader' => $isLeader,
+                    'can_edit_lks' => $canStudentSubmitLks && $isLeader && (! $currentReport || $currentReport->status !== 'graded'),
+                    'block_reason' => $blockReason,
+                ];
+            } else {
+                $currentReport = StudentReport::with(['attempts', 'teacher'])
+                    ->where('user_id', $user->id)
+                    ->where('module_id', $module->id)
+                    ->first();
 
-                $studentKitInfo = [
-                    'device' => $activeScheduleToday?->device ?? $resolvedDevice,
-                    'active_schedule' => $activeScheduleToday,
-                    'source' => $activeScheduleToday ? 'schedule' : ($resolvedDevice ? 'profile' : null),
+                $groupSubmissionContext = [
+                    'is_group_mode' => false,
+                    'group' => $studentGroup,
+                    'leader' => $studentGroup?->leader,
+                    'is_leader' => true,
+                    'can_edit_lks' => $canStudentSubmitLks && (! $currentReport || $currentReport->status !== 'graded'),
+                    'block_reason' => null,
                 ];
             }
         }
 
-        // For Teacher/Superuser/Admin grading
+        // For Teacher/Superuser/Admin grading overview
         $canGrade = $user && ($user->isGuru() || $user->isSuperuser() || $user->isAdmin());
         $classrooms = collect();
         $selectedClassroomId = $request->query('classroom_id');
 
         if ($canGrade && $schoolId) {
-            $classrooms = Classroom::where('school_id', $schoolId)->orderBy('name')->get();
+            $classrooms = Classroom::where('school_id', $schoolId)
+                ->when($user->isGuru(), fn ($q) => $q->where('homeroom_teacher_id', $user->id))
+                ->orderBy('name')
+                ->get();
         }
 
         $allReportsQuery = $canGrade
-            ? StudentReport::with(['user.profile.classroom', 'schedule.classroom', 'device'])
+            ? StudentReport::with(['user.profile.classroom', 'studentGroup.leader', 'schedule.classroom', 'device'])
                 ->where('module_id', $module->id)
-                ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->school_id)))
+                ->when(! $user->isSuperuser(), fn ($q) => $q->whereHas('user', fn ($sq) => $sq->where('school_id', $user->effectiveSchoolId())))
+                ->when($user->isGuru(), function ($q) use ($user) {
+                    $q->whereHas('user.profile.classroom', fn ($cq) => $cq->where('homeroom_teacher_id', $user->id));
+                })
                 ->when(! empty($selectedClassroomId), function ($q) use ($selectedClassroomId) {
                     $q->whereHas('user.profile', fn ($pq) => $pq->where('classroom_id', (int) $selectedClassroomId));
                 })
@@ -275,6 +362,10 @@ class ModulePracticumController extends Controller
             'classrooms' => $classrooms,
             'selectedClassroomId' => $selectedClassroomId,
             'studentKitInfo' => $studentKitInfo,
+            'canStudentSubmitLks' => $canStudentSubmitLks,
+            'groupSubmissionContext' => $groupSubmissionContext,
+            'canViewTeacherGuide' => (bool) $canGrade,
+            'teacherGuide' => $canGrade ? $module->teacher_guide : null,
         ]);
     }
 
@@ -362,17 +453,38 @@ class ModulePracticumController extends Controller
     }
 
     /**
-     * Handle student LKS submission.
+     * Handle student LKS submission or draft save.
      */
     public function submitLks(Request $request, int $id, SubmitStudentReportAction $action): RedirectResponse
     {
+        $intent = $request->input('submission_intent', 'submit') === 'draft' ? 'draft' : 'submit';
+
         $request->validate([
-            'lks_answers' => 'required|array',
+            'submission_intent' => 'nullable|in:draft,submit',
+            'lks_answers' => $intent === 'draft' ? 'nullable|array' : 'required|array',
+            'safety_checked_items' => 'nullable|array',
+            'safety_checked_items.*' => 'integer|min:0',
+            'enforce_safety_checklist' => 'nullable|boolean',
+            'log_entries' => 'nullable|array',
+            'conclusion_data' => 'nullable|array',
+            'conclusion_data.main_findings' => 'nullable|string|max:5000',
+            'conclusion_data.limitations' => 'nullable|string|max:5000',
+            'conclusion_data.follow_up' => 'nullable|string|max:5000',
             'observation_notes' => 'nullable|string',
             'device_id' => 'nullable|integer|exists:devices,id',
             'activity_schedule_id' => 'nullable|integer|exists:activity_schedules,id',
             'evidence_reading_id' => 'nullable|integer|exists:telemetry_readings,id',
             'revision_notes' => 'nullable|string|max:2000',
+            'evidence_photos' => 'nullable|array|max:2',
+            'evidence_photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:3072',
+            'remove_evidence_photos' => 'nullable|array',
+            'remove_evidence_photos.*' => 'string|max:500',
+            'evidence_link' => 'nullable|url|max:1000',
+        ], [
+            'evidence_photos.max' => 'Maksimal 2 foto bukti yang dapat diunggah sekaligus.',
+            'evidence_photos.*.image' => 'Lampiran bukti harus berupa berkas gambar (JPG, PNG, atau WEBP).',
+            'evidence_photos.*.max' => 'Ukuran setiap foto bukti maksimal 3 MB.',
+            'evidence_link.url' => 'Tautan bukti harus berupa URL yang valid (diawali http:// atau https://).',
         ]);
 
         $module = ModulePracticum::findOrFail($id);
@@ -382,17 +494,48 @@ class ModulePracticumController extends Controller
             return redirect()->route('login');
         }
 
+        $uploadedPhotos = [];
+        if ($request->hasFile('evidence_photos')) {
+            $schoolSegment = $user->school_id ?? 'shared';
+            foreach ((array) $request->file('evidence_photos') as $photo) {
+                if ($photo && $photo->isValid()) {
+                    $uploadedPhotos[] = $photo->store("practicum-evidence/{$schoolSegment}/{$module->id}", 'public');
+                }
+            }
+        }
+
+        $evidenceFilesInput = [];
+        if ($uploadedPhotos !== []) {
+            $evidenceFilesInput['photos'] = $uploadedPhotos;
+        }
+        if ($request->filled('remove_evidence_photos')) {
+            $evidenceFilesInput['remove_photos'] = $request->input('remove_evidence_photos');
+        }
+        if ($request->has('evidence_link')) {
+            $evidenceFilesInput['link'] = $request->input('evidence_link');
+        }
+
         $action->execute($user, $module, [
-            'lks_answers' => $request->input('lks_answers'),
+            'submission_intent' => $intent,
+            'lks_answers' => $request->input('lks_answers', []),
+            'safety_checked_items' => $request->input('safety_checked_items', []),
+            'enforce_safety_checklist' => $request->boolean('enforce_safety_checklist'),
+            'log_entries' => $request->input('log_entries'),
+            'conclusion_data' => $request->input('conclusion_data'),
             'observation_notes' => $request->input('observation_notes'),
             'device_id' => $request->input('device_id'),
             'activity_schedule_id' => $request->input('activity_schedule_id'),
             'evidence_reading_id' => $request->input('evidence_reading_id'),
             'revision_notes' => $request->input('revision_notes'),
+            'evidence_files' => $evidenceFilesInput !== [] ? $evidenceFilesInput : null,
         ]);
 
+        $successMessage = $intent === 'draft'
+            ? 'Draft LKS Modul #'.$module->meeting_number.' berhasil disimpan sementara.'
+            : 'Laporan & LKS Modul #'.$module->meeting_number.' berhasil dikumpulkan.';
+
         return redirect()->route('modules.show', ['id' => $module->id, 'tab' => 'lks'])
-            ->with('success', 'Laporan & LKS Modul #'.$module->meeting_number.' berhasil dikumpulkan.');
+            ->with('success', $successMessage);
     }
 
     /**
@@ -485,6 +628,8 @@ class ModulePracticumController extends Controller
             'meeting_number' => 'nullable|integer|min:1',
             'duration_minutes' => 'required|integer|min:15|max:600',
             'activity_mode' => 'nullable|string|max:120',
+            'submission_mode' => 'nullable|in:individual,group',
+            'k3_gate_enabled' => 'nullable|boolean',
             'badge' => 'required|string|max:50',
             'capaian_pembelajaran' => 'nullable|string',
             'tujuan_pembelajaran' => 'nullable|array',
@@ -498,7 +643,18 @@ class ModulePracticumController extends Controller
             'rubric.*.id' => 'nullable|string|max:64',
             'rubric.*.name' => 'nullable|string|max:255',
             'rubric.*.weight' => 'nullable|integer|min:0|max:100',
+            'rubric.*.is_k3_gate' => 'nullable|boolean',
+            'rubric.*.criteria' => 'nullable|array',
+            'rubric.*.criteria.*' => 'nullable|string|max:500',
             'lks_questions' => 'nullable|array',
+            'lks_questions.*.id' => 'nullable|string|max:64',
+            'lks_questions.*.question' => 'nullable|string|max:2000',
+            'teacher_guide' => 'nullable|array',
+            'teacher_guide.prep_checklist' => 'nullable|array',
+            'teacher_guide.prep_checklist.*' => 'nullable|string|max:500',
+            'teacher_guide.target_notes' => 'nullable|string|max:2000',
+            'teacher_guide.answer_keys' => 'nullable|array',
+            'teacher_guide.answer_keys.*' => 'nullable|string|max:2000',
             'school_id' => [
                 Rule::requiredIf($requiresSchool),
                 'nullable',
