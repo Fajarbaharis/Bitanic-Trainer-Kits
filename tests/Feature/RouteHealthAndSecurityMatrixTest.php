@@ -160,9 +160,9 @@ class RouteHealthAndSecurityMatrixTest extends TestCase
 
         Auth::logout();
 
-        // AI recommendation endpoints require authentication
-        $this->postJson('/api/v1/recommendations/request', [])->assertUnauthorized();
-        $this->getJson('/api/v1/recommendations/status/non-existent-ticket')->assertUnauthorized();
+        // Decommissioned AI recommendation endpoints return 404
+        $this->postJson('/api/v1/recommendations/request', [])->assertNotFound();
+        $this->getJson('/api/v1/recommendations/status/non-existent-ticket')->assertNotFound();
     }
 
     public function test_retired_legacy_subscription_routes_return_404(): void
