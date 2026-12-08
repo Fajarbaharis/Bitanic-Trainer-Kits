@@ -352,4 +352,99 @@ class StudentCredentialSecurityTest extends TestCase
         $this->assertTrue(Hash::check('StudentOwnPass1!', $activeA->password));
         $this->assertTrue(Hash::check('InitPassB1', $pendingB->password));
     }
+
+    public function test_reset_default_nis_command_detects_and_resets_guru_and_admin_sekolah_accounts(): void
+    {
+        $school = $this->createActiveSchool('SMK Multi Role', '10000012');
+
+        $guruDefault = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'guru.default@multi.test',
+            'role' => 'guru',
+            'password' => Hash::make('198801012015011001'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $guruDefault->id,
+            'type' => 'guru',
+            'identifier_number' => '198801012015011001',
+        ]);
+
+        $adminDefault = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'admin.default@multi.test',
+            'role' => 'admin_sekolah',
+            'password' => Hash::make('ADM-998877'),
+            'must_change_password' => true,
+        ]);
+        UserProfile::create([
+            'user_id' => $adminDefault->id,
+            'type' => 'guru',
+            'identifier_number' => 'ADM-998877',
+        ]);
+
+        $this->artisan('bitanic:reset-default-nis-passwords', ['--dry-run' => true])
+            ->expectsOutputToContain('Ditemukan 2 akun')
+            ->assertExitCode(0);
+
+        $this->artisan('bitanic:reset-default-nis-passwords')
+            ->expectsOutputToContain('Berhasil mereset 2 akun')
+            ->assertExitCode(0);
+
+        $guruDefault->refresh();
+        $adminDefault->refresh();
+
+        $this->assertFalse(Hash::check('198801012015011001', $guruDefault->password));
+        $this->assertFalse(Hash::check('ADM-998877', $adminDefault->password));
+        $this->assertTrue($guruDefault->must_change_password);
+        $this->assertTrue($adminDefault->must_change_password);
+    }
+
+    public function test_user_directory_update_rejects_nip_or_weak_password_and_forces_password_change(): void
+    {
+        $school = $this->createActiveSchool('SMK Dir', '10000013');
+        $admin = $this->createSchoolAdmin($school, 'admin@dir.test');
+
+        $teacher = User::factory()->create([
+            'school_id' => $school->id,
+            'email' => 'guru@dir.test',
+            'role' => 'guru',
+            'password' => Hash::make('StrongTeacher1!'),
+            'must_change_password' => false,
+        ]);
+        UserProfile::create([
+            'user_id' => $teacher->id,
+            'type' => 'guru',
+            'identifier_number' => '199001012015011002',
+        ]);
+
+        $this->actingAs($admin)->put(route('users.update', $teacher->id), [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+            'role' => 'guru',
+            'identifier_number' => '199001012015011002',
+            'password' => '199001012015011002',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($admin)->put(route('users.update', $teacher->id), [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+            'role' => 'guru',
+            'identifier_number' => '199001012015011002',
+            'password' => 'weakpass',
+        ])->assertSessionHasErrors('password');
+
+        $this->actingAs($admin)->put(route('users.update', $teacher->id), [
+            'name' => $teacher->name,
+            'email' => $teacher->email,
+            'role' => 'guru',
+            'identifier_number' => '199001012015011002',
+            'password' => 'RotatedPass99!',
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('new_student_credential');
+
+        $teacher->refresh();
+        $this->assertTrue(Hash::check('RotatedPass99!', $teacher->password));
+        $this->assertTrue($teacher->must_change_password);
+    }
 }

@@ -9,12 +9,12 @@
         <div class="space-y-1 text-xs">
             <p class="font-bold text-emerald-950 flex items-center gap-1.5">
                 <i data-lucide="key-round" class="w-4 h-4 text-emerald-700"></i>
-                <span>Kredensial Awal Siswa (Sekali Lihat — Segera Catat/Bagikan)</span>
+                <span>{{ $cred['title'] ?? 'Kredensial Awal Siswa (Sekali Lihat — Segera Catat/Bagikan)' }}</span>
             </p>
             <p class="text-emerald-900">
                 <span class="font-semibold">{{ $cred['name'] }}</span>
                 • Email: <span class="font-mono">{{ $cred['email'] }}</span>
-                • NIS: <span class="font-mono">{{ $cred['identifier_number'] ?? '—' }}</span>
+                • {{ $cred['identifier_label'] ?? 'NIS' }}: <span class="font-mono">{{ $cred['identifier_number'] ?? '—' }}</span>
             </p>
             <p class="text-emerald-950">
                 Password Awal:

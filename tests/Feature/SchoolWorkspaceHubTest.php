@@ -281,8 +281,19 @@ class SchoolWorkspaceHubTest extends TestCase
             ->post(route('master.schools.admins.store', $this->school), [
                 'name' => 'Duplicate Admin',
                 'email' => 'existing.user@school.id',
-                'password' => 'secret12345',
+                'password' => 'Secret12345!',
             ])
             ->assertSessionHasErrors(['email']);
+
+        // Weak password rejected
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.admins.store', $this->school), [
+                'name' => 'Weak Admin',
+                'email' => 'weak.admin@school.id',
+                'password' => 'password1',
+            ])
+            ->assertSessionHasErrors(['password']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'weak.admin@school.id']);
     }
 }

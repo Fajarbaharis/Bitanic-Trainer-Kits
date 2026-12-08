@@ -177,6 +177,8 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::post('/master-data/guru', [TeacherMasterController::class, 'store'])->name('master.teachers.store');
     Route::put('/master-data/guru/{user}', [TeacherMasterController::class, 'update'])->name('master.teachers.update');
     Route::match(['PATCH', 'POST'], '/master-data/guru/{user}/toggle-status', [TeacherMasterController::class, 'toggleStatus'])->name('master.teachers.toggle-status');
+    Route::post('/master-data/guru/{user}/reset-password', [TeacherMasterController::class, 'resetPassword'])->name('master.teachers.reset-password');
+    Route::post('/master-data/guru/export-pending-credentials', [TeacherMasterController::class, 'exportPendingCredentials'])->name('master.teachers.export-pending-credentials');
     Route::delete('/master-data/guru/{user}', [TeacherMasterController::class, 'destroy'])->name('master.teachers.destroy');
 
     // Master Siswa
