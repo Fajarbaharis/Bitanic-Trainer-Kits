@@ -124,7 +124,10 @@
         if (!this.qrDataUrl) return;
         const w = window.open('', '_blank', 'width=420,height=420');
         if (!w) return;
-        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${this.qrSerial}</title><style>
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const safeSerial = esc(this.qrSerial);
+        const safeModel = esc(this.qrModel);
+        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
             body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
             .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
             .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
@@ -135,9 +138,9 @@
         </style></head><body>
             <div class='label'>
                 <div class='brand'>BITANIC TRAINER KIT</div>
-                <img src='${this.qrDataUrl}' alt='QR ${this.qrSerial}' />
-                <div class='serial'>${this.qrSerial}</div>
-                <div class='model'>${this.qrModel}</div>
+                <img src='${esc(this.qrDataUrl)}' alt='QR ${safeSerial}' />
+                <div class='serial'>${safeSerial}</div>
+                <div class='model'>${safeModel}</div>
             </div>
             <script>window.onload = () => { window.print(); };<\/script>
         </body></html>`);

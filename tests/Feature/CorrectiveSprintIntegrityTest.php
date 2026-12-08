@@ -32,8 +32,8 @@ class CorrectiveSprintIntegrityTest extends TestCase
         $this->get(route('reports.index'))->assertRedirect(route('login'));
         $this->get(route('users.index'))->assertRedirect(route('login'));
         $this->get(route('settings.index'))->assertRedirect(route('login'));
-        $this->postJson('/api/v1/recommendations/request', [])->assertStatus(401);
-        $this->getJson('/api/v1/recommendations/status/any-ticket-id')->assertStatus(401);
+        $this->postJson('/api/v1/recommendations/request', [])->assertStatus(404);
+        $this->getJson('/api/v1/recommendations/status/any-ticket-id')->assertStatus(404);
     }
 
     public function test_student_sees_only_own_reports_and_cannot_access_user_directory_or_settings(): void
@@ -64,32 +64,12 @@ class CorrectiveSprintIntegrityTest extends TestCase
         $this->actingAs($studentA)->get(route('settings.index'))->assertStatus(403);
     }
 
-    public function test_ai_recommendation_status_enforces_ticket_ownership(): void
+    public function test_decommissioned_ai_recommendation_endpoints_return_404(): void
     {
         $userA = User::factory()->create(['role' => 'guru', 'name' => 'Guru A']);
-        $userB = User::factory()->create(['role' => 'guru', 'name' => 'Guru B']);
-        $plan = SubscriptionPlan::create([
-            'name' => 'Pro AI', 'code' => 'pro-ai', 'price' => 50000, 'duration_days' => 30,
-            'features' => ['ai_quota' => 50], 'is_active' => true,
-        ]);
-        UserSubscription::create([
-            'user_id' => $userA->id, 'plan_id' => $plan->id, 'starts_at' => now(),
-            'ends_at' => now()->addMonth(), 'status' => 'active',
-        ]);
-        $device = Device::create(['code' => 'TK-AI-01', 'name' => 'Meja AI', 'is_active' => true]);
-        $reading = TelemetryReading::create([
-            'device_id' => $device->id, 'ph' => 6.2, 'temperature' => 25.0, 'humidity' => 65.0,
-            'ec' => 1200, 'nitrogen' => 40, 'phosphorus' => 25, 'potassium' => 110, 'recorded_at' => now(),
-        ]);
 
-        $response = $this->actingAs($userA)->postJson('/api/v1/recommendations/request', ['reading_id' => $reading->id]);
-        $response->assertStatus(202);
-        $ticketId = $response->json('ticket_id');
-
-        $this->actingAs($userB)->getJson("/api/v1/recommendations/status/{$ticketId}")->assertStatus(403);
-        $this->actingAs($userA)->getJson("/api/v1/recommendations/status/{$ticketId}")
-            ->assertStatus(200)
-            ->assertJsonPath('data.ticket_id', $ticketId);
+        $this->actingAs($userA)->postJson('/api/v1/recommendations/request', [])->assertStatus(404);
+        $this->actingAs($userA)->getJson('/api/v1/recommendations/status/any-ticket-id')->assertStatus(404);
     }
 
     public function test_student_cannot_submit_lks_with_unallocated_kit_or_schedule_of_another_student(): void

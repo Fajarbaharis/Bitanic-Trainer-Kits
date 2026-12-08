@@ -511,6 +511,7 @@ class TrainerKitManagerController extends Controller
         $kioskUrl = route('display.kiosk', ['device' => $device->code, 'token' => $token]);
 
         AuditLog::create([
+            'school_id' => $device->school_id,
             'user_id' => $user->id,
             'actor_name' => $user->name,
             'actor_role' => $user->role,

@@ -33,13 +33,26 @@ class ProcessMidtransWebhookAction
         $paymentType = (string) ($payload['payment_type'] ?? null);
         $transactionTime = isset($payload['transaction_time']) ? Carbon::parse($payload['transaction_time']) : now();
 
-        $serverKey = config('midtrans.server_key', env('MIDTRANS_SERVER_KEY', ''));
+        $serverKey = (string) config('midtrans.server_key', '');
+        if ($serverKey === '') {
+            Log::error('Midtrans Webhook: Server key is not configured.');
+
+            return [
+                'success' => false,
+                'code' => 503,
+                'status' => 'not_configured',
+                'message' => 'Midtrans webhook is not configured.',
+            ];
+        }
 
         // 1. Verifikasi Signature Key SHA-512
         $expectedSignature = hash('sha512', $orderId.$statusCode.$grossAmount.$serverKey);
 
         if (! hash_equals($expectedSignature, $receivedSignature)) {
-            Log::warning("Midtrans Webhook: Invalid signature for Order ID {$orderId}. Expected {$expectedSignature}, got {$receivedSignature}");
+            Log::warning('Midtrans Webhook: Invalid signature.', [
+                'order_id' => $orderId,
+                'ip' => request()->ip(),
+            ]);
 
             return [
                 'success' => false,

@@ -41,10 +41,11 @@ class AuthController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $throttleKey = 'login:'.Str::lower($loginInput).'|'.$request->ip();
+        $ipKey = 'login-ip:'.$request->ip();
+        $userKey = 'login-id:'.Str::lower($loginInput);
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
+        if (RateLimiter::tooManyAttempts($ipKey, 25) || RateLimiter::tooManyAttempts($userKey, 5)) {
+            $seconds = max(RateLimiter::availableIn($ipKey), RateLimiter::availableIn($userKey));
             throw ValidationException::withMessages([
                 'email' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik.",
             ]);
@@ -59,6 +60,15 @@ class AuthController extends Controller
             $candidates = User::whereHas('profile', function ($q) use ($loginInput) {
                 $q->where('identifier_number', $loginInput);
             })->get();
+
+            if ($candidates->count() > 1) {
+                RateLimiter::hit($ipKey, 300);
+                RateLimiter::hit($userKey, 900);
+
+                throw ValidationException::withMessages([
+                    'email' => 'Kredensial tidak dapat diverifikasi melalui NIS. Silakan masuk menggunakan alamat email Anda.',
+                ]);
+            }
         }
 
         $loggedIn = false;
@@ -73,7 +83,8 @@ class AuthController extends Controller
         }
 
         if (! $loggedIn) {
-            RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($ipKey, 300);
+            RateLimiter::hit($userKey, 900);
 
             throw ValidationException::withMessages([
                 'email' => 'Kredensial yang diberikan tidak cocok dengan data pengguna kami.',
@@ -83,7 +94,8 @@ class AuthController extends Controller
         $user = Auth::user();
         if ($user instanceof User && isset($user->is_active) && ! $user->is_active) {
             Auth::logout();
-            RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($ipKey, 300);
+            RateLimiter::hit($userKey, 900);
 
             throw ValidationException::withMessages([
                 'email' => 'Akun Anda telah dinonaktifkan oleh administrator sekolah. Silakan hubungi pihak sekolah.',
@@ -98,14 +110,16 @@ class AuthController extends Controller
 
         if (! $isSuperuser && ! $schoolIsActive) {
             Auth::logout();
-            RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($ipKey, 300);
+            RateLimiter::hit($userKey, 900);
 
             throw ValidationException::withMessages([
                 'email' => 'Kredensial yang diberikan tidak cocok dengan data pengguna kami.',
             ]);
         }
 
-        RateLimiter::clear($throttleKey);
+        RateLimiter::clear($ipKey);
+        RateLimiter::clear($userKey);
         $request->session()->regenerate();
 
         $user = Auth::user();

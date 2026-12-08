@@ -14,7 +14,7 @@ class TelemetryIngestController extends Controller
 {
     public function store(Request $request, IngestTelemetryAction $action, IngestManualHexFrameAction $serialAction): JsonResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'soilrs485' => 'required|array',
             'soilrs485.Nitrogen' => 'nullable|numeric',
             'soilrs485.Phosporus' => 'nullable|numeric',
@@ -60,7 +60,7 @@ class TelemetryIngestController extends Controller
             ], 422);
         }
 
-        $reading = $action->execute($device, $request->all(), provenance: 'hardware');
+        $reading = $action->execute($device, $validated, provenance: 'hardware');
 
         if ($request->filled('raw_frame_hex')) {
             $serialAction->execute(

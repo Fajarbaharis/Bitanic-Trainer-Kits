@@ -184,6 +184,8 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::post('/master-data/siswa', [StudentMasterController::class, 'store'])->name('master.students.store');
     Route::put('/master-data/siswa/{user}', [StudentMasterController::class, 'update'])->name('master.students.update');
     Route::match(['PATCH', 'POST'], '/master-data/siswa/{user}/toggle-status', [StudentMasterController::class, 'toggleStatus'])->name('master.students.toggle-status');
+    Route::post('/master-data/siswa/{user}/reset-password', [StudentMasterController::class, 'resetPassword'])->name('master.students.reset-password');
+    Route::post('/master-data/siswa/export-pending-credentials', [StudentMasterController::class, 'exportPendingCredentials'])->name('master.students.export-pending-credentials');
     Route::delete('/master-data/siswa/{user}', [StudentMasterController::class, 'destroy'])->name('master.students.destroy');
 });
 
@@ -200,6 +202,7 @@ Route::middleware(['auth', 'role:admin,admin_sekolah,superuser'])->group(functio
     Route::get('/users/import/template', [UserImportController::class, 'template'])->name('users.import.template');
     Route::post('/users/import/preview', [UserImportController::class, 'preview'])->name('users.import.preview');
     Route::post('/users/import/execute', [UserImportController::class, 'execute'])->name('users.import.execute');
+    Route::get('/users/import/credentials/{token}', [UserImportController::class, 'downloadCredentials'])->name('users.import.credentials');
 });
 
 Route::middleware(['auth', 'role:siswa,guru,admin_sekolah,admin,superuser'])->group(function () {
@@ -254,13 +257,15 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
     ->name('kits.kiosk-token.rotate');
 
 // 10b. Layar Kiosk Mini PC (Read-Only Telemetri Sensor, Tanpa Login & Bebas Lisensi LMS)
-Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
-Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
+Route::middleware('throttle:kiosk')->group(function () {
+    Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
+    Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
 
-// 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
-Route::get('/unit/{serial}', [TrainerKitSpecificationController::class, 'show'])
-    ->where('serial', '[^/]+')
-    ->name('kit.spec');
+    // 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
+    Route::get('/unit/{serial}', [TrainerKitSpecificationController::class, 'show'])
+        ->where('serial', '[^/]+')
+        ->name('kit.spec');
+});
 
 // 11. Pengaturan Laboratorium & Log Aktivitas (Audit Trail)
 Route::get('/settings', [SettingsAuditController::class, 'index'])

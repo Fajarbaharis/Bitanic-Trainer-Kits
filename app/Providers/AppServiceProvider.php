@@ -27,7 +27,10 @@ use App\Policies\SoilTypePolicy;
 use App\Policies\StudentReportPolicy;
 use App\Policies\TrainerKitInventoryPolicy;
 use App\Services\System\PlatformBrandingService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -58,6 +61,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(CropType::class, CropTypePolicy::class);
         Gate::policy(SoilType::class, SoilTypePolicy::class);
         Gate::policy(IrrigationSchedule::class, IrrigationPolicy::class);
+
+        RateLimiter::for('device-auth-fail', static fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+        RateLimiter::for('device-ingest', static fn (Request $request) => Limit::perMinute(60)->by(
+            optional($request->attributes->get('device'))->id ?? $request->ip()
+        ));
+        RateLimiter::for('webhook', static fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('kiosk', static fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
 
         View::composer(['auth.login', 'layouts.app', 'components.sidebar'], function ($view): void {
             $view->with('platformBranding', app(PlatformBrandingService::class)->get());
