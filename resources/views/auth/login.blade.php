@@ -370,7 +370,7 @@
         </clipPath>
     </svg>
 
-    <main class="stage" x-data="{ showForgotModal: false }" @keydown.escape.window="showForgotModal = false">
+    <main class="stage" x-data="{ showForgotModal: false, showErrorModal: {{ $errors->any() ? 'true' : 'false' }} }" @keydown.escape.window="showForgotModal = false; showErrorModal = false">
 
         {{-- ============ PANEL KIRI (HERO) ============ --}}
         <section class="hero" aria-label="Tentang Bitanic">
@@ -532,12 +532,8 @@
                     </button>
                 </div>
 
-                {{-- Tombol submit dan pesan error form --}}
+                {{-- Tombol submit form --}}
                 <div class="form-actions">
-                    @if ($errors->any())
-                        <p class="form-message error" role="alert">{{ $errors->first() }}</p>
-                    @endif
-
                     <button type="submit" class="btn" x-bind:disabled="submitting">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -639,6 +635,73 @@
                 </button>
             </div>
         </div>
+
+        @if ($errors->any())
+            {{-- Modal Pop-up Error Login --}}
+            <div
+                x-cloak
+                x-show="showErrorModal"
+                class="forgot-modal-backdrop"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="login-error-modal-title"
+            >
+                <div
+                    class="forgot-modal-card"
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 scale-95"
+                    x-transition:enter-end="opacity-100 scale-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 scale-100"
+                    x-transition:leave-end="opacity-0 scale-95"
+                >
+                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px;">
+                        <div style="display: flex; align-items: center; gap: 14px;">
+                            <div style="width: 48px; height: 48px; border-radius: 16px; background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 id="login-error-modal-title" style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.25;">Gagal Masuk</h3>
+                                <p style="margin: 4px 0 0; font-size: 13px; color: #64748b;">Periksa kembali email dan kata sandi Anda</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="showErrorModal = false"
+                            style="background: #f1f5f9; border: none; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #64748b; transition: background .15s;"
+                            aria-label="Tutup peringatan login"
+                        >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div style="background: #fff5f5; border: 1px solid #fecaca; border-radius: 16px; padding: 16px; margin-bottom: 22px; font-size: 14px; line-height: 1.6; color: #991b1b; font-weight: 500;" role="alert">
+                        {{ $errors->first() }}
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="showErrorModal = false"
+                        style="width: 100%; height: 48px; border: none; border-radius: 999px; background: linear-gradient(90deg, #0b7a14 0%, #0a6212 100%); color: #ffffff; font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer; box-shadow: 0 4px 12px rgba(10, 98, 18, 0.25); transition: opacity .2s;"
+                    >
+                        Coba Lagi
+                    </button>
+                </div>
+            </div>
+        @endif
 
     </main>
 </body>
