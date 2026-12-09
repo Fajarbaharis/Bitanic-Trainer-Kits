@@ -638,7 +638,7 @@
 
         @if ($errors->any())
             <div
-                x-init="$nextTick(() => window.dispatchEvent(new CustomEvent('bitanic-toast', { detail: { type: 'error', title: 'Gagal Masuk', message: @js($errors->first()) } })))"
+                x-init="$nextTick(() => window.dispatchEvent(new CustomEvent('notify', { detail: { type: 'error', title: 'Gagal Masuk', message: @js($errors->first()) } })))"
                 class="hidden"
                 aria-hidden="true"
             ></div>
