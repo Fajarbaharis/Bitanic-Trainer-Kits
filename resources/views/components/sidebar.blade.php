@@ -81,12 +81,12 @@
         </button>
 
         <!-- Expanded Desktop / Mobile Brand View (Centered) -->
-        <div x-show="!sidebarCollapsed" class="relative flex flex-col items-center justify-center text-center py-1 px-4">
+        <div x-show="!sidebarCollapsed" class="relative flex flex-col items-center justify-center text-center py-1 px-2">
             <!-- Desktop Collapse Button (Only inside expanded view) -->
             <button
                 type="button"
                 @click="toggleSidebarCollapse()"
-                class="hidden lg:flex absolute top-0 -right-2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                class="hidden lg:flex absolute top-0 -right-1 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 title="Ciutkan navigasi"
                 aria-label="Ciutkan navigasi"
             >
@@ -97,12 +97,9 @@
                 <img
                     src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
                     alt="Bitanic"
-                    class="h-12 w-[176px] object-contain object-center"
+                    class="h-16 w-[204px] object-contain object-center"
                 />
             </a>
-            <p class="text-[11px] text-slate-500 font-medium tracking-tight mt-1 truncate">
-                LMS Vokasi &amp; IoT Pertanian
-            </p>
         </div>
 
         <!-- Collapsed Desktop Brand View -->
