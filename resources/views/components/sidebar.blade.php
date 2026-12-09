@@ -137,7 +137,7 @@
             }
         })"
         @scroll.passive="sessionStorage.setItem('bitanic_sidebar_scroll_top', String($el.scrollTop))"
-        class="flex-1 overflow-y-auto px-3 py-3 space-y-4"
+        class="flex-1 overflow-y-auto px-2.5 py-2 space-y-2.5"
         role="list"
         aria-label="Menu navigasi"
     >
@@ -146,7 +146,7 @@
             {{-- SUPERUSER PLATFORM NAVIGATION (HQ Macro View)                  --}}
             {{-- ============================================================== --}}
             <!-- Section 1: Platform Pusat -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Platform Pusat
                 </p>
@@ -156,7 +156,7 @@
                 <a
                     href="{{ url('/') }}"
                     title="Dashboard"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('/') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('/') ? 'page' : 'false' }}"
@@ -167,7 +167,7 @@
             </div>
 
             <!-- Section 2: Kemitraan & Wilayah -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Kemitraan &amp; Wilayah
                 </p>
@@ -177,7 +177,7 @@
                 <a
                     href="{{ route('master.schools.index') }}"
                     title="Sekolah Mitra"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ (Request::is('master/schools*') || Request::is('master/regions*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ (Request::is('master/schools*') || Request::is('master/regions*')) ? 'page' : 'false' }}"
@@ -188,7 +188,7 @@
             </div>
 
             <!-- Section 3: Lisensi & Aset Kit -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Lisensi &amp; Aset Kit
                 </p>
@@ -198,7 +198,7 @@
                 <a
                     href="{{ route('master.licenses.index') }}"
                     title="Lisensi LMS"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('master/licenses*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/licenses*') ? 'page' : 'false' }}"
@@ -211,7 +211,7 @@
                 <a
                     href="{{ route('master.trainer-kits.index') }}"
                     title="Inventaris Trainer Kit"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('master/trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/trainer-kits*') ? 'page' : 'false' }}"
@@ -222,7 +222,7 @@
             </div>
 
             <!-- Section 4: Pemantauan & Diagnostik IoT -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Pemantauan &amp; Diagnostik IoT
                 </p>
@@ -232,7 +232,7 @@
                 <a
                     href="{{ url('/iot-monitoring') }}"
                     title="Monitoring IoT"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('iot*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('iot*') ? 'page' : 'false' }}"
@@ -245,7 +245,7 @@
                 <a
                     href="{{ url('/analytics') }}"
                     title="Analitik Agronomi"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('analytics*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('analytics*') ? 'page' : 'false' }}"
@@ -258,7 +258,7 @@
                 <a
                     href="{{ url('/telemetry/history') }}"
                     title="Riwayat Telemetri"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('telemetry/history*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('telemetry/history*') ? 'page' : 'false' }}"
@@ -271,7 +271,7 @@
                 <a
                     href="{{ route('serial-debugger.index') }}"
                     title="Debugger Serial"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('serial-debugger*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('serial-debugger*') ? 'page' : 'false' }}"
@@ -282,7 +282,7 @@
             </div>
 
             <!-- Section 4: Kurikulum Vokasi -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Kurikulum Vokasi
                 </p>
@@ -292,7 +292,7 @@
                 <a
                     href="{{ url('/modules') }}"
                     title="Modul Praktikum"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
@@ -303,7 +303,7 @@
             </div>
 
             <!-- Section 4: Standar Agronomi -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Standar Agronomi
                 </p>
@@ -313,7 +313,7 @@
                 <a
                     href="{{ route('master.crop-types.index') }}"
                     title="Jenis Tanaman"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
@@ -326,7 +326,7 @@
                 <a
                     href="{{ route('master.soil-types.index') }}"
                     title="Jenis Tanah"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
@@ -337,7 +337,7 @@
             </div>
 
             <!-- Section 5: Tata Kelola Sistem -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Tata Kelola Sistem
                 </p>
@@ -347,7 +347,7 @@
                 <a
                     href="{{ url('/settings') }}"
                     title="Pengaturan &amp; Audit Trail"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('settings*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('settings*') ? 'page' : 'false' }}"
@@ -362,12 +362,12 @@
             {{-- ============================================================== --}}
 
             <!-- Section 1: Utama -->
-            <div class="space-y-1" role="listitem">
+            <div class="space-y-0.5" role="listitem">
                 <!-- Dashboard -->
                 <a
                     href="{{ url('/') }}"
                     title="Dashboard"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                     class="flex items-center rounded-xl transition-colors group
                         {{ Request::is('/') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                     aria-current="{{ Request::is('/') ? 'page' : 'false' }}"
@@ -379,7 +379,7 @@
 
             @if($isSchoolAdmin)
                 <!-- Section 2: Master Data Sekolah -->
-                <div class="space-y-1" role="listitem">
+                <div class="space-y-0.5" role="listitem">
                     <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                         Master Data
                     </p>
@@ -389,7 +389,7 @@
                     <a
                         href="{{ url('/classes') }}"
                         title="Manajemen Kelas"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                        :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                         class="flex items-center rounded-xl transition-colors group
                             {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
@@ -402,7 +402,7 @@
                     <a
                         href="{{ route('master.teachers.index') }}"
                         title="Data Guru &amp; Siswa"
-                        :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                        :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                         class="flex items-center rounded-xl transition-colors group
                             {{ (Request::is('master-data/guru*') || Request::is('master-data/siswa*')) ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                         aria-current="{{ (Request::is('master-data/guru*') || Request::is('master-data/siswa*')) ? 'page' : 'false' }}"
@@ -413,7 +413,7 @@
                 </div>
 
                 <!-- Section 3: Akademik & Pembelajaran (Admin Sekolah: Supervisi Pembelajaran) -->
-                <div class="space-y-1" role="listitem">
+                <div class="space-y-0.5" role="listitem">
                     <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                         Akademik
                     </p>
@@ -424,7 +424,7 @@
                         <a
                             href="{{ url('/schedules') }}"
                             title="Jadwal Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
@@ -439,7 +439,7 @@
                         <a
                             href="{{ url('/modules') }}"
                             title="Modul Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
@@ -454,7 +454,7 @@
                         <a
                             href="{{ url('/reports') }}"
                             title="Laporan Praktikum"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
@@ -467,7 +467,7 @@
 
                 <!-- Section 4: Standar Agronomi (Admin Sekolah) -->
                 @if($canViewMedia || $canViewAgronomicStandards)
-                    <div class="space-y-1" role="listitem">
+                    <div class="space-y-0.5" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                             Standar Agronomi
                         </p>
@@ -478,7 +478,7 @@
                             <a
                                 href="{{ url('/media') }}"
                                 title="Media Tanam"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('media*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('media*') ? 'page' : 'false' }}"
@@ -493,7 +493,7 @@
                             <a
                                 href="{{ route('master.crop-types.index') }}"
                                 title="Standar Jenis Tanaman"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
@@ -506,7 +506,7 @@
                             <a
                                 href="{{ route('master.soil-types.index') }}"
                                 title="Standar Jenis Tanah"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
@@ -521,7 +521,7 @@
                             <a
                                 href="{{ url('/irrigation') }}"
                                 title="Penyiraman"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('irrigation*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('irrigation*') ? 'page' : 'false' }}"
@@ -535,7 +535,7 @@
 
                 <!-- Section 5: Sarpras Lab & IoT (Admin Sekolah: Aset Laboratorium & Perangkat) -->
                 @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry)
-                    <div class="space-y-1" role="listitem">
+                    <div class="space-y-0.5" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                             Sarpras Lab &amp; IoT
                         </p>
@@ -546,7 +546,7 @@
                             <a
                                 href="{{ url('/trainer-kits') }}"
                                 title="Armada Trainer Kit"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
@@ -561,7 +561,7 @@
                             <a
                                 href="{{ url('/iot-monitoring') }}"
                                 title="Monitoring IoT"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('iot*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('iot*') ? 'page' : 'false' }}"
@@ -576,7 +576,7 @@
                             <a
                                 href="{{ url('/analytics') }}"
                                 title="Analitik Agronomi"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('analytics*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('analytics*') ? 'page' : 'false' }}"
@@ -591,7 +591,7 @@
                             <a
                                 href="{{ url('/telemetry/history') }}"
                                 title="Riwayat Telemetri"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('telemetry/history*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('telemetry/history*') ? 'page' : 'false' }}"
@@ -606,7 +606,7 @@
                             <a
                                 href="{{ route('serial-debugger.index') }}"
                                 title="Debugger Serial"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('serial-debugger*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('serial-debugger*') ? 'page' : 'false' }}"
@@ -620,7 +620,7 @@
             @else
                 <!-- Section 2: Akademik (Guru, Siswa, Guest) -->
                 @if($canViewClasses || $canViewSchedules || $canViewModules || $canViewReports)
-                    <div class="space-y-1" role="listitem">
+                    <div class="space-y-0.5" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                             Akademik
                         </p>
@@ -631,7 +631,7 @@
                             <a
                                 href="{{ url('/classes') }}"
                                 title="{{ $classesLabel }}"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('classes*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('classes*') ? 'page' : 'false' }}"
@@ -646,7 +646,7 @@
                             <a
                                 href="{{ url('/schedules') }}"
                                 title="Jadwal Praktikum"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('schedules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('schedules*') ? 'page' : 'false' }}"
@@ -662,7 +662,7 @@
                             <a
                                 href="{{ url('/modules') }}"
                                 title="{{ $modulesLabel }}"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
@@ -677,7 +677,7 @@
                             <a
                                 href="{{ url('/reports') }}"
                                 title="{{ $isSiswa ? 'Laporan Praktikum Saya' : 'Laporan Praktikum' }}"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('reports*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('reports*') ? 'page' : 'false' }}"
@@ -691,7 +691,7 @@
 
                 <!-- Section 3: Laboratorium & IoT (Guru, Siswa, Guest) -->
                 @if($canViewTrainerKits || $canViewIoT || $canViewAnalytics || $canViewTelemetry)
-                    <div class="space-y-1" role="listitem">
+                    <div class="space-y-0.5" role="listitem">
                         <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                             Laboratorium &amp; IoT
                         </p>
@@ -702,7 +702,7 @@
                             <a
                                 href="{{ url('/trainer-kits') }}"
                                 title="Armada Trainer Kit"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('trainer-kits*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('trainer-kits*') ? 'page' : 'false' }}"
@@ -717,7 +717,7 @@
                             <a
                                 href="{{ url('/iot-monitoring') }}"
                                 title="Monitoring IoT"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('iot*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('iot*') ? 'page' : 'false' }}"
@@ -732,7 +732,7 @@
                             <a
                                 href="{{ url('/analytics') }}"
                                 title="Analitik Agronomi"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('analytics*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('analytics*') ? 'page' : 'false' }}"
@@ -747,7 +747,7 @@
                             <a
                                 href="{{ url('/telemetry/history') }}"
                                 title="Riwayat Telemetri"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('telemetry/history*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('telemetry/history*') ? 'page' : 'false' }}"
@@ -762,7 +762,7 @@
                             <a
                                 href="{{ route('serial-debugger.index') }}"
                                 title="Debugger Serial"
-                                :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                                :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                                 class="flex items-center rounded-xl transition-colors group
                                     {{ Request::is('serial-debugger*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                                 aria-current="{{ Request::is('serial-debugger*') ? 'page' : 'false' }}"
@@ -777,7 +777,7 @@
 
             <!-- Section 4: Standar Agronomi -->
             @if(! $isSchoolAdmin && ($canViewMedia || $canViewAgronomicStandards))
-                <div class="space-y-1" role="listitem">
+                <div class="space-y-0.5" role="listitem">
                     <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                         Standar Agronomi
                     </p>
@@ -788,7 +788,7 @@
                         <a
                             href="{{ url('/media') }}"
                             title="Media Tanam"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('media*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('media*') ? 'page' : 'false' }}"
@@ -803,7 +803,7 @@
                         <a
                             href="{{ route('master.crop-types.index') }}"
                             title="Standar Jenis Tanaman"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
@@ -816,7 +816,7 @@
                         <a
                             href="{{ route('master.soil-types.index') }}"
                             title="Standar Jenis Tanah"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
@@ -831,7 +831,7 @@
                         <a
                             href="{{ url('/irrigation') }}"
                             title="Penyiraman"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('irrigation*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('irrigation*') ? 'page' : 'false' }}"
@@ -845,7 +845,7 @@
 
             <!-- Section 5: Administrasi & Lisensi -->
             @if($canViewSchoolLicense || $canViewSettings)
-                <div class="space-y-1" role="listitem">
+                <div class="space-y-0.5" role="listitem">
                     <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                         {{ $isSchoolAdmin ? 'Administrasi & Lisensi' : 'Sistem & Lisensi' }}
                     </p>
@@ -856,7 +856,7 @@
                         <a
                             href="{{ route('school.license.show') }}"
                             title="Status Lisensi Sekolah"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('school/license*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('school/license*') ? 'page' : 'false' }}"
@@ -871,7 +871,7 @@
                         <a
                             href="{{ url('/settings') }}"
                             title="Pengaturan"
-                            :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                            :class="sidebarCollapsed ? 'justify-center px-2 py-1.5' : 'gap-2.5 px-3 py-1.5'"
                             class="flex items-center rounded-xl transition-colors group
                                 {{ Request::is('settings*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
                             aria-current="{{ Request::is('settings*') ? 'page' : 'false' }}"
