@@ -167,16 +167,13 @@
             @endunless
 
             <!-- Main Page Content -->
-            <main class="flex-1 p-4 sm:p-6 lg:p-8 lg:pt-16 pb-16 max-w-7xl w-full mx-auto space-y-6" role="main">
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 lg:pt-16 max-w-7xl w-full mx-auto space-y-6" role="main">
                 @yield('content')
                 {{ $slot ?? '' }}
             </main>
 
-            <!-- Fixed Bottom Footer -->
-            <footer
-                class="fixed bottom-0 left-0 right-0 z-20 h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500 transition-[left] duration-200 ease-in-out"
-                :class="sidebarCollapsed ? 'lg:left-20' : 'lg:left-64'"
-            >
+            <!-- Clean Footer (sticky to bottom on short pages, natural flow on long pages) -->
+            <footer class="h-12 mt-auto border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
                 <div class="flex items-center gap-2">
                     <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
                     <span class="hidden sm:inline">•</span>
