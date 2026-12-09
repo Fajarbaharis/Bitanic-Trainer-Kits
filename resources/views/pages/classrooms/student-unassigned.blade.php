@@ -7,7 +7,7 @@
             ['label' => \App\Support\BreadcrumbGroup::for('classes')],
             ['label' => 'Kelas Saya'],
         ]" />
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Kelas Saya</h1>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 font-sans">Kelas Saya</h1>
         <p class="text-sm text-slate-500">{{ $schoolName ?? 'Sekolah Saya' }}</p>
     </div>
 

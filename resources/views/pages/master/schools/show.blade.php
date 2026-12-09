@@ -2,7 +2,7 @@
 
 @section('content')
 <div x-data="{
-    activeTab: '{{ request('tab', (!empty(request('classroom_id')) || !empty(request('department_id'))) ? 'classes' : 'profile') }}',
+    activeTab: '{{ request('tab') ?: (request()->hasAny(['modules_page', 'modules_per_page']) ? 'modules' : (request()->hasAny(['reports_page', 'reports_per_page']) ? 'reports' : (request()->hasAny(['teachers_page', 'teachers_per_page', 'admins_page', 'admins_per_page']) ? 'teachers' : ((!empty(request('classroom_id')) || !empty(request('department_id'))) ? 'classes' : 'profile')))) }}',
     teacherSubTab: '{{ request('subtab', (request('teachers_page') || request('teachers_per_page')) ? 'teachers' : 'admins') }}',
     showCreateTeacherModal: false,
     showEditTeacherModal: false,
