@@ -23,7 +23,7 @@
             'diagnostic' => $decoded['diagnostic'] ?? null,
             'registers' => $decoded['registers'] ?? [],
             'recorded_at' => $log->recorded_at?->timezone('Asia/Jakarta')->format('H:i:s.v') ?? '—',
-            'recorded_date' => $log->recorded_at?->timezone('Asia/Jakarta')->format('d M Y') ?? '—',
+            'recorded_date' => $log->recorded_at?->timezone('Asia/Jakarta')->format('d/m/Y') ?? '—',
         ];
     })->values();
 

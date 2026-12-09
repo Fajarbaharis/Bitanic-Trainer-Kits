@@ -350,7 +350,7 @@ class PracticumReportController extends Controller
 
                         $submittedAt = $report->latestAttempt?->submitted_at ?? $report->created_at;
                         $submittedWib = $submittedAt
-                            ? $submittedAt->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s')
+                            ? $submittedAt->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i:s')
                             : '—';
 
                         $snapshot = $report->telemetry_snapshot ?? [];

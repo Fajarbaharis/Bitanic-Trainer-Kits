@@ -821,7 +821,7 @@
                                 @endphp
                                 <tr class="hover:bg-slate-50/60 transition-colors">
                                     <td class="py-3 px-3 whitespace-nowrap font-medium text-slate-800">
-                                        {{ $sched->activity_date ? $sched->activity_date->locale('id')->isoFormat('dddd, D MMM') : '—' }}
+                                        {{ $sched->activity_date ? $sched->activity_date->locale('id')->translatedFormat('l, d/m/Y') : '—' }}
                                     </td>
                                     <td class="py-3 px-3 whitespace-nowrap font-tabular font-semibold text-slate-800">
                                         {{ substr($sched->start_time ?? '', 0, 5) }}–{{ substr($sched->end_time ?? '', 0, 5) }}

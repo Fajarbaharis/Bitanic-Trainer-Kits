@@ -21,9 +21,9 @@
     };
 
     $submittedAt = $report->latestAttempt?->submitted_at ?? $report->created_at;
-    $submittedWib = $submittedAt ? $submittedAt->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i') : '—';
+    $submittedWib = $submittedAt ? $submittedAt->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i') : '—';
     $snapshotRecordedAt = ! empty($snap['recorded_at'])
-        ? \Carbon\Carbon::parse($snap['recorded_at'])->timezone('Asia/Jakarta')->format('d M Y, H:i:s') . ' WIB'
+        ? \Carbon\Carbon::parse($snap['recorded_at'])->timezone('Asia/Jakarta')->format('d/m/Y, H:i:s') . ' WIB'
         : null;
 
     $backUrl = route('reports.index', array_filter([
@@ -679,7 +679,7 @@
                             @php
                                 $aSnap = $attempt->telemetry_snapshot ?? [];
                                 $aTime = $attempt->submitted_at
-                                    ? $attempt->submitted_at->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i:s') . ' WIB'
+                                    ? $attempt->submitted_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i:s') . ' WIB'
                                     : '—';
                             @endphp
                             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -1036,7 +1036,7 @@
                                 <div class="text-[11px] text-slate-500">
                                     Oleh {{ $gh->teacher?->name ?? 'Guru' }} ·
                                     <span class="font-tabular">
-                                        {{ $gh->graded_at ? $gh->graded_at->copy()->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '—' }}
+                                        {{ $gh->graded_at ? $gh->graded_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i') . ' WIB' : '—' }}
                                     </span>
                                 </div>
                                 @if($gh->adjustment_reason)

@@ -602,10 +602,12 @@
                                     Tanggal Mulai Tanam (Opsional — untuk hitung HST)
                                 </label>
                                 <input
-                                    type="date"
+                                    type="text"
+                                    data-datepicker
                                     id="assign_quick_planted_at"
                                     name="planted_at"
                                     x-model="quickPlantedAt"
+                                    placeholder="DD/MM/YYYY"
                                     :disabled="assignMode !== 'quick_create'"
                                     class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors font-tabular"
                                 >

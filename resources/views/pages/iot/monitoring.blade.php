@@ -174,43 +174,7 @@
                 Pantau kondisi tanah, nutrisi pupuk, dan aliran air pada perangkat kebun secara langsung
             </p>
         </div>
-
-        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <button
-                type="button"
-                @click="autoRefresh = !autoRefresh"
-                :class="autoRefresh ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-white text-slate-600 border-slate-200'"
-                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer"
-                title="Memperbarui angka sensor secara otomatis setiap 15 detik"
-            >
-                <span class="w-2 h-2 rounded-full" :class="autoRefresh ? 'bg-emerald-500' : 'bg-slate-400'"></span>
-                <span x-text="autoRefresh ? 'Pembaruan Otomatis: Aktif' : 'Pembaruan Otomatis: Jeda'">Pembaruan Otomatis: Aktif</span>
-            </button>
-        </div>
     </div>
-
-    {{-- Spanduk Mode Simulasi Global --}}
-    @if(!empty($isSimulationMode))
-        <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-2.5 text-xs text-indigo-950">
-                <span class="w-2 h-2 rounded-full bg-indigo-600 mt-1.5 shrink-0"></span>
-                <div>
-                    <div class="font-bold text-indigo-900">Mode Simulasi Aktif — Data &amp; Kontrol Uji Coba</div>
-                    <p class="text-indigo-800/90 mt-0.5 leading-relaxed">
-                        Angka sensor diperbarui otomatis dan tombol pompa di bawah bekerja dalam mode simulasi. Tidak ada alat fisik yang digerakkan, dan data simulasi akan dibersihkan otomatis saat mode ini dimatikan.
-                    </p>
-                </div>
-            </div>
-            @if(Auth::check() && Auth::user()->isSuperuser())
-                <a
-                    href="{{ route('settings.index') }}"
-                    class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100/60 text-xs font-semibold text-indigo-800 shrink-0 transition-colors"
-                >
-                    Atur di Pengaturan
-                </a>
-            @endif
-        </div>
-    @endif
 
     @if(!empty($isGuruBlockedBySchedule))
         <section class="rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-8 shadow-2xs" aria-labelledby="guru-no-active-schedule-heading">
@@ -554,9 +518,9 @@
             </div>
         </div>
 
-        {{-- Grup 2 (3 Kolom Hara Makro N-P-K) + Grup 3 (1 Kolom Aliran Irigasi) --}}
+        {{-- Grup 2 (3 Kolom Hara Makro N-P-K) --}}
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            <div class="{{ $isSiswaUser ? 'lg:col-span-4' : 'lg:col-span-3' }} space-y-2.5">
+            <div class="lg:col-span-4 space-y-2.5">
                 <h2 class="text-xs font-semibold text-slate-700">Kandungan nutrisi pupuk (N-P-K)</h2>
                 <div class="grid {{ $isSiswaUser ? 'grid-cols-3 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-3 gap-4' }}">
                     <x-sensor-card
@@ -617,46 +581,6 @@
                     />
                 </div>
             </div>
-
-            @if(! $isSiswaUser)
-                <div class="space-y-2.5">
-                    <h2 class="text-xs font-semibold text-slate-700">Aliran air &amp; pupuk cair</h2>
-                @php
-                    $flowVal = $telemetry['flow_rate'];
-                    $flowStatus = match (true) {
-                        $flowVal === null => 'optimal',
-                        $flowVal <= 0 => 'warning',
-                        $flowVal < 1.0 => 'warning',
-                        $flowVal > 15.0 => 'warning',
-                        default => 'optimal',
-                    };
-                    $flowLabel = match (true) {
-                        $flowVal === null => 'Menunggu Sensor',
-                        $flowVal <= 0 => 'Siaga / Nol',
-                        $flowVal < 1.0 => 'Aliran Lemah',
-                        $flowVal > 15.0 => 'Aliran Deras',
-                        default => 'Mengalir Normal',
-                    };
-                @endphp
-                <x-sensor-card
-                    paramKey="flow_rate"
-                    parameter="Debit Aliran"
-                    :value="$flowVal"
-                    unit="L/min"
-                    :scaleMin="0"
-                    :scaleMax="30"
-                    :idealMin="1.0"
-                    :idealMax="15.0"
-                    :status="$flowStatus"
-                    :statusLabel="$flowLabel"
-                    icon="gauge"
-                    sublabel="Debit Irigasi & Fertigasi"
-                    definition="Laju volume fluida fertigasi atau irigasi yang mengalir melalui pipa per satuan waktu (L/min)."
-                    importance="Memastikan dosis aplikasi air dan pupuk cair terdistribusi merata ke seluruh nozzle perakaran."
-                    riskNote="Aliran nol saat pompa aktif mengindikasikan sumbatan pipa; debit terlalu deras berisiko merusak nozzle tetes."
-                />
-                </div>
-            @endif
         </div>
     </div>
 
@@ -698,7 +622,7 @@
             </div>
 
             <div x-show="activeSection === 'chart'">
-                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :autoCycle="false" :autoCycleSeconds="25" />
+                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :showAiButton="false" :autoCycle="true" :autoCycleSeconds="8" />
             </div>
 
             <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
@@ -733,7 +657,7 @@
                             @forelse($recentReadings as $reading)
                                 <tr data-recorded-iso="{{ $reading->recorded_at?->toIso8601String() }}" class="hover:bg-slate-50/80 transition-colors">
                                     <td class="py-2.5 px-3 text-slate-600 font-sans">
-                                        {{ $reading->recorded_at ? $reading->recorded_at->format('d/m H:i:s') : '—' }}
+                                        {{ $reading->recorded_at ? $reading->recorded_at->format('d/m/Y H:i:s') : '—' }}
                                     </td>
                                     <td class="py-2.5 px-3 font-tabular font-medium {{ $reading->ph !== null && $reading->ph < 5.5 ? 'text-rose-600' : 'text-slate-800' }}">
                                         {{ $reading->ph !== null ? number_format((float)$reading->ph, 2) : '—' }}

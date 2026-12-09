@@ -70,7 +70,7 @@ class Device extends Model
     {
         static::creating(function (Device $device) {
             if (empty($device->school_id)) {
-                $userSchoolId = auth()->user()?->school_id;
+                $userSchoolId = auth()->user()?->effectiveSchoolId();
                 if (! empty($userSchoolId) && ! auth()->user()?->isSuperuser()) {
                     $device->school_id = $userSchoolId;
                 }

@@ -192,10 +192,10 @@
                                         {{ $arch->primary_plant_name ?? 'Uji Substrat (Tanpa Tanaman)' }}
                                     </td>
                                     <td class="px-5 py-3.5 font-tabular text-slate-600">
-                                        {{ $arch->planted_at?->translatedFormat('d M Y') ?? '-' }}
+                                        {{ $arch->planted_at?->format('d/m/Y') ?? '-' }}
                                     </td>
                                     <td class="px-5 py-3.5 font-tabular text-amber-800 font-semibold">
-                                        {{ $arch->harvested_at?->translatedFormat('d M Y, H:i') ?? '-' }}
+                                        {{ $arch->harvested_at?->format('d/m/Y, H:i') ?? '-' }}
                                     </td>
                                     <td class="px-5 py-3.5 text-right">
                                         <div class="inline-flex items-center gap-1.5">
@@ -247,7 +247,6 @@
         class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/50 backdrop-blur-xs"
         role="dialog"
         aria-modal="true"
-        @click.self="closeDetail()"
     >
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/70 shrink-0">

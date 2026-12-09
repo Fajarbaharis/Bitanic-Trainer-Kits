@@ -45,7 +45,7 @@ class RenewSchoolLicenseAction
 
                 if ($currentExp->gt($today) && $termStartDate->lt($currentExp)) {
                     throw ValidationException::withMessages([
-                        'renewal_start_date' => 'Lisensi masih aktif hingga '.$currentExp->format('d M Y').'. Tanggal mulai perpanjangan tidak boleh lebih awal dari tanggal kedaluwarsa saat ini agar sisa masa aktif tidak hangus.',
+                        'renewal_start_date' => 'Lisensi masih aktif hingga '.$currentExp->format('d/m/Y').'. Tanggal mulai perpanjangan tidak boleh lebih awal dari tanggal kedaluwarsa saat ini agar sisa masa aktif tidak hangus.',
                     ]);
                 }
             } elseif ($currentExp->gt($today)) {

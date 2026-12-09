@@ -76,6 +76,8 @@ class CreateBatchScheduleAction
             $startTime,
             $endTime
         ): Collection {
+            $creatorSchoolId = $creator?->effectiveSchoolId();
+
             if ($creator && $creator->isGuru() && ! $classroomId) {
                 throw ValidationException::withMessages([
                     'classroom_id' => 'Guru pembimbing wajib memilih kelas bimbingan untuk jadwal praktikum.',
@@ -85,7 +87,7 @@ class CreateBatchScheduleAction
             $classroom = null;
             if ($classroomId) {
                 $classroom = Classroom::whereKey($classroomId)->lockForUpdate()->firstOrFail();
-                if ($creator && ! $creator->isSuperuser() && (! $creator->school_id || (int) $classroom->school_id !== (int) $creator->school_id)) {
+                if ($creator && ! $creator->isSuperuser() && (! $creatorSchoolId || (int) $classroom->school_id !== (int) $creatorSchoolId)) {
                     throw ValidationException::withMessages([
                         'classroom_id' => 'Kelas tersebut bukan milik sekolah Anda.',
                     ]);
@@ -104,7 +106,7 @@ class CreateBatchScheduleAction
             };
 
             $resolvedSchoolId = $data['school_id']
-                ?? $creator?->school_id
+                ?? $creatorSchoolId
                 ?? $classroom?->school_id;
 
             // Validate whole-class collision if classroom is set
@@ -135,7 +137,7 @@ class CreateBatchScheduleAction
 
             foreach ($normalized as $slot) {
                 $device = Device::whereKey($slot['device_id'])->lockForUpdate()->firstOrFail();
-                if ($creator && ! $creator->isSuperuser() && (! $creator->school_id || (int) $device->school_id !== (int) $creator->school_id)) {
+                if ($creator && ! $creator->isSuperuser() && (! $creatorSchoolId || (int) $device->school_id !== (int) $creatorSchoolId)) {
                     throw ValidationException::withMessages([
                         'allocations' => "Unit {$device->code} bukan milik sekolah Anda.",
                     ]);
@@ -157,7 +159,7 @@ class CreateBatchScheduleAction
                 $groupId = $slot['student_group_id'];
                 if ($groupId) {
                     $group = StudentGroup::whereKey($groupId)->lockForUpdate()->firstOrFail();
-                    if ($creator && ! $creator->isSuperuser() && (! $creator->school_id || (int) $group->school_id !== (int) $creator->school_id)) {
+                    if ($creator && ! $creator->isSuperuser() && (! $creatorSchoolId || (int) $group->school_id !== (int) $creatorSchoolId)) {
                         throw ValidationException::withMessages([
                             'allocations' => "Kelompok {$group->name} bukan milik sekolah Anda.",
                         ]);
@@ -196,7 +198,7 @@ class CreateBatchScheduleAction
                 if ($creator) {
                     $schedule->participants()->create([
                         'user_id' => $creator->id,
-                        'role' => in_array($creator->role, ['guru', 'superuser'], true) ? 'guru' : 'siswa',
+                        'role' => ($creator->isGuru() || $creator->isSuperuser() || $creator->isAdmin()) ? 'guru' : 'siswa',
                     ]);
                 }
 
