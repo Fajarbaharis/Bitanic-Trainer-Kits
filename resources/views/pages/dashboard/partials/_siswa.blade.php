@@ -114,11 +114,6 @@
                     <span class="font-bold font-tabular text-slate-900">{{ $progress['average_score'] !== null ? number_format((float) $progress['average_score'], 1) : '—' }}</span>
                     <span class="text-slate-600 truncate">Rata-rata Nilai</span>
                 </div>
-                <div class="flex items-center gap-2 text-xs">
-                    <i data-lucide="user-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                    <span class="font-bold font-tabular text-slate-900">{{ $progress['attendance_percent'] !== null ? number_format((float) $progress['attendance_percent'], 1).'%' : '—' }}</span>
-                    <span class="text-slate-600 truncate">Kehadiran</span>
-                </div>
             </div>
         </section>
     </div>
