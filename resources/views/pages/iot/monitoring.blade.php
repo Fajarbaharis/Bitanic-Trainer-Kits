@@ -174,43 +174,7 @@
                 Pantau kondisi tanah, nutrisi pupuk, dan aliran air pada perangkat kebun secara langsung
             </p>
         </div>
-
-        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <button
-                type="button"
-                @click="autoRefresh = !autoRefresh"
-                :class="autoRefresh ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-white text-slate-600 border-slate-200'"
-                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer"
-                title="Memperbarui angka sensor secara otomatis setiap 15 detik"
-            >
-                <span class="w-2 h-2 rounded-full" :class="autoRefresh ? 'bg-emerald-500' : 'bg-slate-400'"></span>
-                <span x-text="autoRefresh ? 'Pembaruan Otomatis: Aktif' : 'Pembaruan Otomatis: Jeda'">Pembaruan Otomatis: Aktif</span>
-            </button>
-        </div>
     </div>
-
-    {{-- Spanduk Mode Simulasi Global --}}
-    @if(!empty($isSimulationMode))
-        <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-2.5 text-xs text-indigo-950">
-                <span class="w-2 h-2 rounded-full bg-indigo-600 mt-1.5 shrink-0"></span>
-                <div>
-                    <div class="font-bold text-indigo-900">Mode Simulasi Aktif — Data &amp; Kontrol Uji Coba</div>
-                    <p class="text-indigo-800/90 mt-0.5 leading-relaxed">
-                        Angka sensor diperbarui otomatis dan tombol pompa di bawah bekerja dalam mode simulasi. Tidak ada alat fisik yang digerakkan, dan data simulasi akan dibersihkan otomatis saat mode ini dimatikan.
-                    </p>
-                </div>
-            </div>
-            @if(Auth::check() && Auth::user()->isSuperuser())
-                <a
-                    href="{{ route('settings.index') }}"
-                    class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100/60 text-xs font-semibold text-indigo-800 shrink-0 transition-colors"
-                >
-                    Atur di Pengaturan
-                </a>
-            @endif
-        </div>
-    @endif
 
     @if(!empty($isGuruBlockedBySchedule))
         <section class="rounded-2xl bg-white border border-slate-200/90 p-6 sm:p-8 shadow-2xs" aria-labelledby="guru-no-active-schedule-heading">
@@ -658,7 +622,7 @@
             </div>
 
             <div x-show="activeSection === 'chart'">
-                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :autoCycle="true" :autoCycleSeconds="8" />
+                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :showAiButton="false" :autoCycle="true" :autoCycleSeconds="8" />
             </div>
 
             <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
