@@ -69,19 +69,19 @@
     ref="sidebar"
 >
     <!-- Brand Header Area (Clean Centered Logo Composition, No Background Panel) -->
-    <div class="p-3 border-b border-slate-100 shrink-0 relative">
+    <div class="px-3 py-1.5 border-b border-slate-100 shrink-0 relative">
         <!-- Mobile Drawer Close Button -->
         <button
             type="button"
             @click="sidebarOpen = false"
-            class="lg:hidden absolute top-3 right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            class="lg:hidden absolute top-2 right-2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             aria-label="Tutup navigasi"
         >
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
 
         <!-- Expanded Desktop / Mobile Brand View (Centered) -->
-        <div x-show="!sidebarCollapsed" class="relative flex flex-col items-center justify-center text-center py-1 px-2">
+        <div x-show="!sidebarCollapsed" class="relative flex flex-col items-center justify-center text-center px-2">
             <!-- Desktop Collapse Button (Only inside expanded view) -->
             <button
                 type="button"
@@ -97,7 +97,7 @@
                 <img
                     src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
                     alt="Bitanic"
-                    class="h-16 w-[204px] object-contain object-center"
+                    class="h-14 w-[204px] object-contain object-center"
                 />
             </a>
         </div>
