@@ -209,8 +209,36 @@ class SiswaDashboardService
             ];
         }
 
-        // 5. Recent tasks (prioritize revision/in-progress/unstarted, max 5 rows)
+        // 5. Recent tasks: only modules whose practicum schedule is ongoing/finished OR already has a report
+        $nowTimeStr = $nowWib->format('H:i:s');
+        $scheduledModuleIds = ActivitySchedule::query()
+            ->where('school_id', $schoolId)
+            ->whereNotNull('module_practicum_id')
+            ->where(function ($q) use ($todayStr, $nowTimeStr) {
+                $q->whereDate('activity_date', '<', $todayStr)
+                    ->orWhere(function ($todayQ) use ($todayStr, $nowTimeStr) {
+                        $todayQ->whereDate('activity_date', '=', $todayStr)
+                            ->where(function ($timeQ) use ($nowTimeStr) {
+                                $timeQ->whereNull('start_time')
+                                    ->orWhere('start_time', '<=', $nowTimeStr);
+                            });
+                    });
+            })
+            ->where(function ($q) use ($siswa, $classroomId, $studentGroupId) {
+                $q->whereHas('participants', fn ($pq) => $pq->where('user_id', $siswa->id));
+                if ($classroomId) {
+                    $q->orWhere('classroom_id', $classroomId);
+                }
+                if ($studentGroupId) {
+                    $q->orWhere('student_group_id', $studentGroupId);
+                }
+            })
+            ->pluck('module_practicum_id')
+            ->unique()
+            ->all();
+
         $recentTasks = collect($moduleCards)
+            ->filter(fn (array $m) => in_array($m['id'], $scheduledModuleIds, true) || $reportsByModule->has($m['id']))
             ->sortBy(fn (array $m) => match ($m['status_key']) {
                 'revision' => 0,
                 'not_started' => 1,

@@ -38,7 +38,17 @@
     {{-- Baris 1: Hero Learning Path (8 col) + Progres Belajar (4 col) --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {{-- Hero Card --}}
-        <section class="lg:col-span-8 rounded-2xl bg-leaf-800 text-white p-6 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden border border-leaf-900/20 shadow-2xs">
+        <section class="lg:col-span-8 rounded-2xl bg-leaf-900 text-white p-6 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden border border-leaf-900/30 shadow-2xs">
+            <img
+                src="{{ asset('bg-login.png') }}"
+                alt=""
+                aria-hidden="true"
+                class="absolute inset-0 w-full h-full object-cover object-center opacity-35 pointer-events-none select-none"
+            />
+            <div
+                aria-hidden="true"
+                class="absolute inset-0 bg-gradient-to-r from-leaf-900/90 via-leaf-900/75 to-leaf-800/55 pointer-events-none"
+            ></div>
             <div class="relative z-10 space-y-2.5 max-w-xl">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/15 text-leaf-50 border border-white/15">
                     Kurikulum Merdeka ATPH 4.0
@@ -279,7 +289,7 @@
     </div>
 
     {{-- Baris 3: Tugas & Laporan Terbaru (7 col) + Capaian Terbaru (5 col) --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <section class="lg:col-span-7 rounded-2xl bg-white border border-slate-200/90 p-5 shadow-2xs space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
