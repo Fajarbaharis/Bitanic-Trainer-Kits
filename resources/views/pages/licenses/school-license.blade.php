@@ -5,13 +5,6 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                    Administrasi Sekolah
-                </span>
-                <span class="text-slate-400 text-xs">•</span>
-                <span class="text-xs text-slate-500 font-medium">Informasi Lisensi Perangkat Lunak</span>
-            </div>
             <x-breadcrumb :items="[
                 ['label' => \App\Support\BreadcrumbGroup::for('licenses')],
                 ['label' => 'Status Lisensi'],
@@ -89,14 +82,14 @@
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
                     <span class="text-[11px] text-slate-400 font-medium block">Tanggal Efektif Mulai</span>
                     <span class="font-tabular font-bold text-sm text-slate-800 mt-1 block">
-                        {{ $license->start_date ? $license->start_date->translatedFormat('d F Y') : '—' }}
+                        {{ $license->start_date ? $license->start_date->format('d/m/Y') : '—' }}
                     </span>
                 </div>
 
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
                     <span class="text-[11px] text-slate-400 font-medium block">Tanggal Berakhir Hak Akses</span>
                     <span class="font-tabular font-bold text-sm text-slate-800 mt-1 block">
-                        {{ $license->expiration_date ? $license->expiration_date->translatedFormat('d F Y') : '—' }}
+                        {{ $license->expiration_date ? $license->expiration_date->format('d/m/Y') : '—' }}
                     </span>
                 </div>
 
@@ -143,7 +136,7 @@
                                     {{ $term->term_type_label }}
                                 </td>
                                 <td class="py-3 px-4 font-tabular whitespace-nowrap">
-                                    {{ $term->start_date->translatedFormat('d M Y') }} s.d. {{ $term->expiration_date->translatedFormat('d M Y') }}
+                                    {{ $term->start_date->format('d/m/Y') }} s.d. {{ $term->expiration_date->format('d/m/Y') }}
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     @if($term->computed_status === 'active')

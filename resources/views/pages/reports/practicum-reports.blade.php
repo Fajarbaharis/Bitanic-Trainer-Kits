@@ -56,17 +56,6 @@
                     </select>
                 </form>
             @endif
-
-            @if($isEvaluator)
-                <a
-                    href="{{ $exportUrl }}"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
-                    title="Unduh rekapitulasi laporan praktikum siswa sesuai filter aktif (CSV)"
-                >
-                    <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
-                    <span>Ekspor CSV</span>
-                </a>
-            @endif
         </div>
     </header>
 
@@ -290,7 +279,7 @@
                                              @if($r->schedule)
                                                  <span class="text-slate-300">&bull;</span>
                                                  <span class="font-tabular whitespace-nowrap">
-                                                     {{ $r->schedule->activity_date?->format('d/m') }}@if($r->schedule->start_time && $r->schedule->end_time) ({{ substr($r->schedule->start_time, 0, 5) }}-{{ substr($r->schedule->end_time, 0, 5) }})@endif
+                                                     {{ $r->schedule->activity_date?->format('d/m/Y') }}@if($r->schedule->start_time && $r->schedule->end_time) ({{ substr($r->schedule->start_time, 0, 5) }}-{{ substr($r->schedule->end_time, 0, 5) }})@endif
                                                  </span>
                                              @endif
                                          </div>
