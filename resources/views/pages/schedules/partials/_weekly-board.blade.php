@@ -24,7 +24,7 @@
             </a>
 
             <div class="px-3 py-1.5 bg-slate-50/80 text-xs font-bold text-slate-800 font-tabular whitespace-nowrap">
-                {{ $weekStart->locale('id')->isoFormat('D MMM') }} – {{ $weekEnd->locale('id')->isoFormat('D MMM Y') }}
+                {{ $weekStart->format('d/m/Y') }} – {{ $weekEnd->format('d/m/Y') }}
             </div>
 
             <a

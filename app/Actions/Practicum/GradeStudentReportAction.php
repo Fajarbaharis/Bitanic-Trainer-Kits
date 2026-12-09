@@ -44,7 +44,8 @@ class GradeStudentReportAction
         // 2. Cross-school tenancy protection: Guru/admin cannot grade reports from other schools
         $student = $report->user;
         if (! $teacher->isSuperuser()) {
-            if (! $teacher->school_id || ! $student?->school_id || (int) $student->school_id !== (int) $teacher->school_id) {
+            $teacherSchoolId = $teacher->effectiveSchoolId();
+            if (! $teacherSchoolId || ! $student?->school_id || (int) $student->school_id !== (int) $teacherSchoolId) {
                 throw new AuthorizationException('Guru tidak diizinkan menilai laporan siswa dari sekolah lain.');
             }
         }

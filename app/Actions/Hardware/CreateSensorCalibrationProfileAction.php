@@ -37,10 +37,12 @@ class CreateSensorCalibrationProfileAction
             throw new InvalidArgumentException('Kalibrasi ditolak: sekolah perangkat tidak aktif atau belum terdaftar.');
         }
 
-        if (! $user || ! $user->school_id || (int) $device->school_id !== (int) $user->school_id) {
+        $userSchoolId = $user?->effectiveSchoolId();
+        $userSchool = $user?->effectiveSchool();
+        if (! $user || ! $userSchoolId || (int) $device->school_id !== (int) $userSchoolId) {
             throw new InvalidArgumentException('Pengguna tidak memiliki wewenang untuk mengkalibrasi perangkat sekolah lain.');
         }
-        if (! $user->school || $user->school->status !== 'active') {
+        if (! $userSchool || $userSchool->status !== 'active') {
             throw new InvalidArgumentException('Kalibrasi ditolak: sekolah pengguna tidak aktif atau belum terdaftar.');
         }
 

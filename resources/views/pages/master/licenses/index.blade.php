@@ -207,7 +207,7 @@
                             <td class="py-3.5 px-4 whitespace-nowrap">
                                 @if($lic && $lic->start_date && $lic->expiration_date)
                                     <div class="font-tabular font-medium text-slate-800">
-                                        {{ $lic->start_date->translatedFormat('d M Y') }} – {{ $lic->expiration_date->translatedFormat('d M Y') }}
+                                        {{ $lic->start_date->format('d/m/Y') }} – {{ $lic->expiration_date->format('d/m/Y') }}
                                     </div>
                                 @else
                                     <span class="text-slate-400 italic">Belum Ditetapkan</span>

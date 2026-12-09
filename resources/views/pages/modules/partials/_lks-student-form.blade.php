@@ -46,8 +46,10 @@
 
     $existingEvidencePhotos = $currentReport?->evidence_files['photos'] ?? [];
     $existingEvidenceLink = old('evidence_link', $currentReport?->evidence_files['link'] ?? '');
-    $preselectedScheduleId = old('activity_schedule_id', $currentReport?->activity_schedule_id ?? ($studentKitInfo['active_schedule'] ?? null)?->id);
-    $preselectedDeviceId = old('device_id', $currentReport?->device_id ?? ($studentKitInfo['device'] ?? null)?->id);
+    $preselectedScheduleId = old('activity_schedule_id', $currentReport?->activity_schedule_id ?? ($studentKitInfo['active_schedule'] ?? null)?->id ?? $activeSchedules->first()?->id);
+    $resolvedScheduleModel = $activeSchedules->firstWhere('id', $preselectedScheduleId) ?? ($studentKitInfo['active_schedule'] ?? null);
+    $preselectedDeviceId = old('device_id', $currentReport?->device_id ?? ($studentKitInfo['device'] ?? null)?->id ?? $resolvedScheduleModel?->device_id);
+    $resolvedDeviceModel = $devices->firstWhere('id', $preselectedDeviceId) ?? ($studentKitInfo['device'] ?? null);
 @endphp
 
 <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-6">
@@ -256,46 +258,82 @@
                     @endif
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="activity_schedule_id" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                            Sesi Jadwal Praktikum
-                        </label>
-                        <select
-                            name="activity_schedule_id"
-                            id="activity_schedule_id"
-                            {{ ! $canEditLks ? 'disabled' : '' }}
-                            class="w-full text-xs p-2.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none {{ ! $canEditLks ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"
-                        >
-                            <option value="">-- Hubungkan Jadwal Praktikum (Opsional) --</option>
-                            @foreach($activeSchedules as $sch)
-                                <option value="{{ $sch->id }}" {{ (string) $preselectedScheduleId === (string) $sch->id ? 'selected' : '' }}>
-                                    {{ $sch->activity_date?->format('d/m/Y') }} • {{ $sch->classroom?->name ?? 'Semua Kelas' }} • {{ substr($sch->start_time, 0, 5) }}-{{ substr($sch->end_time, 0, 5) }} ({{ $sch->device?->code ?? 'Tanpa Kit' }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                @if(auth()->user()?->isSiswa())
+                    <input type="hidden" name="activity_schedule_id" value="{{ $preselectedScheduleId }}">
+                    <input type="hidden" name="device_id" value="{{ $preselectedDeviceId }}">
 
-                    <div>
-                        <label for="device_id" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                            Unit Trainer Kit IoT (7-in-1 Sensor)
-                        </label>
-                        <select
-                            name="device_id"
-                            id="device_id"
-                            x-model="selectedDeviceId"
-                            {{ ! $canEditLks ? 'disabled' : '' }}
-                            class="w-full text-xs p-2.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none {{ ! $canEditLks ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"
-                        >
-                            <option value="">-- Pilih Stasiun IoT Telemetri (Opsional) --</option>
-                            @foreach($devices as $dev)
-                                <option value="{{ $dev->id }}" {{ (string) $preselectedDeviceId === (string) $dev->id ? 'selected' : '' }}>
-                                    {{ $dev->code }} — {{ $dev->name }} ({{ $dev->is_online ? 'Online' : 'Offline' }})
-                                </option>
-                            @endforeach
-                        </select>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-lg border border-slate-200 bg-white">
+                            <div class="text-[11px] font-semibold text-slate-500">Sesi Jadwal Praktikum</div>
+                            @if($resolvedScheduleModel)
+                                <div class="text-xs font-bold text-slate-900 mt-1">
+                                    {{ $resolvedScheduleModel->activity_date?->format('d/m/Y') }} • {{ substr((string) $resolvedScheduleModel->start_time, 0, 5) }}–{{ substr((string) $resolvedScheduleModel->end_time, 0, 5) }} WIB
+                                </div>
+                                <div class="text-[11px] text-slate-600 mt-0.5">
+                                    {{ $resolvedScheduleModel->classroom?->name ?? 'Kelas Terjadwal' }}
+                                </div>
+                            @else
+                                <div class="text-xs text-slate-500 mt-1">Terhubung otomatis sesuai jadwal praktikum kelas Anda.</div>
+                            @endif
+                        </div>
+
+                        <div class="p-3 rounded-lg border border-slate-200 bg-white">
+                            <div class="text-[11px] font-semibold text-slate-500">Unit Trainer Kit IoT (7-in-1 Sensor)</div>
+                            @if($resolvedDeviceModel)
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="text-xs font-bold text-slate-900 font-mono">{{ $resolvedDeviceModel->code }}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border {{ $resolvedDeviceModel->is_online ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200' }}">
+                                        {{ $resolvedDeviceModel->is_online ? 'Online' : 'Offline' }}
+                                    </span>
+                                </div>
+                                <div class="text-[11px] text-slate-600 mt-0.5">{{ $resolvedDeviceModel->name }}</div>
+                            @else
+                                <div class="text-xs text-amber-700 mt-1">Unit Trainer Kit belum dialokasikan pada jadwal/kelompok ini.</div>
+                            @endif
+                        </div>
                     </div>
-                </div>
+                @else
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="activity_schedule_id" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Sesi Jadwal Praktikum
+                            </label>
+                            <select
+                                name="activity_schedule_id"
+                                id="activity_schedule_id"
+                                {{ ! $canEditLks ? 'disabled' : '' }}
+                                class="w-full text-xs p-2.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none {{ ! $canEditLks ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"
+                            >
+                                <option value="">-- Hubungkan Jadwal Praktikum (Opsional) --</option>
+                                @foreach($activeSchedules as $sch)
+                                    <option value="{{ $sch->id }}" {{ (string) $preselectedScheduleId === (string) $sch->id ? 'selected' : '' }}>
+                                        {{ $sch->activity_date?->format('d/m/Y') }} • {{ $sch->classroom?->name ?? 'Semua Kelas' }} • {{ substr($sch->start_time, 0, 5) }}-{{ substr($sch->end_time, 0, 5) }} ({{ $sch->device?->code ?? 'Tanpa Kit' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="device_id" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Unit Trainer Kit IoT (7-in-1 Sensor)
+                            </label>
+                            <select
+                                name="device_id"
+                                id="device_id"
+                                x-model="selectedDeviceId"
+                                {{ ! $canEditLks ? 'disabled' : '' }}
+                                class="w-full text-xs p-2.5 rounded-lg border border-slate-200 bg-white text-slate-800 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none {{ ! $canEditLks ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"
+                            >
+                                <option value="">-- Pilih Stasiun IoT Telemetri (Opsional) --</option>
+                                @foreach($devices as $dev)
+                                    <option value="{{ $dev->id }}" {{ (string) $preselectedDeviceId === (string) $dev->id ? 'selected' : '' }}>
+                                        {{ $dev->code }} — {{ $dev->name }} ({{ $dev->is_online ? 'Online' : 'Offline' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             {{-- 3. Bagian F — Log Hasil Praktikum (Tabel Terstruktur) --}}

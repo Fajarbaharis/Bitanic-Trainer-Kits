@@ -13,9 +13,9 @@
 
             return [
                 'id' => $log->id,
-                'started_at_label' => $jakartaStart ? $jakartaStart->translatedFormat('d M Y, H:i:s') : '—',
+                'started_at_label' => $jakartaStart ? $jakartaStart->format('d/m/Y, H:i:s') : '—',
                 'time_label' => $jakartaStart ? $jakartaStart->format('H:i:s').' WIB' : '—',
-                'date_label' => $jakartaStart ? $jakartaStart->translatedFormat('d M Y') : '',
+                'date_label' => $jakartaStart ? $jakartaStart->format('d/m/Y') : '',
                 'media_slot' => $log->media_slot,
                 'trigger_source' => $log->trigger_source,
                 'action' => $log->action,
@@ -205,6 +205,78 @@
                     </svg>
                     <span>Simulator 3D</span>
                 </a>
+            </div>
+        </div>
+
+        <!-- ZONA 2: INDIKATOR DEBIT ALIRAN IRIGASI & FERTIGASI -->
+        <div
+            class="bg-white rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors"
+            :class="{
+                'border-emerald-300 ring-1 ring-emerald-500/15': state.flow?.status === 'optimal',
+                'border-amber-300 bg-amber-50/20': state.flow?.status === 'warning',
+                'border-slate-200/90': !state.flow || state.flow.status === 'neutral',
+            }"
+        >
+            <div class="flex items-start gap-3.5 min-w-0">
+                <div
+                    class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                    :class="{
+                        'bg-emerald-50 border-emerald-200 text-emerald-700': state.flow?.status === 'optimal',
+                        'bg-amber-50 border-amber-200 text-amber-700': state.flow?.status === 'warning',
+                        'bg-slate-100 border-slate-200 text-slate-600': !state.flow || state.flow.status === 'neutral',
+                    }"
+                >
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m12 14 4-4"></path>
+                        <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+                    </svg>
+                </div>
+
+                <div class="min-w-0 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-sm font-bold text-slate-900">Debit Aliran Irigasi &amp; Fertigasi</h2>
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border"
+                            :class="{
+                                'bg-emerald-50 text-emerald-800 border-emerald-200': state.flow?.status === 'optimal',
+                                'bg-amber-50 text-amber-800 border-amber-200': state.flow?.status === 'warning',
+                                'bg-slate-100 text-slate-700 border-slate-200': !state.flow || state.flow.status === 'neutral',
+                            }"
+                            x-text="state.flow?.label || 'Menunggu Sensor'"
+                        ></span>
+                        <template x-if="state.flow?.provenance">
+                            <span
+                                class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                                :class="{
+                                    'bg-emerald-100 text-emerald-800': state.flow.provenance === 'hardware',
+                                    'bg-indigo-100 text-indigo-800': state.flow.provenance === 'simulation',
+                                    'bg-slate-200 text-slate-700': state.flow.provenance !== 'hardware' && state.flow.provenance !== 'simulation',
+                                }"
+                                x-text="state.flow.provenance === 'hardware' ? 'Hardware' : (state.flow.provenance === 'simulation' ? 'Simulasi' : 'Fixture')"
+                            ></span>
+                        </template>
+                    </div>
+                    <p class="text-xs text-slate-600" x-text="state.flow?.hint || 'Memantau laju aliran fluida penyiraman manual maupun jadwal otomatis.'"></p>
+                    <p class="text-[11px] text-slate-500">
+                        Target aliran saat katup aktif: <span class="font-semibold text-slate-700 font-tabular">1–15 L/min</span>
+                        <template x-if="state.flow?.recorded_at_label">
+                            <span> · Terakhir terbaca: <span class="font-tabular text-slate-600" x-text="state.flow.recorded_at_label"></span></span>
+                        </template>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-baseline gap-1.5 md:text-right shrink-0 pl-13 md:pl-0">
+                <span
+                    class="text-2xl sm:text-3xl font-bold font-tabular tracking-tight"
+                    :class="{
+                        'text-emerald-700': state.flow?.status === 'optimal',
+                        'text-amber-700': state.flow?.status === 'warning',
+                        'text-slate-800': !state.flow || state.flow.status === 'neutral',
+                    }"
+                    x-text="state.flow && state.flow.value !== null ? Number(state.flow.value).toFixed(1) : '—'"
+                ></span>
+                <span class="text-xs font-semibold text-slate-500" x-text="state.flow?.unit || 'L/min'"></span>
             </div>
         </div>
 

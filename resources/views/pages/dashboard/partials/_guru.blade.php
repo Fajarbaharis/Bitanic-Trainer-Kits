@@ -246,7 +246,7 @@
                         <div class="text-[11px] text-slate-500">Jadwal Terdekat</div>
                         <div class="font-semibold text-slate-900 truncate mt-0.5">{{ $nextSchedule->title }}</div>
                         <div class="text-[11px] text-slate-600 font-tabular mt-0.5">
-                            {{ $nextSchedule->activity_date?->locale('id')->isoFormat('ddd, D MMM') }} · {{ substr((string) $nextSchedule->start_time, 0, 5) }} WIB
+                            {{ $nextSchedule->activity_date?->locale('id')->translatedFormat('D, d/m/Y') }} · {{ substr((string) $nextSchedule->start_time, 0, 5) }} WIB
                             @if ($nextSchedule->device)
                                 · {{ $nextSchedule->device->code }}
                             @endif

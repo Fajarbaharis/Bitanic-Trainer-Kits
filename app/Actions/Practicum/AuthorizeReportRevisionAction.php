@@ -28,7 +28,8 @@ class AuthorizeReportRevisionAction
         // 2. School tenancy isolation
         $student = $report->user;
         if (! $teacher->isSuperuser()) {
-            if (! $teacher->school_id || ! $student?->school_id || (int) $student->school_id !== (int) $teacher->school_id) {
+            $teacherSchoolId = $teacher->effectiveSchoolId();
+            if (! $teacherSchoolId || ! $student?->school_id || (int) $student->school_id !== (int) $teacherSchoolId) {
                 throw new AuthorizationException('Guru tidak diizinkan membuka revisi laporan dari sekolah lain.');
             }
         }

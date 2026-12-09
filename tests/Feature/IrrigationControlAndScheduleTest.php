@@ -398,8 +398,64 @@ class IrrigationControlAndScheduleTest extends TestCase
             ->get("/irrigation?device_id={$this->deviceA->id}")
             ->assertOk()
             ->assertSee('Kontrol &amp; Jadwal Penyiraman', false)
+            ->assertSee('Debit Aliran Irigasi &amp; Fertigasi', false)
             ->assertSee('TK-IRRIG-A')
             ->assertSee('Workspace Kendali')
             ->assertSee('Audit Trail');
+    }
+
+    public function test_flow_rate_state_adapts_contextually_to_watering_activity(): void
+    {
+        TelemetryReading::create([
+            'device_id' => $this->deviceA->id,
+            'provenance' => 'hardware',
+            'flow_rate' => 0.0,
+            'recorded_at' => now()->subSeconds(15),
+        ]);
+
+        // 1. Standby with 0.0 L/min should be neutral (not a false warning)
+        $this->actingAs($this->teacherA)
+            ->getJson("/irrigation/status?device_id={$this->deviceA->id}")
+            ->assertOk()
+            ->assertJsonPath('state.flow.status', 'neutral')
+            ->assertJsonPath('state.flow.label', 'Standby / Katup Tertutup')
+            ->assertJsonPath('state.flow.is_watering_active', false);
+
+        // 2. Active manual watering with 0.0 L/min should warn
+        $log = IrrigationLog::create([
+            'school_id' => $this->schoolA->id,
+            'device_id' => $this->deviceA->id,
+            'media_slot' => 1,
+            'trigger_source' => 'manual_web',
+            'action' => 'start',
+            'duration_seconds' => 30,
+            'status' => 'simulated',
+            'started_at' => now()->subSeconds(5),
+            'planned_end_at' => now()->addSeconds(25),
+        ]);
+
+        $this->actingAs($this->teacherA)
+            ->getJson("/irrigation/status?device_id={$this->deviceA->id}")
+            ->assertOk()
+            ->assertJsonPath('state.flow.status', 'warning')
+            ->assertJsonPath('state.flow.label', 'Aliran Nol Saat Aktif')
+            ->assertJsonPath('state.flow.is_watering_active', true);
+
+        // 3. Active watering with normal flow (4.5 L/min) should be optimal
+        TelemetryReading::create([
+            'device_id' => $this->deviceA->id,
+            'provenance' => 'hardware',
+            'flow_rate' => 4.5,
+            'recorded_at' => now(),
+        ]);
+
+        $this->actingAs($this->teacherA)
+            ->getJson("/irrigation/status?device_id={$this->deviceA->id}")
+            ->assertOk()
+            ->assertJsonPath('state.flow.status', 'optimal')
+            ->assertJsonPath('state.flow.label', 'Mengalir Normal')
+            ->assertJsonPath('state.flow.value', 4.5);
+
+        $log->delete();
     }
 }

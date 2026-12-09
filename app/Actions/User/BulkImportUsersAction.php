@@ -170,7 +170,7 @@ class BulkImportUsersAction
         }
 
         if ($actor && ! $actor->isSuperuser()) {
-            $schoolId = $actor->school_id;
+            $schoolId = $actor->effectiveSchoolId();
         }
 
         if (! $schoolId) {

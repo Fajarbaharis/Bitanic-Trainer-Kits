@@ -55,7 +55,7 @@ class SchoolLicenseExpirationReminderMail extends Mailable
                 'term' => $this->term,
                 'schoolName' => $this->schoolName,
                 'daysRemaining' => $this->daysRemaining,
-                'expirationDate' => $this->term?->expiration_date?->translatedFormat('d F Y') ?? $this->license->expiration_date?->translatedFormat('d F Y'),
+                'expirationDate' => $this->term?->expiration_date?->format('d/m/Y') ?? $this->license->expiration_date?->format('d/m/Y'),
             ],
         );
     }

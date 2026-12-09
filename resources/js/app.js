@@ -371,6 +371,84 @@ document.addEventListener('turbo:before-visit', () => {
     document.body.classList.remove('overflow-hidden');
 });
 
+function initBitanicDateTimePickers(root = document) {
+    if (!window.flatpickr || !root || !root.querySelectorAll) return;
+    const locale = window.flatpickrIdLocale || 'default';
+
+    const bindPicker = (el, buildConfig) => {
+        if (el._flatpickr) return;
+        const instance = window.flatpickr(el, buildConfig(el));
+        if (instance && instance.altInput) {
+            instance.altInput.className = el.className;
+            if (el.disabled) {
+                instance.altInput.disabled = true;
+            }
+        }
+    };
+
+    root.querySelectorAll('input[data-datepicker]').forEach((el) => {
+        bindPicker(el, (target) => ({
+            locale,
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true,
+            disableMobile: true,
+            maxDate: target.dataset.maxDate || target.getAttribute('max') || undefined,
+            minDate: target.dataset.minDate || target.getAttribute('min') || undefined,
+            onChange: () => {
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+        }));
+    });
+
+    root.querySelectorAll('input[data-timepicker]').forEach((el) => {
+        bindPicker(el, (target) => ({
+            locale,
+            enableTime: true,
+            noCalendar: true,
+            time_24hr: true,
+            dateFormat: 'H:i',
+            altInput: true,
+            altFormat: 'H:i',
+            allowInput: true,
+            disableMobile: true,
+            onChange: () => {
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+        }));
+    });
+
+    root.querySelectorAll('input[data-datetimepicker]').forEach((el) => {
+        bindPicker(el, (target) => ({
+            locale,
+            enableTime: true,
+            time_24hr: true,
+            dateFormat: 'Y-m-d\\TH:i',
+            altInput: true,
+            altFormat: 'd/m/Y H:i',
+            allowInput: true,
+            disableMobile: true,
+            onChange: () => {
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+        }));
+    });
+}
+
+window.initBitanicDateTimePickers = initBitanicDateTimePickers;
+window.formatBitanicDate = function (isoDate) {
+    if (!isoDate || typeof isoDate !== 'string') return isoDate || '—';
+    const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : isoDate;
+};
+
+document.addEventListener('DOMContentLoaded', () => initBitanicDateTimePickers());
+document.addEventListener('turbo:load', () => initBitanicDateTimePickers());
+document.addEventListener('turbo:render', () => initBitanicDateTimePickers());
+document.addEventListener('turbo:frame-load', (e) => initBitanicDateTimePickers(e.target));
+document.addEventListener('alpine:initialized', () => initBitanicDateTimePickers());
+
 Alpine.start();
 
 

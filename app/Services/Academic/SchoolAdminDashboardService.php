@@ -239,7 +239,7 @@ class SchoolAdminDashboardService
                 'action' => $log->action,
                 'target_type' => $log->target_type,
                 'details' => $log->details ?: $log->action,
-                'time_label' => $log->created_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M, H:i').' WIB',
+                'time_label' => $log->created_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB',
             ])
             ->values()
             ->all();
@@ -328,7 +328,7 @@ class SchoolAdminDashboardService
             'status_label' => $statusLabel,
             'license_number' => $license->license_number ?: '—',
             'days_remaining' => $daysRemaining,
-            'expiration_date_label' => $expDate ? $expDate->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y') : '—',
+            'expiration_date_label' => $expDate ? $expDate->copy()->timezone('Asia/Jakarta')->format('d/m/Y') : '—',
             'is_expiring_soon' => $status === SchoolLicense::STATUS_ACTIVE && $daysRemaining <= 30,
         ];
     }

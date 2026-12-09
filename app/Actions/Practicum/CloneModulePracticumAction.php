@@ -15,7 +15,7 @@ class CloneModulePracticumAction
     {
         return DB::transaction(function () use ($source, $user, $targetSchoolId) {
             $isSuperuser = $user->isSuperuser();
-            $schoolId = $isSuperuser ? ($targetSchoolId ?? $source->school_id) : $user->school_id;
+            $schoolId = $isSuperuser ? ($targetSchoolId ?? $source->school_id) : $user->effectiveSchoolId();
 
             // Pick next meeting number for that school
             $maxMeeting = ModulePracticum::where('school_id', $schoolId)->max('meeting_number');
