@@ -99,10 +99,17 @@
                 :class="sidebarCollapsed ? 'lg:left-20' : 'lg:left-64'"
                 role="banner"
             >
+                @php
+                    $headerBreadcrumb = trim($__env->yieldPushContent('header_breadcrumb'));
+                @endphp
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="font-semibold text-slate-700 truncate">
-                        {{ Auth::user()?->school?->name ?? 'Bitanic — Lab Presisi Agritech' }}
-                    </span>
+                    @if($headerBreadcrumb !== '')
+                        {!! $headerBreadcrumb !!}
+                    @else
+                        <span class="font-semibold text-slate-700 truncate">
+                            {{ Auth::user()?->school?->name ?? 'Bitanic — Lab Presisi Agritech' }}
+                        </span>
+                    @endif
                 </div>
 
                 <div
