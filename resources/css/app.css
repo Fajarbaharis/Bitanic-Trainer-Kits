@@ -46,9 +46,9 @@
 
 .text-page-title {
     font-family: var(--font-ui);
-    font-size: clamp(26px, 2.5vw, 32px);
+    font-size: clamp(20px, 1.6vw, 24px);
     font-weight: 700;
-    line-height: 1.2;
+    line-height: 1.25;
     letter-spacing: -0.02em;
 }
 

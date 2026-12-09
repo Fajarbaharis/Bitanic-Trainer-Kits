@@ -16,7 +16,7 @@
                 <span class="text-xs text-slate-400">•</span>
                 <span class="text-xs font-semibold text-slate-600">SMK Pertanian ATPH 4.0</span>
             </div>
-            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Paket Langganan &amp; Akses Laboratorium
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">

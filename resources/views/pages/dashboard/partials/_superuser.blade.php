@@ -222,9 +222,6 @@
                     <h2 class="text-base font-bold text-slate-900">Bagaimana tren transmisi telemetri hardware lintas platform 7 hari terakhir?</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Volume paket telemetri harian (Hardware Asli vs Simulasi) dari seluruh sekolah mitra.</p>
                 </div>
-                <span class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start shrink-0">
-                    Global Platform
-                </span>
             </div>
 
             @if($suTelemetryChart['has_data'])
@@ -255,22 +252,6 @@
             @if($suLicenseChart['has_data'])
                 <div class="space-y-4">
                     <div id="su-license-donut-chart" class="w-full h-48"></div>
-                    @if(! empty($suLicenseChart['top_provinces']))
-                        <div class="space-y-2 pt-3 border-t border-slate-100">
-                            <div class="text-[11px] font-semibold text-slate-500">Top Provinsi Sekolah Mitra</div>
-                            @foreach($suLicenseChart['top_provinces'] as $prov)
-                                <div class="space-y-1">
-                                    <div class="flex items-center justify-between text-[11px] gap-2">
-                                        <span class="font-medium text-slate-700 truncate">{{ $prov['name'] }}</span>
-                                        <span class="font-tabular font-bold text-slate-900 shrink-0">{{ $prov['count'] }} sekolah</span>
-                                    </div>
-                                    <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                                        <div class="h-full rounded-full bg-[#15803d]" style="width: {{ min(100, max(0, $prov['pct'])) }}%"></div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
                 </div>
             @else
                 <div class="flex-1 min-h-[220px] rounded-lg border border-dashed border-slate-200 bg-slate-50/70 flex flex-col items-center justify-center text-center px-5 gap-2">

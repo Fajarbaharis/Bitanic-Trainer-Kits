@@ -9,7 +9,7 @@
                 ['label' => \App\Support\BreadcrumbGroup::for('iot')],
                 ['label' => 'Analitik Agronomi'],
             ]" />
-            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Analitik agronomi
             </h1>
             <p class="text-xs sm:text-sm text-slate-500">
