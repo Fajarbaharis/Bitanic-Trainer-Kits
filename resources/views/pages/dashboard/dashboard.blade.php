@@ -55,7 +55,7 @@
                     · Ringkasan kelas binaan, jadwal praktikum, dan penilaian LKS.
                 </p>
             @else
-                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 font-sans">Dashboard</h1>
                 <p class="text-sm text-slate-500 mt-1">
                     {{ $isSuperuser && ! $selectedSchoolId ? 'Pusat kendali eksekutif, sebaran geografis sekolah mitra, lisensi institusional, dan armada IoT nasional.' : 'Ringkasan aktivitas akademik dan kondisi laboratorium.' }}
                 </p>
