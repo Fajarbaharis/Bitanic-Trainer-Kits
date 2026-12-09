@@ -103,13 +103,6 @@
                     <span class="font-semibold text-slate-700 truncate">
                         {{ Auth::user()?->school?->name ?? 'Bitanic — Lab Presisi Agritech' }}
                     </span>
-                    @if(Auth::check())
-                        <span class="text-slate-300">•</span>
-                        <span class="truncate text-slate-600">{{ Auth::user()->name }}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase">
-                            {{ str_replace('_', ' ', Auth::user()->role) }}
-                        </span>
-                    @endif
                 </div>
 
                 <div
