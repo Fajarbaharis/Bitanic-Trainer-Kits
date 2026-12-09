@@ -221,7 +221,7 @@ class DrawerIrrigationStateResolver
                     'name' => $nextSlotSchedule->name,
                     'duration_seconds' => $nextSlotSchedule->duration_seconds,
                     'next_run_at_iso' => $nextSlotSchedule->next_run_at->toIso8601String(),
-                    'next_run_label' => $nextSlotSchedule->next_run_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M, H:i').' WIB',
+                    'next_run_label' => $nextSlotSchedule->next_run_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB',
                     'is_blocked_by_switch' => $switchMode !== 'auto',
                 ] : null,
             ];
@@ -242,7 +242,7 @@ class DrawerIrrigationStateResolver
                 'is_online' => $isOnline,
                 'computed_status' => $computedStatus,
                 'last_seen_label' => $device->last_seen_at
-                    ? $device->last_seen_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i').' WIB'
+                    ? $device->last_seen_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB'
                     : 'Belum ada transmisi',
             ],
             'kpi' => [
@@ -252,14 +252,110 @@ class DrawerIrrigationStateResolver
                 'next_global_schedule' => $nextGlobalSchedule ? [
                     'name' => $nextGlobalSchedule->name,
                     'media_slot' => $nextGlobalSchedule->media_slot,
-                    'next_run_label' => $nextGlobalSchedule->next_run_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M, H:i').' WIB',
+                    'next_run_label' => $nextGlobalSchedule->next_run_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB',
                 ] : null,
                 'today_watering_seconds' => $todayWateringSeconds,
                 'today_sessions_count' => $todayStartLogs->count(),
             ],
+            'flow' => $this->resolveFlowState($device, $activeWateringCount > 0, $timeoutSeconds, $now),
             'slots' => $slots,
             'blocked_slots' => $blockedSlots,
             'server_now_iso' => $now->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Resolve device-level irrigation/fertigation flow rate with contextual watering status.
+     *
+     * @return array{
+     *     value: float|null,
+     *     unit: string,
+     *     ideal_min: float,
+     *     ideal_max: float,
+     *     provenance: string|null,
+     *     is_fresh: bool,
+     *     recorded_at_label: string|null,
+     *     is_watering_active: bool,
+     *     status: string,
+     *     label: string,
+     *     hint: string
+     * }
+     */
+    private function resolveFlowState(
+        Device $device,
+        bool $isWateringActive,
+        int $timeoutSeconds,
+        CarbonInterface $now
+    ): array {
+        $reading = TelemetryReading::query()
+            ->where('device_id', $device->id)
+            ->where('provenance', 'hardware')
+            ->whereNotNull('flow_rate')
+            ->latest('recorded_at')
+            ->first()
+            ?? TelemetryReading::query()
+                ->where('device_id', $device->id)
+                ->whereNotNull('flow_rate')
+                ->latest('recorded_at')
+                ->first();
+
+        $value = $reading?->flow_rate !== null ? (float) $reading->flow_rate : null;
+        $isFresh = $reading?->recorded_at
+            ? $reading->recorded_at->greaterThanOrEqualTo($now->copy()->subSeconds($timeoutSeconds))
+            : false;
+
+        [$status, $label, $hint] = match (true) {
+            $value === null => [
+                'neutral',
+                'Menunggu Sensor',
+                'Belum ada pembacaan debit aliran dari perangkat.',
+            ],
+            ! $isWateringActive && $value <= 0 => [
+                'neutral',
+                'Standby / Katup Tertutup',
+                'Tidak ada penyiraman aktif saat ini (kondisi normal).',
+            ],
+            ! $isWateringActive && $value > 0 => [
+                'warning',
+                'Aliran Terdeteksi Saat Standby',
+                'Terbaca aliran saat seluruh katup sistem mati. Periksa saklar manual meja atau katup.',
+            ],
+            $isWateringActive && $value <= 0 => [
+                'warning',
+                'Aliran Nol Saat Aktif',
+                'Penyiraman aktif tetapi debit 0.0 L/min. Periksa pompa, tangki air, atau sumbatan pipa.',
+            ],
+            $isWateringActive && $value < 1.0 => [
+                'warning',
+                'Aliran Lemah',
+                'Debit di bawah rentang ideal (1–15 L/min). Periksa tekanan pompa atau filter.',
+            ],
+            $isWateringActive && $value > 15.0 => [
+                'warning',
+                'Aliran Deras',
+                'Debit melebihi rentang ideal (1–15 L/min). Berisiko merusak nozzle tetes.',
+            ],
+            default => [
+                'optimal',
+                'Mengalir Normal',
+                'Distribusi air/pupuk cair berjalan dalam rentang ideal (1–15 L/min).',
+            ],
+        };
+
+        return [
+            'value' => $value,
+            'unit' => 'L/min',
+            'ideal_min' => 1.0,
+            'ideal_max' => 15.0,
+            'provenance' => $reading?->provenance,
+            'is_fresh' => $isFresh,
+            'recorded_at_label' => $reading?->recorded_at
+                ? $reading->recorded_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M, H:i:s').' WIB'
+                : null,
+            'is_watering_active' => $isWateringActive,
+            'status' => $status,
+            'label' => $label,
+            'hint' => $hint,
         ];
     }
 }

@@ -554,9 +554,9 @@
             </div>
         </div>
 
-        {{-- Grup 2 (3 Kolom Hara Makro N-P-K) + Grup 3 (1 Kolom Aliran Irigasi) --}}
+        {{-- Grup 2 (3 Kolom Hara Makro N-P-K) --}}
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            <div class="{{ $isSiswaUser ? 'lg:col-span-4' : 'lg:col-span-3' }} space-y-2.5">
+            <div class="lg:col-span-4 space-y-2.5">
                 <h2 class="text-xs font-semibold text-slate-700">Kandungan nutrisi pupuk (N-P-K)</h2>
                 <div class="grid {{ $isSiswaUser ? 'grid-cols-3 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-3 gap-4' }}">
                     <x-sensor-card
@@ -617,46 +617,6 @@
                     />
                 </div>
             </div>
-
-            @if(! $isSiswaUser)
-                <div class="space-y-2.5">
-                    <h2 class="text-xs font-semibold text-slate-700">Aliran air &amp; pupuk cair</h2>
-                @php
-                    $flowVal = $telemetry['flow_rate'];
-                    $flowStatus = match (true) {
-                        $flowVal === null => 'optimal',
-                        $flowVal <= 0 => 'warning',
-                        $flowVal < 1.0 => 'warning',
-                        $flowVal > 15.0 => 'warning',
-                        default => 'optimal',
-                    };
-                    $flowLabel = match (true) {
-                        $flowVal === null => 'Menunggu Sensor',
-                        $flowVal <= 0 => 'Siaga / Nol',
-                        $flowVal < 1.0 => 'Aliran Lemah',
-                        $flowVal > 15.0 => 'Aliran Deras',
-                        default => 'Mengalir Normal',
-                    };
-                @endphp
-                <x-sensor-card
-                    paramKey="flow_rate"
-                    parameter="Debit Aliran"
-                    :value="$flowVal"
-                    unit="L/min"
-                    :scaleMin="0"
-                    :scaleMax="30"
-                    :idealMin="1.0"
-                    :idealMax="15.0"
-                    :status="$flowStatus"
-                    :statusLabel="$flowLabel"
-                    icon="gauge"
-                    sublabel="Debit Irigasi & Fertigasi"
-                    definition="Laju volume fluida fertigasi atau irigasi yang mengalir melalui pipa per satuan waktu (L/min)."
-                    importance="Memastikan dosis aplikasi air dan pupuk cair terdistribusi merata ke seluruh nozzle perakaran."
-                    riskNote="Aliran nol saat pompa aktif mengindikasikan sumbatan pipa; debit terlalu deras berisiko merusak nozzle tetes."
-                />
-                </div>
-            @endif
         </div>
     </div>
 
@@ -733,7 +693,7 @@
                             @forelse($recentReadings as $reading)
                                 <tr data-recorded-iso="{{ $reading->recorded_at?->toIso8601String() }}" class="hover:bg-slate-50/80 transition-colors">
                                     <td class="py-2.5 px-3 text-slate-600 font-sans">
-                                        {{ $reading->recorded_at ? $reading->recorded_at->format('d/m H:i:s') : '—' }}
+                                        {{ $reading->recorded_at ? $reading->recorded_at->format('d/m/Y H:i:s') : '—' }}
                                     </td>
                                     <td class="py-2.5 px-3 font-tabular font-medium {{ $reading->ph !== null && $reading->ph < 5.5 ? 'text-rose-600' : 'text-slate-800' }}">
                                         {{ $reading->ph !== null ? number_format((float)$reading->ph, 2) : '—' }}
