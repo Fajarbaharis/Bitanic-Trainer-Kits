@@ -544,7 +544,7 @@
                                 <div class="inline-flex items-center gap-1.5">
                                     <button
                                         type="button"
-                                        @click="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)))"
+                                        @click.stop="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)))"
                                         class="inline-flex items-center justify-center p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                                         title="Lihat & Cetak QR Code"
                                         aria-label="Lihat QR Code {{ $item->serial_number }}"
@@ -1296,11 +1296,11 @@
     <div
         x-show="qrModalOpen"
         x-cloak
+        @click.self="qrModalOpen = false"
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         @keydown.escape.window="qrModalOpen = false"
     >
         <div
-            @click.away="qrModalOpen = false"
             class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden"
         >
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
