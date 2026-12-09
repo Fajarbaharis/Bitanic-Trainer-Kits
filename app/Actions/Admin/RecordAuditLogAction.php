@@ -38,7 +38,7 @@ class RecordAuditLogAction
         $sanitizedDiff = $diff !== null ? $this->redactArray($diff) : null;
 
         return AuditLog::create([
-            'school_id' => $schoolId ?? $resolvedActor?->school_id,
+            'school_id' => $schoolId ?? $resolvedActor?->effectiveSchoolId(),
             'user_id' => $resolvedActor?->id,
             'actor_name' => $resolvedActor?->name ?? 'Sistem',
             'actor_role' => $resolvedActor?->role ?? 'system',

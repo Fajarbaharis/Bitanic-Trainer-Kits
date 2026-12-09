@@ -15,6 +15,7 @@
         $rolePillLabel = match (true) {
             $isGuru => 'Guru Pembimbing',
             $isSuperuser => 'Superuser Platform',
+            (bool) $user?->isSuperSchoolAdmin() => 'Super Admin Sekolah',
             $isSchoolAdmin => 'Admin Sekolah',
             $isSiswa => 'Siswa Praktikan',
             default => 'Pengguna Bitanic',

@@ -37,7 +37,7 @@ class IotMonitoringController extends Controller
         $context = $contextResolver->resolve($request, $user);
         $targetSchoolId = $context->targetSchoolId;
         $isSuperuser = $context->isSuperuser;
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
 
         $isGuru = (bool) ($user && $user->isGuru());
         $isSiswa = (bool) ($user && $user->isSiswa());

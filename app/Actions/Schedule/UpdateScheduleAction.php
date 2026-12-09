@@ -52,10 +52,11 @@ class UpdateScheduleAction
             $lockedSchedule = ActivitySchedule::whereKey($schedule->id)->lockForUpdate()->firstOrFail();
 
             $targetSchoolId = $lockedSchedule->school_id;
+            $actorSchoolId = $actor?->effectiveSchoolId();
 
             if ($deviceId) {
                 $device = Device::whereKey($deviceId)->lockForUpdate()->firstOrFail();
-                if ($actor && ! $actor->isSuperuser() && (! $actor->school_id || (int) $device->school_id !== (int) $actor->school_id)) {
+                if ($actor && ! $actor->isSuperuser() && (! $actorSchoolId || (int) $device->school_id !== (int) $actorSchoolId)) {
                     throw ValidationException::withMessages([
                         'device_id' => 'Unit Trainer Kit tersebut bukan milik sekolah Anda.',
                     ]);
@@ -75,7 +76,7 @@ class UpdateScheduleAction
 
             if ($classroomId) {
                 $classroom = Classroom::whereKey($classroomId)->lockForUpdate()->firstOrFail();
-                if ($actor && ! $actor->isSuperuser() && (! $actor->school_id || (int) $classroom->school_id !== (int) $actor->school_id)) {
+                if ($actor && ! $actor->isSuperuser() && (! $actorSchoolId || (int) $classroom->school_id !== (int) $actorSchoolId)) {
                     throw ValidationException::withMessages([
                         'classroom_id' => 'Kelas tersebut bukan milik sekolah Anda.',
                     ]);
@@ -94,7 +95,7 @@ class UpdateScheduleAction
 
             if ($studentGroupId) {
                 $studentGroup = StudentGroup::whereKey($studentGroupId)->lockForUpdate()->firstOrFail();
-                if ($actor && ! $actor->isSuperuser() && (! $actor->school_id || (int) $studentGroup->school_id !== (int) $actor->school_id)) {
+                if ($actor && ! $actor->isSuperuser() && (! $actorSchoolId || (int) $studentGroup->school_id !== (int) $actorSchoolId)) {
                     throw ValidationException::withMessages([
                         'student_group_id' => 'Kelompok siswa tersebut bukan milik sekolah Anda.',
                     ]);

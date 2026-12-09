@@ -221,7 +221,7 @@ class PlantingMediaController extends Controller
         $schedules = $this->schedulesForSchool($targetSchoolId);
 
         $createTargetSchoolId = $targetSchoolId
-            ?? $request->user()?->school_id
+            ?? $request->user()?->effectiveSchoolId()
             ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
         $cropTypes = $this->selectableCropsForSchool($createTargetSchoolId);
         $cropCategories = $this->cropCategoryPresets();
@@ -378,7 +378,7 @@ class PlantingMediaController extends Controller
             }
         }
 
-        $targetSchoolId = $targetSchoolId ?? $user?->school_id ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
+        $targetSchoolId = $targetSchoolId ?? $user?->effectiveSchoolId() ?? School::query()->where('status', 'active')->orderBy('id')->value('id');
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
@@ -1244,7 +1244,7 @@ class PlantingMediaController extends Controller
             return (int) $context->targetSchoolId;
         }
 
-        return (int) ($request->user()?->school_id ?? School::query()->where('status', 'active')->orderBy('id')->value('id') ?? -1);
+        return (int) ($request->user()?->effectiveSchoolId() ?? School::query()->where('status', 'active')->orderBy('id')->value('id') ?? -1);
     }
 
     /** @return Collection<int, Device> */

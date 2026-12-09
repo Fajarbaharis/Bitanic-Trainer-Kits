@@ -24,7 +24,7 @@ class CreateModulePracticumAction
                 $schoolId = null;
                 $isGlobal = true;
             } else {
-                $schoolId = $isSuperuser ? ($data['school_id'] ?? null) : $creator->school_id;
+                $schoolId = $isSuperuser ? ($data['school_id'] ?? null) : $creator->effectiveSchoolId();
                 $isGlobal = false;
             }
 

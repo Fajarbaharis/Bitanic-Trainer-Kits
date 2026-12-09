@@ -182,7 +182,7 @@ class TelemetryHistoryController extends Controller
         $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
         $thresholds = $thresholdResolver->resolveForSchool($targetSchoolId);
         $simulationEnabled = app(PlatformSimulationService::class)->isEnabled();
-        $canInspectRaw = $user !== null && in_array($user->role, ['guru', 'admin', 'admin_sekolah', 'superuser'], true);
+        $canInspectRaw = $user !== null && ($user->isGuru() || $user->isAdmin() || $user->isSuperuser());
         $canSimulate = $simulationEnabled && $canInspectRaw;
 
         return view('pages.telemetry.history', [

@@ -47,12 +47,14 @@ class CreateScheduleAction
             $startTime,
             $endTime
         ) {
+            $creatorSchoolId = $creator?->effectiveSchoolId();
+
             // Lock all shared resources before checking overlaps to serialize concurrent bookings.
             $device = null;
             if ($deviceId) {
                 $device = Device::whereKey($deviceId)->lockForUpdate()->firstOrFail();
                 if ($creator && $creator->role !== 'superuser'
-                    && (! $creator->school_id || (int) $device->school_id !== (int) $creator->school_id)) {
+                    && (! $creatorSchoolId || (int) $device->school_id !== (int) $creatorSchoolId)) {
                     throw ValidationException::withMessages([
                         'device_id' => 'Unit Trainer Kit tersebut bukan milik sekolah Anda.',
                     ]);
@@ -69,7 +71,7 @@ class CreateScheduleAction
             if ($classroomId) {
                 $classroom = Classroom::whereKey($classroomId)->lockForUpdate()->firstOrFail();
                 if ($creator && $creator->role !== 'superuser'
-                    && (! $creator->school_id || (int) $classroom->school_id !== (int) $creator->school_id)) {
+                    && (! $creatorSchoolId || (int) $classroom->school_id !== (int) $creatorSchoolId)) {
                     throw ValidationException::withMessages([
                         'classroom_id' => 'Kelas tersebut bukan milik sekolah Anda.',
                     ]);
@@ -86,7 +88,7 @@ class CreateScheduleAction
             if ($studentGroupId) {
                 $studentGroup = StudentGroup::whereKey($studentGroupId)->lockForUpdate()->firstOrFail();
                 if ($creator && $creator->role !== 'superuser'
-                    && (! $creator->school_id || (int) $studentGroup->school_id !== (int) $creator->school_id)) {
+                    && (! $creatorSchoolId || (int) $studentGroup->school_id !== (int) $creatorSchoolId)) {
                     throw ValidationException::withMessages([
                         'student_group_id' => 'Kelompok siswa tersebut bukan milik sekolah Anda.',
                     ]);
@@ -100,7 +102,7 @@ class CreateScheduleAction
             }
 
             $resolvedSchoolId = $data['school_id']
-                ?? $creator?->school_id
+                ?? $creatorSchoolId
                 ?? ($deviceId && $device ? $device->school_id : null)
                 ?? ($classroomId && $classroom ? $classroom->school_id : null)
                 ?? ($studentGroupId && $studentGroup ? $studentGroup->school_id : null);
@@ -205,7 +207,7 @@ class CreateScheduleAction
             if ($creator) {
                 $schedule->participants()->create([
                     'user_id' => $creator->id,
-                    'role' => in_array($creator->role, ['guru', 'superuser']) ? 'guru' : 'siswa',
+                    'role' => ($creator->isGuru() || $creator->isSuperuser() || $creator->isAdmin()) ? 'guru' : 'siswa',
                 ]);
             }
 
