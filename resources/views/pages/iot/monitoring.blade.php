@@ -658,7 +658,7 @@
             </div>
 
             <div x-show="activeSection === 'chart'">
-                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :autoCycle="false" :autoCycleSeconds="25" />
+                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :autoCycle="true" :autoCycleSeconds="8" />
             </div>
 
             <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
