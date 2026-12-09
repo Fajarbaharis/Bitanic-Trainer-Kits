@@ -104,11 +104,11 @@
 
         <!-- Collapsed Desktop Brand View -->
         <div x-show="sidebarCollapsed" class="hidden lg:flex flex-col items-center gap-2 py-1">
-            <a href="{{ url('/') }}" class="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-slate-100 transition-colors" title="Bitanic - Kembali ke dashboard" aria-label="Bitanic - Kembali ke dashboard">
+            <a href="{{ url('/') }}" class="w-10 h-10 rounded-full flex items-center justify-center hover:opacity-90 transition-opacity" title="Bitanic - Kembali ke dashboard" aria-label="Bitanic - Kembali ke dashboard">
                 <img
-                    src="{{ $platformBranding['logo_dark_url'] ?? asset('logo-dark.png') }}"
+                    src="{{ asset('images/bitanic-icon.jpg') }}"
                     alt="Bitanic"
-                    class="w-7 h-7 object-contain object-center"
+                    class="w-9 h-9 rounded-full object-cover object-center"
                 />
             </a>
             <button
