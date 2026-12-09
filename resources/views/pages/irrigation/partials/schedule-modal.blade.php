@@ -11,7 +11,6 @@
 >
     <div
         class="relative bg-white rounded-2xl max-w-2xl w-full shadow-xl border border-slate-200 overflow-hidden"
-        @click.outside="scheduleModalOpen = false"
     >
         <!-- Header Modal -->
         <div class="px-5 py-4 border-b border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3">

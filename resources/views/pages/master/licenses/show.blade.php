@@ -733,7 +733,7 @@
         aria-modal="true"
         @keydown.escape.window="showBatchBastModal = false"
     >
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="showBatchBastModal = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div
                 class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4"

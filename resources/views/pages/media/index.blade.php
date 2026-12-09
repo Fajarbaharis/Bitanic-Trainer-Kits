@@ -247,7 +247,6 @@
         class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/50 backdrop-blur-xs"
         role="dialog"
         aria-modal="true"
-        @click.self="closeDetail()"
     >
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/70 shrink-0">

@@ -667,7 +667,6 @@
     >
         <div
             class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
-            @click="closeDetail()"
         ></div>
 
         <div class="relative z-10 w-full max-w-md bg-white h-full shadow-xl border-l border-slate-200 flex flex-col">

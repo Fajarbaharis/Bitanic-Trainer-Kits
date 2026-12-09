@@ -1041,7 +1041,6 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="logout-modal-title"
-        @click.self="showLogoutModal = false"
         x-effect="if (showLogoutModal) { $nextTick(() => { $refs.cancelButton?.focus(); if (window.createIcons && window.lucideIcons) window.createIcons({ icons: window.lucideIcons }); }); }"
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0"
@@ -1052,7 +1051,6 @@
     >
         <div
             class="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200"
-            @click.outside="showLogoutModal = false"
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"

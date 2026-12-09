@@ -228,7 +228,6 @@
             >
                 <div
                     class="w-full max-w-md rounded-xl bg-white border border-slate-200 p-6 shadow-xl space-y-4"
-                    @click.outside="confirmDisableSimOpen = false"
                 >
                     <div class="space-y-1.5">
                         <h3 class="text-base font-bold text-slate-900">Matikan Mode Simulasi &amp; Bersihkan Data?</h3>
@@ -666,7 +665,6 @@
             aria-label="Detail Catatan Audit"
         >
             <div
-                x-on:click.outside="detailLog = null"
                 class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto"
             >
                 <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">

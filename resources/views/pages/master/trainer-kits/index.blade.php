@@ -565,7 +565,7 @@
         role="dialog"
         aria-modal="true"
     >
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="closeModal()"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
 
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
@@ -807,7 +807,7 @@
             }
         }"
     >
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="settingsModalOpen = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
 
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
@@ -938,7 +938,7 @@
 
     <!-- Batch Sale Modal -->
     <div x-show="batchSaleModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="batchSaleModalOpen = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1089,7 +1089,7 @@
 
     <!-- Batch Handover & BAST Modal -->
     <div x-show="batchBastModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="batchBastModalOpen = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1273,7 +1273,6 @@
     <div
         x-show="qrModalOpen"
         x-cloak
-        @click.self="qrModalOpen = false"
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
         @keydown.escape.window="qrModalOpen = false"
     >
