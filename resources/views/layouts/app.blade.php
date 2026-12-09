@@ -65,7 +65,7 @@
         <!-- Main Content Area -->
         <div
             class="flex-1 flex flex-col min-w-0"
-            :class="sidebarCollapsed ? 'lg:pl-28' : 'lg:pl-72'"
+            :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'"
         >
             <!-- Mobile Navigation Bar (compact viewports only) -->
             <header
@@ -96,7 +96,7 @@
             <!-- Desktop Fixed Header (mirrors footer style) -->
             <header
                 class="hidden lg:flex fixed top-0 right-0 z-20 h-12 border-b border-slate-200 bg-white px-6 items-center justify-between text-[11px] text-slate-500 transition-[left] duration-200 ease-in-out"
-                :class="sidebarCollapsed ? 'lg:left-28' : 'lg:left-72'"
+                :class="sidebarCollapsed ? 'lg:left-20' : 'lg:left-64'"
                 role="banner"
             >
                 <div class="flex items-center gap-2 min-w-0">
@@ -175,7 +175,7 @@
             <!-- Fixed Bottom Footer -->
             <footer
                 class="fixed bottom-0 left-0 right-0 z-20 h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500 transition-[left] duration-200 ease-in-out"
-                :class="sidebarCollapsed ? 'lg:left-28' : 'lg:left-72'"
+                :class="sidebarCollapsed ? 'lg:left-20' : 'lg:left-64'"
             >
                 <div class="flex items-center gap-2">
                     <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>

@@ -62,8 +62,8 @@
         sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
         'w-72'
     ]"
-    class="fixed z-40 bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between transition-[width] duration-200 ease-in-out
-           inset-y-0 left-0 lg:inset-y-auto lg:top-3 lg:bottom-3 lg:left-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-2xl overflow-hidden"
+    class="fixed z-40 bg-white border-r border-slate-200/90 shadow-sm lg:shadow-none flex flex-col justify-between transition-[width] duration-200 ease-in-out
+           inset-y-0 left-0 lg:top-0 lg:bottom-0 lg:left-0 lg:h-screen lg:rounded-none overflow-hidden"
     role="navigation"
     aria-label="Navigasi utama Bitanic"
     ref="sidebar"
