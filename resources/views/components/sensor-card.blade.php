@@ -64,7 +64,7 @@
     <div
         class="relative w-full h-full transition-transform duration-500 ease-out"
         style="transform-style: preserve-3d;"
-        :style="flipped ? 'transform: rotateY(180deg);' : 'transform: rotateY(0deg);'"
+        :style="{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }"
     >
         {{-- Sisi Depan Kartu --}}
         <div
