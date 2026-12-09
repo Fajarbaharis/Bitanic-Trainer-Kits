@@ -39,13 +39,16 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {{-- Hero Card --}}
         <section class="lg:col-span-8 rounded-2xl bg-leaf-900 text-white p-6 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden border border-leaf-900/30 shadow-2xs">
-            <div class="hidden sm:block absolute inset-y-0 right-0 w-1/2 lg:w-[46%] pointer-events-none select-none" aria-hidden="true">
+            <div class="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
                 <img
                     src="{{ asset('images/pertnianhijau.png') }}"
                     alt=""
                     class="w-full h-full object-cover object-center"
                 />
-                <div class="absolute inset-0 bg-gradient-to-r from-leaf-900 via-leaf-900/65 to-leaf-900/15"></div>
+                <div
+                    class="absolute inset-0"
+                    style="background: linear-gradient(105deg, rgba(12, 60, 38, 0.96) 0%, rgba(12, 60, 38, 0.86) 45%, rgba(20, 83, 45, 0.55) 75%, rgba(20, 83, 45, 0.30) 100%);"
+                ></div>
             </div>
             <div class="relative z-10 space-y-2.5 max-w-lg">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/15 text-leaf-50 border border-white/15">
