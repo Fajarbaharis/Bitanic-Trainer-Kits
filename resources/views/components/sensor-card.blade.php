@@ -58,19 +58,19 @@
         data-scale-min="{{ $minVal }}"
         data-scale-max="{{ $maxVal }}"
     @endif
-    class="relative w-full"
-    style="perspective: 1000px;"
+    class="relative w-full h-full"
+    style="perspective: 1200px;"
 >
     <div
-        class="relative w-full transition-transform duration-500 ease-out"
+        class="relative w-full h-full transition-transform duration-500 ease-out"
         style="transform-style: preserve-3d;"
         :style="flipped ? 'transform: rotateY(180deg);' : 'transform: rotateY(0deg);'"
     >
         {{-- Sisi Depan Kartu --}}
         <div
-            class="rounded-xl bg-white border border-slate-200 {{ $compactMobile ? 'p-2.5 sm:p-4 gap-1.5 sm:gap-3.5 min-h-[108px] sm:min-h-[188px]' : 'p-4 gap-3.5 min-h-[188px]' }} flex flex-col justify-between hover:border-slate-300 transition-colors"
-            style="backface-visibility: hidden; -webkit-backface-visibility: hidden;"
-            :class="flipped ? 'pointer-events-none' : ''"
+            class="h-full rounded-xl bg-white border border-slate-200 {{ $compactMobile ? 'p-2.5 sm:p-4 gap-1.5 sm:gap-3.5 min-h-[108px] sm:min-h-[196px]' : 'p-4 gap-3.5 min-h-[196px]' }} flex flex-col justify-between hover:border-slate-300 transition-[colors,opacity] duration-300"
+            style="backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(0deg);"
+            :class="flipped ? 'opacity-0 pointer-events-none' : 'opacity-100'"
         >
             {{-- Header: Nama Parameter & Status --}}
             <div class="flex items-start justify-between gap-1.5 sm:gap-2">
@@ -159,9 +159,9 @@
 
         {{-- Sisi Belakang Kartu (Penjelasan Parameter) --}}
         <div
-            class="absolute inset-0 rounded-xl bg-slate-50 border border-emerald-200 p-4 flex flex-col justify-between gap-2.5 overflow-y-auto"
+            class="absolute inset-0 h-full rounded-xl bg-slate-50 border border-emerald-200 p-4 flex flex-col justify-between gap-2.5 overflow-y-auto transition-opacity duration-300"
             style="backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(180deg);"
-            :class="flipped ? '' : 'pointer-events-none'"
+            :class="flipped ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'"
         >
             <div class="space-y-2">
                 <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
