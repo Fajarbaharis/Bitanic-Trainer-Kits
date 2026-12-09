@@ -39,88 +39,6 @@
     };
 @endphp
 
-{{-- Real-Time System Clock (Outside Floating Sidebar - Desktop Only) --}}
-<div
-    id="bitanic-desktop-clock"
-    data-turbo-permanent
-    x-data="{
-        timeString: '',
-        dateString: '',
-        shortDateString: '',
-        timer: null,
-        timeFormatter: null,
-        dateFormatter: null,
-        shortDateFormatter: null,
-        initClock() {
-            try {
-                this.timeFormatter = new Intl.DateTimeFormat('en-GB', {
-                    timeZone: 'Asia/Jakarta',
-                    hour12: false,
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit'
-                });
-                this.dateFormatter = new Intl.DateTimeFormat('en-GB', {
-                    timeZone: 'Asia/Jakarta',
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric'
-                });
-                this.shortDateFormatter = new Intl.DateTimeFormat('en-GB', {
-                    timeZone: 'Asia/Jakarta',
-                    day: '2-digit',
-                    month: '2-digit'
-                });
-            } catch (e) {
-                // Fallback if Intl not available
-            }
-            this.update();
-            this.timer = setInterval(() => this.update(), 1000);
-        },
-        destroyClock() {
-            if (this.timer) {
-                clearInterval(this.timer);
-                this.timer = null;
-            }
-        },
-        update() {
-            const now = new Date();
-            if (this.timeFormatter && this.dateFormatter) {
-                this.timeString = this.timeFormatter.format(now);
-                this.dateString = this.dateFormatter.format(now);
-                this.shortDateString = this.shortDateFormatter.format(now);
-            } else {
-                const pad = (n) => String(n).padStart(2, '0');
-                this.timeString = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-                this.dateString = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
-                this.shortDateString = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
-            }
-        }
-    }"
-    x-init="initClock()"
-    x-on:unmount.window="destroyClock()"
-    :class="sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'"
-    class="hidden lg:flex fixed z-40 left-3 top-3 h-16 items-center justify-center bg-white border border-slate-200/90 rounded-2xl shadow-xs transition-[width] duration-200 ease-in-out px-3 select-none"
-    role="timer"
-    aria-label="Waktu dan tanggal sistem real-time (WIB)"
->
-    <!-- Expanded Clock Display -->
-    <div x-show="!sidebarCollapsed" class="flex flex-col items-center justify-center text-center">
-        <div class="flex items-baseline gap-1.5 justify-center">
-            <span class="font-mono text-base font-bold tracking-tight text-slate-800 font-tabular" x-text="timeString">{{ now()->timezone('Asia/Jakarta')->format('H:i:s') }}</span>
-            <span class="text-[11px] font-semibold text-slate-500 tracking-wide">WIB</span>
-        </div>
-        <span class="text-xs font-medium text-slate-500 tracking-normal mt-0.5 font-tabular" x-text="dateString">{{ now()->timezone('Asia/Jakarta')->format('d/m/Y') }}</span>
-    </div>
-
-    <!-- Collapsed Clock Display -->
-    <div x-show="sidebarCollapsed" class="flex flex-col items-center justify-center text-center">
-        <span class="font-mono text-xs font-bold tracking-tight text-slate-800 font-tabular" x-text="timeString ? timeString.substring(0, 5) : '{{ now()->timezone('Asia/Jakarta')->format('H:i') }}'">{{ now()->timezone('Asia/Jakarta')->format('H:i') }}</span>
-        <span class="text-[10px] font-medium text-slate-500 leading-tight font-tabular" x-text="shortDateString">{{ now()->timezone('Asia/Jakarta')->format('d/m') }}</span>
-        <span class="text-[9px] font-bold text-slate-400 tracking-wider">WIB</span>
-    </div>
-</div>
-
 <!-- Backdrop (mobile off-canvas only) -->
 <div
     x-show="sidebarOpen"
@@ -145,7 +63,7 @@
         'w-72'
     ]"
     class="fixed z-40 bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between transition-[width] duration-200 ease-in-out
-           inset-y-0 left-0 lg:inset-y-auto lg:top-[5.25rem] lg:bottom-3 lg:left-3 lg:h-[calc(100vh-6rem)] lg:rounded-2xl overflow-hidden"
+           inset-y-0 left-0 lg:inset-y-auto lg:top-3 lg:bottom-3 lg:left-3 lg:h-[calc(100vh-1.5rem)] lg:rounded-2xl overflow-hidden"
     role="navigation"
     aria-label="Navigasi utama Bitanic"
     ref="sidebar"

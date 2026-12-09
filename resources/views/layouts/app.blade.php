@@ -93,19 +93,90 @@
                 <span class="w-9" aria-hidden="true"></span>
             </header>
 
+            <!-- Desktop Fixed Header (mirrors footer style) -->
+            <header
+                class="hidden lg:flex fixed top-0 right-0 z-20 h-12 border-b border-slate-200 bg-white px-6 items-center justify-between text-[11px] text-slate-500 transition-[left] duration-200 ease-in-out"
+                :class="sidebarCollapsed ? 'lg:left-28' : 'lg:left-72'"
+                role="banner"
+            >
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-semibold text-slate-700 truncate">
+                        {{ Auth::user()?->school?->name ?? 'Bitanic — Lab Presisi Agritech' }}
+                    </span>
+                    @if(Auth::check())
+                        <span class="text-slate-300">•</span>
+                        <span class="truncate text-slate-600">{{ Auth::user()->name }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase">
+                            {{ str_replace('_', ' ', Auth::user()->role) }}
+                        </span>
+                    @endif
+                </div>
+
+                <div
+                    id="bitanic-header-clock"
+                    data-turbo-permanent
+                    x-data="{
+                        timeString: '',
+                        dateString: '',
+                        timer: null,
+                        initClock() {
+                            const timeFmt = new Intl.DateTimeFormat('en-GB', {
+                                timeZone: 'Asia/Jakarta',
+                                hour12: false,
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                            });
+                            const dateFmt = new Intl.DateTimeFormat('en-GB', {
+                                timeZone: 'Asia/Jakarta',
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                            });
+                            const tick = () => {
+                                const now = new Date();
+                                this.timeString = timeFmt.format(now);
+                                this.dateString = dateFmt.format(now);
+                            };
+                            tick();
+                            this.timer = setInterval(tick, 1000);
+                        },
+                        destroyClock() {
+                            if (this.timer) {
+                                clearInterval(this.timer);
+                                this.timer = null;
+                            }
+                        }
+                    }"
+                    x-init="initClock()"
+                    x-on:unmount.window="destroyClock()"
+                    class="flex items-center gap-2 shrink-0 font-tabular"
+                    role="timer"
+                    aria-label="Waktu dan tanggal sistem real-time (WIB)"
+                >
+                    <span class="font-semibold text-slate-700" x-text="timeString">{{ now()->timezone('Asia/Jakarta')->format('H:i:s') }}</span>
+                    <span class="text-slate-400">WIB</span>
+                    <span class="text-slate-300">•</span>
+                    <span class="text-slate-600" x-text="dateString">{{ now()->timezone('Asia/Jakarta')->format('d/m/Y') }}</span>
+                </div>
+            </header>
+
             <!-- Global Floating Flash & Event Toast Notification -->
             @unless(request()->routeIs('irrigation.*'))
                 @include('components.toast-notifications')
             @endunless
 
             <!-- Main Page Content -->
-            <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6" role="main">
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 lg:pt-16 pb-16 max-w-7xl w-full mx-auto space-y-6" role="main">
                 @yield('content')
                 {{ $slot ?? '' }}
             </main>
 
-            <!-- Clean Footer -->
-            <footer class="h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
+            <!-- Fixed Bottom Footer -->
+            <footer
+                class="fixed bottom-0 left-0 right-0 z-20 h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500 transition-[left] duration-200 ease-in-out"
+                :class="sidebarCollapsed ? 'lg:left-28' : 'lg:left-72'"
+            >
                 <div class="flex items-center gap-2">
                     <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
                     <span class="hidden sm:inline">•</span>
