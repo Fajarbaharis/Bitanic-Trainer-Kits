@@ -65,7 +65,7 @@
         <!-- Main Content Area -->
         <div
             class="flex-1 flex flex-col min-w-0"
-            :class="sidebarCollapsed ? 'lg:pl-28' : 'lg:pl-72'"
+            :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'"
         >
             <!-- Mobile Navigation Bar (compact viewports only) -->
             <header
@@ -93,19 +93,39 @@
                 <span class="w-9" aria-hidden="true"></span>
             </header>
 
+            <!-- Desktop Fixed Header (mirrors footer style) -->
+            <header
+                class="hidden lg:flex fixed top-0 right-0 z-20 h-12 border-b border-slate-200 bg-white px-6 items-center justify-between text-[11px] text-slate-500 transition-[left] duration-200 ease-in-out"
+                :class="sidebarCollapsed ? 'lg:left-20' : 'lg:left-64'"
+                role="banner"
+            >
+                @php
+                    $headerBreadcrumb = trim($__env->yieldPushContent('header_breadcrumb'));
+                @endphp
+                <div class="flex items-center gap-2 min-w-0">
+                    @if($headerBreadcrumb !== '')
+                        {!! $headerBreadcrumb !!}
+                    @else
+                        <span class="font-semibold text-slate-700 truncate">
+                            {{ Auth::user()?->school?->name ?? 'Bitanic — Lab Presisi Agritech' }}
+                        </span>
+                    @endif
+                </div>
+            </header>
+
             <!-- Global Floating Flash & Event Toast Notification -->
             @unless(request()->routeIs('irrigation.*'))
                 @include('components.toast-notifications')
             @endunless
 
             <!-- Main Page Content -->
-            <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6" role="main">
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 lg:pt-16 max-w-7xl w-full mx-auto space-y-6" role="main">
                 @yield('content')
                 {{ $slot ?? '' }}
             </main>
 
-            <!-- Clean Footer -->
-            <footer class="h-12 border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
+            <!-- Clean Footer (sticky to bottom on short pages, natural flow on long pages) -->
+            <footer class="h-12 mt-auto border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
                 <div class="flex items-center gap-2">
                     <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
                     <span class="hidden sm:inline">•</span>

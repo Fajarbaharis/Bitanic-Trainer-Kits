@@ -60,7 +60,7 @@
             ['label' => 'Modul Praktikum', 'url' => route('modules.index')],
             ['label' => 'Modul #' . $module->meeting_number],
         ]" />
-        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-sans">
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
             {{ $module->title }}
         </h1>
         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-4xl">
