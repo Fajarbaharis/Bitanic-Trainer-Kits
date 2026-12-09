@@ -274,7 +274,7 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
         // 1. Dashboard for student scopes KPI and today list to student's own schedule
         $dashRes = $this->actingAs($student)->get(route('dashboard'));
         $dashRes->assertOk();
-        $dashRes->assertSee('Dashboard Siswa Masih Dikembangkan');
+        $dashRes->assertSee('Precision Agriculture Learning Path');
         $dashRes->assertViewHas('todaySchedule', fn ($s) => $s && $s->id === $studentSchedule->id);
         $dashRes->assertViewHas('todaySchedulesList', fn ($list) => $list->contains('id', $studentSchedule->id) && $list->doesntContain('title', 'Praktikum Kelas Sebelah'));
 
