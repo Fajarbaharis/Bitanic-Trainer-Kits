@@ -64,7 +64,7 @@
 
         @if(! empty($schoolAdminData) || ! empty($guruData))
             <div class="text-xs text-slate-500 shrink-0 font-tabular self-start sm:self-end">
-                {{ \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l, d M Y · H:i') }} WIB
+                {{ \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l, d/m/Y · H:i') }} WIB
             </div>
         @elseif($user && $user->school)
             <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
@@ -85,25 +85,8 @@
     @elseif(! empty($guruData))
         @include('pages.dashboard.partials._guru')
 
-    @elseif($isSiswa)
-        <section class="rounded-2xl bg-white border border-slate-200/90 p-8 sm:p-12 shadow-2xs text-center">
-            <div class="max-w-md mx-auto space-y-3">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center mx-auto">
-                    <i data-lucide="wrench" class="w-6 h-6"></i>
-                </div>
-                <div class="space-y-1.5">
-                    <span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                        Dalam Pengembangan
-                    </span>
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900">
-                        Dashboard Siswa Masih Dikembangkan
-                    </h2>
-                    <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                        Halo <strong class="text-slate-700">{{ $user?->name ?? 'Siswa' }}</strong>, halaman dashboard khusus siswa saat ini sedang dalam tahap pengembangan.
-                    </p>
-                </div>
-            </div>
-        </section>
+    @elseif($isSiswa && ! empty($siswaData))
+        @include('pages.dashboard.partials._siswa')
 
     @else
         {{-- AUTHENTICATED DASHBOARD (Fallback) --}}
@@ -462,7 +445,7 @@
                                     <div class="min-w-0 space-y-0.5">
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <span class="font-tabular font-semibold text-slate-800">
-                                                {{ $sched->activity_date?->format('d/m') }} · {{ substr($sched->start_time ?? '', 0, 5) }}–{{ substr($sched->end_time ?? '', 0, 5) }}
+                                                {{ $sched->activity_date?->format('d/m/Y') }} · {{ substr($sched->start_time ?? '', 0, 5) }}–{{ substr($sched->end_time ?? '', 0, 5) }}
                                             </span>
                                             @if($sStatus === 'running')
                                                 <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">Berlangsung</span>

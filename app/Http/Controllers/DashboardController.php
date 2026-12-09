@@ -10,6 +10,7 @@ use App\Models\UserProfile;
 use App\Services\Academic\GuruDashboardService;
 use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Academic\SchoolAdminDashboardService;
+use App\Services\Academic\SiswaDashboardService;
 use App\Services\Academic\SuperuserDashboardService;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
@@ -32,7 +33,8 @@ class DashboardController extends Controller
         ScheduleContextResolver $scheduleResolver,
         SchoolAdminDashboardService $schoolAdminService,
         SuperuserDashboardService $superuserDashboardService,
-        GuruDashboardService $guruDashboardService
+        GuruDashboardService $guruDashboardService,
+        SiswaDashboardService $siswaDashboardService
     ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -241,6 +243,11 @@ class DashboardController extends Controller
             $guruData = $guruDashboardService->build($user, $devices, $anomalies, $nowWib);
         }
 
+        $siswaData = null;
+        if ($user && $user->isSiswa() && $user->effectiveSchoolId()) {
+            $siswaData = $siswaDashboardService->build($user, $devices, $nowWib);
+        }
+
         return view('pages.dashboard.dashboard', [
             'user' => $user,
             'devices' => $devices,
@@ -268,6 +275,7 @@ class DashboardController extends Controller
             'superuserData' => $superuserData,
             'schoolAdminData' => $schoolAdminData,
             'guruData' => $guruData,
+            'siswaData' => $siswaData,
         ]);
     }
 }
