@@ -121,30 +121,7 @@
         }
     },
     printQrSticker() {
-        if (!this.qrDataUrl) return;
-        const w = window.open('', '_blank', 'width=420,height=420');
-        if (!w) return;
-        const esc = (s) => String(s ?? '').replace(/[&<>'\x22]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\x22': '&quot;', '\x27': '&#39;' }[c]));
-        const safeSerial = esc(this.qrSerial);
-        const safeModel = esc(this.qrModel);
-        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
-            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
-            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
-            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
-            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
-            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
-            .model { font-size: 11px; color: #475569; margin-top: 4px; }
-            @media print { body { padding: 0; } }
-        </style></head><body>
-            <div class='label'>
-                <div class='brand'>BITANIC TRAINER KIT</div>
-                <img src='${esc(this.qrDataUrl)}' alt='QR ${safeSerial}' />
-                <div class='serial'>${safeSerial}</div>
-                <div class='model'>${safeModel}</div>
-            </div>
-            <script>window.onload = () => { window.print(); };<\/script>
-        </body></html>`);
-        w.document.close();
+        window.bitanicPrintQrSticker?.(this.qrSerial, this.qrModel, this.qrDataUrl);
     }
 }">
     <!-- Breadcrumb & Page Header -->
@@ -1355,3 +1332,40 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    window.bitanicPrintQrSticker = function (serial, model, qrDataUrl) {
+        if (!qrDataUrl) return;
+        const w = window.open('', '_blank', 'width=420,height=420');
+        if (!w) return;
+        const esc = (s) => String(s ?? '').replace(/[&<>'"]/g, (c) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        }[c]));
+        const safeSerial = esc(serial);
+        const safeModel = esc(model);
+        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
+            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
+            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
+            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
+            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
+            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
+            .model { font-size: 11px; color: #475569; margin-top: 4px; }
+            @media print { body { padding: 0; } }
+        </style></head><body>
+            <div class='label'>
+                <div class='brand'>BITANIC TRAINER KIT</div>
+                <img src='${esc(qrDataUrl)}' alt='QR ${safeSerial}' />
+                <div class='serial'>${safeSerial}</div>
+                <div class='model'>${safeModel}</div>
+            </div>
+            <script>window.onload = () => { window.print(); };<\/script>
+        </body></html>`);
+        w.document.close();
+    };
+</script>
+@endpush
