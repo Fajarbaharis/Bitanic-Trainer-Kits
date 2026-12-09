@@ -158,8 +158,10 @@
             <div x-show="scheduleForm.schedule_type === 'one_time'" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
                 <label class="block text-xs font-semibold text-slate-700">Tanggal &amp; Jam Eksekusi (WIB) *</label>
                 <input
-                    type="datetime-local"
+                    type="text"
+                    data-datetimepicker
                     x-model="scheduleForm.run_at"
+                    placeholder="DD/MM/YYYY JJ:MM"
                     :required="scheduleForm.schedule_type === 'one_time'"
                     class="w-full sm:w-72 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 font-tabular"
                 >
@@ -181,8 +183,10 @@
                 <div class="space-y-1">
                     <label class="block text-xs font-semibold text-slate-700">Jam Patokan Awal (WIB)</label>
                     <input
-                        type="time"
+                        type="text"
+                        data-timepicker
                         x-model="scheduleForm.anchor_time"
+                        placeholder="JJ:MM"
                         class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 font-tabular"
                     >
                 </div>
@@ -206,9 +210,11 @@
 
                     <div class="flex items-center gap-1.5">
                         <input
-                            type="time"
+                            type="text"
+                            data-timepicker
                             x-model="newDailyTimeInput"
-                            class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 font-tabular"
+                            placeholder="JJ:MM"
+                            class="w-24 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 font-tabular"
                         >
                         <button
                             type="button"

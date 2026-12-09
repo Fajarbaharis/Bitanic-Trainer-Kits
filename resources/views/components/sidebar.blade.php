@@ -60,17 +60,16 @@
                     minute: '2-digit',
                     second: '2-digit'
                 });
-                this.dateFormatter = new Intl.DateTimeFormat('id-ID', {
+                this.dateFormatter = new Intl.DateTimeFormat('en-GB', {
                     timeZone: 'Asia/Jakarta',
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
+                    day: '2-digit',
+                    month: '2-digit',
                     year: 'numeric'
                 });
-                this.shortDateFormatter = new Intl.DateTimeFormat('id-ID', {
+                this.shortDateFormatter = new Intl.DateTimeFormat('en-GB', {
                     timeZone: 'Asia/Jakarta',
-                    day: 'numeric',
-                    month: 'short'
+                    day: '2-digit',
+                    month: '2-digit'
                 });
             } catch (e) {
                 // Fallback if Intl not available
@@ -93,8 +92,8 @@
             } else {
                 const pad = (n) => String(n).padStart(2, '0');
                 this.timeString = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-                this.dateString = now.toLocaleDateString('id-ID');
-                this.shortDateString = `${now.getDate()}/${now.getMonth() + 1}`;
+                this.dateString = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+                this.shortDateString = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
             }
         }
     }"
@@ -111,13 +110,13 @@
             <span class="font-mono text-base font-bold tracking-tight text-slate-800 font-tabular" x-text="timeString">{{ now()->timezone('Asia/Jakarta')->format('H:i:s') }}</span>
             <span class="text-[11px] font-semibold text-slate-500 tracking-wide">WIB</span>
         </div>
-        <span class="text-xs font-medium text-slate-500 tracking-normal mt-0.5" x-text="dateString">{{ now()->timezone('Asia/Jakarta')->locale('id')->isoFormat('dddd, D MMMM YYYY') }}</span>
+        <span class="text-xs font-medium text-slate-500 tracking-normal mt-0.5 font-tabular" x-text="dateString">{{ now()->timezone('Asia/Jakarta')->format('d/m/Y') }}</span>
     </div>
 
     <!-- Collapsed Clock Display -->
     <div x-show="sidebarCollapsed" class="flex flex-col items-center justify-center text-center">
         <span class="font-mono text-xs font-bold tracking-tight text-slate-800 font-tabular" x-text="timeString ? timeString.substring(0, 5) : '{{ now()->timezone('Asia/Jakarta')->format('H:i') }}'">{{ now()->timezone('Asia/Jakarta')->format('H:i') }}</span>
-        <span class="text-[10px] font-medium text-slate-500 leading-tight" x-text="shortDateString">{{ now()->timezone('Asia/Jakarta')->locale('id')->isoFormat('D MMM') }}</span>
+        <span class="text-[10px] font-medium text-slate-500 leading-tight font-tabular" x-text="shortDateString">{{ now()->timezone('Asia/Jakarta')->format('d/m') }}</span>
         <span class="text-[9px] font-bold text-slate-400 tracking-wider">WIB</span>
     </div>
 </div>

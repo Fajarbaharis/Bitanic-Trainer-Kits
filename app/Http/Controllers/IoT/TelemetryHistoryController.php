@@ -151,8 +151,8 @@ class TelemetryHistoryController extends Controller
 
         if ($validationError === null) {
             if ($request->filled('start_date') && $request->filled('end_date')) {
-                $startFormatted = Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y');
-                $endFormatted = Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y');
+                $startFormatted = Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->format('d/m/Y');
+                $endFormatted = Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->format('d/m/Y');
 
                 if ($startDate === $endDate && ($startTime || $endTime)) {
                     $timeWindow = ($startTime ?? '00:00').'–'.($endTime ?? '23:59');
@@ -163,10 +163,10 @@ class TelemetryHistoryController extends Controller
                     $periodLabel = "{$startPart} – {$endPart} (WIB)";
                 }
             } elseif ($request->filled('start_date')) {
-                $periodLabel = 'Sejak '.Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
+                $periodLabel = 'Sejak '.Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Jakarta')->format('d/m/Y')
                     .($startTime ? " {$startTime}" : '').' (WIB)';
             } elseif ($request->filled('end_date')) {
-                $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->isoFormat('D MMM Y')
+                $periodLabel = 'Sampai '.Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Jakarta')->format('d/m/Y')
                     .($endTime ? " {$endTime}" : '').' (WIB)';
             } elseif ($selectedRange === '24h') {
                 $periodLabel = '24 Jam Terakhir (WIB)';

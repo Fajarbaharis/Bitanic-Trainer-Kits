@@ -196,14 +196,14 @@
                 <div>
                     <span class="text-[11px] font-medium text-slate-400 block">Tanggal Efektif Mulai</span>
                     <span class="font-tabular text-xs font-semibold text-slate-800 mt-1 block">
-                        {{ $license->start_date ? $license->start_date->translatedFormat('d M Y') : '—' }}
+                        {{ $license->start_date ? $license->start_date->format('d/m/Y') : '—' }}
                     </span>
                 </div>
 
                 <div>
                     <span class="text-[11px] font-medium text-slate-400 block">Tanggal Kedaluwarsa</span>
                     <span class="font-tabular text-xs font-semibold text-slate-800 mt-1 block">
-                        {{ $license->expiration_date ? $license->expiration_date->translatedFormat('d M Y') : '—' }}
+                        {{ $license->expiration_date ? $license->expiration_date->format('d/m/Y') : '—' }}
                     </span>
                     <span class="text-[10px] text-slate-400">Pukul 00:00:00 WIB</span>
                 </div>
@@ -262,7 +262,7 @@
                     <span class="text-slate-600">
                         {{ $license->lastAuthorizedBy->name ?? 'Sistem' }}
                         @if($license->last_authorized_at)
-                            <span class="text-slate-400 font-tabular">({{ $license->last_authorized_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y H:i') }} WIB)</span>
+                            <span class="text-slate-400 font-tabular">({{ $license->last_authorized_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB)</span>
                         @endif
                     </span>
                 </div>
@@ -475,7 +475,7 @@
                         @endif
                     </div>
                     <div class="text-[11px] text-slate-400 whitespace-nowrap font-tabular shrink-0 text-right">
-                        {{ $log->created_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y H:i:s') }} WIB
+                        {{ $log->created_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i:s') }} WIB
                     </div>
                 </div>
             @empty
@@ -518,10 +518,12 @@
                         Tanggal Mulai Efektif <span class="text-rose-500">*</span>
                     </label>
                     <input
-                        type="date"
+                        type="text"
+                        data-datepicker
                         id="start_date"
                         name="start_date"
                         value="{{ date('Y-m-d') }}"
+                        placeholder="DD/MM/YYYY"
                         required
                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                     >
@@ -551,7 +553,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="px-4 py-2 text-xs font-semibold text-white bg-[#0c3c26] rounded-xl hover:bg-[#0c3c26]/90 shadow-xs transition-colors"
+                        class="px-4 py-2 text-xs font-semibold text-white bg-[#0c3c26] rounded-xl hover:bg-[#092d1c] shadow-xs transition-colors"
                     >
                         Aktifkan Lisensi
                     </button>
@@ -597,8 +599,8 @@
                             Penyambungan Otomatis (+365 Hari / 1 Tahun Penuh)
                         </div>
                         <p class="text-[11px] text-emerald-800 leading-relaxed">
-                            Lisensi saat ini masih aktif (sisa <strong class="font-tabular">{{ $license->days_remaining }} hari</strong> hingga <strong class="font-tabular">{{ $chainedStart->translatedFormat('d M Y') }}</strong>).
-                            Term perpanjangan otomatis disambung mulai <strong class="font-tabular">{{ $chainedStart->translatedFormat('d M Y') }}</strong> s.d. <strong class="font-tabular">{{ $chainedEnd->translatedFormat('d M Y') }}</strong> sehingga sisa masa aktif tidak hangus.
+                            Lisensi saat ini masih aktif (sisa <strong class="font-tabular">{{ $license->days_remaining }} hari</strong> hingga <strong class="font-tabular">{{ $chainedStart->format('d/m/Y') }}</strong>).
+                            Term perpanjangan otomatis disambung mulai <strong class="font-tabular">{{ $chainedStart->format('d/m/Y') }}</strong> s.d. <strong class="font-tabular">{{ $chainedEnd->format('d/m/Y') }}</strong> sehingga sisa masa aktif tidak hangus.
                         </p>
                     </div>
                 @else
@@ -607,14 +609,15 @@
                             Tanggal Mulai Term Baru (Opsional)
                         </label>
                         <input
-                            type="date"
+                            type="text"
+                            data-datepicker
                             id="renewal_start_date"
                             name="renewal_start_date"
-                            placeholder="Biarkan kosong untuk mulai hari ini"
+                            placeholder="DD/MM/YYYY (kosongkan untuk hari ini)"
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         >
                         <p class="text-[11px] text-slate-400 mt-1">
-                            Jika dikosongkan, term perpanjangan otomatis dimulai hari ini ({{ now('Asia/Jakarta')->translatedFormat('d M Y') }} WIB).
+                            Jika dikosongkan, term perpanjangan otomatis dimulai hari ini ({{ now('Asia/Jakarta')->format('d/m/Y') }} WIB).
                         </p>
                     </div>
                 @endif
@@ -681,10 +684,12 @@
                         Tanggal Mulai Efektif Baru <span class="text-rose-500">*</span>
                     </label>
                     <input
-                        type="date"
+                        type="text"
+                        data-datepicker
                         id="corr_start_date"
                         name="start_date"
                         value="{{ $license->start_date ? $license->start_date->format('Y-m-d') : date('Y-m-d') }}"
+                        placeholder="DD/MM/YYYY"
                         required
                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                     >
@@ -791,10 +796,12 @@
                                         Tanggal BAST <span class="text-rose-500">*</span>
                                     </label>
                                     <input
-                                        type="date"
+                                        type="text"
+                                        data-datepicker
                                         name="handover_date"
-                                        max="{{ date('Y-m-d') }}"
+                                        data-max-date="{{ date('Y-m-d') }}"
                                         value="{{ date('Y-m-d') }}"
+                                        placeholder="DD/MM/YYYY"
                                         required
                                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
                                     >
@@ -907,7 +914,7 @@
                                         Sekolah telah memiliki lisensi aktif. BAST unit tambahan ini akan memperbarui/memperpanjang hak akses lisensi institusi menjadi 1 tahun dari tanggal BAST secara otomatis (dengan perlindungan <em>floor protection</em>).
                                     </p>
                                     <div class="text-[11px] text-slate-600 bg-white/80 p-2 rounded-lg border border-emerald-200/60 font-mono">
-                                        Kedaluwarsa Saat Ini: {{ $license->expiration_date ? $license->expiration_date->format('d M Y') : '—' }}
+                                        Kedaluwarsa Saat Ini: {{ $license->expiration_date ? $license->expiration_date->format('d/m/Y') : '—' }}
                                     </div>
                                 @endif
                             </div>

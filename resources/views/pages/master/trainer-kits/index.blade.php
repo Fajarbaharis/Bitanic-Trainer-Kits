@@ -429,7 +429,7 @@
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <div class="font-mono text-xs font-semibold text-slate-800">{{ $item->hardware_revision ?? 'rev1.0' }}</div>
                                     <div class="text-[11px] text-slate-400 font-tabular mt-0.5">
-                                        {{ $item->registered_at?->translatedFormat('d M Y, H:i') ?? '—' }}
+                                        {{ $item->registered_at?->format('d/m/Y, H:i') ?? '—' }}
                                     </div>
                                 </td>
                             @else
@@ -484,11 +484,11 @@
                                             {{ $item->handover->bast_number }}
                                         </div>
                                         <div class="text-[10px] text-slate-400 font-tabular">
-                                            {{ $item->handover_date->translatedFormat('d M Y') }}
+                                            {{ $item->handover_date->format('d/m/Y') }}
                                         </div>
                                     @elseif($item->handover_date)
                                         <div class="text-[11px] text-slate-700 font-tabular">
-                                            {{ $item->handover_date->translatedFormat('d M Y') }}
+                                            {{ $item->handover_date->format('d/m/Y') }}
                                         </div>
                                     @elseif($item->status === 'registered')
                                         <span class="text-slate-300 text-[11px]" title="Unit stok gudang, belum dilakukan transaksi penjualan">—</span>
@@ -509,7 +509,7 @@
                                         </span>
                                         @if($item->warranty_expiration_date)
                                             <div class="text-[10px] text-slate-400 font-tabular mt-0.5">
-                                                Hingga {{ $item->warranty_expiration_date->translatedFormat('d M Y') }}
+                                                Hingga {{ $item->warranty_expiration_date->format('d/m/Y') }}
                                             </div>
                                         @endif
                                     @endif
@@ -1007,10 +1007,12 @@
                                     Tanggal Transaksi Penjualan <span class="text-rose-500">*</span>
                                 </label>
                                 <input
-                                    type="date"
+                                    type="text"
+                                    data-datepicker
                                     name="sold_at"
-                                    max="{{ date('Y-m-d') }}"
+                                    data-max-date="{{ date('Y-m-d') }}"
                                     value="{{ date('Y-m-d') }}"
+                                    placeholder="DD/MM/YYYY"
                                     required
                                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
                                 >
@@ -1137,7 +1139,7 @@
                                     placeholder="Contoh: BAST/2026/0001"
                                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
                                 >
-                                <span class="text-[10px] text-slate-400 mt-0.5 block">Satu nomor BAST menaungi seluruh unit terpilih.</span>
+                                <span class="text-[10px] text-slate-400 mt-0.5 block">Satu nomor BAST resmi menaungi seluruh unit terpilih.</span>
                             </div>
 
                             <div class="grid grid-cols-2 gap-2.5">
@@ -1146,10 +1148,12 @@
                                         Tanggal BAST <span class="text-rose-500">*</span>
                                     </label>
                                     <input
-                                        type="date"
+                                        type="text"
+                                        data-datepicker
                                         name="handover_date"
-                                        max="{{ date('Y-m-d') }}"
+                                        data-max-date="{{ date('Y-m-d') }}"
                                         value="{{ date('Y-m-d') }}"
+                                        placeholder="DD/MM/YYYY"
                                         required
                                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
                                     >

@@ -136,7 +136,7 @@ class IrrigationSchedule extends Model
     {
         return match ($this->schedule_type) {
             'one_time' => $this->run_at
-                ? 'Sekali pada '.$this->run_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i').' WIB'
+                ? 'Sekali pada '.$this->run_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB'
                 : 'Sekali saja',
             'interval' => 'Setiap '.($this->interval_hours ?? 1).' jam sekali (mulai '.($this->anchor_time ?: '07:00').' WIB)',
             'daily_fixed' => 'Setiap hari jam '.implode(', ', (array) ($this->daily_times ?? [])).' WIB',

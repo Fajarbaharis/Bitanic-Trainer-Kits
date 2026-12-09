@@ -192,10 +192,10 @@
                                         {{ $arch->primary_plant_name ?? 'Uji Substrat (Tanpa Tanaman)' }}
                                     </td>
                                     <td class="px-5 py-3.5 font-tabular text-slate-600">
-                                        {{ $arch->planted_at?->translatedFormat('d M Y') ?? '-' }}
+                                        {{ $arch->planted_at?->format('d/m/Y') ?? '-' }}
                                     </td>
                                     <td class="px-5 py-3.5 font-tabular text-amber-800 font-semibold">
-                                        {{ $arch->harvested_at?->translatedFormat('d M Y, H:i') ?? '-' }}
+                                        {{ $arch->harvested_at?->format('d/m/Y, H:i') ?? '-' }}
                                     </td>
                                     <td class="px-5 py-3.5 text-right">
                                         <div class="inline-flex items-center gap-1.5">

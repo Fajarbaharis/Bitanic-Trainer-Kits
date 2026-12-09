@@ -444,11 +444,11 @@
                             </div>
                             <div>
                                 <span class="text-slate-400 block text-[11px]">Mulai Garansi Resmi</span>
-                                <span class="font-tabular font-semibold text-emerald-700">{{ $inventory->warranty_start_date?->translatedFormat('d M Y') ?? '—' }}</span>
+                                <span class="font-tabular font-semibold text-emerald-700">{{ $inventory->warranty_start_date?->format('d/m/Y') ?? '—' }}</span>
                             </div>
                             <div>
                                 <span class="text-slate-400 block text-[11px]">Berakhir Garansi (1 Tahun)</span>
-                                <span class="font-tabular font-semibold text-slate-900">{{ $inventory->warranty_expiration_date?->translatedFormat('d M Y') ?? '—' }}</span>
+                                <span class="font-tabular font-semibold text-slate-900">{{ $inventory->warranty_expiration_date?->format('d/m/Y') ?? '—' }}</span>
                             </div>
                             <div>
                                 <span class="text-slate-400 block text-[11px]">Petugas Pencatat</span>
@@ -465,14 +465,14 @@
                                         <div class="p-3 text-xs flex items-start justify-between hover:bg-slate-50 transition-colors">
                                             <div class="space-y-0.5">
                                                 <div class="font-medium text-slate-900 flex items-center gap-2">
-                                                    <span class="font-tabular text-slate-500 line-through">{{ $wLog->old_start_date?->translatedFormat('d M Y') ?? '—' }}</span>
+                                                    <span class="font-tabular text-slate-500 line-through">{{ $wLog->old_start_date?->format('d/m/Y') ?? '—' }}</span>
                                                     <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-slate-400"></i>
-                                                    <span class="font-tabular font-bold text-slate-900">{{ $wLog->new_start_date?->translatedFormat('d M Y') }}</span>
-                                                    <span class="text-[10px] text-slate-400 font-tabular">(Exp: {{ $wLog->new_expiration_date?->translatedFormat('d M Y') }})</span>
+                                                    <span class="font-tabular font-bold text-slate-900">{{ $wLog->new_start_date?->format('d/m/Y') }}</span>
+                                                    <span class="text-[10px] text-slate-400 font-tabular">(Exp: {{ $wLog->new_expiration_date?->format('d/m/Y') }})</span>
                                                 </div>
                                                 <p class="text-[11px] text-slate-600 italic">"{{ $wLog->reason }}"</p>
                                                 <div class="text-[10px] text-slate-400">
-                                                    Oleh: {{ $wLog->user?->name ?? 'Superuser' }} • {{ $wLog->created_at?->translatedFormat('d M Y, H:i') }}
+                                                    Oleh: {{ $wLog->user?->name ?? 'Superuser' }} • {{ $wLog->created_at?->format('d/m/Y, H:i') }}
                                                 </div>
                                             </div>
                                         </div>
@@ -633,7 +633,7 @@
                             <div class="space-y-1">
                                 <div class="flex items-center justify-between">
                                     <span class="font-bold text-slate-900 text-xs font-mono">{{ $log->action }}</span>
-                                    <span class="text-[10px] text-slate-400 font-tabular">{{ $log->created_at?->translatedFormat('d M H:i') }}</span>
+                                    <span class="text-[10px] text-slate-400 font-tabular">{{ $log->created_at?->format('d/m/Y, H:i') }}</span>
                                 </div>
 
                                 @if($log->from_status !== $log->to_status)
@@ -813,9 +813,11 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Transaksi</label>
                             <input
-                                type="date"
+                                type="text"
+                                data-datepicker
                                 name="sold_at"
                                 value="{{ date('Y-m-d') }}"
+                                placeholder="DD/MM/YYYY"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
                             >
                         </div>
@@ -969,11 +971,13 @@
                                         Tanggal BAST <span class="text-rose-500">*</span>
                                     </label>
                                     <input
-                                        type="date"
+                                        type="text"
+                                        data-datepicker
                                         name="handover_date"
-                                        max="{{ date('Y-m-d') }}"
+                                        data-max-date="{{ date('Y-m-d') }}"
                                         value="{{ date('Y-m-d') }}"
                                         x-model="handoverDate"
+                                        placeholder="DD/MM/YYYY"
                                         required
                                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                                     >
@@ -983,9 +987,11 @@
                                         Mulai Garansi
                                     </label>
                                     <input
-                                        type="date"
+                                        type="text"
+                                        data-datepicker
                                         name="warranty_start_date"
                                         value="{{ date('Y-m-d') }}"
+                                        placeholder="DD/MM/YYYY"
                                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                                     >
                                 </div>
@@ -1078,11 +1084,11 @@
                                         <div>
                                             <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
                                                 <span class="text-slate-500">Masa Aktif Berjalan:</span>
-                                                <span class="font-mono font-medium text-slate-800" x-text="currentExpiration ? currentExpiration + ' (' + currentDaysRemaining + ' hari lagi)' : '—'"></span>
+                                                <span class="font-mono font-medium text-slate-800" x-text="currentExpiration ? (window.formatBitanicDate ? window.formatBitanicDate(currentExpiration) : currentExpiration) + ' (' + currentDaysRemaining + ' hari lagi)' : '—'"></span>
                                             </div>
                                             <div class="flex items-baseline justify-between py-1 border-b border-slate-200/60">
                                                 <span class="text-slate-500">Tanggal Kedaluwarsa Baru:</span>
-                                                <span class="font-mono font-bold text-emerald-700" x-text="effectiveExpiration ?? '—'"></span>
+                                                <span class="font-mono font-bold text-emerald-700" x-text="effectiveExpiration ? (window.formatBitanicDate ? window.formatBitanicDate(effectiveExpiration) : effectiveExpiration) : '—'"></span>
                                             </div>
                                             <div class="pt-1 text-[11px]">
                                                 <template x-if="isFloorProtected">
@@ -1154,9 +1160,11 @@
                             Tanggal Mulai Garansi Baru <span class="text-rose-500">*</span>
                         </label>
                         <input
-                            type="date"
+                            type="text"
+                            data-datepicker
                             name="warranty_start_date"
                             value="{{ old('warranty_start_date', $inventory->warranty_start_date?->format('Y-m-d') ?? date('Y-m-d')) }}"
+                            placeholder="DD/MM/YYYY"
                             required
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                         >

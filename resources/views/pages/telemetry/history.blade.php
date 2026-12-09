@@ -355,10 +355,12 @@
                         Dari Tanggal (WIB)
                     </label>
                     <input
-                        type="date"
+                        type="text"
+                        data-datepicker
                         id="filter_start_date"
                         name="start_date"
                         value="{{ $startDate }}"
+                        placeholder="DD/MM/YYYY"
                         onchange="this.form.requestSubmit()"
                         class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-600 transition-colors font-tabular"
                     />
@@ -369,11 +371,13 @@
                         Dari Jam (WIB, Opsional)
                     </label>
                     <input
-                        type="time"
+                        type="text"
+                        data-timepicker
                         id="filter_start_time"
                         name="start_time"
                         value="{{ $startTime ?? '' }}"
-                        onchange="const d = this.form.querySelector('#filter_start_date'); if (this.value && d && !d.value) { d.value = '{{ now()->setTimezone('Asia/Jakarta')->format('Y-m-d') }}'; } this.form.requestSubmit();"
+                        placeholder="JJ:MM"
+                        onchange="const d = this.form.querySelector('#filter_start_date'); if (this.value && d && !d.value) { const today = '{{ now()->setTimezone('Asia/Jakarta')->format('Y-m-d') }}'; d.value = today; d._flatpickr?.setDate(today, false); } this.form.requestSubmit();"
                         class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-600 transition-colors font-tabular"
                     />
                 </div>
@@ -383,10 +387,12 @@
                         Sampai Tanggal (WIB)
                     </label>
                     <input
-                        type="date"
+                        type="text"
+                        data-datepicker
                         id="filter_end_date"
                         name="end_date"
                         value="{{ $endDate }}"
+                        placeholder="DD/MM/YYYY"
                         onchange="this.form.requestSubmit()"
                         class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-600 transition-colors font-tabular"
                     />
@@ -397,11 +403,13 @@
                         Sampai Jam (WIB, Opsional)
                     </label>
                     <input
-                        type="time"
+                        type="text"
+                        data-timepicker
                         id="filter_end_time"
                         name="end_time"
                         value="{{ $endTime ?? '' }}"
-                        onchange="const d = this.form.querySelector('#filter_end_date'); if (this.value && d && !d.value) { d.value = '{{ now()->setTimezone('Asia/Jakarta')->format('Y-m-d') }}'; } this.form.requestSubmit();"
+                        placeholder="JJ:MM"
+                        onchange="const d = this.form.querySelector('#filter_end_date'); if (this.value && d && !d.value) { const today = '{{ now()->setTimezone('Asia/Jakarta')->format('Y-m-d') }}'; d.value = today; d._flatpickr?.setDate(today, false); } this.form.requestSubmit();"
                         class="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-emerald-600 transition-colors font-tabular"
                     />
                 </div>
@@ -486,7 +494,7 @@
                             $kOut = $k !== null && ($k < $kMin || $k > $kMax);
 
                             $timestampWib = $row->recorded_at
-                                ? $row->recorded_at->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s')
+                                ? $row->recorded_at->copy()->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s')
                                 : '—';
 
                             $drawerPayload = [

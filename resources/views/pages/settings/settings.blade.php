@@ -443,14 +443,14 @@
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
                         <span class="text-[11px] text-slate-400 font-medium block">Tanggal Efektif Mulai</span>
                         <span class="font-tabular font-bold text-xs text-slate-800 mt-1 block">
-                            {{ $license->start_date ? $license->start_date->translatedFormat('d M Y') : '—' }}
+                            {{ $license->start_date ? $license->start_date->format('d/m/Y') : '—' }}
                         </span>
                     </div>
 
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/60">
                         <span class="text-[11px] text-slate-400 font-medium block">Tanggal Berakhir Hak Akses</span>
                         <span class="font-tabular font-bold text-xs text-slate-800 mt-1 block">
-                            {{ $license->expiration_date ? $license->expiration_date->translatedFormat('d M Y') : '—' }}
+                            {{ $license->expiration_date ? $license->expiration_date->format('d/m/Y') : '—' }}
                         </span>
                         <span class="text-[10px] text-slate-400">Pukul 00:00:00 WIB</span>
                     </div>
@@ -512,7 +512,7 @@
                                         {{ $term->term_type_label }}
                                     </td>
                                     <td class="py-2.5 px-3 font-tabular whitespace-nowrap">
-                                        {{ $term->start_date->translatedFormat('d M Y') }} s.d. {{ $term->expiration_date->translatedFormat('d M Y') }}
+                                        {{ $term->start_date->format('d/m/Y') }} s.d. {{ $term->expiration_date->format('d/m/Y') }}
                                     </td>
                                     <td class="py-2.5 px-3 whitespace-nowrap">
                                         @if($term->computed_status === 'active')

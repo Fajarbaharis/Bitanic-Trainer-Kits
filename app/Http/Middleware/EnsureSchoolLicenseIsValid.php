@@ -139,14 +139,14 @@ class EnsureSchoolLicenseIsValid
         // Tenant Admins get redirected to the license overview page with specific status warning
         if ($user->isAdmin()) {
             if ($status === SchoolLicense::STATUS_EXPIRED) {
-                $formattedExp = $license->expiration_date?->translatedFormat('d F Y') ?? 'sebelumnya';
+                $formattedExp = $license->expiration_date?->format('d/m/Y') ?? 'sebelumnya';
 
                 return redirect()->route('school.license.show')
                     ->with('error', "Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir pada {$formattedExp}. Operasi sistem dibatasi hingga lisensi diperpanjang.");
             }
 
             if ($status === SchoolLicense::STATUS_PENDING) {
-                $formattedStart = $license->start_date?->translatedFormat('d F Y') ?? 'jadwal efektif';
+                $formattedStart = $license->start_date?->format('d/m/Y') ?? 'jadwal efektif';
 
                 return redirect()->route('school.license.show')
                     ->with('error', "Lisensi LMS Bitanic sekolah Anda berstatus Menunggu Efektif (mulai {$formattedStart}). Operasi sistem belum dapat digunakan.");

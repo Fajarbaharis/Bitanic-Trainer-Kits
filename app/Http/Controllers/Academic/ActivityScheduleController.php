@@ -151,8 +151,8 @@ class ActivityScheduleController extends Controller
             $weekDays[] = [
                 'date' => $dateStr,
                 'day_name' => $day->locale('id')->isoFormat('dddd'),
-                'short_date' => $day->locale('id')->isoFormat('D MMM'),
-                'full_label' => $day->locale('id')->isoFormat('dddd, D MMM Y'),
+                'short_date' => $day->format('d/m/Y'),
+                'full_label' => $day->locale('id')->translatedFormat('l, d/m/Y'),
                 'is_today' => $dateStr === $todayWib,
                 'is_past' => $dateStr < $todayWib,
                 'is_selected' => $selectedDate !== null && $dateStr === $selectedDate,

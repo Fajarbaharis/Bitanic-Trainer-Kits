@@ -94,7 +94,7 @@
                 @elseif($effectiveStatus === 'pending')
                     <p class="font-semibold text-slate-800">Informasi Aktivasi Otomatis:</p>
                     <ol class="list-decimal list-inside space-y-1 pl-1">
-                        <li>Lisensi sekolah Anda telah terdaftar dan dijadwalkan aktif mulai tanggal <strong>{{ $license?->start_date ? $license->start_date->translatedFormat('d F Y') : 'jadwal efektif' }}</strong>.</li>
+                        <li>Lisensi sekolah Anda telah terdaftar dan dijadwalkan aktif mulai tanggal <strong>{{ $license?->start_date ? $license->start_date->format('d/m/Y') : 'jadwal efektif' }}</strong>.</li>
                         <li>Seluruh modul praktikum, perangkat Trainer Kit IoT, dan laporan praktikum akan terbuka otomatis saat tanggal efektif tercapai.</li>
                         <li>Jika sekolah memerlukan penyesuaian jadwal lebih awal, hubungi Administrator Sekolah atau Dukungan Bitanic.</li>
                     </ol>
