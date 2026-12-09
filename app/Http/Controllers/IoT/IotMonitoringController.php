@@ -37,7 +37,7 @@ class IotMonitoringController extends Controller
         $context = $contextResolver->resolve($request, $user);
         $targetSchoolId = $context->targetSchoolId;
         $isSuperuser = $context->isSuperuser;
-        $schoolId = $user?->school_id;
+        $schoolId = $user?->effectiveSchoolId();
 
         $isGuru = (bool) ($user && $user->isGuru());
         $isSiswa = (bool) ($user && $user->isSiswa());
@@ -544,7 +544,7 @@ class IotMonitoringController extends Controller
             'provenance' => $latest?->provenance,
             'provenance_label' => $provenanceLabel,
             'recorded_at' => $latest?->recorded_at?->diffForHumans() ?? 'Belum Ada Transmisi Data',
-            'recorded_at_short' => $latest?->recorded_at?->format('d/m H:i:s') ?? '—',
+            'recorded_at_short' => $latest?->recorded_at?->format('d/m/Y H:i:s') ?? '—',
             'recorded_at_iso' => $latest?->recorded_at?->toIso8601String(),
             'health_score' => $healthScore,
             'health_label' => $healthLabel,

@@ -27,7 +27,7 @@ class Department extends Model
     {
         static::creating(function (Department $department) {
             if (empty($department->school_id)) {
-                $userSchoolId = auth()->user()?->school_id;
+                $userSchoolId = auth()->user()?->effectiveSchoolId();
                 if (! empty($userSchoolId)) {
                     $department->school_id = $userSchoolId;
                 }

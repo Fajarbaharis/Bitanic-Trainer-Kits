@@ -89,7 +89,7 @@ class ExportTelemetryCsvAction
                     : '—';
 
                 $timestampWib = $row->recorded_at
-                    ? $row->recorded_at->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s')
+                    ? $row->recorded_at->copy()->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s')
                     : '—';
 
                 fputcsv($handle, [

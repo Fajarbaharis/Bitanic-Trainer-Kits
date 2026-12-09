@@ -235,7 +235,7 @@
                                 <div class="flex items-center gap-1.5 text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-1.5">
                                     <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
                                     <span class="truncate font-medium">
-                                        Jadwal: {{ $latestModuleSchedule->activity_date?->format('d M Y') }}
+                                        Jadwal: {{ $latestModuleSchedule->activity_date?->format('d/m/Y') }}
                                         @if($latestModuleSchedule->device)
                                             · {{ $latestModuleSchedule->device->code }}
                                         @endif

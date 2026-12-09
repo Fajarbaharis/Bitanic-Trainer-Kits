@@ -25,7 +25,7 @@ class StudentGroup extends Model
         static::creating(function (StudentGroup $group) {
             if (empty($group->school_id)) {
                 $group->school_id = $group->classroom?->school_id
-                    ?? auth()->user()?->school_id;
+                    ?? auth()->user()?->effectiveSchoolId();
             }
         });
     }

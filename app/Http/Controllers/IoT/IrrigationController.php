@@ -565,7 +565,7 @@ class IrrigationController extends Controller
                     'daily_times' => array_values((array) ($sched->daily_times ?? ['07:00', '17:00'])),
                     'is_active' => (bool) $sched->is_active,
                     'next_run_label' => $sched->next_run_at
-                        ? $sched->next_run_at->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i').' WIB'
+                        ? $sched->next_run_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB'
                         : '—',
                     'is_blocked_by_switch' => $slotMode !== 'auto',
                     'switch_mode' => $slotMode,
@@ -579,9 +579,9 @@ class IrrigationController extends Controller
 
                 return [
                     'id' => $log->id,
-                    'started_at_label' => $jakartaStart ? $jakartaStart->translatedFormat('d M Y, H:i:s') : '—',
+                    'started_at_label' => $jakartaStart ? $jakartaStart->format('d/m/Y, H:i:s') : '—',
                     'time_label' => $jakartaStart ? $jakartaStart->format('H:i:s').' WIB' : '—',
-                    'date_label' => $jakartaStart ? $jakartaStart->translatedFormat('d M Y') : '',
+                    'date_label' => $jakartaStart ? $jakartaStart->format('d/m/Y') : '',
                     'media_slot' => $log->media_slot,
                     'trigger_source' => $log->trigger_source,
                     'action' => $log->action,

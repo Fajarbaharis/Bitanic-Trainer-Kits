@@ -121,30 +121,7 @@
         }
     },
     printQrSticker() {
-        if (!this.qrDataUrl) return;
-        const w = window.open('', '_blank', 'width=420,height=420');
-        if (!w) return;
-        const esc = (s) => String(s ?? '').replace(/[&<>'\x22]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\x22': '&quot;', '\x27': '&#39;' }[c]));
-        const safeSerial = esc(this.qrSerial);
-        const safeModel = esc(this.qrModel);
-        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
-            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
-            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
-            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
-            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
-            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
-            .model { font-size: 11px; color: #475569; margin-top: 4px; }
-            @media print { body { padding: 0; } }
-        </style></head><body>
-            <div class='label'>
-                <div class='brand'>BITANIC TRAINER KIT</div>
-                <img src='${esc(this.qrDataUrl)}' alt='QR ${safeSerial}' />
-                <div class='serial'>${safeSerial}</div>
-                <div class='model'>${safeModel}</div>
-            </div>
-            <script>window.onload = () => { window.print(); };<\/script>
-        </body></html>`);
-        w.document.close();
+        window.bitanicPrintQrSticker?.(this.qrSerial, this.qrModel, this.qrDataUrl);
     }
 }">
     <!-- Breadcrumb & Page Header -->
@@ -452,7 +429,7 @@
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <div class="font-mono text-xs font-semibold text-slate-800">{{ $item->hardware_revision ?? 'rev1.0' }}</div>
                                     <div class="text-[11px] text-slate-400 font-tabular mt-0.5">
-                                        {{ $item->registered_at?->translatedFormat('d M Y, H:i') ?? '—' }}
+                                        {{ $item->registered_at?->format('d/m/Y, H:i') ?? '—' }}
                                     </div>
                                 </td>
                             @else
@@ -507,11 +484,11 @@
                                             {{ $item->handover->bast_number }}
                                         </div>
                                         <div class="text-[10px] text-slate-400 font-tabular">
-                                            {{ $item->handover_date->translatedFormat('d M Y') }}
+                                            {{ $item->handover_date->format('d/m/Y') }}
                                         </div>
                                     @elseif($item->handover_date)
                                         <div class="text-[11px] text-slate-700 font-tabular">
-                                            {{ $item->handover_date->translatedFormat('d M Y') }}
+                                            {{ $item->handover_date->format('d/m/Y') }}
                                         </div>
                                     @elseif($item->status === 'registered')
                                         <span class="text-slate-300 text-[11px]" title="Unit stok gudang, belum dilakukan transaksi penjualan">—</span>
@@ -532,7 +509,7 @@
                                         </span>
                                         @if($item->warranty_expiration_date)
                                             <div class="text-[10px] text-slate-400 font-tabular mt-0.5">
-                                                Hingga {{ $item->warranty_expiration_date->translatedFormat('d M Y') }}
+                                                Hingga {{ $item->warranty_expiration_date->format('d/m/Y') }}
                                             </div>
                                         @endif
                                     @endif
@@ -544,7 +521,7 @@
                                 <div class="inline-flex items-center gap-1.5">
                                     <button
                                         type="button"
-                                        @click="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)))"
+                                        @click.stop="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)))"
                                         class="inline-flex items-center justify-center p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                                         title="Lihat & Cetak QR Code"
                                         aria-label="Lihat QR Code {{ $item->serial_number }}"
@@ -588,7 +565,7 @@
         role="dialog"
         aria-modal="true"
     >
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="closeModal()"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
 
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
@@ -830,7 +807,7 @@
             }
         }"
     >
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="settingsModalOpen = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
 
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
@@ -961,7 +938,7 @@
 
     <!-- Batch Sale Modal -->
     <div x-show="batchSaleModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="batchSaleModalOpen = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1030,10 +1007,12 @@
                                     Tanggal Transaksi Penjualan <span class="text-rose-500">*</span>
                                 </label>
                                 <input
-                                    type="date"
+                                    type="text"
+                                    data-datepicker
                                     name="sold_at"
-                                    max="{{ date('Y-m-d') }}"
+                                    data-max-date="{{ date('Y-m-d') }}"
                                     value="{{ date('Y-m-d') }}"
+                                    placeholder="DD/MM/YYYY"
                                     required
                                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
                                 >
@@ -1112,7 +1091,7 @@
 
     <!-- Batch Handover & BAST Modal -->
     <div x-show="batchBastModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity" @click="batchBastModalOpen = false"></div>
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1160,7 +1139,7 @@
                                     placeholder="Contoh: BAST/2026/0001"
                                     class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
                                 >
-                                <span class="text-[10px] text-slate-400 mt-0.5 block">Satu nomor BAST menaungi seluruh unit terpilih.</span>
+                                <span class="text-[10px] text-slate-400 mt-0.5 block">Satu nomor BAST resmi menaungi seluruh unit terpilih.</span>
                             </div>
 
                             <div class="grid grid-cols-2 gap-2.5">
@@ -1169,10 +1148,12 @@
                                         Tanggal BAST <span class="text-rose-500">*</span>
                                     </label>
                                     <input
-                                        type="date"
+                                        type="text"
+                                        data-datepicker
                                         name="handover_date"
-                                        max="{{ date('Y-m-d') }}"
+                                        data-max-date="{{ date('Y-m-d') }}"
                                         value="{{ date('Y-m-d') }}"
+                                        placeholder="DD/MM/YYYY"
                                         required
                                         class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono"
                                     >
@@ -1300,7 +1281,6 @@
         @keydown.escape.window="qrModalOpen = false"
     >
         <div
-            @click.away="qrModalOpen = false"
             class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden"
         >
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -1355,3 +1335,40 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    window.bitanicPrintQrSticker = function (serial, model, qrDataUrl) {
+        if (!qrDataUrl) return;
+        const w = window.open('', '_blank', 'width=420,height=420');
+        if (!w) return;
+        const esc = (s) => String(s ?? '').replace(/[&<>'"]/g, (c) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        }[c]));
+        const safeSerial = esc(serial);
+        const safeModel = esc(model);
+        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
+            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
+            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
+            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
+            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
+            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
+            .model { font-size: 11px; color: #475569; margin-top: 4px; }
+            @media print { body { padding: 0; } }
+        </style></head><body>
+            <div class='label'>
+                <div class='brand'>BITANIC TRAINER KIT</div>
+                <img src='${esc(qrDataUrl)}' alt='QR ${safeSerial}' />
+                <div class='serial'>${safeSerial}</div>
+                <div class='model'>${safeModel}</div>
+            </div>
+            <script>window.onload = () => { window.print(); };<\/script>
+        </body></html>`);
+        w.document.close();
+    };
+</script>
+@endpush

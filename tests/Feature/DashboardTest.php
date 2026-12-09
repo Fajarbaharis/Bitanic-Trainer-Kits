@@ -416,7 +416,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($student)->get('/');
 
         $response->assertOk();
-        $response->assertSee('Dashboard Siswa Masih Dikembangkan');
+        $response->assertSee('Precision Agriculture Learning Path');
         $response->assertDontSee('LKS Menunggu Review');
         $response->assertDontSee('4 Laporan Praktikan');
 
@@ -1058,5 +1058,70 @@ class DashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Belum ada transmisi hardware dalam 24 jam terakhir');
+    }
+
+    public function test_student_dashboard_renders_real_learning_progress_and_kit_status(): void
+    {
+        $siswa = User::factory()->create([
+            'role' => 'siswa',
+            'name' => 'Raka Pratama',
+            'school_id' => $this->defaultSchool->id,
+            'password_changed_at' => now(),
+        ]);
+
+        $module1 = ModulePracticum::create([
+            'school_id' => $this->defaultSchool->id,
+            'is_global' => false,
+            'meeting_number' => 1,
+            'title' => 'Dasar Pertanian Presisi',
+            'subtitle' => 'Pengenalan ATPH 4.0',
+            'duration_minutes' => 90,
+        ]);
+
+        $module2 = ModulePracticum::create([
+            'school_id' => $this->defaultSchool->id,
+            'is_global' => false,
+            'meeting_number' => 2,
+            'title' => 'Sensor & Akuisisi Data',
+            'subtitle' => 'Pembacaan Modbus',
+            'duration_minutes' => 90,
+        ]);
+
+        StudentReport::create([
+            'user_id' => $siswa->id,
+            'module_id' => $module1->id,
+            'status' => 'graded',
+            'final_grade' => 88.0,
+            'teacher_feedback' => 'Laporan pengamatan sangat baik.',
+        ]);
+
+        $device = Device::create([
+            'school_id' => $this->defaultSchool->id,
+            'code' => 'TK-SISWA-01',
+            'name' => 'Kit Praktikum A',
+            'is_active' => true,
+            'last_seen_at' => now(),
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $device->id,
+            'provenance' => 'hardware',
+            'humidity' => 62.0,
+            'temperature' => 26.4,
+            'ph' => 6.6,
+            'ec' => 1450.0,
+            'recorded_at' => now(),
+        ]);
+
+        $response = $this->actingAs($siswa)->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Selamat Datang, Raka Pratama!');
+        $response->assertSee('Precision Agriculture Learning Path');
+        $response->assertSee('Dasar Pertanian Presisi');
+        $response->assertSee('Sensor &amp; Akuisisi Data', false);
+        $response->assertSee('TK-SISWA-01');
+        $response->assertSee('Laporan pengamatan sangat baik.');
+        $response->assertDontSee('Dashboard Siswa Masih Dikembangkan');
     }
 }

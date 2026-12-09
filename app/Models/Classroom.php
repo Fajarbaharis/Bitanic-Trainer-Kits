@@ -25,7 +25,7 @@ class Classroom extends Model
     {
         static::creating(function (Classroom $classroom) {
             if (empty($classroom->school_id)) {
-                $userSchoolId = auth()->user()?->school_id;
+                $userSchoolId = auth()->user()?->effectiveSchoolId();
                 if (! empty($userSchoolId)) {
                     $classroom->school_id = $userSchoolId;
                 }

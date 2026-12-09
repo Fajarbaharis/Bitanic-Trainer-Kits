@@ -278,7 +278,7 @@ class SuperuserDashboardService
                 'action' => $log->action,
                 'target_type' => $log->target_type,
                 'details' => $log->details ?: $log->action,
-                'time_label' => $log->created_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M, H:i').' WIB',
+                'time_label' => $log->created_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i').' WIB',
             ])
             ->values()
             ->all();

@@ -344,7 +344,7 @@
                         <span>Komunikasi terakhir:</span>
                         <span class="font-medium text-slate-600 font-tabular">
                             @if($kit->last_seen_at)
-                                {{ $kit->last_seen_at->timezone('Asia/Jakarta')->translatedFormat('d M, H:i') }} WIB
+                                {{ $kit->last_seen_at->timezone('Asia/Jakarta')->format('d/m/Y, H:i') }} WIB
                             @else
                                 —
                             @endif

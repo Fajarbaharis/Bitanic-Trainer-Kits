@@ -228,7 +228,6 @@
             >
                 <div
                     class="w-full max-w-md rounded-xl bg-white border border-slate-200 p-6 shadow-xl space-y-4"
-                    @click.outside="confirmDisableSimOpen = false"
                 >
                     <div class="space-y-1.5">
                         <h3 class="text-base font-bold text-slate-900">Matikan Mode Simulasi &amp; Bersihkan Data?</h3>
@@ -506,20 +505,24 @@
                         <label for="audit-date-from" class="text-[11px] font-medium text-slate-500">Dari</label>
                         <input
                             id="audit-date-from"
-                            type="date"
+                            type="text"
+                            data-datepicker
                             name="date_from"
                             value="{{ $af['date_from'] ?? '' }}"
-                            class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-tabular focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                            placeholder="DD/MM/YYYY"
+                            class="w-28 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-tabular focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         >
                     </div>
                     <div class="flex items-center gap-1.5">
                         <label for="audit-date-to" class="text-[11px] font-medium text-slate-500">Sampai</label>
                         <input
                             id="audit-date-to"
-                            type="date"
+                            type="text"
+                            data-datepicker
                             name="date_to"
                             value="{{ $af['date_to'] ?? '' }}"
-                            class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-tabular focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                            placeholder="DD/MM/YYYY"
+                            class="w-28 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-tabular focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                         >
                     </div>
                     <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none px-1">
@@ -580,7 +583,7 @@
                             @php
                                 $logPayload = [
                                     'id' => $log->id,
-                                    'waktu' => $log->created_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i:s'),
+                                    'waktu' => $log->created_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i:s'),
                                     'actor_name' => $log->actor_name ?: ($log->user?->name ?? 'Sistem'),
                                     'actor_role' => $log->actor_role ?: 'system',
                                     'school' => $log->school?->name ?? 'Global Platform',
@@ -598,7 +601,7 @@
                             @endphp
                             <tr class="hover:bg-slate-50/70 transition-colors">
                                 <td class="py-2.5 px-3.5 font-tabular text-slate-500 whitespace-nowrap">
-                                    {{ $log->created_at?->copy()->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}
+                                    {{ $log->created_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y, H:i') }}
                                 </td>
                                 <td class="py-2.5 px-3 whitespace-nowrap">
                                     <div class="font-semibold text-slate-900">{{ $log->actor_name ?: ($log->user?->name ?? 'Sistem') }}</div>
@@ -666,7 +669,6 @@
             aria-label="Detail Catatan Audit"
         >
             <div
-                x-on:click.outside="detailLog = null"
                 class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto"
             >
                 <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">

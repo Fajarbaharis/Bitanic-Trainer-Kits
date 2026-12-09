@@ -515,6 +515,36 @@ class ModulePracticumController extends Controller
             $evidenceFilesInput['link'] = $request->input('evidence_link');
         }
 
+        $resolvedScheduleId = $request->input('activity_schedule_id');
+        $resolvedDeviceId = $request->input('device_id');
+
+        if ($user->isSiswa() && (empty($resolvedScheduleId) || empty($resolvedDeviceId))) {
+            $scheduleResolver = app(ScheduleContextResolver::class);
+            $activeSchedule = $scheduleResolver->findActiveNowForStudent($user, $module->id);
+
+            if (! $activeSchedule) {
+                $fallbackQuery = ActivitySchedule::with('device')
+                    ->where('module_practicum_id', $module->id)
+                    ->whereDate('activity_date', '<=', $scheduleResolver->nowWib()->toDateString())
+                    ->latest('activity_date');
+                $scheduleResolver->scopeQueryForStudent($fallbackQuery, $user);
+                $activeSchedule = $fallbackQuery->first();
+            }
+
+            if (empty($resolvedScheduleId) && $activeSchedule) {
+                $resolvedScheduleId = $activeSchedule->id;
+            }
+            if (empty($resolvedDeviceId)) {
+                $resolvedDeviceId = $activeSchedule?->device_id;
+                if (empty($resolvedDeviceId) && $user->profile?->assigned_kit_id) {
+                    $kitVal = $user->profile->assigned_kit_id;
+                    $resolvedDeviceId = is_numeric($kitVal)
+                        ? (int) $kitVal
+                        : Device::where('code', (string) $kitVal)->value('id');
+                }
+            }
+        }
+
         $action->execute($user, $module, [
             'submission_intent' => $intent,
             'lks_answers' => $request->input('lks_answers', []),
@@ -523,8 +553,8 @@ class ModulePracticumController extends Controller
             'log_entries' => $request->input('log_entries'),
             'conclusion_data' => $request->input('conclusion_data'),
             'observation_notes' => $request->input('observation_notes'),
-            'device_id' => $request->input('device_id'),
-            'activity_schedule_id' => $request->input('activity_schedule_id'),
+            'device_id' => $resolvedDeviceId,
+            'activity_schedule_id' => $resolvedScheduleId,
             'evidence_reading_id' => $request->input('evidence_reading_id'),
             'revision_notes' => $request->input('revision_notes'),
             'evidence_files' => $evidenceFilesInput !== [] ? $evidenceFilesInput : null,

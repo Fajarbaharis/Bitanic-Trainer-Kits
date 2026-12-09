@@ -447,10 +447,12 @@
                         Tanggal Mulai Tanam (Opsional — untuk hitung HST)
                     </label>
                     <input
-                        type="date"
+                        type="text"
+                        data-datepicker
                         name="planted_at"
                         id="planted_at"
                         x-model="plantedAt"
+                        placeholder="DD/MM/YYYY"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] transition-colors font-tabular"
                     >
                     <p class="text-[11px] text-slate-500">
