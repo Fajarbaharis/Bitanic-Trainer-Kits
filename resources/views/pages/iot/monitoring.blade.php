@@ -85,7 +85,8 @@
                         unitEl.classList.toggle('text-slate-400', !hasVal);
                     }
                     if (pillEl && labelEl && pillDotEl) {
-                        pillEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ' + (hasVal ? (pillStyles[status] || pillStyles.optimal) : 'bg-slate-100 text-slate-500 border-slate-200 font-medium');
+                        const pillSize = @js($isSiswaUser ? 'px-1.5 py-0.5 sm:px-2 text-[10px] sm:text-[11px]' : 'px-2 py-0.5 text-[11px]');
+                        pillEl.className = 'inline-flex items-center gap-1 ' + pillSize + ' rounded-full border font-semibold shrink-0 ' + (hasVal ? (pillStyles[status] || pillStyles.optimal) : 'bg-slate-100 text-slate-500 border-slate-200 font-medium');
                         pillDotEl.className = hasVal ? ('w-1.5 h-1.5 rounded-full ' + (dotColors[status] || dotColors.optimal)) : 'hidden';
                         labelEl.textContent = hasVal ? statusLabel : 'Belum ada data';
                     }

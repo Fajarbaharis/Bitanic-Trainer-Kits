@@ -559,13 +559,6 @@ class IotMonitoringController extends Controller
                 'nitrogen' => $evaluations['nitrogen'] ?? null,
                 'phosphorus' => $evaluations['phosphorus'] ?? null,
                 'potassium' => $evaluations['potassium'] ?? null,
-                'flow_rate' => match (true) {
-                    $t['flow_rate'] === null => ['status' => 'optimal', 'label' => 'Menunggu Sensor'],
-                    $t['flow_rate'] <= 0 => ['status' => 'warning', 'label' => 'Siaga / Nol'],
-                    $t['flow_rate'] < 1.0 => ['status' => 'warning', 'label' => 'Aliran Lemah'],
-                    $t['flow_rate'] > 15.0 => ['status' => 'warning', 'label' => 'Aliran Deras'],
-                    default => ['status' => 'optimal', 'label' => 'Mengalir Normal'],
-                },
             ],
             'relays_state' => (array) ($activeDevice->relays_state ?? []),
         ]);

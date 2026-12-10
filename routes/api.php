@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\TelemetryIngestController;
-use App\Http\Controllers\IotMonitoringController;
+use App\Http\Controllers\IoT\IotMonitoringController;
 use Illuminate\Support\Facades\Route;
 
 // Endpoint IoT Edge yang diproteksi X-Device-Key (failure-only auth throttle dikelola di AuthenticateDeviceApiKey)
@@ -12,9 +12,9 @@ Route::middleware(['device.key', 'throttle:device-ingest'])->group(function () {
     Route::post('/rsc-data', [TelemetryIngestController::class, 'store']);
 });
 
-// Endpoint Kontrol Relai Aktuator: requires a logged-in guru/superuser, and remains simulation-only
+// Endpoint Kontrol Relai Aktuator: requires a logged-in guru/admin/superuser, and remains simulation-only
 // until an ESP32 downlink and positive hardware ACK are verified.
-Route::middleware(['web', 'auth', 'role:guru'])->post('/v1/devices/relay/toggle', [IotMonitoringController::class, 'toggleRelay']);
+Route::middleware(['web', 'auth', 'role:guru,admin,admin_sekolah,super_admin_sekolah,superuser'])->post('/v1/devices/relay/toggle', [IotMonitoringController::class, 'toggleRelay']);
 
 // AI Gemini recommendation routes decommissioned (unused feature removed pre-deploy).
 
