@@ -13,7 +13,7 @@
 @endphp
 
 <div
-    class="space-y-6"
+    class="space-y-4 sm:space-y-5"
     x-data="{
         autoRefresh: true,
         lastIso: @js($recentReadings->first()?->recorded_at?->toIso8601String() ?? null),
@@ -49,9 +49,9 @@
 
             if (data.telemetry) {
                 const pillStyles = {
-                    critical: 'bg-rose-50 text-rose-700 border-rose-200',
-                    warning: 'bg-amber-50 text-amber-800 border-amber-200',
-                    optimal: 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    critical: 'text-rose-700',
+                    warning: 'text-amber-700',
+                    optimal: 'text-emerald-700'
                 };
                 const dotColors = {
                     critical: 'bg-rose-600',
@@ -69,6 +69,7 @@
                     const pillDotEl = card.querySelector('[data-sensor-pill-dot]');
                     const labelEl = card.querySelector('[data-sensor-label]');
                     const markerEl = card.querySelector('[data-sensor-marker]');
+                    const trendEl = card.querySelector('[data-sensor-trend]');
 
                     const hasVal = val !== null && val !== undefined;
                     const evalInfo = data.evaluations ? data.evaluations[key] : null;
@@ -84,9 +85,25 @@
                         unitEl.classList.toggle('text-slate-500', hasVal);
                         unitEl.classList.toggle('text-slate-400', !hasVal);
                     }
+                    if (trendEl) {
+                        const trendInfo = data.trends ? data.trends[key] : null;
+                        const trendStyles = {
+                            up: 'text-emerald-700',
+                            down: 'text-rose-600',
+                            flat: 'text-slate-500',
+                        };
+                        const displayCls = trendEl.dataset.compactMobile === '1' ? 'hidden sm:inline-flex' : 'inline-flex';
+                        if (hasVal && trendInfo && trendInfo.label && trendStyles[trendInfo.direction]) {
+                            trendEl.textContent = trendInfo.label;
+                            trendEl.className = 'ml-auto items-center text-[11px] font-semibold font-tabular leading-none ' + displayCls + ' ' + trendStyles[trendInfo.direction];
+                        } else {
+                            trendEl.textContent = '';
+                            trendEl.className = 'ml-auto items-center text-[11px] font-semibold font-tabular leading-none hidden';
+                        }
+                    }
                     if (pillEl && labelEl && pillDotEl) {
-                        const pillSize = @js($isSiswaUser ? 'px-1.5 py-0.5 sm:px-2 text-[10px] sm:text-[11px]' : 'px-2 py-0.5 text-[11px]');
-                        pillEl.className = 'inline-flex items-center gap-1 ' + pillSize + ' rounded-full border font-semibold shrink-0 ' + (hasVal ? (pillStyles[status] || pillStyles.optimal) : 'bg-slate-100 text-slate-500 border-slate-200 font-medium');
+                        const pillSize = @js($isSiswaUser ? 'text-[10px] sm:text-[11px]' : 'text-[11px]');
+                        pillEl.className = 'inline-flex items-center gap-1.5 ' + pillSize + ' font-semibold shrink-0 ' + (hasVal ? (pillStyles[status] || pillStyles.optimal) : 'text-slate-400 font-medium');
                         pillDotEl.className = hasVal ? ('w-1.5 h-1.5 rounded-full ' + (dotColors[status] || dotColors.optimal)) : 'hidden';
                         labelEl.textContent = hasVal ? statusLabel : 'Belum ada data';
                     }
@@ -162,7 +179,7 @@
     }"
 >
     {{-- Page Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200/80 pb-4">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 border-b border-slate-200/80 pb-3">
         <div>
             <x-breadcrumb :items="[
                 ['label' => \App\Support\BreadcrumbGroup::for('iot')],
@@ -171,7 +188,7 @@
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Monitoring IoT<span class="sr-only"> — Monitoring Telemetri Lahan & Trainer Kit Vokasi</span>
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
                 Pantau kondisi tanah, nutrisi pupuk, dan aliran air pada perangkat kebun secara langsung
             </p>
         </div>
@@ -243,14 +260,14 @@
         </section>
     @else
     {{-- ZONA 1: FOCAL HERO SPLIT (5 COLS KESEHATAN + 7 COLS KONFIGURASI STASIUN) --}}
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Ringkasan Kesehatan Lahan dan Stasiun Aktif">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4" aria-label="Ringkasan Kesehatan Lahan dan Stasiun Aktif">
         {{-- Kiri (5 cols): Ringkasan Kondisi Lahan --}}
-        <div class="lg:col-span-5 rounded-xl bg-[#0c3c26] text-white p-5 flex flex-col justify-between gap-4 border border-[#0c3c26]">
+        <div class="lg:col-span-5 rounded-xl bg-[#0c3c26] text-white p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 border border-[#0c3c26]">
             <div class="flex items-start justify-between gap-3">
-                <div class="space-y-1.5">
+                <div class="space-y-1">
                     <div class="text-xs font-medium text-emerald-200/90">Kondisi Umum Media Tanam</div>
                     <div class="flex items-baseline gap-2.5 flex-wrap">
-                        <span data-live-health-score class="font-tabular text-4xl font-bold tracking-tight text-white">
+                        <span data-live-health-score class="font-tabular text-3xl sm:text-4xl font-bold tracking-tight text-white">
                             {{ $healthScore !== null ? $healthScore.'%' : '—' }}
                         </span>
                         <span data-live-health-label class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-white/10 text-emerald-100 border border-white/15">
@@ -270,7 +287,7 @@
                 @endif
             </div>
 
-            <div class="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100/85">
+            <div class="pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100/85">
                 @if($hasTelemetry)
                     <div class="flex items-center gap-3 font-tabular">
                         <span>Parameter Optimal: <strong data-live-normal-count class="text-white">{{ $normalParamsCount }}</strong></span>
@@ -284,8 +301,8 @@
         </div>
 
         {{-- Kanan (7 cols): Pemilih Perangkat, Status Koneksi & Info Ringkas --}}
-        <div class="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-5 flex flex-col justify-between gap-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <form method="GET" action="{{ url('/iot-monitoring') }}" class="flex items-center gap-2 flex-1 min-w-0">
                     <label for="device-selector" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Perangkat:</label>
                     <select
@@ -439,10 +456,18 @@
     <div class="space-y-5">
         {{-- Grup 1: Kondisi Media Tanah (4 Kolom) --}}
         <div class="space-y-2.5">
-            <h2 class="text-xs font-semibold text-slate-700">Kondisi tanah &amp; kelembapan (4 parameter utama)</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-slate-700">Kondisi tanah &amp; kelembapan (4 parameter utama)</h2>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
+                    <span class="w-1.5 h-1.5 rounded-full {{ !empty($thresholdSource['is_custom']) ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                    <span>Acuan: <strong class="font-semibold text-slate-900">{{ $thresholdSource['label'] ?? 'Standar Praktikum' }}</strong></span>
+                </span>
+            </div>
             <div class="grid {{ $isSiswaUser ? 'grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4' }}">
                 <x-sensor-card
                     paramKey="ph"
+                    chartTab="ph"
+                    :trend="$trends['ph'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['ph']['parameter'] }}"
                     :value="$telemetry['ph']"
@@ -462,6 +487,8 @@
 
                 <x-sensor-card
                     paramKey="humidity"
+                    chartTab="moisture"
+                    :trend="$trends['humidity'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['moisture']['parameter'] }}"
                     :value="$telemetry['humidity']"
@@ -481,6 +508,8 @@
 
                 <x-sensor-card
                     paramKey="ec"
+                    chartTab="ec"
+                    :trend="$trends['ec'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['ec']['parameter'] }}"
                     :value="$telemetry['ec']"
@@ -500,6 +529,8 @@
 
                 <x-sensor-card
                     paramKey="temperature"
+                    chartTab="temperature"
+                    :trend="$trends['temperature'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['temperature']['parameter'] }}"
                     :value="$telemetry['temperature']"
@@ -526,6 +557,8 @@
                 <div class="grid {{ $isSiswaUser ? 'grid-cols-3 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-3 gap-4' }}">
                     <x-sensor-card
                         paramKey="nitrogen"
+                        chartTab="npk"
+                        :trend="$trends['nitrogen'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['nitrogen']['parameter'] }}"
                         :value="$telemetry['nitrogen']"
@@ -545,6 +578,8 @@
 
                     <x-sensor-card
                         paramKey="phosphorus"
+                        chartTab="npk"
+                        :trend="$trends['phosphorus'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['phosphorus']['parameter'] }}"
                         :value="$telemetry['phosphorus']"
@@ -564,6 +599,8 @@
 
                     <x-sensor-card
                         paramKey="potassium"
+                        chartTab="npk"
+                        :trend="$trends['potassium'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['potassium']['parameter'] }}"
                         :value="$telemetry['potassium']"
@@ -589,7 +626,12 @@
     <x-anomaly-alerts :alerts="$alerts" />
 
     {{-- ZONA 3: GRAFIK / TABEL RAW DATA (8 COLS) + PANEL AKTUATOR PERSISTEN (4 COLS) --}}
-    <div x-data="{ activeSection: 'chart' }" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div
+        id="telemetry-trend-section"
+        x-data="{ activeSection: 'chart' }"
+        @bitanic-select-chart-tab.window="activeSection = 'chart'; $nextTick(() => document.getElementById('telemetry-trend-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
+        class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start scroll-mt-20"
+    >
         <div class="{{ $isSiswaUser ? 'lg:col-span-12' : 'lg:col-span-8' }} space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200/90 pb-3">
                 <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold">

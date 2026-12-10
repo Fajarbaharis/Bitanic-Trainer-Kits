@@ -162,11 +162,13 @@ class IotMonitoringController extends Controller
                 ->latest('recorded_at')
                 ->take(8)
                 ->get();
+            $trends = $this->computeTelemetryTrends($latest, $recentReadings->skip(1)->first());
         } else {
             $isDeviceOnline = false;
             $slotHasTaggedReadings = false;
             $latest = null;
             $recentReadings = collect();
+            $trends = [];
         }
 
         $freshTimeout = $activeDevice ? $resolver->getTimeoutSeconds($activeDevice) : 900;
@@ -331,6 +333,7 @@ class IotMonitoringController extends Controller
             'criticalAlertsCount' => count(array_filter($alerts, fn ($a) => $a['severity'] === 'critical')),
             'healthScore' => $healthScore,
             'recentReadings' => $recentReadings,
+            'trends' => $trends,
             'normalParamsCount' => $normalCount,
             'warningParamsCount' => $warningCount,
             'activeActuatorsCount' => $activeActuatorsCount,
@@ -472,10 +475,13 @@ class IotMonitoringController extends Controller
                 ->where('media_slot', $requestedSlot)
                 ->exists();
 
-        $latest = TelemetryReading::where('device_id', $activeDevice->id)
+        $recentPair = TelemetryReading::where('device_id', $activeDevice->id)
             ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot))
             ->latest('recorded_at')
-            ->first();
+            ->take(2)
+            ->get();
+        $latest = $recentPair->first();
+        $trends = $this->computeTelemetryTrends($latest, $recentPair->skip(1)->first());
 
         $freshTimeout = $resolver->getTimeoutSeconds($activeDevice);
         $isFresh = $latest && $latest->recorded_at
@@ -551,6 +557,7 @@ class IotMonitoringController extends Controller
             'normal_count' => $normalCount,
             'warning_count' => $warningCount,
             'telemetry' => $t,
+            'trends' => $trends,
             'evaluations' => [
                 'ph' => $evaluations['ph'] ?? null,
                 'humidity' => $evaluations['moisture'] ?? null,
@@ -621,5 +628,62 @@ class IotMonitoringController extends Controller
             'state' => $currentState,
             'message' => 'Alat fisik belum terhubung untuk kendali langsung (menunggu konfirmasi ACK ESP32).',
         ], 503);
+    }
+
+    /**
+     * Compute parameter delta and direction between latest and previous telemetry readings.
+     *
+     * @return array<string, array{direction: 'up'|'down'|'flat', label: string, delta: float}|null>
+     */
+    private function computeTelemetryTrends(?TelemetryReading $latest, ?TelemetryReading $previous): array
+    {
+        if (! $latest || ! $previous) {
+            return [];
+        }
+
+        $specs = [
+            'ph' => ['decimals' => 1, 'threshold' => 0.05, 'suffix' => ''],
+            'humidity' => ['decimals' => 1, 'threshold' => 0.1, 'suffix' => '%'],
+            'ec' => ['decimals' => 0, 'threshold' => 1.0, 'suffix' => ''],
+            'temperature' => ['decimals' => 1, 'threshold' => 0.1, 'suffix' => '°C'],
+            'nitrogen' => ['decimals' => 1, 'threshold' => 0.5, 'suffix' => ''],
+            'phosphorus' => ['decimals' => 1, 'threshold' => 0.5, 'suffix' => ''],
+            'potassium' => ['decimals' => 1, 'threshold' => 0.5, 'suffix' => ''],
+        ];
+
+        $trends = [];
+        foreach ($specs as $field => $spec) {
+            $curr = $latest->{$field};
+            $prev = $previous->{$field};
+
+            if ($curr === null || $prev === null) {
+                $trends[$field] = null;
+
+                continue;
+            }
+
+            $delta = (float) $curr - (float) $prev;
+            if (abs($delta) < $spec['threshold']) {
+                $trends[$field] = [
+                    'direction' => 'flat',
+                    'label' => '• Stabil',
+                    'delta' => 0.0,
+                ];
+            } elseif ($delta > 0) {
+                $trends[$field] = [
+                    'direction' => 'up',
+                    'label' => '▲ +'.number_format($delta, $spec['decimals']).$spec['suffix'],
+                    'delta' => round($delta, $spec['decimals']),
+                ];
+            } else {
+                $trends[$field] = [
+                    'direction' => 'down',
+                    'label' => '▼ -'.number_format(abs($delta), $spec['decimals']).$spec['suffix'],
+                    'delta' => round($delta, $spec['decimals']),
+                ];
+            }
+        }
+
+        return $trends;
     }
 }

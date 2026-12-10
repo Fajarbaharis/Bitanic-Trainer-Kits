@@ -18,6 +18,8 @@
     'lowRisk' => '',  // backward compatibility
     'highRisk' => '', // backward compatibility
     'compactMobile' => false,
+    'trend' => null,
+    'chartTab' => null,
 ])
 
 @php
@@ -40,9 +42,18 @@
     };
 
     $pillClasses = match ($status) {
-        'critical' => 'bg-rose-50 text-rose-700 border-rose-200',
-        'warning' => 'bg-amber-50 text-amber-800 border-amber-200',
-        default => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        'critical' => 'text-rose-700',
+        'warning' => 'text-amber-700',
+        default => 'text-emerald-700',
+    };
+
+    $trendDirection = is_array($trend) ? ($trend['direction'] ?? null) : null;
+    $trendLabel = is_array($trend) ? ($trend['label'] ?? null) : null;
+    $trendClasses = match ($trendDirection) {
+        'up' => 'text-emerald-700',
+        'down' => 'text-rose-600',
+        'flat' => 'text-slate-500',
+        default => 'hidden',
     };
 
     $importanceText = trim((string) ($importance ?: ($sublabel ?: 'Memengaruhi kesehatan perakaran dan serapan nutrisi tanaman.')));
@@ -87,7 +98,7 @@
 
                 <span
                     data-sensor-pill
-                    class="inline-flex items-center gap-1 {{ $compactMobile ? 'px-1.5 py-0.5 sm:px-2 text-[10px] sm:text-[11px]' : 'px-2 py-0.5 text-[11px]' }} rounded-full border font-semibold shrink-0 {{ $hasValue ? $pillClasses : 'bg-slate-100 text-slate-500 border-slate-200 font-medium' }}"
+                    class="inline-flex items-center gap-1.5 {{ $compactMobile ? 'text-[10px] sm:text-[11px]' : 'text-[11px]' }} font-semibold shrink-0 {{ $hasValue ? $pillClasses : 'text-slate-400 font-medium' }}"
                 >
                     <span data-sensor-pill-dot class="w-1.5 h-1.5 rounded-full {{ $hasValue ? $dotColor : 'hidden' }}"></span>
                     <span data-sensor-label class="{{ $compactMobile ? 'hidden sm:inline' : '' }}">{{ $hasValue ? $statusLabel : 'Belum ada data' }}</span>
@@ -96,7 +107,7 @@
 
             {{-- Nilai Utama + Arti Singkat --}}
             <div class="space-y-1">
-                <div class="flex items-baseline gap-1 sm:gap-1.5">
+                <div class="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
                     <span
                         data-sensor-value
                         class="font-tabular {{ $compactMobile ? 'text-xl sm:text-[26px]' : 'text-2xl sm:text-[26px]' }} font-bold tracking-tight leading-none {{ $hasValue ? 'text-slate-900' : 'text-slate-300' }}"
@@ -109,6 +120,12 @@
                     >
                         {{ $unit }}
                     </span>
+                    <span
+                        data-sensor-trend
+                        data-compact-mobile="{{ $compactMobile ? '1' : '0' }}"
+                        class="ml-auto items-center text-[11px] font-semibold font-tabular leading-none {{ ($hasValue && $trendLabel) ? (($compactMobile ? 'hidden sm:inline-flex ' : 'inline-flex ').$trendClasses) : 'hidden' }}"
+                        title="Perubahan dibanding pembacaan sebelumnya"
+                    >{{ $trendLabel ?? '' }}</span>
                 </div>
                 <p class="{{ $compactMobile ? 'hidden sm:block' : '' }} text-[11px] text-slate-500 leading-relaxed">
                     {{ $importanceText }}
@@ -124,14 +141,27 @@
                         <span class="text-slate-400">Rentang belum diatur</span>
                     @endif
 
-                    <button
-                        type="button"
-                        @click="flipped = true"
-                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline shrink-0 cursor-pointer"
-                        :aria-expanded="flipped.toString()"
-                    >
-                        <span>Apa artinya?</span>
-                    </button>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        @if($chartTab)
+                            <button
+                                type="button"
+                                @click="window.dispatchEvent(new CustomEvent('bitanic-select-chart-tab', { detail: { tab: '{{ $chartTab }}' } }))"
+                                class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-emerald-700 hover:underline cursor-pointer"
+                                title="Lihat grafik tren {{ $parameter }}"
+                            >
+                                <i data-lucide="line-chart" class="w-3 h-3"></i>
+                                <span>Lihat tren</span>
+                            </button>
+                        @endif
+                        <button
+                            type="button"
+                            @click="flipped = true"
+                            class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline shrink-0 cursor-pointer"
+                            :aria-expanded="flipped.toString()"
+                        >
+                            <span>Apa artinya?</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="relative w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">

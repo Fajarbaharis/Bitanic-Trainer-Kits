@@ -7,6 +7,7 @@ use App\Models\Classroom;
 use App\Models\Department;
 use App\Models\Device;
 use App\Models\School;
+use App\Models\TelemetryReading;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -152,5 +153,66 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
         $this->actingAs($this->guruA)
             ->getJson(route('iot.live', ['device_id' => $this->device2->id]))
             ->assertForbidden();
+    }
+
+    public function test_monitoring_renders_trends_threshold_source_and_chart_shortcut(): void
+    {
+        $nowWib = Carbon::now('Asia/Jakarta');
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $this->classA->id,
+            'device_id' => $this->device1->id,
+            'title' => 'Sesi Praktikum Tren',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $this->device1->id,
+            'ph' => 6.2,
+            'humidity' => 55.0,
+            'ec' => 1100,
+            'temperature' => 26.0,
+            'nitrogen' => 120,
+            'phosphorus' => 60,
+            'potassium' => 140,
+            'provenance' => 'hardware',
+            'recorded_at' => now()->subMinutes(5),
+        ]);
+
+        TelemetryReading::create([
+            'device_id' => $this->device1->id,
+            'ph' => 6.6,
+            'humidity' => 50.0,
+            'ec' => 1100,
+            'temperature' => 26.0,
+            'nitrogen' => 135,
+            'phosphorus' => 60,
+            'potassium' => 130,
+            'provenance' => 'hardware',
+            'recorded_at' => now()->subMinutes(1),
+        ]);
+
+        $this->actingAs($this->guruA)
+            ->get(route('iot.index', ['device_id' => $this->device1->id]))
+            ->assertOk()
+            ->assertSee('Acuan:')
+            ->assertSee('Lihat tren')
+            ->assertSee('▲ +0.4')
+            ->assertSee('▼ -5.0%')
+            ->assertSee('• Stabil')
+            ->assertSee('telemetry-trend-section');
+
+        $this->actingAs($this->guruA)
+            ->getJson(route('iot.live', ['device_id' => $this->device1->id]))
+            ->assertOk()
+            ->assertJsonPath('trends.ph.direction', 'up')
+            ->assertJsonPath('trends.ph.label', '▲ +0.4')
+            ->assertJsonPath('trends.humidity.direction', 'down')
+            ->assertJsonPath('trends.humidity.label', '▼ -5.0%')
+            ->assertJsonPath('trends.ec.direction', 'flat')
+            ->assertJsonPath('trends.ec.label', '• Stabil');
     }
 }

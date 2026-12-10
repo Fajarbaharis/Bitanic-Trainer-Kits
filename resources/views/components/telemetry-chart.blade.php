@@ -378,6 +378,7 @@
     }"
     x-init="initChart()"
     @telemetry-updated.window="appendTelemetryPoint($event.detail)"
+    @bitanic-select-chart-tab.window="if ($event.detail?.tab) switchTab($event.detail.tab, true)"
 >
     <!-- Header: Title, Repositioned AI Action & Time Range -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
