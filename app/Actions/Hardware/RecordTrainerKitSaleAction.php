@@ -52,6 +52,12 @@ class RecordTrainerKitSaleAction
             /** @var TrainerKitInventory $lockedInventory */
             $lockedInventory = TrainerKitInventory::where('id', $inventory->id)->lockForUpdate()->firstOrFail();
 
+            if ($lockedInventory->status === TrainerKitInventory::STATUS_PENDING_REGISTRATION) {
+                throw ValidationException::withMessages([
+                    'status' => 'Unit Trainer Kit belum melalui tahap scan registrasi pabrik dan belum dapat dijual / di-BAST.',
+                ]);
+            }
+
             // Check if unit is already sold, assigned, activated, or decommissioned
             if ($lockedInventory->status !== TrainerKitInventory::STATUS_REGISTERED) {
                 // Check for idempotent retry: same school and same sale reference

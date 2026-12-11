@@ -28,13 +28,6 @@
                     <span>Inisialisasi Manual ({{ $availableSchools->count() }})</span>
                 </button>
             @endif
-            <a
-                href="{{ route('master.schools.create') }}"
-                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0c3c26] text-white text-xs font-semibold shadow-xs hover:bg-[#0c3c26]/90 transition-colors"
-            >
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>Daftarkan Sekolah Baru</span>
-            </a>
         </div>
     </div>
 

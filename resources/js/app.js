@@ -9,6 +9,7 @@ import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 import { Indonesian } from 'flatpickr/dist/l10n/id.js';
 import QRCode from 'qrcode';
+import jsQR from 'jsqr';
 
 window.Turbo = Turbo;
 window.Alpine = Alpine;
@@ -19,6 +20,7 @@ window.L = L;
 window.flatpickr = flatpickr;
 window.flatpickrIdLocale = Indonesian;
 window.QRCode = QRCode;
+window.jsQR = jsQR;
 
 // Render Lucide icons helper
 function refreshIcons() {

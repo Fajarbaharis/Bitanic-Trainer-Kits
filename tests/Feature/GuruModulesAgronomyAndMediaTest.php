@@ -159,7 +159,7 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             'title' => 'Sesi Aktif Kelas A',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         ActivitySchedule::create([
@@ -169,7 +169,7 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             'title' => 'Sesi Aktif Kelas B',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $this->actingAs($this->guruA)
@@ -213,7 +213,7 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             'title' => 'Sesi Aktif Kelas A',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $adminSekolah = User::factory()->create([
@@ -265,7 +265,7 @@ class GuruModulesAgronomyAndMediaTest extends TestCase
             'title' => 'Sesi Aktif Kelas A',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $media = Media::create([

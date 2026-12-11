@@ -76,7 +76,6 @@ class ProfileSettingsTest extends TestCase
         $this->assertSame('Budi Santoso, S.P.', $guru->name);
         $this->assertSame('budi.baru@smk.test', $guru->email);
         $this->assertSame('081234567890', $guru->profile->phone);
-        $this->assertSame('L', $guru->profile->gender);
     }
 
     public function test_siswa_can_view_and_update_own_profile_without_privileged_escalation(): void
@@ -135,7 +134,6 @@ class ProfileSettingsTest extends TestCase
         $this->assertSame('Siti Aminah Putri', $siswa->name);
         $this->assertSame('siti.putri@smk.test', $siswa->email);
         $this->assertSame('085511223344', $siswa->profile->phone);
-        $this->assertSame('P', $siswa->profile->gender);
         // Protected fields must remain unchanged
         $this->assertSame(User::ROLE_SISWA, $siswa->role);
         $this->assertSame($school->id, $siswa->school_id);

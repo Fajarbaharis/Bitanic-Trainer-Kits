@@ -31,6 +31,7 @@ class UpdateTrainerKitMetadataAction
             $newStatus = $data['status'] ?? $lockedInventory->status;
 
             $validStatuses = [
+                TrainerKitInventory::STATUS_PENDING_REGISTRATION,
                 TrainerKitInventory::STATUS_REGISTERED,
                 TrainerKitInventory::STATUS_SOLD,
                 TrainerKitInventory::STATUS_ASSIGNED,

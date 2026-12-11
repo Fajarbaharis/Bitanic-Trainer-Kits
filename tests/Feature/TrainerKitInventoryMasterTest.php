@@ -144,17 +144,18 @@ class TrainerKitInventoryMasterTest extends TestCase
 
         $response = $this->actingAs($this->superuser)->post(route('master.trainer-kits.store'), $payload);
 
-        $response->assertRedirect();
+        $response->assertRedirect(route('master.trainer-kits.index', ['tab' => 'pending_registration']));
         $this->assertDatabaseHas('trainer_kit_inventories', [
             'serial_number' => 'BTK-2026-NEW01',
-            'status' => 'registered',
+            'status' => TrainerKitInventory::STATUS_PENDING_REGISTRATION,
+            'registered_at' => null,
             'school_id' => null,
             'device_id' => null,
         ]);
 
         $this->assertDatabaseHas('trainer_kit_lifecycle_logs', [
-            'action' => 'REGISTRATION',
-            'to_status' => 'registered',
+            'action' => 'PRE_REGISTERED',
+            'to_status' => TrainerKitInventory::STATUS_PENDING_REGISTRATION,
         ]);
     }
 

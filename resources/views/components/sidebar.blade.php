@@ -27,6 +27,29 @@
     $canViewDataMaster = $user && $isSuperuser;
     $canViewAgronomicStandards = $user && ($isSchoolAdmin || $isSuperuser);
 
+    // License-aware sidebar visibility for tenant users when enforcement is enabled
+    if (config('license.enforcement_enabled', false) && $user !== null && ! $isSuperuser) {
+        $sidebarLicenseStatus = $user->effectiveSchool()?->license?->computed_status;
+
+        if ($sidebarLicenseStatus === null || $sidebarLicenseStatus === \App\Models\SchoolLicense::STATUS_PENDING) {
+            $canViewDashboard = false;
+            $canViewIoT = false;
+            $canViewAnalytics = false;
+            $canViewTelemetry = false;
+            $canViewModules = false;
+            $canViewTrainerKits = false;
+            $canViewSchedules = false;
+            $canViewMedia = false;
+            $canViewReports = false;
+            $canViewClasses = false;
+            $canViewUsers = false;
+            $canViewSettings = false;
+            $canViewAgronomicStandards = false;
+        } elseif ($sidebarLicenseStatus === \App\Models\SchoolLicense::STATUS_EXPIRED) {
+            $canViewIoT = false;
+        }
+    }
+
     $currentRoute = Route::currentRouteName() ?? '';
     $userInitials = strtoupper(substr($user?->name ?? 'User', 0, 2));
     $userRoleLabel = match ($role) {
@@ -221,7 +244,62 @@
                 </a>
             </div>
 
-            <!-- Section 4: Pemantauan & Diagnostik IoT -->
+            <!-- Section 4: Kurikulum Vokasi -->
+            <div class="space-y-1" role="listitem">
+                <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
+                    Kurikulum Vokasi
+                </p>
+                <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
+
+                <!-- Modul Praktikum (Kurikulum 12 Modul Nasional & Kustom) -->
+                <a
+                    href="{{ url('/modules') }}"
+                    title="Modul Praktikum"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Modul Praktikum</span>
+                </a>
+            </div>
+
+            <!-- Section 5: Standar Agronomi -->
+            <div class="space-y-1" role="listitem">
+                <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
+                    Standar Agronomi
+                </p>
+                <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
+
+                <!-- Jenis Tanaman -->
+                <a
+                    href="{{ route('master.crop-types.index') }}"
+                    title="Jenis Tanaman"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="sprout" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/crop-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanaman</span>
+                </a>
+
+                <!-- Jenis Tanah -->
+                <a
+                    href="{{ route('master.soil-types.index') }}"
+                    title="Jenis Tanah"
+                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                    class="flex items-center rounded-xl transition-colors group
+                        {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
+                    aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
+                >
+                    <i data-lucide="layers" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/soil-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
+                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanah</span>
+                </a>
+            </div>
+
+            <!-- Section 6: Pemantauan & Diagnostik IoT -->
             <div class="space-y-1" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Pemantauan &amp; Diagnostik IoT
@@ -281,62 +359,7 @@
                 </a>
             </div>
 
-            <!-- Section 4: Kurikulum Vokasi -->
-            <div class="space-y-1" role="listitem">
-                <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                    Kurikulum Vokasi
-                </p>
-                <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
-
-                <!-- Modul Praktikum (Kurikulum 12 Modul Nasional & Kustom) -->
-                <a
-                    href="{{ url('/modules') }}"
-                    title="Modul Praktikum"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                    class="flex items-center rounded-xl transition-colors group
-                        {{ Request::is('modules*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                    aria-current="{{ Request::is('modules*') ? 'page' : 'false' }}"
-                >
-                    <i data-lucide="book-open" class="w-4.5 h-4.5 shrink-0 {{ Request::is('modules*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Modul Praktikum</span>
-                </a>
-            </div>
-
-            <!-- Section 4: Standar Agronomi -->
-            <div class="space-y-1" role="listitem">
-                <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
-                    Standar Agronomi
-                </p>
-                <div x-show="sidebarCollapsed" class="hidden lg:block w-8 h-px bg-slate-200 mx-auto my-2" aria-hidden="true"></div>
-
-                <!-- Jenis Tanaman -->
-                <a
-                    href="{{ route('master.crop-types.index') }}"
-                    title="Jenis Tanaman"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                    class="flex items-center rounded-xl transition-colors group
-                        {{ Request::is('master/crop-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                    aria-current="{{ Request::is('master/crop-types*') ? 'page' : 'false' }}"
-                >
-                    <i data-lucide="sprout" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/crop-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanaman</span>
-                </a>
-
-                <!-- Jenis Tanah -->
-                <a
-                    href="{{ route('master.soil-types.index') }}"
-                    title="Jenis Tanah"
-                    :class="sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
-                    class="flex items-center rounded-xl transition-colors group
-                        {{ Request::is('master/soil-types*') ? 'bg-[#0c3c26] text-white font-semibold shadow-xs shadow-[#0c3c26]/20' : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900' }}"
-                    aria-current="{{ Request::is('master/soil-types*') ? 'page' : 'false' }}"
-                >
-                    <i data-lucide="layers" class="w-4.5 h-4.5 shrink-0 {{ Request::is('master/soil-types*') ? 'text-white' : 'text-slate-400 group-hover:text-slate-700' }}" aria-hidden="true"></i>
-                    <span x-show="!sidebarCollapsed" class="text-sm truncate">Jenis Tanah</span>
-                </a>
-            </div>
-
-            <!-- Section 5: Tata Kelola Sistem -->
+            <!-- Section 7: Tata Kelola Sistem -->
             <div class="space-y-1" role="listitem">
                 <p x-show="!sidebarCollapsed" class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">
                     Tata Kelola Sistem

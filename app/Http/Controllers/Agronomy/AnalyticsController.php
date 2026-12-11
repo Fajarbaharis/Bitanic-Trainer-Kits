@@ -153,16 +153,16 @@ class AnalyticsController extends Controller
         // Parameters metadata
         $parameters = [
             'ph' => [
-                'name' => 'pH',
-                'full_name' => 'Derajat Keasaman (pH)',
+                'name' => 'pH Tanah',
+                'full_name' => 'pH Tanah',
                 'unit' => 'pH',
                 'decimals' => 2,
                 'default_min' => 5.0,
                 'default_max' => 8.0,
             ],
             'moisture' => [
-                'name' => 'Lengas tanah',
-                'full_name' => 'Kadar Lengas Tanah',
+                'name' => 'Kelembapan Tanah',
+                'full_name' => 'Kelembapan Tanah',
                 'unit' => '%',
                 'decimals' => 1,
                 'default_min' => 30.0,
@@ -170,15 +170,15 @@ class AnalyticsController extends Controller
                 'field' => 'humidity',
             ],
             'ec' => [
-                'name' => 'EC (konduktivitas)',
-                'full_name' => 'Konduktivitas Listrik (EC)',
+                'name' => 'EC Tanah',
+                'full_name' => 'EC Tanah',
                 'unit' => 'µS/cm',
                 'decimals' => 0,
                 'default_min' => 1000.0,
                 'default_max' => 3000.0,
             ],
             'temperature' => [
-                'name' => 'Suhu tanah',
+                'name' => 'Suhu Tanah',
                 'full_name' => 'Suhu Tanah',
                 'unit' => '°C',
                 'decimals' => 1,
@@ -187,7 +187,7 @@ class AnalyticsController extends Controller
             ],
             'nitrogen' => [
                 'name' => 'Nitrogen (N)',
-                'full_name' => 'Nitrogen Tersedia (N)',
+                'full_name' => 'Nitrogen (N)',
                 'unit' => 'mg/kg',
                 'decimals' => 0,
                 'default_min' => 20.0,
@@ -195,7 +195,7 @@ class AnalyticsController extends Controller
             ],
             'phosphorus' => [
                 'name' => 'Fosfor (P)',
-                'full_name' => 'Fosfor Tersedia (P)',
+                'full_name' => 'Fosfor (P)',
                 'unit' => 'mg/kg',
                 'decimals' => 0,
                 'default_min' => 10.0,
@@ -203,7 +203,7 @@ class AnalyticsController extends Controller
             ],
             'potassium' => [
                 'name' => 'Kalium (K)',
-                'full_name' => 'Kalium Tersedia (K)',
+                'full_name' => 'Kalium (K)',
                 'unit' => 'mg/kg',
                 'decimals' => 0,
                 'default_min' => 60.0,
@@ -561,6 +561,9 @@ class AnalyticsController extends Controller
             : [];
 
         $effectiveMediaSlot = $selectedMediaSlot ?? $mediaContext['media']?->media_slot;
+        $latestEvaluations = collect($parameterPanels)
+            ->mapWithKeys(fn ($panel, $k) => [($panel['key'] ?? $k) => $panel['status']])
+            ->all();
 
         return view('pages.analytics.agronomy-analytics', [
             'devices' => $devices,
@@ -572,6 +575,7 @@ class AnalyticsController extends Controller
             'readingCount' => $readings->count(),
             'readings' => $readings,
             'parameterPanels' => $parameterPanels,
+            'latestEvaluations' => $latestEvaluations,
             'correlations' => $correlations,
             'thresholds' => $thresholds,
             'thresholdSource' => $thresholdSource,

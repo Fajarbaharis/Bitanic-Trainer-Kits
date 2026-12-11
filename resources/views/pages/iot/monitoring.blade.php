@@ -4,7 +4,7 @@
 @php
     $liveQueryUrl = route('iot.live', array_filter([
         'device_id' => $activeDevice?->id,
-        'media_slot' => $requestedMediaSlot ?? null,
+        'media_slot' => $selectedMediaSlot ?? $requestedMediaSlot ?? null,
         'school_id' => $selectedSchoolId ?? null,
     ]));
     $isSiswaUser = Auth::check() && Auth::user()->isSiswa();
@@ -13,7 +13,7 @@
 @endphp
 
 <div
-    class="space-y-6"
+    class="space-y-4 sm:space-y-5"
     x-data="{
         autoRefresh: true,
         lastIso: @js($recentReadings->first()?->recorded_at?->toIso8601String() ?? null),
@@ -21,6 +21,13 @@
         timerId: null,
         init() {
             this.startPolling();
+            @if(!empty($selectedMediaSlot) && empty($hasTelemetry) && ($activeDevice?->is_online || ($isSimulationMode ?? false)))
+                this.$nextTick(() => {
+                    if (typeof window.notify === 'function') {
+                        window.notify('warning', @js("Laci {$selectedMediaSlot} belum memiliki rekaman telemetri. Probe sensor sudah diarahkan ke laci ini dan menunggu transmisi berikutnya."));
+                    }
+                });
+            @endif
         },
         destroy() {
             if (this.timerId) clearInterval(this.timerId);
@@ -49,14 +56,19 @@
 
             if (data.telemetry) {
                 const pillStyles = {
-                    critical: 'bg-rose-50 text-rose-700 border-rose-200',
-                    warning: 'bg-amber-50 text-amber-800 border-amber-200',
-                    optimal: 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    critical: 'text-rose-700',
+                    warning: 'text-amber-700',
+                    optimal: 'text-emerald-700'
                 };
                 const dotColors = {
                     critical: 'bg-rose-600',
                     warning: 'bg-amber-500',
                     optimal: 'bg-emerald-600'
+                };
+                const valueColors = {
+                    critical: 'text-rose-600',
+                    warning: 'text-amber-600',
+                    optimal: 'text-slate-900'
                 };
 
                 Object.entries(data.telemetry).forEach(([key, val]) => {
@@ -69,23 +81,58 @@
                     const pillDotEl = card.querySelector('[data-sensor-pill-dot]');
                     const labelEl = card.querySelector('[data-sensor-label]');
                     const markerEl = card.querySelector('[data-sensor-marker]');
+                    const trendEl = card.querySelector('[data-sensor-trend]');
 
                     const hasVal = val !== null && val !== undefined;
                     const evalInfo = data.evaluations ? data.evaluations[key] : null;
                     const status = (evalInfo && evalInfo.status) ? evalInfo.status : 'optimal';
-                    const statusLabel = (evalInfo && evalInfo.label) ? evalInfo.label : 'Optimal';
+                    const statusLabel = (evalInfo && evalInfo.label) ? evalInfo.label : 'Ideal';
 
                     if (valueEl) {
-                        valueEl.textContent = hasVal ? Number(val).toFixed(1) : '—';
-                        valueEl.classList.toggle('text-slate-900', hasVal);
-                        valueEl.classList.toggle('text-slate-300', !hasVal);
+                        const prevNum = valueEl.dataset.rawValue !== undefined && valueEl.dataset.rawValue !== ''
+                            ? parseFloat(valueEl.dataset.rawValue)
+                            : null;
+                        const nextNum = hasVal ? Number(val) : null;
+                        const targetCls = hasVal ? (valueColors[status] || valueColors.optimal) : 'text-slate-300';
+
+                        valueEl.textContent = hasVal ? nextNum.toFixed(1) : '—';
+                        valueEl.dataset.rawValue = hasVal ? String(nextNum) : '';
+                        valueEl.classList.remove('text-slate-900', 'text-slate-300', 'text-amber-600', 'text-rose-600', 'text-emerald-600', 'text-rose-500');
+
+                        if (hasVal && prevNum !== null && !isNaN(prevNum) && Math.abs(nextNum - prevNum) > 0.0001) {
+                            const flashCls = nextNum > prevNum ? 'text-emerald-600' : 'text-rose-500';
+                            valueEl.classList.add(flashCls);
+                            setTimeout(() => {
+                                valueEl.classList.remove('text-emerald-600', 'text-rose-500');
+                                valueEl.classList.add(targetCls);
+                            }, 700);
+                        } else {
+                            valueEl.classList.add(targetCls);
+                        }
                     }
                     if (unitEl) {
                         unitEl.classList.toggle('text-slate-500', hasVal);
                         unitEl.classList.toggle('text-slate-400', !hasVal);
                     }
+                    if (trendEl) {
+                        const trendInfo = data.trends ? data.trends[key] : null;
+                        const trendStyles = {
+                            up: 'text-emerald-700',
+                            down: 'text-rose-600',
+                            flat: 'text-slate-500',
+                        };
+                        const displayCls = trendEl.dataset.compactMobile === '1' ? 'hidden sm:inline-flex' : 'inline-flex';
+                        if (hasVal && trendInfo && trendInfo.label && trendStyles[trendInfo.direction]) {
+                            trendEl.textContent = trendInfo.label;
+                            trendEl.className = 'ml-auto items-center text-[11px] font-semibold font-tabular leading-none ' + displayCls + ' ' + trendStyles[trendInfo.direction];
+                        } else {
+                            trendEl.textContent = '';
+                            trendEl.className = 'ml-auto items-center text-[11px] font-semibold font-tabular leading-none hidden';
+                        }
+                    }
                     if (pillEl && labelEl && pillDotEl) {
-                        pillEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold shrink-0 ' + (hasVal ? (pillStyles[status] || pillStyles.optimal) : 'bg-slate-100 text-slate-500 border-slate-200 font-medium');
+                        const pillSize = @js($isSiswaUser ? 'text-[10px] sm:text-[11px]' : 'text-[11px]');
+                        pillEl.className = 'inline-flex items-center gap-1.5 ' + pillSize + ' font-semibold shrink-0 ' + (hasVal ? (pillStyles[status] || pillStyles.optimal) : 'text-slate-400 font-medium');
                         pillDotEl.className = hasVal ? ('w-1.5 h-1.5 rounded-full ' + (dotColors[status] || dotColors.optimal)) : 'hidden';
                         labelEl.textContent = hasVal ? statusLabel : 'Belum ada data';
                     }
@@ -100,6 +147,32 @@
                             markerEl.className = 'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border border-white z-10 transition-all duration-300 ' + (dotColors[status] || dotColors.optimal);
                         } else {
                             markerEl.classList.add('hidden');
+                        }
+                    }
+
+                    const riskHeadingEl = card.querySelector('[data-sensor-risk-heading]');
+                    const riskTextEl = card.querySelector('[data-sensor-risk-text]');
+                    if (riskHeadingEl && riskTextEl) {
+                        const idealMin = card.dataset.idealMin !== '' ? parseFloat(card.dataset.idealMin) : null;
+                        const idealMax = card.dataset.idealMax !== '' ? parseFloat(card.dataset.idealMax) : null;
+                        const lowImp = card.dataset.lowImplication || '';
+                        const highImp = card.dataset.highImplication || '';
+                        const defaultRisk = card.dataset.defaultRisk || '';
+                        const numVal = hasVal ? Number(val) : null;
+                        const warnCls = status === 'critical' ? 'text-rose-700' : 'text-amber-700';
+
+                        if (numVal !== null && idealMin !== null && numVal < idealMin && lowImp) {
+                            riskHeadingEl.textContent = 'Dampak saat ini (Rendah):';
+                            riskHeadingEl.className = 'font-semibold ' + warnCls;
+                            riskTextEl.textContent = lowImp;
+                        } else if (numVal !== null && idealMax !== null && numVal > idealMax && highImp) {
+                            riskHeadingEl.textContent = 'Dampak saat ini (Tinggi):';
+                            riskHeadingEl.className = 'font-semibold ' + warnCls;
+                            riskTextEl.textContent = highImp;
+                        } else {
+                            riskHeadingEl.textContent = 'Jika tidak sesuai:';
+                            riskHeadingEl.className = 'font-semibold text-slate-800';
+                            riskTextEl.textContent = defaultRisk;
                         }
                     }
                 });
@@ -129,7 +202,6 @@
                         <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.phosphorus, 1)}</td>
                         <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.potassium, 1)}</td>
                         <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.temperature, 1, '°C')}</td>
-                        <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.flow_rate, 1)}</td>
                         <td class='py-2.5 px-3 text-right'><span class='px-2 py-0.5 rounded text-[10px] font-medium font-sans ${provClass}'>${prov}</span></td>
                     `;
                     tbody.prepend(tr);
@@ -156,12 +228,12 @@
                         }
                     })
                     .catch(() => {});
-            }, 15000);
+            }, 30000);
         }
     }"
 >
     {{-- Page Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200/80 pb-4">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 border-b border-slate-200/80 pb-3">
         <div>
             <x-breadcrumb :items="[
                 ['label' => \App\Support\BreadcrumbGroup::for('iot')],
@@ -170,7 +242,7 @@
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight font-sans">
                 Monitoring IoT<span class="sr-only"> — Monitoring Telemetri Lahan & Trainer Kit Vokasi</span>
             </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
                 Pantau kondisi tanah, nutrisi pupuk, dan aliran air pada perangkat kebun secara langsung
             </p>
         </div>
@@ -242,14 +314,14 @@
         </section>
     @else
     {{-- ZONA 1: FOCAL HERO SPLIT (5 COLS KESEHATAN + 7 COLS KONFIGURASI STASIUN) --}}
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Ringkasan Kesehatan Lahan dan Stasiun Aktif">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4" aria-label="Ringkasan Kesehatan Lahan dan Stasiun Aktif">
         {{-- Kiri (5 cols): Ringkasan Kondisi Lahan --}}
-        <div class="lg:col-span-5 rounded-xl bg-[#0c3c26] text-white p-5 flex flex-col justify-between gap-4 border border-[#0c3c26]">
+        <div class="lg:col-span-5 rounded-xl bg-[#0c3c26] text-white p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 border border-[#0c3c26]">
             <div class="flex items-start justify-between gap-3">
-                <div class="space-y-1.5">
+                <div class="space-y-1">
                     <div class="text-xs font-medium text-emerald-200/90">Kondisi Umum Media Tanam</div>
                     <div class="flex items-baseline gap-2.5 flex-wrap">
-                        <span data-live-health-score class="font-tabular text-4xl font-bold tracking-tight text-white">
+                        <span data-live-health-score class="font-tabular text-3xl sm:text-4xl font-bold tracking-tight text-white">
                             {{ $healthScore !== null ? $healthScore.'%' : '—' }}
                         </span>
                         <span data-live-health-label class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-white/10 text-emerald-100 border border-white/15">
@@ -269,7 +341,7 @@
                 @endif
             </div>
 
-            <div class="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100/85">
+            <div class="pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100/85">
                 @if($hasTelemetry)
                     <div class="flex items-center gap-3 font-tabular">
                         <span>Parameter Optimal: <strong data-live-normal-count class="text-white">{{ $normalParamsCount }}</strong></span>
@@ -283,8 +355,8 @@
         </div>
 
         {{-- Kanan (7 cols): Pemilih Perangkat, Status Koneksi & Info Ringkas --}}
-        <div class="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-5 flex flex-col justify-between gap-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <form method="GET" action="{{ url('/iot-monitoring') }}" class="flex items-center gap-2 flex-1 min-w-0">
                     <label for="device-selector" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Perangkat:</label>
                     <select
@@ -317,6 +389,11 @@
                     <div class="flex items-center gap-2 flex-wrap shrink-0">
                         <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">
                             Praktikum: {{ $activeDeviceSchedule->title }}
+                            @if($activeDeviceSchedule->start_time && $activeDeviceSchedule->end_time)
+                                <span class="font-mono font-normal text-emerald-700/90">
+                                    ({{ substr((string) $activeDeviceSchedule->start_time, 0, 5) }}–{{ substr((string) $activeDeviceSchedule->end_time, 0, 5) }} WIB)
+                                </span>
+                            @endif
                         </span>
                         @if($activeDeviceSchedule->modulePracticum)
                             <a href="{{ route('modules.show', $activeDeviceSchedule->modulePracticum->id) }}" class="text-[11px] font-semibold text-emerald-700 hover:underline">
@@ -424,24 +501,22 @@
         :thresholds="$thresholds ?? null"
     />
 
-    {{-- Kejujuran Slot Media: Info bila laci yang dipilih belum punya telemetri khusus --}}
-    @if(!empty($requestedMediaSlot) && empty($slotHasTaggedReadings) && $hasTelemetry)
-        <div class="px-4 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 flex items-center gap-2">
-            <i data-lucide="info" class="w-4 h-4 text-amber-700 shrink-0"></i>
-            <span>
-                <strong>Laci Media {{ $requestedMediaSlot }}</strong> belum memiliki pembacaan sensor bertag khusus laci ini; angka di bawah menampilkan pembacaan umum terakhir dari perangkat.
-            </span>
-        </div>
-    @endif
-
     {{-- ZONA 2: PARAMETER SENSOR (TERKELOMPOK SECARA AKURAT) --}}
     <div class="space-y-5">
         {{-- Grup 1: Kondisi Media Tanah (4 Kolom) --}}
         <div class="space-y-2.5">
-            <h2 class="text-xs font-semibold text-slate-700">Kondisi tanah &amp; kelembapan (4 parameter utama)</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-slate-700">Kondisi fisik &amp; kimia tanah</h2>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
+                    <span class="w-1.5 h-1.5 rounded-full {{ !empty($thresholdSource['is_custom']) ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                    <span>Acuan: <strong class="font-semibold text-slate-900">{{ $thresholdSource['label'] ?? 'Standar Praktikum' }}</strong></span>
+                </span>
+            </div>
             <div class="grid {{ $isSiswaUser ? 'grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4' }}">
                 <x-sensor-card
                     paramKey="ph"
+                    chartTab="ph"
+                    :trend="$trends['ph'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['ph']['parameter'] }}"
                     :value="$telemetry['ph']"
@@ -457,10 +532,16 @@
                     definition="{{ $thresholds['ph']['definition'] }}"
                     importance="{{ $thresholds['ph']['importance'] }}"
                     riskNote="{{ $thresholds['ph']['riskNote'] }}"
+                    :lowImplication="$thresholds['ph']['low_implication'] ?? null"
+                    :highImplication="$thresholds['ph']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['ph'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
 
                 <x-sensor-card
                     paramKey="humidity"
+                    chartTab="moisture"
+                    :trend="$trends['humidity'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['moisture']['parameter'] }}"
                     :value="$telemetry['humidity']"
@@ -476,10 +557,16 @@
                     definition="{{ $thresholds['moisture']['definition'] }}"
                     importance="{{ $thresholds['moisture']['importance'] }}"
                     riskNote="{{ $thresholds['moisture']['riskNote'] }}"
+                    :lowImplication="$thresholds['moisture']['low_implication'] ?? null"
+                    :highImplication="$thresholds['moisture']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['humidity'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
 
                 <x-sensor-card
                     paramKey="ec"
+                    chartTab="ec"
+                    :trend="$trends['ec'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['ec']['parameter'] }}"
                     :value="$telemetry['ec']"
@@ -495,10 +582,16 @@
                     definition="{{ $thresholds['ec']['definition'] }}"
                     importance="{{ $thresholds['ec']['importance'] }}"
                     riskNote="{{ $thresholds['ec']['riskNote'] }}"
+                    :lowImplication="$thresholds['ec']['low_implication'] ?? null"
+                    :highImplication="$thresholds['ec']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['ec'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
 
                 <x-sensor-card
                     paramKey="temperature"
+                    chartTab="temperature"
+                    :trend="$trends['temperature'] ?? null"
                     :compactMobile="$isSiswaUser"
                     parameter="{{ $thresholds['temperature']['parameter'] }}"
                     :value="$telemetry['temperature']"
@@ -514,6 +607,10 @@
                     definition="{{ $thresholds['temperature']['definition'] }}"
                     importance="{{ $thresholds['temperature']['importance'] }}"
                     riskNote="{{ $thresholds['temperature']['riskNote'] }}"
+                    :lowImplication="$thresholds['temperature']['low_implication'] ?? null"
+                    :highImplication="$thresholds['temperature']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['temperature'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
             </div>
         </div>
@@ -521,10 +618,12 @@
         {{-- Grup 2 (3 Kolom Hara Makro N-P-K) --}}
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
             <div class="lg:col-span-4 space-y-2.5">
-                <h2 class="text-xs font-semibold text-slate-700">Kandungan nutrisi pupuk (N-P-K)</h2>
+                <h2 class="text-xs font-semibold text-slate-700">Unsur hara makro (N-P-K)</h2>
                 <div class="grid {{ $isSiswaUser ? 'grid-cols-3 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-3 gap-4' }}">
                     <x-sensor-card
                         paramKey="nitrogen"
+                        chartTab="nitrogen"
+                        :trend="$trends['nitrogen'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['nitrogen']['parameter'] }}"
                         :value="$telemetry['nitrogen']"
@@ -535,15 +634,20 @@
                         :idealMax="$thresholds['nitrogen']['ideal_max']"
                         :status="$evaluations['nitrogen']['status']"
                         :statusLabel="$evaluations['nitrogen']['label']"
-                        letter="N"
                         sublabel="{{ $thresholds['nitrogen']['sublabel'] }}"
                         definition="{{ $thresholds['nitrogen']['definition'] }}"
                         importance="{{ $thresholds['nitrogen']['importance'] }}"
                         riskNote="{{ $thresholds['nitrogen']['riskNote'] }}"
+                        :lowImplication="$thresholds['nitrogen']['low_implication'] ?? null"
+                        :highImplication="$thresholds['nitrogen']['high_implication'] ?? null"
+                        :sparkline="$cardSparklines['nitrogen'] ?? null"
+                        :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                     />
 
                     <x-sensor-card
                         paramKey="phosphorus"
+                        chartTab="phosphorus"
+                        :trend="$trends['phosphorus'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['phosphorus']['parameter'] }}"
                         :value="$telemetry['phosphorus']"
@@ -554,15 +658,20 @@
                         :idealMax="$thresholds['phosphorus']['ideal_max']"
                         :status="$evaluations['phosphorus']['status']"
                         :statusLabel="$evaluations['phosphorus']['label']"
-                        letter="P"
                         sublabel="{{ $thresholds['phosphorus']['sublabel'] }}"
                         definition="{{ $thresholds['phosphorus']['definition'] }}"
                         importance="{{ $thresholds['phosphorus']['importance'] }}"
                         riskNote="{{ $thresholds['phosphorus']['riskNote'] }}"
+                        :lowImplication="$thresholds['phosphorus']['low_implication'] ?? null"
+                        :highImplication="$thresholds['phosphorus']['high_implication'] ?? null"
+                        :sparkline="$cardSparklines['phosphorus'] ?? null"
+                        :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                     />
 
                     <x-sensor-card
                         paramKey="potassium"
+                        chartTab="potassium"
+                        :trend="$trends['potassium'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['potassium']['parameter'] }}"
                         :value="$telemetry['potassium']"
@@ -573,11 +682,14 @@
                         :idealMax="$thresholds['potassium']['ideal_max']"
                         :status="$evaluations['potassium']['status']"
                         :statusLabel="$evaluations['potassium']['label']"
-                        letter="K"
                         sublabel="{{ $thresholds['potassium']['sublabel'] }}"
                         definition="{{ $thresholds['potassium']['definition'] }}"
                         importance="{{ $thresholds['potassium']['importance'] }}"
                         riskNote="{{ $thresholds['potassium']['riskNote'] }}"
+                        :lowImplication="$thresholds['potassium']['low_implication'] ?? null"
+                        :highImplication="$thresholds['potassium']['high_implication'] ?? null"
+                        :sparkline="$cardSparklines['potassium'] ?? null"
+                        :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                     />
                 </div>
             </div>
@@ -588,7 +700,12 @@
     <x-anomaly-alerts :alerts="$alerts" />
 
     {{-- ZONA 3: GRAFIK / TABEL RAW DATA (8 COLS) + PANEL AKTUATOR PERSISTEN (4 COLS) --}}
-    <div x-data="{ activeSection: 'chart' }" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div
+        id="telemetry-trend-section"
+        x-data="{ activeSection: 'chart' }"
+        @bitanic-select-chart-tab.window="activeSection = 'chart'; $nextTick(() => document.getElementById('telemetry-trend-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))"
+        class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start scroll-mt-20"
+    >
         <div class="{{ $isSiswaUser ? 'lg:col-span-12' : 'lg:col-span-8' }} space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200/90 pb-3">
                 <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold">
@@ -612,17 +729,31 @@
                     </button>
                 </div>
 
-                <a
-                    href="{{ url('/telemetry/history') }}"
-                    class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 transition-colors"
-                >
-                    <span>Arsip Riwayat Telemetri Lengkap</span>
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                </a>
+                @if(Auth::check() && !in_array(Auth::user()->role, ['guru', 'siswa'], true))
+                    <a
+                        href="{{ url('/telemetry/history') }}"
+                        class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 transition-colors"
+                    >
+                        <span>Arsip Riwayat Telemetri Lengkap</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                @endif
             </div>
 
             <div x-show="activeSection === 'chart'">
-                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :showAiButton="false" :autoCycle="true" :autoCycleSeconds="8" />
+                <x-telemetry-chart
+                    :initialData="$chartData ?? []"
+                    :thresholds="$thresholds"
+                    :evaluations="$evaluations ?? []"
+                    :showAiButton="false"
+                    :showScaleToggle="false"
+                    :autoCycle="true"
+                    :autoCycleSeconds="15"
+                    :enableRangeNavigation="$canSelectChartRange ?? false"
+                    :includeLiveRange="true"
+                    :rangeApiUrl="route('iot.chart-range', array_filter(['device_id' => $activeDevice?->id, 'media_slot' => $selectedMediaSlot ?? $requestedMediaSlot ?? null, 'school_id' => $selectedSchoolId ?? null]))"
+                    :activeRange="$chartRange ?? 'live'"
+                />
             </div>
 
             <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
@@ -649,7 +780,6 @@
                                 <th class="py-2.5 px-3">P (mg/kg)</th>
                                 <th class="py-2.5 px-3">K (mg/kg)</th>
                                 <th class="py-2.5 px-3">Suhu (°C)</th>
-                                <th class="py-2.5 px-3">Debit (L/min)</th>
                                 <th class="py-2.5 px-3 text-right">Asal Data</th>
                             </tr>
                         </thead>
@@ -657,7 +787,7 @@
                             @forelse($recentReadings as $reading)
                                 <tr data-recorded-iso="{{ $reading->recorded_at?->toIso8601String() }}" class="hover:bg-slate-50/80 transition-colors">
                                     <td class="py-2.5 px-3 text-slate-600 font-sans">
-                                        {{ $reading->recorded_at ? $reading->recorded_at->format('d/m/Y H:i:s') : '—' }}
+                                        {{ $reading->recorded_at ? $reading->recorded_at->copy()->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s') : '—' }}
                                     </td>
                                     <td class="py-2.5 px-3 font-tabular font-medium {{ $reading->ph !== null && $reading->ph < 5.5 ? 'text-rose-600' : 'text-slate-800' }}">
                                         {{ $reading->ph !== null ? number_format((float)$reading->ph, 2) : '—' }}
@@ -680,9 +810,6 @@
                                     <td class="py-2.5 px-3 font-tabular text-slate-800">
                                         {{ $reading->temperature !== null ? number_format((float)$reading->temperature, 1) . '°C' : '—' }}
                                     </td>
-                                    <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                        {{ $reading->flow_rate !== null ? number_format((float)$reading->flow_rate, 1) : '—' }}
-                                    </td>
                                     <td class="py-2.5 px-3 text-right">
                                         <span class="px-2 py-0.5 rounded text-[10px] font-medium font-sans {{ $reading->provenance === 'hardware' ? 'bg-emerald-100 text-emerald-800' : ($reading->provenance === 'simulation' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700') }}">
                                             {{ $reading->provenance === 'hardware' ? 'Hardware' : ($reading->provenance === 'simulation' ? 'Simulasi' : 'Fixture') }}
@@ -691,7 +818,7 @@
                                 </tr>
                             @empty
                                 <tr data-empty-row="true">
-                                    <td colspan="10" class="py-4 text-center text-slate-400 font-sans">
+                                    <td colspan="9" class="py-4 text-center text-slate-400 font-sans">
                                         Belum ada data telemetri tercatat untuk trainer kit ini.
                                     </td>
                                 </tr>

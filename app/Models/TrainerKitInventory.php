@@ -13,6 +13,8 @@ class TrainerKitInventory extends Model
 {
     use HasFactory;
 
+    public const STATUS_PENDING_REGISTRATION = 'pending_registration';
+
     public const STATUS_REGISTERED = 'registered';
 
     public const STATUS_SOLD = 'sold';
@@ -151,6 +153,11 @@ class TrainerKitInventory extends Model
     public function isSold(): bool
     {
         return $this->status === self::STATUS_SOLD;
+    }
+
+    public function isPendingRegistration(): bool
+    {
+        return $this->status === self::STATUS_PENDING_REGISTRATION;
     }
 
     public function isRegistered(): bool

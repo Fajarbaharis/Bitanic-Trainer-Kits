@@ -111,7 +111,7 @@ class ModulePracticumTest extends TestCase
             'title' => 'Praktikum Modul 2',
             'activity_date' => now('Asia/Jakarta')->toDateString(),
             'start_time' => '07:00',
-            'end_time' => '23:00',
+            'end_time' => '23:59',
         ]);
 
         $response = $this->actingAs($student)->post(route('modules.submit-lks', $module->id), [
@@ -292,7 +292,7 @@ class ModulePracticumTest extends TestCase
             'title' => 'Praktikum Modul 3',
             'activity_date' => now('Asia/Jakarta')->toDateString(),
             'start_time' => '07:00',
-            'end_time' => '23:00',
+            'end_time' => '23:59',
         ]);
 
         // Siswa di meja 1 mengumpulkan LKS dengan device_id kit 1
@@ -346,7 +346,7 @@ class ModulePracticumTest extends TestCase
             'title' => 'Praktikum Modul 4',
             'activity_date' => now('Asia/Jakarta')->toDateString(),
             'start_time' => '07:00',
-            'end_time' => '23:00',
+            'end_time' => '23:59',
         ]);
 
         $response = $this->actingAs($student)->post(route('modules.submit-lks', $module->id), [
@@ -383,7 +383,7 @@ class ModulePracticumTest extends TestCase
             'title' => 'Praktikum Modul 5',
             'activity_date' => now('Asia/Jakarta')->toDateString(),
             'start_time' => '07:00',
-            'end_time' => '23:00',
+            'end_time' => '23:59',
         ]);
 
         // Laporan sudah dinilai guru
@@ -428,7 +428,7 @@ class ModulePracticumTest extends TestCase
             'title' => 'Praktikum Modul 6',
             'activity_date' => now('Asia/Jakarta')->toDateString(),
             'start_time' => '07:00',
-            'end_time' => '23:00',
+            'end_time' => '23:59',
         ]);
 
         // Submit 1

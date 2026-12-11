@@ -285,29 +285,27 @@ class PlantConditionEvaluator
     }
 
     /**
-     * Resolve effective agronomic thresholds from CropType (with parent group inheritance), SoilType, or safe defaults.
+     * Resolve effective agronomic thresholds from per-crop CropType, SoilType, or safe defaults.
      *
      * @return array{ph_min: float, ph_max: float, moisture_min: float, moisture_max: float, temp_min: float, temp_max: float, ec_min: float, ec_max: float, n_min: float|null, n_max: float|null, p_min: float|null, p_max: float|null, k_min: float|null, k_max: float|null}
      */
     private function resolveThresholds(?CropType $crop, ?SoilType $soilType): array
     {
-        $parent = $crop?->parent;
-
         return [
-            'ph_min' => (float) ($crop?->optimal_ph_min ?? $parent?->optimal_ph_min ?? $soilType?->ideal_ph_min ?? 5.5),
-            'ph_max' => (float) ($crop?->optimal_ph_max ?? $parent?->optimal_ph_max ?? $soilType?->ideal_ph_max ?? 7.5),
-            'moisture_min' => (float) ($crop?->optimal_moisture_min ?? $parent?->optimal_moisture_min ?? $soilType?->ideal_moisture_min ?? 50.0),
-            'moisture_max' => (float) ($crop?->optimal_moisture_max ?? $parent?->optimal_moisture_max ?? $soilType?->ideal_moisture_max ?? 85.0),
-            'temp_min' => (float) ($crop?->optimal_temp_min ?? $parent?->optimal_temp_min ?? 20.0),
-            'temp_max' => (float) ($crop?->optimal_temp_max ?? $parent?->optimal_temp_max ?? 33.0),
-            'ec_min' => (float) ($crop?->optimal_ec_min ?? $parent?->optimal_ec_min ?? $soilType?->ideal_ec_min ?? 1000.0),
-            'ec_max' => (float) ($crop?->optimal_ec_max ?? $parent?->optimal_ec_max ?? $soilType?->ideal_ec_max ?? 2500.0),
-            'n_min' => ($v = $crop?->optimal_n_min ?? $parent?->optimal_n_min) !== null ? (float) $v : null,
-            'n_max' => ($v = $crop?->optimal_n_max ?? $parent?->optimal_n_max) !== null ? (float) $v : null,
-            'p_min' => ($v = $crop?->optimal_p_min ?? $parent?->optimal_p_min) !== null ? (float) $v : null,
-            'p_max' => ($v = $crop?->optimal_p_max ?? $parent?->optimal_p_max) !== null ? (float) $v : null,
-            'k_min' => ($v = $crop?->optimal_k_min ?? $parent?->optimal_k_min) !== null ? (float) $v : null,
-            'k_max' => ($v = $crop?->optimal_k_max ?? $parent?->optimal_k_max) !== null ? (float) $v : null,
+            'ph_min' => (float) ($crop?->optimal_ph_min ?? $soilType?->ideal_ph_min ?? 5.5),
+            'ph_max' => (float) ($crop?->optimal_ph_max ?? $soilType?->ideal_ph_max ?? 7.5),
+            'moisture_min' => (float) ($crop?->optimal_moisture_min ?? $soilType?->ideal_moisture_min ?? 50.0),
+            'moisture_max' => (float) ($crop?->optimal_moisture_max ?? $soilType?->ideal_moisture_max ?? 85.0),
+            'temp_min' => (float) ($crop?->optimal_temp_min ?? 20.0),
+            'temp_max' => (float) ($crop?->optimal_temp_max ?? 33.0),
+            'ec_min' => (float) ($crop?->optimal_ec_min ?? $soilType?->ideal_ec_min ?? 1000.0),
+            'ec_max' => (float) ($crop?->optimal_ec_max ?? $soilType?->ideal_ec_max ?? 2500.0),
+            'n_min' => $crop?->optimal_n_min !== null ? (float) $crop->optimal_n_min : null,
+            'n_max' => $crop?->optimal_n_max !== null ? (float) $crop->optimal_n_max : null,
+            'p_min' => $crop?->optimal_p_min !== null ? (float) $crop->optimal_p_min : null,
+            'p_max' => $crop?->optimal_p_max !== null ? (float) $crop->optimal_p_max : null,
+            'k_min' => $crop?->optimal_k_min !== null ? (float) $crop->optimal_k_min : null,
+            'k_max' => $crop?->optimal_k_max !== null ? (float) $crop->optimal_k_max : null,
         ];
     }
 
@@ -486,14 +484,14 @@ class PlantConditionEvaluator
         }
 
         $hst = max(0, (int) $media->planted_at->startOfDay()->diffInDays(now()->startOfDay(), false));
-        $growingDays = $media->cropType?->growing_days ?? $media->cropType?->parent?->growing_days;
+        $growingDays = $media->cropType?->growing_days;
 
         if (! $growingDays) {
             $primaryPlant = is_array($media->plants) && ! empty($media->plants) ? trim((string) $media->plants[0]) : '';
             if ($primaryPlant !== '') {
                 $cropMap = $this->resolveCropMap($schoolId ?? $media->school_id);
                 $matched = $this->matchCrop($primaryPlant, $cropMap);
-                $growingDays = $matched?->growing_days ?? $matched?->parent?->growing_days;
+                $growingDays = $matched?->growing_days;
             }
         }
 
@@ -527,11 +525,10 @@ class PlantConditionEvaluator
             return null;
         }
 
-        $parent = $crop->parent;
-        $cropPhMin = $crop->optimal_ph_min ?? $parent?->optimal_ph_min;
-        $cropPhMax = $crop->optimal_ph_max ?? $parent?->optimal_ph_max;
-        $cropMoistMin = $crop->optimal_moisture_min ?? $parent?->optimal_moisture_min;
-        $cropMoistMax = $crop->optimal_moisture_max ?? $parent?->optimal_moisture_max;
+        $cropPhMin = $crop->optimal_ph_min;
+        $cropPhMax = $crop->optimal_ph_max;
+        $cropMoistMin = $crop->optimal_moisture_min;
+        $cropMoistMax = $crop->optimal_moisture_max;
 
         $notes = [];
         $issues = 0;

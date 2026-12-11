@@ -73,8 +73,8 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
             'device_id' => $this->device->id,
             'title' => 'Praktikum Slot Aktif',
             'activity_date' => $nowWib->toDateString(),
-            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+            'start_time' => $nowWib->copy()->subHour()->isSameDay($nowWib) ? $nowWib->copy()->subHour()->format('H:i:s') : '00:00:00',
+            'end_time' => $nowWib->copy()->addHours(2)->isSameDay($nowWib) ? $nowWib->copy()->addHours(2)->format('H:i:s') : '23:59:59',
         ]);
     }
 
@@ -148,10 +148,10 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
 
         $ingest = app(IngestTelemetryAction::class);
 
-        // Probe in Slot 1 (Selada: EC ideal 800-1400, Moisture ideal 70-85)
+        // Probe in Slot 1 (Selada 70-85 x Andosol 55-75 => effective 70-75, EC ideal 800-1400)
         $reading1 = $ingest->execute($this->device, [
             'ph' => 6.4,
-            'humidity' => 78,
+            'humidity' => 73,
             'ec' => 1100,
             'temperature' => 22,
         ], 'hardware');

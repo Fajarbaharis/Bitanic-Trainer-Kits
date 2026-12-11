@@ -218,16 +218,23 @@ class SchoolLicenseEnforcementTest extends TestCase
         $licenseView->assertStatus(200);
         $licenseView->assertSee('Masa Berlaku Lisensi Telah Berakhir');
 
-        // Admin can view settings index
+        // Admin can view settings index (read-only)
         $settingsView = $this->actingAs($admin)->get('/settings');
         $settingsView->assertStatus(200);
 
-        // Admin accessing other areas like user directory gets redirected to license page with warning
+        // Admin can view master data & history in read-only mode when expired
         $userDir = $this->actingAs($admin)->get('/users-data');
-        $userDir->assertRedirect(route('school.license.show'));
-        $userDir->assertSessionHas('error');
+        $userDir->assertStatus(200);
 
-        // Admin attempting to create user is blocked and redirected
+        $reportsView = $this->actingAs($admin)->get('/reports');
+        $reportsView->assertStatus(200);
+
+        // Active IoT monitoring is blocked when expired
+        $iotView = $this->actingAs($admin)->get('/iot-monitoring');
+        $iotView->assertRedirect(route('school.license.show'));
+        $iotView->assertSessionHas('error');
+
+        // Admin attempting to create user (mutation) is blocked and redirected
         $userCreate = $this->actingAs($admin)->post('/users', [
             'name' => 'New Teacher',
             'email' => 'new@teacher.com',
@@ -469,9 +476,10 @@ class SchoolLicenseEnforcementTest extends TestCase
         $licenseView->assertStatus(200);
         $licenseView->assertSee('Lisensi LMS Belum Diinisialisasi');
 
-        // Admin can view settings
+        // Admin cannot view settings when uninitialized (redirected to license show)
         $settingsView = $this->actingAs($admin)->get('/settings');
-        $settingsView->assertStatus(200);
+        $settingsView->assertRedirect(route('school.license.show'));
+        $settingsView->assertSessionHas('error');
 
         // Admin cannot view operational pages (redirected to license show with error)
         $userDir = $this->actingAs($admin)->get('/users-data');
@@ -562,7 +570,8 @@ class SchoolLicenseEnforcementTest extends TestCase
         $licenseView->assertSee('Menunggu Efektif');
 
         $settingsView = $this->actingAs($admin)->get('/settings');
-        $settingsView->assertStatus(200);
+        $settingsView->assertRedirect(route('school.license.show'));
+        $settingsView->assertSessionHas('error');
 
         $userDir = $this->actingAs($admin)->get('/users-data');
         $userDir->assertRedirect(route('school.license.show'));

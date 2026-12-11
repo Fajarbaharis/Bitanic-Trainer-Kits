@@ -57,8 +57,8 @@ class DashboardTest extends TestCase
             'device_id' => $device->id,
             'title' => 'Sesi '.$device->code,
             'activity_date' => $nowWib->toDateString(),
-            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+            'start_time' => $nowWib->copy()->subHour()->isSameDay($nowWib) ? $nowWib->copy()->subHour()->format('H:i:s') : '00:00:00',
+            'end_time' => $nowWib->copy()->addHours(2)->isSameDay($nowWib) ? $nowWib->copy()->addHours(2)->format('H:i:s') : '23:59:59',
         ]);
     }
 
@@ -123,9 +123,8 @@ class DashboardTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
-        $response->assertSee('v2.4.1');
-        $response->assertSee('Derajat Keasaman (pH)');
-        $response->assertSee('Konduktivitas Listrik (EC)');
+        $response->assertSee('pH Tanah');
+        $response->assertSee('EC Tanah');
     }
 
     public function test_iot_monitoring_empty_state_shows_honest_copy(): void

@@ -163,7 +163,7 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
     public function test_telemetry_history_filters_precisely_by_session_start_and_end_time_in_wib(): void
     {
         $school = School::create(['npsn' => '30300301', 'name' => 'SMK Telemetri', 'slug' => 'smk-telemetri', 'status' => 'active']);
-        $teacher = User::factory()->create(['role' => 'guru', 'school_id' => $school->id]);
+        $teacher = User::factory()->create(['role' => 'admin_sekolah', 'school_id' => $school->id]);
         $device = Device::create(['school_id' => $school->id, 'code' => 'TK-TIME-01', 'name' => 'Meja Waktu', 'is_active' => true]);
 
         $dateStr = '2026-12-02';
@@ -405,8 +405,8 @@ class ScheduleCrossModuleIntegrationTest extends TestCase
             'device_id' => $device->id,
             'title' => 'Sesi 3 Laci',
             'activity_date' => $nowWib->toDateString(),
-            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+            'start_time' => $nowWib->copy()->subHour()->isSameDay($nowWib) ? $nowWib->copy()->subHour()->format('H:i:s') : '00:00:00',
+            'end_time' => $nowWib->copy()->addHours(2)->isSameDay($nowWib) ? $nowWib->copy()->addHours(2)->format('H:i:s') : '23:59:59',
         ]);
 
         $plot1 = Media::create([

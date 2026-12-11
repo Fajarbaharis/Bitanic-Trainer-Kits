@@ -3,12 +3,15 @@
 namespace App\Actions\Telemetry;
 
 use App\Models\Device;
+use App\Models\TelemetryReading;
+use App\Services\Telemetry\SimulationPayloadGenerator;
 use Illuminate\Support\Collection;
 
 class SimulateBatchTelemetryAction
 {
     public function __construct(
         private readonly IngestTelemetryAction $ingestAction,
+        private readonly SimulationPayloadGenerator $payloadGenerator,
     ) {}
 
     /**
@@ -25,40 +28,21 @@ class SimulateBatchTelemetryAction
         }
 
         $created = 0;
+        /** @var array<int, array{prev: ?TelemetryReading, beforePrev: ?TelemetryReading}> $historyByDevice */
+        $historyByDevice = [];
 
         for ($i = 0; $i < $count; $i++) {
             $device = $devices->random();
-            $isAnomaly = ($i % 4 === 1);
+            $deviceId = (int) $device->id;
+            $history = $historyByDevice[$deviceId] ?? ['prev' => null, 'beforePrev' => null];
 
-            if ($isAnomaly) {
-                $payload = [
-                    'soilrs485' => [
-                        'Ph' => round(mt_rand(41, 49) / 10, 1),
-                        'Ec' => mt_rand(2550, 3200),
-                        'Humidity' => round(mt_rand(240, 340) / 10, 1),
-                        'Temperature' => round(mt_rand(330, 375) / 10, 1),
-                        'Nitrogen' => mt_rand(10, 25),
-                        'Phosporus' => mt_rand(8, 18),
-                        'Kalium' => mt_rand(25, 55),
-                        'FlowRate' => round(mt_rand(0, 15) / 10, 1),
-                    ],
-                ];
-            } else {
-                $payload = [
-                    'soilrs485' => [
-                        'Ph' => round(mt_rand(61, 69) / 10, 1),
-                        'Ec' => mt_rand(1200, 1850),
-                        'Humidity' => round(mt_rand(480, 630) / 10, 1),
-                        'Temperature' => round(mt_rand(235, 275) / 10, 1),
-                        'Nitrogen' => mt_rand(65, 120),
-                        'Phosporus' => mt_rand(35, 75),
-                        'Kalium' => mt_rand(120, 210),
-                        'FlowRate' => round(mt_rand(12, 35) / 10, 1),
-                    ],
-                ];
-            }
+            $payload = $this->payloadGenerator->generate($device, $history['prev'], $history['beforePrev']);
+            $reading = $this->ingestAction->execute($device, $payload, provenance: 'simulation');
 
-            $this->ingestAction->execute($device, $payload, provenance: 'simulation');
+            $historyByDevice[$deviceId] = [
+                'prev' => $reading,
+                'beforePrev' => $history['prev'],
+            ];
             $created++;
         }
 

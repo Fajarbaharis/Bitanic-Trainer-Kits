@@ -7,10 +7,12 @@ use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\DeviceApiKey;
 use App\Models\School;
+use App\Models\SchoolSetting;
 use App\Models\TrainerKitInventory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
@@ -159,6 +161,11 @@ class PhaseThreeSecurityTest extends TestCase
             'is_active' => true,
         ]);
         $device2->forceFill(['kiosk_token' => 'kiosk-secret-two'])->save();
+
+        SchoolSetting::updateOrCreate(
+            ['school_id' => $school->id],
+            ['kiosk_pin_hash' => Hash::make('123456')]
+        );
         TrainerKitInventory::create([
             'serial_number' => 'BTK-SPEC-RATE-01',
             'model_name' => 'Bitanic Trainer Kit v2.0',
@@ -166,15 +173,22 @@ class PhaseThreeSecurityTest extends TestCase
             'school_id' => $school->id,
         ]);
 
+        $unlockedSession = [
+            "kiosk_unlocked_until.{$device1->id}" => now()->addHour()->timestamp,
+            "kiosk_unlocked_until.{$device2->id}" => now()->addHour()->timestamp,
+        ];
+
         // 65 requests for device 1 from shared NAT IP must pass (limit 120/min per IP+device)
         for ($i = 0; $i < 65; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
+            $this->withSession($unlockedSession)
+                ->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
                 ->getJson('/display/TK-KIOSK-01/telemetry?token=kiosk-secret-one')
                 ->assertOk();
         }
 
         // Device 2 from the same NAT IP still has its own quota
-        $this->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
+        $this->withSession($unlockedSession)
+            ->withServerVariables(['REMOTE_ADDR' => '10.88.88.30'])
             ->getJson('/display/TK-KIOSK-02/telemetry?token=kiosk-secret-two')
             ->assertOk();
 

@@ -84,7 +84,7 @@ class EnsureSchoolLicenseIsValid
         // 7. Check school license entitlement
         $license = $school->license;
 
-        // Condition A: School license is not initialized yet
+        // Condition A: School license is not initialized yet -> lock all operational & settings pages
         if (! $license) {
             if ($request->expectsJson()) {
                 return response()->json([
@@ -92,11 +92,6 @@ class EnsureSchoolLicenseIsValid
                     'license_status' => 'uninitialized',
                     'redirect' => route('school.license.expired'),
                 ], 403);
-            }
-
-            // Tenant Admins: allow viewing basic settings (GET), otherwise redirect to license show
-            if ($user->isAdmin() && $request->isMethod('GET') && $request->routeIs('settings.index')) {
-                return $next($request);
             }
 
             if ($user->isAdmin()) {
@@ -115,10 +110,46 @@ class EnsureSchoolLicenseIsValid
             return $next($request);
         }
 
-        // Condition C: License is NOT active (expired, pending, suspended, etc.)
+        // Condition C1: License is EXPIRED -> allow school admins read-only (GET/HEAD) for Master Data & History/Reports,
+        // while blocking all mutations and active practicum/IoT execution routes.
+        if ($status === SchoolLicense::STATUS_EXPIRED && $user->isAdmin()) {
+            $isReadOnlyMethod = $request->isMethod('GET') || $request->isMethod('HEAD');
+            $isAllowedExpiredReadRoute = $request->routeIs(
+                'dashboard',
+                'profile.edit',
+                'settings.index',
+                'settings.audit-export',
+                'classes.index',
+                'classes.show',
+                'master.teachers.index',
+                'master.students.index',
+                'users.index',
+                'trainer-kits.index',
+                'reports.index',
+                'reports.show',
+                'reports.export',
+                'telemetry.history',
+                'telemetry.history.export',
+                'analytics.index',
+                'schedules.index',
+                'modules.index',
+                'modules.show',
+                'irrigation.index',
+                'irrigation.status',
+                'media.index',
+                'media.show',
+                'assessment.*'
+            );
+
+            if ($isReadOnlyMethod && $isAllowedExpiredReadRoute) {
+                return $next($request);
+            }
+        }
+
+        // Condition C2: License is NOT active (expired blocked route/mutation, pending, suspended, etc.)
         if ($request->expectsJson()) {
             $jsonMessage = match ($status) {
-                SchoolLicense::STATUS_EXPIRED => 'Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir.',
+                SchoolLicense::STATUS_EXPIRED => 'Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir. Hanya akses baca (read-only) untuk data master dan riwayat yang tersedia.',
                 SchoolLicense::STATUS_PENDING => 'Lisensi LMS Bitanic sekolah Anda berstatus Menunggu Efektif dan belum aktif.',
                 default => 'Lisensi LMS Bitanic sekolah Anda saat ini tidak aktif.',
             };
@@ -130,19 +161,13 @@ class EnsureSchoolLicenseIsValid
             ], 403);
         }
 
-        // Tenant Admins (admin_sekolah, legacy admin):
-        // Allow GET on settings.index so they can view settings/license info
-        if ($user->isAdmin() && $request->isMethod('GET') && $request->routeIs('settings.index')) {
-            return $next($request);
-        }
-
         // Tenant Admins get redirected to the license overview page with specific status warning
         if ($user->isAdmin()) {
             if ($status === SchoolLicense::STATUS_EXPIRED) {
                 $formattedExp = $license->expiration_date?->format('d/m/Y') ?? 'sebelumnya';
 
                 return redirect()->route('school.license.show')
-                    ->with('error', "Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir pada {$formattedExp}. Operasi sistem dibatasi hingga lisensi diperpanjang.");
+                    ->with('error', "Masa berlaku lisensi LMS Bitanic sekolah Anda telah berakhir pada {$formattedExp}. Mode hanya-baca aktif: perubahan data dan praktikum baru dibatasi hingga lisensi diperpanjang.");
             }
 
             if ($status === SchoolLicense::STATUS_PENDING) {

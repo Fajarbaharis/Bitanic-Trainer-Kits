@@ -442,7 +442,6 @@
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Kelembapan (%)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Suhu (°C)</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">N / P / K (<span class="normal-case">mg/kg</span>)</th>
-                        <th class="py-2.5 px-3 text-right whitespace-nowrap">Debit (<span class="normal-case">L/min</span>)</th>
                         <th class="py-2.5 px-3 text-center whitespace-nowrap">Asal Data</th>
                         <th class="py-2.5 px-3 text-center whitespace-nowrap">Status</th>
                         <th class="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
@@ -518,7 +517,6 @@
                                     ['label' => 'Nitrogen (N)', 'value' => $n !== null ? number_format($n, 1, ',', '.').' mg/kg' : '—', 'ideal' => number_format($nMin, 0, ',', '.').' – '.number_format($nMax, 0, ',', '.').' mg/kg', 'out' => $nOut],
                                     ['label' => 'Fosfor (P)', 'value' => $p !== null ? number_format($p, 1, ',', '.').' mg/kg' : '—', 'ideal' => number_format($pMin, 0, ',', '.').' – '.number_format($pMax, 0, ',', '.').' mg/kg', 'out' => $pOut],
                                     ['label' => 'Kalium (K)', 'value' => $k !== null ? number_format($k, 1, ',', '.').' mg/kg' : '—', 'ideal' => number_format($kMin, 0, ',', '.').' – '.number_format($kMax, 0, ',', '.').' mg/kg', 'out' => $kOut],
-                                    ['label' => 'Debit Air', 'value' => $flow !== null ? number_format($flow, 1, ',', '.').' L/min' : '—', 'ideal' => 'Sensor aliran irigasi', 'out' => false],
                                 ],
                             ];
                         @endphp
@@ -598,15 +596,6 @@
                                 </span>
                             </td>
 
-                            <!-- Debit (Flow Rate) -->
-                            <td class="py-3 px-3 text-right font-tabular text-xs text-slate-800 whitespace-nowrap">
-                                @if($flow !== null)
-                                    <span class="font-bold">{{ number_format($flow, 1, ',', '.') }}</span>
-                                @else
-                                    <span class="text-slate-400">—</span>
-                                @endif
-                            </td>
-
                             <!-- Provenance Badge -->
                             <td class="py-3 px-3 text-center whitespace-nowrap">
                                 @if($row->provenance === 'hardware')
@@ -644,7 +633,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="11" class="py-12 text-center text-slate-400">
+                            <td colspan="10" class="py-12 text-center text-slate-400">
                                 <i data-lucide="database" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
                                 @if($schoolTotalReadings === 0)
                                     <p class="text-xs font-semibold text-slate-700">Belum ada rekaman data telemetri.</p>
@@ -752,32 +741,34 @@
                     </div>
                 </div>
 
-                <!-- Calibration & Raw Payload (Audit Metadata) -->
-                <template x-if="selectedRow?.calibration_version || selectedRow?.applied_offsets || selectedRow?.raw_payload">
-                    <div class="space-y-2">
-                        <div class="text-xs font-bold text-slate-900">Metadata Kalibrasi &amp; Payload</div>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-                            <template x-if="selectedRow?.calibration_version">
-                                <div class="flex justify-between">
-                                    <span class="text-slate-500">Versi Kalibrasi</span>
-                                    <span class="font-tabular font-semibold text-slate-800" x-text="`v${selectedRow.calibration_version}`"></span>
-                                </div>
-                            </template>
-                            <template x-if="selectedRow?.applied_offsets">
-                                <div>
-                                    <div class="text-slate-500 mb-1">Offset Kalibrasi:</div>
-                                    <pre class="text-[11px] font-mono bg-white p-2 rounded-lg border border-slate-200 overflow-x-auto text-slate-700" x-text="JSON.stringify(selectedRow.applied_offsets, null, 2)"></pre>
-                                </div>
-                            </template>
-                            <template x-if="selectedRow?.raw_payload">
-                                <div>
-                                    <div class="text-slate-500 mb-1">Raw Payload:</div>
-                                    <pre class="text-[11px] font-mono bg-white p-2 rounded-lg border border-slate-200 overflow-x-auto text-slate-700" x-text="JSON.stringify(selectedRow.raw_payload, null, 2)"></pre>
-                                </div>
-                            </template>
+                @if($canInspectRaw)
+                    <!-- Calibration & Raw Payload (Audit Metadata) -->
+                    <template x-if="selectedRow?.calibration_version || selectedRow?.applied_offsets || selectedRow?.raw_payload">
+                        <div class="space-y-2">
+                            <div class="text-xs font-bold text-slate-900">Metadata Kalibrasi &amp; Payload</div>
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+                                <template x-if="selectedRow?.calibration_version">
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-500">Versi Kalibrasi</span>
+                                        <span class="font-tabular font-semibold text-slate-800" x-text="`v${selectedRow.calibration_version}`"></span>
+                                    </div>
+                                </template>
+                                <template x-if="selectedRow?.applied_offsets">
+                                    <div>
+                                        <div class="text-slate-500 mb-1">Offset Kalibrasi:</div>
+                                        <pre class="text-[11px] font-mono bg-white p-2 rounded-lg border border-slate-200 overflow-x-auto text-slate-700" x-text="JSON.stringify(selectedRow.applied_offsets, null, 2)"></pre>
+                                    </div>
+                                </template>
+                                <template x-if="selectedRow?.raw_payload">
+                                    <div>
+                                        <div class="text-slate-500 mb-1">Raw Payload:</div>
+                                        <pre class="text-[11px] font-mono bg-white p-2 rounded-lg border border-slate-200 overflow-x-auto text-slate-700" x-text="JSON.stringify(selectedRow.raw_payload, null, 2)"></pre>
+                                    </div>
+                                </template>
+                            </div>
                         </div>
-                    </div>
-                </template>
+                    </template>
+                @endif
             </div>
         </div>
     </div>

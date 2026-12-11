@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
+use App\Models\ScheduleParticipant;
 use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,6 +39,35 @@ class TelemetryHistoryTest extends TestCase
         ]);
     }
 
+    private function scheduleStudentOnDevice(Device $device, ?Carbon $dateWib = null): ActivitySchedule
+    {
+        $dateWib ??= now('Asia/Jakarta');
+        $classroom = Classroom::firstOrCreate([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH 1',
+        ], [
+            'academic_year' => '2026/2027',
+        ]);
+
+        $schedule = ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'device_id' => $device->id,
+            'classroom_id' => $classroom->id,
+            'title' => 'Praktikum Lapangan',
+            'activity_date' => $dateWib->toDateString(),
+            'start_time' => '00:00:00',
+            'end_time' => '23:59:59',
+            'status' => 'scheduled',
+        ]);
+
+        ScheduleParticipant::create([
+            'activity_schedule_id' => $schedule->id,
+            'user_id' => $this->student->id,
+        ]);
+
+        return $schedule;
+    }
+
     public function test_history_page_renders_successfully_with_anomaly_hub_and_table(): void
     {
         $device = Device::create([
@@ -44,6 +77,7 @@ class TelemetryHistoryTest extends TestCase
             'connection_type' => 'wifi',
             'is_active' => true,
         ]);
+        $this->scheduleStudentOnDevice($device);
 
         // Reading with critical low pH (anomaly, hardware provenance, fresh recorded_at)
         TelemetryReading::create([
@@ -81,6 +115,7 @@ class TelemetryHistoryTest extends TestCase
             'connection_type' => 'wifi',
             'is_active' => true,
         ]);
+        $this->scheduleStudentOnDevice($deviceA);
 
         $deviceB = Device::create([
             'school_id' => $this->school->id,
@@ -89,6 +124,7 @@ class TelemetryHistoryTest extends TestCase
             'connection_type' => 'wifi',
             'is_active' => true,
         ]);
+        $this->scheduleStudentOnDevice($deviceB);
 
         // Device A: Normal reading
         TelemetryReading::create([
@@ -187,6 +223,7 @@ class TelemetryHistoryTest extends TestCase
             'connection_type' => 'wifi',
             'is_active' => true,
         ]);
+        $this->scheduleStudentOnDevice($device);
 
         TelemetryReading::create([
             'device_id' => $device->id,
@@ -229,6 +266,7 @@ class TelemetryHistoryTest extends TestCase
             'connection_type' => 'wifi',
             'is_active' => true,
         ]);
+        $this->scheduleStudentOnDevice($device);
 
         // Recent reading (within 24h)
         TelemetryReading::create([

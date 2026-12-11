@@ -8,6 +8,7 @@
     batchQuantity: 5,
     batchSaleModalOpen: false,
     batchBastModalOpen: false,
+    batchManualRegisterModalOpen: false,
     selectionMode: null,
     selectedUnits: [],
     selectedUnitsData: [],
@@ -32,9 +33,17 @@
                 this.activeSchoolName = '';
             }
         } else {
-            if (unit.status === 'registered') {
+            if (unit.status === 'pending_registration') {
+                if (this.selectionMode !== null && this.selectionMode !== 'register') {
+                    window.notify('warning', 'Batalkan pilihan mode lain terlebih dahulu untuk memilih unit Belum Diregistrasi.');
+                    return;
+                }
+                this.selectionMode = 'register';
+                this.selectedUnits.push(unit.id);
+                this.selectedUnitsData.push(unit);
+            } else if (unit.status === 'registered') {
                 if (this.selectionMode !== null && this.selectionMode !== 'sale') {
-                    window.notify('warning', 'Anda sedang dalam mode pemilihan BAST Kolektif. Batalkan pilihan terlebih dahulu untuk memilih unit stok pabrik.');
+                    window.notify('warning', 'Anda sedang dalam mode pemilihan lain. Batalkan pilihan terlebih dahulu untuk memilih unit stok pabrik.');
                     return;
                 }
                 this.selectionMode = 'sale';
@@ -42,7 +51,7 @@
                 this.selectedUnitsData.push(unit);
             } else if (unit.status === 'sold') {
                 if (this.selectionMode !== null && this.selectionMode !== 'bast') {
-                    window.notify('warning', 'Anda sedang dalam mode pemilihan Penjualan Kolektif. Batalkan pilihan terlebih dahulu untuk memilih unit BAST.');
+                    window.notify('warning', 'Anda sedang dalam mode pemilihan lain. Batalkan pilihan terlebih dahulu untuk memilih unit BAST.');
                     return;
                 }
                 if (this.activeSchoolId !== null && this.activeSchoolId !== unit.school_id) {
@@ -104,11 +113,13 @@
     qrModalOpen: false,
     qrSerial: '',
     qrModel: '',
+    qrRevision: '',
     qrUrl: '',
     qrDataUrl: '',
-    openQrModal(serial, model, url) {
+    openQrModal(serial, model, url, revision = '') {
         this.qrSerial = serial;
         this.qrModel = model;
+        this.qrRevision = revision || 'rev2.0';
         this.qrUrl = url;
         this.qrDataUrl = '';
         this.qrModalOpen = true;
@@ -116,12 +127,15 @@
             window.QRCode.toDataURL(url, {
                 width: 240,
                 margin: 1,
-                color: { dark: '#0c3c26', light: '#ffffff' }
+                color: { dark: '#0f172a', light: '#ffffff' }
             }).then(dataUrl => { this.qrDataUrl = dataUrl; });
         }
     },
     printQrSticker() {
-        window.bitanicPrintQrSticker?.(this.qrSerial, this.qrModel, this.qrDataUrl);
+        window.bitanicPrintQrSticker?.(this.qrSerial, this.qrModel, this.qrDataUrl, null, this.qrRevision);
+    },
+    downloadQrSticker() {
+        window.bitanicDownloadQrStickerPng?.(this.qrSerial, this.qrModel, this.qrDataUrl, null, this.qrRevision);
     }
 }">
     <!-- Breadcrumb & Page Header -->
@@ -140,7 +154,18 @@
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @if(($tab ?? '') === 'pending_registration')
+                <a
+                    href="{{ route('master.trainer-kits.scanner') }}"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-50 border border-emerald-200 text-[#0c3c26] hover:bg-emerald-100/70 shadow-xs transition-colors"
+                    title="Buka aplikasi Web PWA Pemindai QR Registrasi Pabrik"
+                >
+                    <i data-lucide="scan-line" class="w-4 h-4 text-[#0c3c26]"></i>
+                    <span>Bitanic Scanner (PWA)</span>
+                </a>
+            @endif
+
             <button
                 type="button"
                 @click="settingsModalOpen = true"
@@ -150,25 +175,24 @@
                 <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-500"></i>
                 <span>Pengaturan Format</span>
             </button>
-
-            <button
-                type="button"
-                @click="registerModalOpen = true"
-                class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs shadow-[#0c3c26]/20 transition-colors cursor-pointer"
-            >
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>Daftarkan Unit</span>
-            </button>
         </div>
     </div>
 
     <!-- Operational Filter Tabs -->
     <div class="flex items-center gap-1.5 border-b border-slate-200 overflow-x-auto pb-1">
         <a
-            href="{{ route('master.trainer-kits.index', array_merge(request()->except('tab', 'page'), ['tab' => 'factory_stock'])) }}"
-            title="Unit di gudang pusat yang belum dialokasikan ke sekolah"
+            href="{{ route('master.trainer-kits.index', array_merge(request()->except('tab', 'page'), ['tab' => 'pending_registration'])) }}"
+            title="Unit baru yang menunggu scan verifikasi stiker QR via Bitanic Scanner"
             class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap
-                {{ in_array($tab ?? 'factory_stock', ['factory_stock', 'stock'], true) ? 'border-[#0c3c26] text-[#0c3c26]' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
+                {{ ($tab ?? '') === 'pending_registration' ? 'border-[#0c3c26] text-[#0c3c26]' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
+        >
+            Belum Diregistrasi ({{ $pendingRegistrationCount ?? 0 }})
+        </a>
+        <a
+            href="{{ route('master.trainer-kits.index', array_merge(request()->except('tab', 'page'), ['tab' => 'factory_stock'])) }}"
+            title="Unit di gudang pusat yang telah lolos scan QR dan siap dijual ke sekolah"
+            class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap
+                {{ in_array($tab ?? 'pending_registration', ['factory_stock', 'stock'], true) ? 'border-[#0c3c26] text-[#0c3c26]' : 'border-transparent text-slate-500 hover:text-slate-800' }}"
         >
             Stok Pabrik ({{ $registeredStockCount }})
         </a>
@@ -245,10 +269,23 @@
             </div>
 
             @php
-                $isFactoryStock = in_array($tab ?? 'factory_stock', ['factory_stock', 'stock'], true);
+                $isFactoryStock = in_array($tab ?? 'pending_registration', ['factory_stock', 'stock'], true);
+                $isPendingTab = ($tab ?? '') === 'pending_registration';
+                $isPreSaleTab = $isFactoryStock || $isPendingTab;
             @endphp
 
-            @unless($isFactoryStock)
+            @if($isPendingTab)
+                <button
+                    type="button"
+                    @click="registerModalOpen = true"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs shadow-[#0c3c26]/20 transition-colors cursor-pointer shrink-0"
+                >
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Daftarkan Unit</span>
+                </button>
+            @endif
+
+            @unless($isPreSaleTab)
                 {{-- Filter Sekolah Pemilik --}}
                 <div class="sm:w-52">
                     <select
@@ -282,22 +319,32 @@
         </form>
     </div>
 
-    <!-- Batch Action Floating Bar: Penjualan Kolektif ATAU BAST Kolektif -->
+    <!-- Batch Action Floating Bar: Registrasi Kolektif, Penjualan Kolektif, ATAU BAST Kolektif -->
     <div
         x-show="selectedUnits.length > 0"
         x-cloak
         x-transition
-        :class="selectionMode === 'sale' ? 'bg-blue-50 border-blue-200 text-blue-900' : 'bg-amber-50 border-amber-200 text-amber-900'"
+        :class="selectionMode === 'register' ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : (selectionMode === 'sale' ? 'bg-blue-50 border-blue-200 text-blue-900' : 'bg-amber-50 border-amber-200 text-amber-900')"
         class="p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs"
     >
         <div class="flex items-center gap-2.5">
             <div
-                :class="selectionMode === 'sale' ? 'bg-blue-500/20 text-blue-800' : 'bg-amber-500/20 text-amber-800'"
+                :class="selectionMode === 'register' ? 'bg-emerald-500/20 text-emerald-800' : (selectionMode === 'sale' ? 'bg-blue-500/20 text-blue-800' : 'bg-amber-500/20 text-amber-800')"
                 class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs font-mono shrink-0"
             >
                 <span x-text="selectedUnits.length"></span>
             </div>
             <div>
+                <template x-if="selectionMode === 'register'">
+                    <div>
+                        <div class="font-bold text-xs text-slate-900">
+                            <span x-text="selectedUnits.length"></span> Unit Belum Diregistrasi Terpilih
+                        </div>
+                        <div class="text-[11px] text-emerald-800">
+                            Siap diregistrasikan secara manual ke Stok Pabrik (tanpa scan kamera)
+                        </div>
+                    </div>
+                </template>
                 <template x-if="selectionMode === 'sale'">
                     <div>
                         <div class="font-bold text-xs text-slate-900">
@@ -324,11 +371,21 @@
             <button
                 type="button"
                 @click="clearSelection()"
-                :class="selectionMode === 'sale' ? 'border-blue-300 hover:bg-blue-100/50' : 'border-amber-300 hover:bg-amber-100/50'"
+                :class="selectionMode === 'register' ? 'border-emerald-300 hover:bg-emerald-100/50' : (selectionMode === 'sale' ? 'border-blue-300 hover:bg-blue-100/50' : 'border-amber-300 hover:bg-amber-100/50')"
                 class="px-3 py-1.5 text-xs font-semibold rounded-xl border bg-white text-slate-700 transition-colors cursor-pointer"
             >
                 Batalkan Pilihan
             </button>
+            <template x-if="selectionMode === 'register'">
+                <button
+                    type="button"
+                    @click="batchManualRegisterModalOpen = true"
+                    class="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs transition-colors cursor-pointer"
+                >
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Registrasikan Kolektif (<span x-text="selectedUnits.length"></span> Unit)</span>
+                </button>
+            </template>
             <template x-if="selectionMode === 'sale'">
                 <button
                     type="button"
@@ -361,13 +418,13 @@
                     <tr>
                         <th class="py-3 px-3 w-10 text-center"></th>
                         <th class="py-3 px-4">Nomor Seri</th>
-                        @if($isFactoryStock)
-                            <th class="py-3 px-4">Revisi &amp; Pendaftaran</th>
+                        @if($isPreSaleTab)
+                            <th class="py-3 px-4">{{ $isPendingTab ? 'Revisi & Pembuatan' : 'Revisi & Pendaftaran' }}</th>
                         @else
                             <th class="py-3 px-4">Sekolah Pemilik</th>
                         @endif
                         <th class="py-3 px-4 text-center">Status Operasional</th>
-                        @unless($isFactoryStock)
+                        @unless($isPreSaleTab)
                             <th class="py-3 px-4">Serah Terima / BAST</th>
                             <th class="py-3 px-4 text-center">Status Garansi</th>
                         @endunless
@@ -379,7 +436,21 @@
                         <tr class="hover:bg-slate-50/70 transition-colors">
                             <!-- Checkbox for Batch Sale OR Batch BAST selection -->
                             <td class="py-3 px-3 text-center whitespace-nowrap">
-                                @if($item->status === 'registered')
+                                @if($item->status === 'pending_registration')
+                                    <input
+                                        type="checkbox"
+                                        :checked="selectedUnits.includes({{ $item->id }})"
+                                        @click.stop="toggleUnit({
+                                            id: {{ $item->id }},
+                                            serial: '{{ $item->serial_number }}',
+                                            model: '{{ $item->model_name }}',
+                                            status: 'pending_registration'
+                                        })"
+                                        :disabled="selectionMode !== null && selectionMode !== 'register'"
+                                        class="rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                        title="Pilih unit untuk Registrasi Manual Kolektif"
+                                    >
+                                @elseif($item->status === 'registered')
                                     <input
                                         type="checkbox"
                                         :checked="selectedUnits.includes({{ $item->id }})"
@@ -424,12 +495,16 @@
                                 </div>
                             </td>
 
-                            @if($isFactoryStock)
-                                <!-- Revisi & Pendaftaran (Stok Pabrik) -->
+                            @if($isPreSaleTab)
+                                <!-- Revisi & Pendaftaran (Stok Pabrik / Belum Diregistrasi) -->
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <div class="font-mono text-xs font-semibold text-slate-800">{{ $item->hardware_revision ?? 'rev1.0' }}</div>
-                                    <div class="text-[11px] text-slate-400 font-tabular mt-0.5">
-                                        {{ $item->registered_at?->format('d/m/Y, H:i') ?? '—' }}
+                                    <div class="text-[11px] {{ $item->status === 'pending_registration' ? 'text-amber-700 font-medium' : 'text-slate-400 font-tabular' }} mt-0.5">
+                                        @if($item->status === 'pending_registration')
+                                            Menunggu Scan QR · {{ $item->created_at?->format('d/m/Y') }}
+                                        @else
+                                            {{ $item->registered_at?->format('d/m/Y, H:i') ?? '—' }}
+                                        @endif
                                     </div>
                                 </td>
                             @else
@@ -452,6 +527,7 @@
                             <td class="py-3 px-4 whitespace-nowrap text-center">
                                 @php
                                     $statusClasses = [
+                                        'pending_registration' => 'bg-amber-50 text-amber-800 border-amber-200',
                                         'registered' => 'bg-slate-100 text-slate-700 border-slate-200',
                                         'sold' => 'bg-blue-50 text-blue-700 border-blue-200',
                                         'assigned' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -460,6 +536,7 @@
                                         'decommissioned' => 'bg-rose-50 text-rose-700 border-rose-200',
                                     ];
                                     $statusLabels = [
+                                        'pending_registration' => 'Belum Diregistrasi',
                                         'registered' => 'Stok Pabrik',
                                         'sold' => 'Terjual',
                                         'assigned' => 'Terhubung Unit Aktif',
@@ -476,7 +553,7 @@
                                 </span>
                             </td>
 
-                            @unless($isFactoryStock)
+                            @unless($isPreSaleTab)
                                 <!-- Serah Terima / BAST -->
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     @if($item->handover_date && $item->handover)
@@ -521,7 +598,7 @@
                                 <div class="inline-flex items-center gap-1.5">
                                     <button
                                         type="button"
-                                        @click.stop="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)))"
+                                        @click.stop="openQrModal(@js($item->serial_number), @js($item->model_name), @js(rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $item->serial_number], false)), @js($item->hardware_revision ?? 'rev2.0'))"
                                         class="inline-flex items-center justify-center p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
                                         title="Lihat & Cetak QR Code"
                                         aria-label="Lihat QR Code {{ $item->serial_number }}"
@@ -789,7 +866,7 @@
         </div>
     </div>
 
-    <!-- Modal Pengaturan Format & Model Bawaan Trainer Kit -->
+    <!-- Modal Pengaturan Format & Desain Stiker QR (2 Tab) -->
     <div
         x-show="settingsModalOpen"
         x-cloak
@@ -797,118 +874,374 @@
         role="dialog"
         aria-modal="true"
         x-data="{
-            cfgModel: '{{ addslashes($trainerKitConfig['model_name']) }}',
-            cfgRevision: '{{ addslashes($trainerKitConfig['hardware_revision']) }}',
-            cfgPrefix: '{{ addslashes($trainerKitConfig['serial_prefix']) }}',
+            settingsTab: 'numbering',
+            cfgModel: @js($trainerKitConfig['model_name']),
+            cfgRevision: @js($trainerKitConfig['hardware_revision']),
+            cfgPrefix: @js($trainerKitConfig['serial_prefix']),
             cfgDigits: {{ $trainerKitConfig['serial_digits'] }},
+            stkLayout: @js($trainerKitConfig['sticker_layout']),
+            stkColor: @js($trainerKitConfig['sticker_accent_color']),
+            stkTitle: @js($trainerKitConfig['sticker_header_title']),
+            stkBadge: @js($trainerKitConfig['sticker_header_badge']),
+            stkShowSpecs: {{ $trainerKitConfig['sticker_show_specs'] ? 'true' : 'false' }},
+            stkSensor: @js($trainerKitConfig['sticker_spec_sensor']),
+            stkComm: @js($trainerKitConfig['sticker_spec_comm']),
+            stkActuator: @js($trainerKitConfig['sticker_spec_actuator']),
+            stkPower: @js($trainerKitConfig['sticker_spec_power']),
+            stkFooter: @js($trainerKitConfig['sticker_footer_text']),
+            stkSize: @js($trainerKitConfig['sticker_size']),
+            sampleQrUrl: '',
+            init() {
+                const renderSample = () => {
+                    if (window.QRCode) {
+                        window.QRCode.toDataURL('https://bitanic.id/unit/DEMO', {
+                            width: 180,
+                            margin: 1,
+                            color: { dark: '#0f172a', light: '#ffffff' }
+                        }).then(u => { this.sampleQrUrl = u; });
+                    } else {
+                        setTimeout(renderSample, 100);
+                    }
+                };
+                renderSample();
+            },
             get sampleSerial() {
                 const num = '1'.padStart(this.cfgDigits, '0');
                 return (this.cfgPrefix || '') + num;
+            },
+            get stickerPreviewWidth() {
+                if (this.stkLayout === 'compact') {
+                    return { '70x45': '210px', '85x54': '235px', '100x60': '265px' }[this.stkSize] || '235px';
+                }
+                return { '70x45': '310px', '85x54': '345px', '100x60': '380px' }[this.stkSize] || '345px';
             }
         }"
     >
         <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
 
         <div class="flex min-h-full items-center justify-center p-4">
-            <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="relative bg-white rounded-2xl w-full p-6 shadow-xl border border-slate-200 space-y-4 transition-all" :class="settingsTab === 'sticker' ? 'max-w-4xl' : 'max-w-lg'">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center gap-2">
                         <i data-lucide="sliders-horizontal" class="w-5 h-5 text-[#0c3c26]"></i>
                         <div>
-                            <h3 class="text-sm font-bold text-slate-900">Pengaturan Format &amp; Model Unit</h3>
-                            <p class="text-[11px] text-slate-500">Konfigurasi nilai bawaan pendaftaran nomor seri dan tipe perangkat.</p>
+                            <h3 class="text-sm font-bold text-slate-900">Pengaturan Format &amp; Stiker QR</h3>
+                            <p class="text-[11px] text-slate-500">Atur standar penomoran seri bawaan dan template stiker QR berwarna.</p>
                         </div>
                     </div>
-                    <button type="button" @click="settingsModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                    <button type="button" @click="settingsModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
 
+                <!-- 2-Tab Switcher -->
+                <div class="flex items-center p-1 bg-slate-100 rounded-xl text-xs font-semibold">
+                    <button
+                        type="button"
+                        @click="settingsTab = 'numbering'"
+                        :class="settingsTab === 'numbering' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+                        class="flex-1 py-2 px-3 rounded-lg text-center transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                        <i data-lucide="hash" class="w-3.5 h-3.5"></i>
+                        <span>Format Penomoran &amp; Model</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="settingsTab = 'sticker'"
+                        :class="settingsTab === 'sticker' ? 'bg-white text-[#0c3c26] shadow-xs' : 'text-slate-500 hover:text-slate-700'"
+                        class="flex-1 py-2 px-3 rounded-lg text-center transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                        <span>Desain Stiker QR</span>
+                    </button>
+                </div>
+
                 <form method="POST" action="{{ route('master.trainer-kits.settings.update') }}" class="space-y-4">
+                    <input type="hidden" name="return_tab" value="{{ $tab ?? '' }}">
                     @csrf
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            Nama Model Bawaan <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            name="model_name"
-                            x-model="cfgModel"
-                            required
-                            placeholder="Contoh: Bitanic Trainer Kit V2"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                        >
-                        <p class="text-[11px] text-slate-400 mt-1">Otomatis mengisi kolom 'Nama Model' saat mendaftarkan unit baru.</p>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">
-                            Revisi Hardware Bawaan <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            name="hardware_revision"
-                            x-model="cfgRevision"
-                            required
-                            placeholder="Contoh: rev2.0"
-                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
-                        >
-                        <p class="text-[11px] text-slate-400 mt-1">Otomatis mengisi kolom 'Revisi Hardware' saat pendaftaran.</p>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="col-span-2">
+                    <!-- TAB 1: Format Penomoran & Model -->
+                    <div x-show="settingsTab === 'numbering'" class="space-y-4">
+                        <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Awalan (Prefix) Nomor Seri <span class="text-rose-500">*</span>
+                                Nama Model Bawaan <span class="text-rose-500">*</span>
                             </label>
                             <input
                                 type="text"
-                                name="serial_prefix"
-                                x-model="cfgPrefix"
+                                name="model_name"
+                                x-model="cfgModel"
                                 required
-                                placeholder="Contoh: Bitanic Trainer Kit V2 - "
-                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                                placeholder="Contoh: Bitanic Trainer Kit V2"
+                                class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             >
+                            <p class="text-[11px] text-slate-400 mt-1">Otomatis mengisi kolom 'Nama Model' saat mendaftarkan unit baru.</p>
                         </div>
+
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Digit Angka
+                                Revisi Hardware Bawaan <span class="text-rose-500">*</span>
                             </label>
-                            <select
-                                name="serial_digits"
-                                x-model.number="cfgDigits"
+                            <input
+                                type="text"
+                                name="hardware_revision"
+                                x-model="cfgRevision"
+                                required
+                                placeholder="Contoh: rev2.0"
                                 class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                             >
-                                <option value="2">2 (01)</option>
-                                <option value="3">3 (001)</option>
-                                <option value="4">4 (0001)</option>
-                                <option value="5">5 (00001)</option>
-                                <option value="6">6 (000001)</option>
-                            </select>
+                            <p class="text-[11px] text-slate-400 mt-1">Otomatis mengisi kolom 'Revisi Hardware' saat pendaftaran.</p>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="col-span-2">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Awalan (Prefix) Nomor Seri <span class="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    name="serial_prefix"
+                                    x-model="cfgPrefix"
+                                    required
+                                    placeholder="Contoh: Bitanic Trainer Kit V2 - "
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Digit Angka
+                                </label>
+                                <select
+                                    name="serial_digits"
+                                    x-model.number="cfgDigits"
+                                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                                >
+                                    <option value="2">2 (01)</option>
+                                    <option value="3">3 (001)</option>
+                                    <option value="4">4 (0001)</option>
+                                    <option value="5">5 (00001)</option>
+                                    <option value="6">6 (000001)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Live Preview Box -->
+                        <div class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-xs space-y-1">
+                            <div class="flex items-center gap-1.5 font-bold text-emerald-950">
+                                <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span>Pratinjau Format Penomoran Baru:</span>
+                            </div>
+                            <div class="font-mono font-bold text-emerald-800 bg-white/80 px-2.5 py-1.5 rounded-lg border border-emerald-200 inline-block text-xs" x-text="sampleSerial"></div>
                         </div>
                     </div>
 
-                    <!-- Live Preview Box -->
-                    <div class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-xs space-y-1">
-                        <div class="flex items-center gap-1.5 font-bold text-emerald-950">
-                            <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-600"></i>
-                            <span>Pratinjau Format Penomoran Baru:</span>
+                    <!-- TAB 2: Desain Stiker QR Berwarna & Spesifikasi -->
+                    <div x-show="settingsTab === 'sticker'" x-cloak class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Controls -->
+                        <div class="lg:col-span-5 space-y-3">
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Layout Stiker</label>
+                                    <select
+                                        name="sticker_layout"
+                                        x-model="stkLayout"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800"
+                                    >
+                                        <option value="landscape">Landscape (2 Kolom + Spec)</option>
+                                        <option value="compact">Compact Badge (Vertikal)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Ukuran Cetak</label>
+                                    <select
+                                        name="sticker_size"
+                                        x-model="stkSize"
+                                        class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-800 font-mono"
+                                    >
+                                        <option value="70x45">70 × 45 mm</option>
+                                        <option value="85x54">85 × 54 mm (ID)</option>
+                                        <option value="100x60">100 × 60 mm</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Warna Tema Stiker</label>
+                                <div class="flex items-center gap-2">
+                                    @foreach([
+                                        ['#0c3c26', 'Leaf Green'],
+                                        ['#047857', 'Emerald'],
+                                        ['#0f172a', 'Slate Dark'],
+                                        ['#b45309', 'Amber'],
+                                    ] as [$hex, $label])
+                                        <button
+                                            type="button"
+                                            @click="stkColor = '{{ $hex }}'"
+                                            title="{{ $label }}"
+                                            class="w-6 h-6 rounded-lg border-2 transition-transform cursor-pointer"
+                                            :class="stkColor.toLowerCase() === '{{ $hex }}' ? 'border-slate-900 scale-110' : 'border-white shadow-xs'"
+                                            style="background-color: {{ $hex }};"
+                                        ></button>
+                                    @endforeach
+                                    <input
+                                        type="color"
+                                        name="sticker_accent_color"
+                                        x-model="stkColor"
+                                        class="h-7 w-10 rounded border border-slate-200 bg-white cursor-pointer p-0.5"
+                                    >
+                                    <span class="font-mono text-[11px] text-slate-500 uppercase" x-text="stkColor"></span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Judul Header</label>
+                                    <input type="text" name="sticker_header_title" x-model="stkTitle" maxlength="60" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-800">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Badge Header</label>
+                                    <input type="text" name="sticker_header_badge" x-model="stkBadge" maxlength="40" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-800">
+                                </div>
+                            </div>
+
+                            <div class="pt-1">
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                    <input type="hidden" name="sticker_show_specs" :value="stkShowSpecs ? '1' : '0'">
+                                    <input type="checkbox" x-model="stkShowSpecs" class="rounded border-slate-300 text-[#0c3c26] focus:ring-[#0c3c26]">
+                                    <span>Tampilkan Spesifikasi Teknis di Stiker</span>
+                                </label>
+                            </div>
+
+                            <div x-show="stkShowSpecs" class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Sensor</label>
+                                    <input type="text" name="sticker_spec_sensor" x-model="stkSensor" maxlength="60" class="w-full text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-800">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Komunikasi</label>
+                                    <input type="text" name="sticker_spec_comm" x-model="stkComm" maxlength="60" class="w-full text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-800">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Aktuator</label>
+                                    <input type="text" name="sticker_spec_actuator" x-model="stkActuator" maxlength="60" class="w-full text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-800">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Daya</label>
+                                    <input type="text" name="sticker_spec_power" x-model="stkPower" maxlength="60" class="w-full text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-slate-800">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Teks Footer</label>
+                                <input type="text" name="sticker_footer_text" x-model="stkFooter" maxlength="80" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-800">
+                            </div>
                         </div>
-                        <div class="font-mono font-bold text-emerald-800 bg-white/80 px-2.5 py-1.5 rounded-lg border border-emerald-200 inline-block text-xs" x-text="sampleSerial"></div>
-                        <p class="text-[11px] text-emerald-700 mt-1">
-                            Sistem akan otomatis menghitung nomor urut selanjutnya setelah nomor seri tertinggi yang cocok dengan prefiks ini.
-                        </p>
+
+                        <!-- Live Interactive Sticker Preview -->
+                        <div class="lg:col-span-7 bg-slate-100 border border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                            <div class="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
+                                <span>Pratinjau Stiker Real-Time</span>
+                                <span class="font-mono" x-text="stkSize + ' mm'"></span>
+                            </div>
+
+                            <div class="my-auto flex items-center justify-center py-2">
+                                <!-- Landscape Preview -->
+                                <template x-if="stkLayout === 'landscape'">
+                                    <div
+                                        class="w-full bg-white rounded-xl overflow-hidden shadow-sm border-2 transition-all duration-200"
+                                        :style="{ borderColor: stkColor, maxWidth: stickerPreviewWidth }"
+                                    >
+                                        <div class="px-3 py-1.5 text-white flex items-center justify-between gap-2" :style="{ backgroundColor: stkColor }">
+                                            <span class="text-[10px] font-extrabold tracking-wider uppercase truncate" x-text="stkTitle || 'BITANIC TRAINER KIT'"></span>
+                                            <span x-show="stkBadge" class="text-[8.5px] font-bold px-1.5 py-0.5 rounded-full bg-white/20 whitespace-nowrap" x-text="stkBadge"></span>
+                                        </div>
+                                        <div class="p-3 flex items-center gap-3">
+                                            <div class="p-1.5 bg-white border border-slate-200 rounded-lg shrink-0">
+                                                <img
+                                                    x-show="sampleQrUrl"
+                                                    :src="sampleQrUrl"
+                                                    alt="Sample QR"
+                                                    class="object-contain transition-all duration-200"
+                                                    :class="stkSize === '70x45' ? 'w-20 h-20' : (stkSize === '100x60' ? 'w-28 h-28' : 'w-24 h-24')"
+                                                >
+                                            </div>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="font-mono text-[11px] font-extrabold text-slate-900 break-all leading-tight" x-text="sampleSerial"></div>
+                                                <div class="text-[9.5px] font-semibold text-slate-500 mt-0.5 truncate">
+                                                    <span x-text="cfgModel"></span> · <span class="font-mono" x-text="cfgRevision"></span>
+                                                </div>
+                                                <div x-show="stkShowSpecs" class="mt-1.5 pt-1.5 border-t border-slate-200 space-y-0.5 text-[9.5px]">
+                                                    <div x-show="stkSensor" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Sensor</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkSensor"></span></div>
+                                                    <div x-show="stkComm" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Komunikasi</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkComm"></span></div>
+                                                    <div x-show="stkActuator" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Aktuator</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkActuator"></span></div>
+                                                    <div x-show="stkPower" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Daya</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkPower"></span></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div x-show="stkFooter" class="px-3 py-1 bg-slate-50 border-t border-slate-200 text-center text-[9px] font-bold truncate" :style="{ color: stkColor }" x-text="stkFooter"></div>
+                                    </div>
+                                </template>
+
+                                <!-- Compact Preview -->
+                                <template x-if="stkLayout === 'compact'">
+                                    <div
+                                        class="w-full bg-white rounded-xl overflow-hidden shadow-sm border-2 transition-all duration-200"
+                                        :style="{ borderColor: stkColor, maxWidth: stickerPreviewWidth }"
+                                    >
+                                        <div class="px-3 py-1.5 text-white flex items-center justify-between gap-2" :style="{ backgroundColor: stkColor }">
+                                            <span class="text-[9.5px] font-extrabold tracking-wider uppercase truncate" x-text="stkTitle || 'BITANIC TRAINER KIT'"></span>
+                                            <span x-show="stkBadge" class="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-white/20 whitespace-nowrap" x-text="stkBadge"></span>
+                                        </div>
+                                        <div class="p-3.5 flex flex-col items-center text-center">
+                                            <div class="p-1.5 bg-white border border-slate-200 rounded-lg mb-2">
+                                                <img
+                                                    x-show="sampleQrUrl"
+                                                    :src="sampleQrUrl"
+                                                    alt="Sample QR"
+                                                    class="object-contain transition-all duration-200"
+                                                    :class="stkSize === '70x45' ? 'w-20 h-20' : (stkSize === '100x60' ? 'w-28 h-28' : 'w-24 h-24')"
+                                                >
+                                            </div>
+                                            <div class="font-mono text-[11px] font-extrabold text-slate-900 break-all leading-tight" x-text="sampleSerial"></div>
+                                            <div class="text-[9.5px] font-semibold text-slate-500 mt-0.5">
+                                                <span x-text="cfgModel"></span> · <span class="font-mono" x-text="cfgRevision"></span>
+                                            </div>
+                                            <div x-show="stkShowSpecs" class="w-full mt-2 pt-1.5 border-t border-slate-200 space-y-0.5 text-[9.5px] text-left">
+                                                <div x-show="stkSensor" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Sensor</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkSensor"></span></div>
+                                                <div x-show="stkComm" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Komunikasi</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkComm"></span></div>
+                                                <div x-show="stkActuator" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Aktuator</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkActuator"></span></div>
+                                                <div x-show="stkPower" class="flex justify-between gap-2"><span class="text-slate-400 shrink-0">Daya</span><span class="font-semibold text-slate-800 truncate text-right" x-text="stkPower"></span></div>
+                                            </div>
+                                        </div>
+                                        <div x-show="stkFooter" class="px-2.5 py-1 bg-slate-50 border-t border-slate-200 text-center text-[8.5px] font-bold truncate" :style="{ color: stkColor }" x-text="stkFooter"></div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <p class="text-[10px] text-slate-500 text-center leading-relaxed">
+                                Area QR Code selalu dijaga berlatar putih bersih agar tetap cepat terbaca kamera HP.
+                            </p>
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-between pt-3 border-t border-slate-100">
                         <button
                             type="button"
                             @click="
-                                cfgModel = '{{ addslashes(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_MODEL_NAME) }}';
-                                cfgRevision = '{{ addslashes(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_HARDWARE_REVISION) }}';
-                                cfgPrefix = '{{ addslashes(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_SERIAL_PREFIX) }}';
+                                cfgModel = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_MODEL_NAME);
+                                cfgRevision = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_HARDWARE_REVISION);
+                                cfgPrefix = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_SERIAL_PREFIX);
                                 cfgDigits = {{ \App\Services\Hardware\TrainerKitConfigService::DEFAULT_SERIAL_DIGITS }};
+                                stkLayout = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_LAYOUT);
+                                stkColor = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_ACCENT_COLOR);
+                                stkTitle = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_HEADER_TITLE);
+                                stkBadge = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_HEADER_BADGE);
+                                stkShowSpecs = {{ \App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_SHOW_SPECS ? 'true' : 'false' }};
+                                stkSensor = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_SPEC_SENSOR);
+                                stkComm = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_SPEC_COMM);
+                                stkActuator = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_SPEC_ACTUATOR);
+                                stkPower = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_SPEC_POWER);
+                                stkFooter = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_FOOTER_TEXT);
+                                stkSize = @js(\App\Services\Hardware\TrainerKitConfigService::DEFAULT_STICKER_SIZE);
                             "
                             class="text-xs text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
                         >
@@ -919,7 +1252,7 @@
                             <button
                                 type="button"
                                 @click="settingsModalOpen = false"
-                                class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors"
+                                class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
                             >
                                 Batal
                             </button>
@@ -930,6 +1263,70 @@
                                 Simpan Pengaturan
                             </button>
                         </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Batch Manual Register Modal -->
+    <div x-show="batchManualRegisterModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"></div>
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-5 h-5 text-[#0c3c26]"></i>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Registrasi Manual Kolektif</h3>
+                            <p class="text-[11px] text-slate-500">Registrasikan <strong class="text-slate-800" x-text="selectedUnits.length"></strong> unit ke Stok Pabrik tanpa scan kamera</p>
+                        </div>
+                    </div>
+                    <button type="button" @click="batchManualRegisterModalOpen = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form method="POST" action="{{ route('master.trainer-kits.batch-manual-register') }}" class="space-y-4">
+                    @csrf
+
+                    <template x-for="id in selectedUnits" :key="id">
+                        <input type="hidden" name="inventory_ids[]" :value="id">
+                    </template>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                        <div class="text-[11px] font-semibold text-slate-600">Unit Terpilih:</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <template x-for="unit in selectedUnitsData" :key="unit.id">
+                                <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-mono text-[11px] font-semibold text-slate-800" x-text="unit.serial"></span>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Verifikasi (Opsional)</label>
+                        <textarea
+                            name="notes"
+                            rows="2"
+                            placeholder="Contoh: Unit lolos uji QC pabrik & siap dijual"
+                            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
+                        ></textarea>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button
+                            type="button"
+                            @click="batchManualRegisterModalOpen = false"
+                            class="px-3.5 py-2 text-xs font-medium text-slate-600 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            class="px-4 py-2 text-xs font-semibold text-white bg-[#0c3c26] hover:bg-[#092d1c] rounded-xl shadow-xs cursor-pointer"
+                        >
+                            Registrasikan Semua (<span x-text="selectedUnits.length"></span> Unit)
+                        </button>
                     </div>
                 </form>
             </div>
@@ -1281,29 +1678,84 @@
         @keydown.escape.window="qrModalOpen = false"
     >
         <div
-            class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden"
+            class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden"
         >
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="qr-code" class="w-4 h-4 text-[#0c3c26]"></i>
-                    <h3 class="text-sm font-bold text-slate-900">Label QR Unit</h3>
+                    <h3 class="text-sm font-bold text-slate-900">Stiker QR Unit</h3>
                 </div>
                 <button type="button" @click="qrModalOpen = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <div class="p-5 flex flex-col items-center text-center space-y-3">
-                <div class="p-3 rounded-xl border border-slate-200 bg-white">
-                    <img x-show="qrDataUrl" x-cloak :src="qrDataUrl" alt="QR Code" class="w-44 h-44 object-contain">
-                    <div x-show="!qrDataUrl" class="w-44 h-44 flex items-center justify-center text-xs text-slate-400">
-                        Memuat QR...
+            <div class="p-5 bg-slate-100/80 flex flex-col items-center space-y-3">
+                @php
+                    $stkColor = $trainerKitConfig['sticker_accent_color'];
+                    $stkLayout = $trainerKitConfig['sticker_layout'];
+                @endphp
+
+                <div
+                    class="w-full bg-white rounded-xl overflow-hidden shadow-sm border-2 {{ $stkLayout === 'compact' ? 'max-w-[240px]' : 'max-w-[350px]' }}"
+                    style="border-color: {{ $stkColor }};"
+                >
+                    <div class="px-3 py-1.5 text-white flex items-center justify-between gap-2" style="background-color: {{ $stkColor }};">
+                        <span class="text-[10px] font-extrabold tracking-wider uppercase truncate">{{ $trainerKitConfig['sticker_header_title'] }}</span>
+                        @if(!empty($trainerKitConfig['sticker_header_badge']))
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-white/20 whitespace-nowrap">{{ $trainerKitConfig['sticker_header_badge'] }}</span>
+                        @endif
                     </div>
+
+                    @if($stkLayout === 'compact')
+                        <div class="p-3.5 flex flex-col items-center text-center">
+                            <div class="p-1.5 rounded-lg border border-slate-200 bg-white mb-2">
+                                <img x-show="qrDataUrl" x-cloak :src="qrDataUrl" alt="QR Code" class="w-28 h-28 object-contain">
+                                <div x-show="!qrDataUrl" class="w-28 h-28 flex items-center justify-center text-xs text-slate-400">Memuat QR...</div>
+                            </div>
+                            <div class="font-mono text-xs font-extrabold text-slate-900 break-all" x-text="qrSerial"></div>
+                            <div class="text-[10px] font-semibold text-slate-500 mt-0.5">
+                                <span x-text="qrModel"></span> · <span class="font-mono" x-text="qrRevision"></span>
+                            </div>
+                            @if($trainerKitConfig['sticker_show_specs'])
+                                <div class="w-full mt-2 pt-2 border-t border-slate-200 space-y-0.5 text-[10px] text-left">
+                                    @if(!empty($trainerKitConfig['sticker_spec_sensor']))<div class="flex justify-between gap-2"><span class="text-slate-400">Sensor</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_sensor'] }}</span></div>@endif
+                                    @if(!empty($trainerKitConfig['sticker_spec_comm']))<div class="flex justify-between gap-2"><span class="text-slate-400">Komunikasi</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_comm'] }}</span></div>@endif
+                                    @if(!empty($trainerKitConfig['sticker_spec_actuator']))<div class="flex justify-between gap-2"><span class="text-slate-400">Aktuator</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_actuator'] }}</span></div>@endif
+                                    @if(!empty($trainerKitConfig['sticker_spec_power']))<div class="flex justify-between gap-2"><span class="text-slate-400">Daya</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_power'] }}</span></div>@endif
+                                </div>
+                            @endif
+                        </div>
+                    @else
+                        <div class="p-3.5 flex items-center gap-3">
+                            <div class="p-1.5 rounded-lg border border-slate-200 bg-white shrink-0">
+                                <img x-show="qrDataUrl" x-cloak :src="qrDataUrl" alt="QR Code" class="w-24 h-24 object-contain">
+                                <div x-show="!qrDataUrl" class="w-24 h-24 flex items-center justify-center text-[11px] text-slate-400">Memuat...</div>
+                            </div>
+                            <div class="min-w-0 flex-1 text-left">
+                                <div class="font-mono text-xs font-extrabold text-slate-900 break-all leading-tight" x-text="qrSerial"></div>
+                                <div class="text-[10px] font-semibold text-slate-500 mt-0.5 truncate">
+                                    <span x-text="qrModel"></span> · <span class="font-mono" x-text="qrRevision"></span>
+                                </div>
+                                @if($trainerKitConfig['sticker_show_specs'])
+                                    <div class="mt-2 pt-1.5 border-t border-slate-200 space-y-0.5 text-[10px]">
+                                        @if(!empty($trainerKitConfig['sticker_spec_sensor']))<div class="flex justify-between gap-2"><span class="text-slate-400">Sensor</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_sensor'] }}</span></div>@endif
+                                        @if(!empty($trainerKitConfig['sticker_spec_comm']))<div class="flex justify-between gap-2"><span class="text-slate-400">Komunikasi</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_comm'] }}</span></div>@endif
+                                        @if(!empty($trainerKitConfig['sticker_spec_actuator']))<div class="flex justify-between gap-2"><span class="text-slate-400">Aktuator</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_actuator'] }}</span></div>@endif
+                                        @if(!empty($trainerKitConfig['sticker_spec_power']))<div class="flex justify-between gap-2"><span class="text-slate-400">Daya</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_power'] }}</span></div>@endif
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
+                    @if(!empty($trainerKitConfig['sticker_footer_text']))
+                        <div class="px-3 py-1 bg-slate-50 border-t border-slate-200 text-center text-[9px] font-bold truncate" style="color: {{ $stkColor }};">
+                            {{ $trainerKitConfig['sticker_footer_text'] }}
+                        </div>
+                    @endif
                 </div>
-                <div>
-                    <div class="font-mono text-xs font-bold text-slate-900" x-text="qrSerial"></div>
-                    <div class="text-[11px] text-slate-500 mt-0.5" x-text="qrModel"></div>
-                </div>
+
                 <a
                     :href="qrUrl"
                     target="_blank"
@@ -1313,15 +1765,15 @@
                 </a>
             </div>
 
-            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
-                <a
-                    :href="qrDataUrl || '#'"
-                    :download="'QR-' + qrSerial.replace(/\s+/g, '-') + '.png'"
-                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors"
+            <div class="px-5 py-3.5 bg-white border-t border-slate-100 grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    @click="downloadQrSticker()"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                    <span>Unduh PNG</span>
-                </a>
+                    <span>Unduh Stiker PNG</span>
+                </button>
                 <button
                     type="button"
                     @click="printQrSticker()"
@@ -1336,39 +1788,4 @@
 </div>
 @endsection
 
-@push('scripts')
-<script>
-    window.bitanicPrintQrSticker = function (serial, model, qrDataUrl) {
-        if (!qrDataUrl) return;
-        const w = window.open('', '_blank', 'width=420,height=420');
-        if (!w) return;
-        const esc = (s) => String(s ?? '').replace(/[&<>'"]/g, (c) => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-        }[c]));
-        const safeSerial = esc(serial);
-        const safeModel = esc(model);
-        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
-            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
-            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
-            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
-            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
-            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
-            .model { font-size: 11px; color: #475569; margin-top: 4px; }
-            @media print { body { padding: 0; } }
-        </style></head><body>
-            <div class='label'>
-                <div class='brand'>BITANIC TRAINER KIT</div>
-                <img src='${esc(qrDataUrl)}' alt='QR ${safeSerial}' />
-                <div class='serial'>${safeSerial}</div>
-                <div class='model'>${safeModel}</div>
-            </div>
-            <script>window.onload = () => { window.print(); };<\/script>
-        </body></html>`);
-        w.document.close();
-    };
-</script>
-@endpush
+@include('pages.master.trainer-kits.partials._sticker-print-script')

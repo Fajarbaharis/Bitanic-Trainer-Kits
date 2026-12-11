@@ -38,6 +38,49 @@ use Illuminate\View\View;
 class SchoolMasterController extends Controller
 {
     /**
+     * Resolve a safe in-app return URL for the school create flow.
+     * Only same-host URLs pointing to the schools index or regions map are accepted.
+     */
+    private function resolveSchoolsReturnUrl(Request $request): string
+    {
+        $fallback = route('master.schools.index');
+        $candidate = $request->query('return_to', $request->input('return_to', ''));
+
+        if (! is_string($candidate) || trim($candidate) === '') {
+            return $fallback;
+        }
+
+        $candidate = trim($candidate);
+        $allowedPaths = array_filter([
+            parse_url(route('master.schools.index'), PHP_URL_PATH),
+            parse_url(route('master.regions.index'), PHP_URL_PATH),
+        ]);
+
+        $parts = parse_url($candidate);
+        if (! is_array($parts)) {
+            return $fallback;
+        }
+
+        $host = $parts['host'] ?? null;
+        $scheme = $parts['scheme'] ?? null;
+        $path = $parts['path'] ?? '';
+
+        if ($host !== null && strcasecmp($host, (string) $request->getHost()) !== 0) {
+            return $fallback;
+        }
+
+        if ($scheme !== null && ! in_array(strtolower($scheme), ['http', 'https'], true)) {
+            return $fallback;
+        }
+
+        if (! in_array($path, $allowedPaths, true)) {
+            return $fallback;
+        }
+
+        return $candidate;
+    }
+
+    /**
      * Display a listing of all tenant schools across the platform.
      */
     public function index(Request $request): View
@@ -147,13 +190,14 @@ class SchoolMasterController extends Controller
     /**
      * Show the form for creating a new tenant school.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
         Gate::authorize('create', School::class);
 
         $provinces = Province::orderBy('name')->get();
+        $returnTo = $this->resolveSchoolsReturnUrl($request);
 
-        return view('pages.master.schools.create', compact('provinces'));
+        return view('pages.master.schools.create', compact('provinces', 'returnTo'));
     }
 
     /**
@@ -273,7 +317,9 @@ class SchoolMasterController extends Controller
             return $school;
         });
 
-        return redirect()->route('master.schools.index')
+        $returnTo = $this->resolveSchoolsReturnUrl($request);
+
+        return redirect()->to($returnTo)
             ->with('success', "Sekolah '{$school->name}' berhasil ditambahkan ke direktori master.");
     }
 

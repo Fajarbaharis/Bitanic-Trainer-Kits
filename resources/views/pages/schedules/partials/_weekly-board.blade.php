@@ -7,11 +7,24 @@
     $boardClassrooms = $boardClassrooms ?? $classrooms;
     $filterDepartmentId = $filterDepartmentId ?? null;
     $restrictPastSchedule = $restrictPastSchedule ?? false;
+
+    $weekStartId = $weekStart->copy()->locale('id');
+    $weekEndId = $weekEnd->copy()->locale('id');
+    if ($weekStartId->year !== $weekEndId->year) {
+        $weekRangeLabel = $weekStartId->translatedFormat('d M Y') . ' – ' . $weekEndId->translatedFormat('d M Y');
+    } elseif ($weekStartId->month !== $weekEndId->month) {
+        $weekRangeLabel = $weekStartId->translatedFormat('d M') . ' – ' . $weekEndId->translatedFormat('d M Y');
+    } else {
+        $weekRangeLabel = $weekStartId->format('d') . ' – ' . $weekEndId->translatedFormat('d M Y');
+    }
+
+    $todayWibBoard = \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+    $isCurrentWeekBoard = $todayWibBoard >= $weekStart->toDateString() && $todayWibBoard <= $weekEnd->toDateString();
 @endphp
 
 <!-- Week Navigation & Filters Bar -->
 <div class="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-    <!-- Week Stepper + Date Picker -->
+    <!-- Week Stepper + Date Picker + Hari Ini -->
     <div class="flex items-center gap-2 flex-wrap">
         <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
             <a
@@ -24,7 +37,7 @@
             </a>
 
             <div class="px-3 py-1.5 bg-slate-50/80 text-xs font-bold text-slate-800 font-tabular whitespace-nowrap">
-                {{ $weekStart->format('d/m/Y') }} – {{ $weekEnd->format('d/m/Y') }}
+                {{ $weekRangeLabel }}
             </div>
 
             <a
@@ -37,7 +50,7 @@
             </a>
         </div>
 
-        <form method="GET" action="{{ $boardRoute }}" class="inline-flex items-center">
+        <form method="GET" action="{{ $boardRoute }}" class="relative inline-flex items-center">
             @foreach($boardBaseParams as $paramKey => $paramVal)
                 <input type="hidden" name="{{ $paramKey }}" value="{{ $paramVal }}">
             @endforeach
@@ -53,6 +66,7 @@
             @if($filterDeviceId)
                 <input type="hidden" name="device_id" value="{{ $filterDeviceId }}">
             @endif
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-2.5 z-10"></i>
             <input
                 type="text"
                 name="date"
@@ -63,8 +77,8 @@
                             locale: window.flatpickrIdLocale || 'default',
                             dateFormat: 'Y-m-d',
                             altInput: true,
-                            altFormat: 'd/m/Y',
-                            altInputClass: 'w-26 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer',
+                            altFormat: 'd M Y',
+                            altInputClass: 'w-36 pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer',
                             defaultDate: '{{ $selectedDate ?? ($todayDate ?? $weekStart->toDateString()) }}',
                             onChange: () => $el.form.requestSubmit()
                         });
@@ -72,9 +86,18 @@
                 "
                 aria-label="Pilih tanggal untuk melihat minggu terkait"
                 title="Lompat ke minggu dari tanggal yang dipilih"
-                class="w-26 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer"
+                class="w-36 pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white text-xs font-medium text-slate-700 font-tabular cursor-pointer"
             />
         </form>
+
+        <a
+            href="{{ $boardRoute . '?' . http_build_query(array_merge($boardBaseParams, $weekQueryBase ?? [], ['date' => $todayWibBoard])) }}"
+            class="inline-flex items-center px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap
+                {{ $isCurrentWeekBoard ? 'border-emerald-200 bg-emerald-50 text-[#0c3c26]' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}"
+            title="Lompat ke minggu hari ini"
+        >
+            Hari Ini
+        </a>
     </div>
 
     <!-- Department, Classroom & Device Quick Filter -->
@@ -160,7 +183,7 @@
                         @endif
                     </div>
                     <p class="text-[11px] font-medium text-slate-500 font-tabular">
-                        {{ $day['short_date'] }} &bull; {{ $day['schedules']->count() }} Sesi
+                        {{ \Carbon\Carbon::parse($day['date'])->locale('id')->translatedFormat('d M') }} &bull; {{ $day['schedules']->count() }} Sesi
                     </p>
                 </div>
 

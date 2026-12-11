@@ -31,9 +31,6 @@ class UpdateOwnProfileAction
                 'phone' => isset($data['phone']) && trim((string) $data['phone']) !== ''
                     ? trim((string) $data['phone'])
                     : null,
-                'gender' => isset($data['gender']) && trim((string) $data['gender']) !== ''
-                    ? trim((string) $data['gender'])
-                    : null,
             ])->save();
 
             return $user->fresh(['school', 'profile']);

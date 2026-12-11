@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -525,7 +526,9 @@ class SettingsAuditController extends Controller
             'thresholds.maxPhosphorus' => 'nullable|numeric|min:0|max:1000'.($request->filled('thresholds.minPhosphorus') ? '|gte:thresholds.minPhosphorus' : ''),
             'thresholds.minPotassium' => 'nullable|numeric|min:0|max:1000',
             'thresholds.maxPotassium' => 'nullable|numeric|min:0|max:1000'.($request->filled('thresholds.minPotassium') ? '|gte:thresholds.minPotassium' : ''),
+            'kiosk_pin' => ['nullable', 'digits_between:4,6'],
         ], [
+            'kiosk_pin.digits_between' => 'PIN Kiosk harus berupa 4 sampai 6 digit angka.',
             'thresholds.maxMoisture.gte' => 'Kelembapan tanah maksimum harus lebih besar atau sama dengan minimum.',
             'thresholds.maxPH.gte' => 'Derajat keasaman (pH) maksimum harus lebih besar atau sama dengan minimum.',
             'thresholds.maxEC.gte' => 'Konduktivitas listrik (EC) maksimum harus lebih besar atau sama dengan minimum.',
@@ -559,6 +562,7 @@ class SettingsAuditController extends Controller
                 'lead_teacher' => $setting->lead_teacher,
                 'use_national_modules' => (bool) ($setting->use_national_modules ?? true),
                 'sensor_thresholds' => $setting->sensor_thresholds,
+                'kiosk_pin_configured' => ! empty($setting->kiosk_pin_hash),
             ] : null;
 
             $setting->school_name = $validated['school_name'];
@@ -570,6 +574,9 @@ class SettingsAuditController extends Controller
                 ? $request->boolean('use_national_modules')
                 : ($setting->exists ? (bool) ($setting->use_national_modules ?? true) : true);
             $setting->sensor_thresholds = $validated['thresholds'];
+            if (! empty($validated['kiosk_pin'])) {
+                $setting->kiosk_pin_hash = Hash::make((string) $validated['kiosk_pin']);
+            }
             $setting->save();
 
             $after = [
@@ -580,6 +587,7 @@ class SettingsAuditController extends Controller
                 'lead_teacher' => $setting->lead_teacher,
                 'use_national_modules' => (bool) $setting->use_national_modules,
                 'sensor_thresholds' => $setting->sensor_thresholds,
+                'kiosk_pin_configured' => ! empty($setting->kiosk_pin_hash),
             ];
 
             $diff = [

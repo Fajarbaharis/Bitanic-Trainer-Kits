@@ -92,21 +92,22 @@
         const grp = this.cropGroupsMap[String(parentId)];
         if (!grp) return;
         this.formItem.category = grp.category;
-        this.formItem.growing_days = grp.growing_days;
-        this.formItem.optimal_ph_min = grp.optimal_ph_min;
-        this.formItem.optimal_ph_max = grp.optimal_ph_max;
-        this.formItem.optimal_ec_min = grp.optimal_ec_min;
-        this.formItem.optimal_ec_max = grp.optimal_ec_max;
-        this.formItem.optimal_temp_min = grp.optimal_temp_min;
-        this.formItem.optimal_temp_max = grp.optimal_temp_max;
-        this.formItem.optimal_moisture_min = grp.optimal_moisture_min;
-        this.formItem.optimal_moisture_max = grp.optimal_moisture_max;
-        this.formItem.optimal_n_min = grp.optimal_n_min;
-        this.formItem.optimal_n_max = grp.optimal_n_max;
-        this.formItem.optimal_p_min = grp.optimal_p_min;
-        this.formItem.optimal_p_max = grp.optimal_p_max;
-        this.formItem.optimal_k_min = grp.optimal_k_min;
-        this.formItem.optimal_k_max = grp.optimal_k_max;
+        // Saat tambah baru, ambang batas & NPK dikosongkan agar diisi manual.
+        this.formItem.growing_days = '';
+        this.formItem.optimal_ph_min = '';
+        this.formItem.optimal_ph_max = '';
+        this.formItem.optimal_ec_min = '';
+        this.formItem.optimal_ec_max = '';
+        this.formItem.optimal_temp_min = '';
+        this.formItem.optimal_temp_max = '';
+        this.formItem.optimal_moisture_min = '';
+        this.formItem.optimal_moisture_max = '';
+        this.formItem.optimal_n_min = '';
+        this.formItem.optimal_n_max = '';
+        this.formItem.optimal_p_min = '';
+        this.formItem.optimal_p_max = '';
+        this.formItem.optimal_k_min = '';
+        this.formItem.optimal_k_max = '';
     },
     applyCategoryPreset(catName) {
         const preset = this.categoryPresetsMap[String(catName)];
@@ -159,6 +160,37 @@
             optimal_k_min: '',
             optimal_k_max: ''
         };
+        if (activeCat) {
+            this.applyCategoryPreset(activeCat);
+        }
+        if (parentId) {
+            this.formItem.parent_id = String(parentId);
+            this.applyParentDefaults(parentId);
+        }
+        this.formItem.name = '';
+        this.formItem.scientific_name = '';
+        this.formItem.description = '';
+        this.formItem.target_scope = scope;
+        this.formItem.school_id = '{{ $schoolFilter ?? '' }}';
+        if (activeCat) {
+            this.formItem.category = activeCat;
+        }
+        // Saat tambah baru, biarkan ambang batas & NPK kosong (diisi manual bila diperlukan).
+        this.formItem.growing_days = '';
+        this.formItem.optimal_ph_min = '';
+        this.formItem.optimal_ph_max = '';
+        this.formItem.optimal_ec_min = '';
+        this.formItem.optimal_ec_max = '';
+        this.formItem.optimal_temp_min = '';
+        this.formItem.optimal_temp_max = '';
+        this.formItem.optimal_moisture_min = '';
+        this.formItem.optimal_moisture_max = '';
+        this.formItem.optimal_n_min = '';
+        this.formItem.optimal_n_max = '';
+        this.formItem.optimal_p_min = '';
+        this.formItem.optimal_p_max = '';
+        this.formItem.optimal_k_min = '';
+        this.formItem.optimal_k_max = '';
     }
 }">
     <!-- Header -->
@@ -177,49 +209,16 @@
         </div>
 
         @can('create', \App\Models\CropType::class)
-            @if(Auth::user()->isSuperuser() || $tab === 'school')
+            @if(Auth::user()->isSuperuser() && $tab === 'national' && ! $isLevel2)
                 <div class="flex flex-wrap items-center gap-2">
-                    @if(Auth::user()->isSuperuser() && $tab === 'national' && ! $isLevel2)
-                        <button
-                            type="button"
-                            @click="categoryModalOpen = true"
-                            class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                        >
-                            <i data-lucide="folder-plus" class="w-4 h-4"></i>
-                            <span>Tambah Kategori Nasional</span>
-                        </button>
-                    @endif
-
-                    @if(Auth::user()->isSuperuser())
-                        @if($tab === 'school')
-                            <button
-                                type="button"
-                                @click="resetForm('school', '', selectedCategory); createModalOpen = true"
-                                class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                                <span>Tambah Varietas Sekolah</span>
-                            </button>
-                        @else
-                            <button
-                                type="button"
-                                @click="resetForm('national', '', selectedCategory); createModalOpen = true"
-                                class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                                <span>Tambah Standar Nasional</span>
-                            </button>
-                        @endif
-                    @else
-                        <button
-                            type="button"
-                            @click="resetForm('school', '', selectedCategory); createModalOpen = true"
-                            class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                        >
-                            <i data-lucide="plus" class="w-4 h-4"></i>
-                            <span>Tambah Varietas Sekolah</span>
-                        </button>
-                    @endif
+                    <button
+                        type="button"
+                        @click="categoryModalOpen = true"
+                        class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                        <span>Tambah Kategori Nasional</span>
+                    </button>
                 </div>
             @endif
         @endcan
@@ -289,7 +288,7 @@
                     x-model="search"
                     @input.debounce.450ms="$el.form.requestSubmit()"
                     value="{{ $search }}"
-                    placeholder="Cari komoditas, nama latin..."
+                    placeholder="{{ $isLevel2 ? 'Cari komoditas di kategori ini...' : 'Cari kategori...' }}"
                     class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26]"
                 />
                 <button
@@ -304,21 +303,9 @@
                 </button>
             </div>
 
-            <!-- Filter Kategori -->
-            <div class="sm:w-48">
-                <select
-                    name="category"
-                    onchange="this.form.requestSubmit()"
-                    class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0c3c26] cursor-pointer"
-                >
-                    <option value="">Semua Kategori</option>
-                    @foreach($categories as $cat)
-                        <option value="{{ $cat }}" {{ $selectedCategory === $cat ? 'selected' : '' }}>
-                            {{ $cat }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            @if($isLevel2)
+                <input type="hidden" name="category" value="{{ $selectedCategory }}" />
+            @endif
 
             <!-- Filter Sekolah Khusus Superuser di Tab Sekolah -->
             @if($tab === 'school' && Auth::user()->isSuperuser() && $schools->isNotEmpty())
@@ -339,12 +326,8 @@
             @endif
         </form>
 
-        <div class="flex items-center gap-3 shrink-0 w-full md:w-auto justify-between md:justify-end">
-            <div class="text-xs text-slate-500 font-mono">
-                Total: <span class="font-bold text-slate-800 font-tabular">{{ $tab === 'national' ? $nationalCount : $schoolCount }}</span> Komoditas
-            </div>
-
-            @if($isLevel2)
+        @if($isLevel2)
+            <div class="flex items-center gap-3 shrink-0 w-full md:w-auto justify-between md:justify-end">
                 <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80" role="group" aria-label="Mode tampilan">
                     <button
                         type="button"
@@ -367,12 +350,8 @@
                         <span>Tabel</span>
                     </button>
                 </div>
-            @else
-                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold font-tabular">
-                    {{ $categoryCards->count() }} Kategori
-                </span>
-            @endif
-        </div>
+            </div>
+        @endif
     </div>
 
     <!-- Level 1 (Kategori) & Level 2 (Daftar Tanaman dalam Kategori) -->
@@ -450,17 +429,8 @@
                                         {{ $catCard['category'] }}
                                     </h2>
                                     <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">
-                                        {{ $catCard['description'] ?: 'Standar acuan nutrisi dan lingkungan untuk kelompok ' . $catCard['category'] . '.' }}
+                                        {{ $catCard['description'] ?: 'Kelompok komoditas ' . $catCard['category'] . '.' }}
                                     </p>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-1.5 text-[10px] font-tabular">
-                                    <div class="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70 text-slate-600">
-                                        pH <strong class="text-slate-800">{{ number_format($catCard['ph_min'], 1) }}–{{ number_format($catCard['ph_max'], 1) }}</strong>
-                                    </div>
-                                    <div class="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70 text-slate-600">
-                                        Lengas <strong class="text-slate-800">{{ number_format($catCard['moisture_min'], 0) }}–{{ number_format($catCard['moisture_max'], 0) }}%</strong>
-                                    </div>
                                 </div>
                             </a>
                         </div>
@@ -513,15 +483,26 @@
                 </span>
             </div>
 
-            @if($tab === 'school' && $selectedCategory !== '' && Auth::user()->can('create', \App\Models\CropType::class))
-                <button
-                    type="button"
-                    @click="resetForm('school', '', @js($selectedCategory)); createModalOpen = true"
-                    class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer"
-                >
-                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                    <span>Tambah di {{ $selectedCategory }}</span>
-                </button>
+            @if($selectedCategory !== '' && Auth::user()->can('create', \App\Models\CropType::class))
+                @if($tab === 'national' && Auth::user()->isSuperuser())
+                    <button
+                        type="button"
+                        @click="resetForm('national', '', @js($selectedCategory)); createModalOpen = true"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Tambah Tanaman</span>
+                    </button>
+                @elseif($tab === 'school')
+                    <button
+                        type="button"
+                        @click="resetForm('school', '', @js($selectedCategory)); createModalOpen = true"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                    >
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Tambah Tanaman</span>
+                    </button>
+                @endif
             @endif
         </div>
 
@@ -774,29 +755,31 @@
                             <!-- Card Body -->
                             <div class="p-4 space-y-3">
                                 <div>
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
-                                            {{ $crop->category }}
-                                        </span>
-                                    </div>
-                                    <h3 class="text-sm font-bold text-slate-900 leading-snug mt-1.5">{{ $crop->name }}</h3>
+                                    <h3 class="text-sm font-bold text-slate-900 leading-snug">{{ $crop->name }}</h3>
                                     @if($crop->scientific_name)
                                         <p class="italic text-[11px] text-slate-400 mt-0.5">{{ $crop->scientific_name }}</p>
                                     @endif
+                                    @if($crop->description)
+                                        <p class="text-[11px] text-slate-600 leading-relaxed mt-1.5 line-clamp-2">{{ $crop->description }}</p>
+                                    @endif
                                 </div>
 
-                                <div class="grid grid-cols-2 gap-1.5 pt-1 text-center font-tabular">
-                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <div class="text-[10px] text-slate-400 font-medium">pH &amp; Lengas</div>
-                                        <div class="text-[11px] font-bold text-slate-800 mt-0.5">
-                                            {{ number_format($crop->optimal_ph_min, 1) }}–{{ number_format($crop->optimal_ph_max, 1) }} · {{ number_format($crop->optimal_moisture_min, 0) }}–{{ number_format($crop->optimal_moisture_max, 0) }}%
-                                        </div>
+                                <div class="grid grid-cols-2 gap-1.5 pt-1 font-tabular text-[10px]">
+                                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-1">
+                                        <span class="text-slate-400 font-medium">pH</span>
+                                        <span class="font-semibold text-slate-800">{{ number_format($crop->optimal_ph_min, 1) }}–{{ number_format($crop->optimal_ph_max, 1) }}</span>
                                     </div>
-                                    <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <div class="text-[10px] text-slate-400 font-medium">EC &amp; Suhu</div>
-                                        <div class="text-[11px] font-bold text-slate-800 mt-0.5">
-                                            {{ number_format($crop->optimal_ec_min, 0) }}–{{ number_format($crop->optimal_ec_max, 0) }} · {{ number_format($crop->optimal_temp_min, 0) }}–{{ number_format($crop->optimal_temp_max, 0) }}°
-                                        </div>
+                                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-1">
+                                        <span class="text-slate-400 font-medium">Lengas</span>
+                                        <span class="font-semibold text-slate-800">{{ number_format($crop->optimal_moisture_min, 0) }}–{{ number_format($crop->optimal_moisture_max, 0) }}%</span>
+                                    </div>
+                                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-1">
+                                        <span class="text-slate-400 font-medium">EC</span>
+                                        <span class="font-semibold text-slate-800">{{ number_format($crop->optimal_ec_min, 0) }}–{{ number_format($crop->optimal_ec_max, 0) }}</span>
+                                    </div>
+                                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-1">
+                                        <span class="text-slate-400 font-medium">Suhu</span>
+                                        <span class="font-semibold text-slate-800">{{ number_format($crop->optimal_temp_min, 0) }}–{{ number_format($crop->optimal_temp_max, 0) }}°C</span>
                                     </div>
                                 </div>
 
@@ -897,7 +880,7 @@
 
                 @if(($cropGroups ?? collect())->isNotEmpty())
                     <!-- Preset Cepat (Hanya auto-isi nilai standar agronomi di form) -->
-                    <div class="space-y-1 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
+                    <div x-show="!selectedCategory" class="space-y-1 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
                         <label class="font-semibold text-emerald-950">Isi Cepat dari Preset Kategori (Opsional)</label>
                         <select
                             x-model="formItem.parent_id"
@@ -910,7 +893,7 @@
                             @endforeach
                         </select>
                         <p class="text-[10px] text-emerald-800">
-                            Otomatis mengisi nilai acuan awal pH, EC, suhu, kelembapan, dan NPK yang tetap bisa Anda ubah sesuai kebutuhan.
+                            Preset hanya membantu memilih kategori. Ambang batas lingkungan, tanah, dan NPK dikosongkan agar diisi manual sesuai kebutuhan.
                         </p>
                     </div>
                 @endif
@@ -925,17 +908,12 @@
                         <input type="text" name="scientific_name" x-model="formItem.scientific_name" placeholder="Capsicum chinense" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500 italic" />
                     </div>
                     <div class="space-y-1">
-                        <label class="font-semibold text-slate-700">Kategori <span class="text-rose-500">*</span></label>
-                        <input type="text" name="category" x-model="formItem.category" required list="cropCategoriesList" placeholder="Pilih/Ketik Kategori" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500" />
-                        <datalist id="cropCategoriesList">
-                            <option value="Sayuran Buah">
-                            <option value="Sayuran Daun">
-                            <option value="Buah Semusim">
-                            <option value="Tanaman Pangan">
-                            <option value="Tanaman Biofarmaka">
-                            <option value="Tanaman Hias">
-                            <option value="Tanaman Perkebunan">
-                        </datalist>
+                        <label class="font-semibold text-slate-700">Kategori</label>
+                        <input type="hidden" name="category" :value="formItem.category" />
+                        <div class="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold min-h-[38px] flex items-center">
+                            <span x-text="formItem.category || 'Pilih kategori dari halaman kategori terlebih dahulu'"></span>
+                        </div>
+                        <p class="text-[10px] text-slate-500">Kategori mengikuti kategori yang sedang dibuka.</p>
                     </div>
                     <div class="space-y-1">
                         <label class="font-semibold text-slate-700">Umur Panen (Hari / HST)</label>
@@ -990,42 +968,42 @@
                 <div class="pt-2 border-t border-slate-100">
                     <div class="flex items-center justify-between mb-2">
                         <span class="font-semibold text-slate-800 text-[11px] uppercase tracking-wider block">Ambang Batas Lingkungan & Tanah Ideal</span>
-                        <span class="text-[10px] text-slate-400">Nilai rujukan sensor IoT</span>
+                        <span class="text-[10px] text-slate-400">Opsional, isi manual bila diperlukan</span>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         <div class="space-y-1">
                             <label class="text-[11px] font-medium text-slate-600">pH Min - Max</label>
                             <div class="flex items-center gap-1">
-                                <input type="number" step="0.1" name="optimal_ph_min" x-model="formItem.optimal_ph_min" placeholder="6.0" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="0.1" name="optimal_ph_min" x-model="formItem.optimal_ph_min" placeholder="6.0" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                                 <span>-</span>
-                                <input type="number" step="0.1" name="optimal_ph_max" x-model="formItem.optimal_ph_max" placeholder="6.8" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="0.1" name="optimal_ph_max" x-model="formItem.optimal_ph_max" placeholder="6.8" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                             </div>
                             <p class="text-[10px] text-slate-400">Umum: 5.5 – 7.2</p>
                         </div>
                         <div class="space-y-1">
                             <label class="text-[11px] font-medium text-slate-600">EC Min - Max (µS)</label>
                             <div class="flex items-center gap-1">
-                                <input type="number" step="50" name="optimal_ec_min" x-model="formItem.optimal_ec_min" placeholder="1200" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="50" name="optimal_ec_min" x-model="formItem.optimal_ec_min" placeholder="1200" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                                 <span>-</span>
-                                <input type="number" step="50" name="optimal_ec_max" x-model="formItem.optimal_ec_max" placeholder="2400" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="50" name="optimal_ec_max" x-model="formItem.optimal_ec_max" placeholder="2400" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                             </div>
                             <p class="text-[10px] text-slate-400">Umum: 1000 – 2500</p>
                         </div>
                         <div class="space-y-1">
                             <label class="text-[11px] font-medium text-slate-600">Suhu (°C)</label>
                             <div class="flex items-center gap-1">
-                                <input type="number" step="1" name="optimal_temp_min" x-model="formItem.optimal_temp_min" placeholder="20" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="1" name="optimal_temp_min" x-model="formItem.optimal_temp_min" placeholder="20" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                                 <span>-</span>
-                                <input type="number" step="1" name="optimal_temp_max" x-model="formItem.optimal_temp_max" placeholder="30" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="1" name="optimal_temp_max" x-model="formItem.optimal_temp_max" placeholder="30" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                             </div>
                             <p class="text-[10px] text-slate-400">Umum: 20 – 32 °C</p>
                         </div>
                         <div class="space-y-1">
                             <label class="text-[11px] font-medium text-slate-600">Kelembapan (%)</label>
                             <div class="flex items-center gap-1">
-                                <input type="number" step="1" name="optimal_moisture_min" x-model="formItem.optimal_moisture_min" placeholder="55" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="1" name="optimal_moisture_min" x-model="formItem.optimal_moisture_min" placeholder="55" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                                 <span>-</span>
-                                <input type="number" step="1" name="optimal_moisture_max" x-model="formItem.optimal_moisture_max" placeholder="75" required class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
+                                <input type="number" step="1" name="optimal_moisture_max" x-model="formItem.optimal_moisture_max" placeholder="75" class="w-full px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular text-xs" />
                             </div>
                             <p class="text-[10px] text-slate-400">Umum: 50 – 80%</p>
                         </div>
@@ -1285,7 +1263,11 @@
                         <textarea name="description" rows="2" placeholder="Karakteristik umum kelompok tanaman ini..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:ring-1 focus:ring-emerald-500"></textarea>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+                    <div class="pt-2 border-t border-slate-100 space-y-2">
+                        <p class="text-[11px] text-slate-500">
+                            <strong>Template Default (Auto-Fill):</strong> Nilai di bawah hanya dipakai untuk mengisi otomatis form saat membuat tanaman baru, tidak digunakan saat pemantauan sensor langsung.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2.5">
                         <div class="space-y-1">
                             <label class="text-[11px] font-medium text-slate-600">pH Ideal (Min – Max)</label>
                             <div class="flex items-center gap-1">
@@ -1318,6 +1300,7 @@
                                 <input type="number" step="1" name="optimal_temp_max" placeholder="30" required class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-tabular" />
                             </div>
                         </div>
+                    </div>
                     </div>
 
                     <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -1406,6 +1389,9 @@
                         </div>
                     </div>
 
+                    <p class="text-[11px] text-slate-500 pt-1">
+                        <strong>Template Default (Auto-Fill):</strong> Nilai sensor di bawah hanya menjadi nilai isi otomatis saat membuat tanaman baru, bukan acuan monitoring langsung.
+                    </p>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                         <div class="space-y-1">
                             <label class="text-[11px] font-medium text-slate-600">pH Min–Max</label>

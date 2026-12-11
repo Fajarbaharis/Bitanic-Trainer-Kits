@@ -13,7 +13,7 @@ class AgronomicThresholdResolver
      */
     public const DEFAULTS = [
         'ph' => [
-            'parameter' => 'Derajat Keasaman (pH)',
+            'parameter' => 'pH Tanah',
             'key' => 'ph',
             'ideal_min' => 6.0,
             'ideal_max' => 7.2,
@@ -61,7 +61,7 @@ class AgronomicThresholdResolver
             'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Nilai kelembapan tanah dipengaruhi porositas dan kelembaban media tanam.',
         ],
         'ec' => [
-            'parameter' => 'Konduktivitas Listrik (EC)',
+            'parameter' => 'EC Tanah',
             'key' => 'ec',
             'ideal_min' => 1000.0,
             'ideal_max' => 2200.0,
@@ -109,7 +109,7 @@ class AgronomicThresholdResolver
             'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Mengukur suhu pada titik penancapan sensor.',
         ],
         'nitrogen' => [
-            'parameter' => 'Nitrogen Tersedia (N)',
+            'parameter' => 'Nitrogen (N)',
             'key' => 'nitrogen',
             'ideal_min' => 40.0,
             'ideal_max' => 120.0,
@@ -133,7 +133,7 @@ class AgronomicThresholdResolver
             'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Nilai yang dilaporkan merupakan estimasi sensor lapangan, bukan uji laboratorium kimia tanah basah (Kjeldahl).',
         ],
         'phosphorus' => [
-            'parameter' => 'Fosfor Tersedia (P)',
+            'parameter' => 'Fosfor (P)',
             'key' => 'phosphorus',
             'ideal_min' => 25.0,
             'ideal_max' => 60.0,
@@ -157,7 +157,7 @@ class AgronomicThresholdResolver
             'measurement_caveat' => 'Rentang acuan awal untuk kebutuhan praktikum. Nilai yang dilaporkan merupakan estimasi sensor lapangan, bukan uji laboratorium (Bray/Olsen).',
         ],
         'potassium' => [
-            'parameter' => 'Kalium Tersedia (K)',
+            'parameter' => 'Kalium (K)',
             'key' => 'potassium',
             'ideal_min' => 100.0,
             'ideal_max' => 200.0,
@@ -373,32 +373,54 @@ class AgronomicThresholdResolver
         }
 
         if ($crop) {
-            $parent = $crop->parent;
             $cropLabel = "Komoditas: {$crop->name}";
 
             $this->applyContextualRange(
                 $resolved,
                 'ph',
-                $crop->optimal_ph_min ?? $parent?->optimal_ph_min,
-                $crop->optimal_ph_max ?? $parent?->optimal_ph_max,
+                $crop->optimal_ph_min,
+                $crop->optimal_ph_max,
                 $cropLabel,
                 null,
                 $crop->name
             );
+            $cropMoistureMin = $crop->optimal_moisture_min;
+            $cropMoistureMax = $crop->optimal_moisture_max;
+            $moistureLabel = $cropLabel;
+            $moistureSoilName = null;
+
+            if (
+                $soil
+                && $soil->ideal_moisture_min !== null
+                && $soil->ideal_moisture_max !== null
+                && $cropMoistureMin !== null
+                && $cropMoistureMax !== null
+            ) {
+                $intersectMin = max((float) $cropMoistureMin, (float) $soil->ideal_moisture_min);
+                $intersectMax = min((float) $cropMoistureMax, (float) $soil->ideal_moisture_max);
+
+                if ($intersectMin < $intersectMax) {
+                    $cropMoistureMin = $intersectMin;
+                    $cropMoistureMax = $intersectMax;
+                    $moistureLabel = "{$cropLabel} × Substrat: {$soil->name}";
+                    $moistureSoilName = $soil->name;
+                }
+            }
+
             $this->applyContextualRange(
                 $resolved,
                 'moisture',
-                $crop->optimal_moisture_min ?? $parent?->optimal_moisture_min,
-                $crop->optimal_moisture_max ?? $parent?->optimal_moisture_max,
-                $cropLabel,
-                null,
+                $cropMoistureMin,
+                $cropMoistureMax,
+                $moistureLabel,
+                $moistureSoilName,
                 $crop->name
             );
             $this->applyContextualRange(
                 $resolved,
                 'ec',
-                $crop->optimal_ec_min ?? $parent?->optimal_ec_min,
-                $crop->optimal_ec_max ?? $parent?->optimal_ec_max,
+                $crop->optimal_ec_min,
+                $crop->optimal_ec_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -406,8 +428,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'temperature',
-                $crop->optimal_temp_min ?? $parent?->optimal_temp_min,
-                $crop->optimal_temp_max ?? $parent?->optimal_temp_max,
+                $crop->optimal_temp_min,
+                $crop->optimal_temp_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -415,8 +437,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'nitrogen',
-                $crop->optimal_n_min ?? $parent?->optimal_n_min,
-                $crop->optimal_n_max ?? $parent?->optimal_n_max,
+                $crop->optimal_n_min,
+                $crop->optimal_n_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -424,8 +446,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'phosphorus',
-                $crop->optimal_p_min ?? $parent?->optimal_p_min,
-                $crop->optimal_p_max ?? $parent?->optimal_p_max,
+                $crop->optimal_p_min,
+                $crop->optimal_p_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -433,8 +455,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'potassium',
-                $crop->optimal_k_min ?? $parent?->optimal_k_min,
-                $crop->optimal_k_max ?? $parent?->optimal_k_max,
+                $crop->optimal_k_min,
+                $crop->optimal_k_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -484,7 +506,7 @@ class AgronomicThresholdResolver
 
         return [
             'mode' => 'default',
-            'label' => 'Preset Acuan Standar ATPH 4.0',
+            'label' => 'Standar ATPH 4.0',
             'crop_name' => null,
             'soil_name' => null,
         ];
@@ -566,8 +588,8 @@ class AgronomicThresholdResolver
             return [
                 'status' => 'optimal',
                 'status_code' => 'optimal',
-                'label' => 'Dalam rentang acuan',
-                'short_label' => 'Dalam rentang',
+                'label' => 'Ideal',
+                'short_label' => 'Ideal',
                 'badge_class' => 'text-emerald-700 bg-emerald-50',
                 'is_optimal' => true,
             ];
@@ -581,9 +603,9 @@ class AgronomicThresholdResolver
                 'status_code' => 'low',
                 'label' => match ($paramKey) {
                     'ph' => $isCritical ? 'Masam Ekstrem' : 'Agak Masam',
-                    'moisture' => $isCritical ? 'Kering Kritis' : 'Kelembapan Rendah',
+                    'moisture' => $isCritical ? 'Kering Kritis' : 'Rendah',
                     'ec' => $isCritical ? 'Defisit Ekstrem' : 'Rendah/Defisit',
-                    'temperature' => $isCritical ? 'Dingin Kritis' : 'Suhu Rendah',
+                    'temperature' => $isCritical ? 'Dingin Kritis' : 'Rendah',
                     'nitrogen', 'phosphorus', 'potassium' => $isCritical ? 'Defisiensi Berat' : 'Defisiensi',
                     default => 'Rendah',
                 },
@@ -601,12 +623,12 @@ class AgronomicThresholdResolver
             'status_code' => 'high',
             'label' => match ($paramKey) {
                 'ph' => $isCritical ? 'Alkali Ekstrem' : 'Alkali/Basa',
-                'moisture' => $isCritical ? 'Jenuh Air Kritis' : 'Kelembapan Tinggi',
+                'moisture' => $isCritical ? 'Jenuh Kritis' : 'Tinggi',
                 'ec' => $isCritical ? 'Salin Ekstrem' : 'Salin Pekat',
-                'temperature' => $isCritical ? 'Panas Cekaman' : 'Suhu Tinggi',
-                'nitrogen' => $isCritical ? 'Toksisitas N' : 'Nitrogen Berlebih',
-                'phosphorus' => $isCritical ? 'Fiksasi Berlebih' : 'Fosfor Tinggi',
-                'potassium' => $isCritical ? 'Antagonis Hara' : 'Kalium Tinggi',
+                'temperature' => $isCritical ? 'Panas Kritis' : 'Tinggi',
+                'nitrogen' => $isCritical ? 'Toksisitas' : 'Berlebih',
+                'phosphorus' => $isCritical ? 'Fiksasi Tinggi' : 'Tinggi',
+                'potassium' => $isCritical ? 'Antagonis' : 'Tinggi',
                 default => 'Tinggi',
             },
             'short_label' => 'Di atas rentang',

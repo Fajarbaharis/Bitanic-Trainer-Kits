@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Actions\Telemetry\ExportTelemetryCsvAction;
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\Device;
+use App\Models\ScheduleParticipant;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\TelemetryReading;
@@ -51,15 +54,15 @@ class TelemetryHistoryTenancyAndIntegrityTest extends TestCase
         $this->schoolB->update(['status' => 'active']);
 
         $this->teacherA = User::factory()->create([
-            'role' => 'guru',
+            'role' => 'admin_sekolah',
             'school_id' => $this->schoolA->id,
-            'name' => 'Guru Agronomi A',
+            'name' => 'Admin Agronomi A',
         ]);
 
         $this->teacherB = User::factory()->create([
-            'role' => 'guru',
+            'role' => 'admin_sekolah',
             'school_id' => $this->schoolB->id,
-            'name' => 'Guru Hortikultura B',
+            'name' => 'Admin Hortikultura B',
         ]);
 
         $this->superuser = User::factory()->create([
@@ -719,5 +722,69 @@ class TelemetryHistoryTenancyAndIntegrityTest extends TestCase
         $resCrossSchool->assertOk();
         $resCrossSchool->assertDontSee('Peringatan Deviasi Aktif');
         $resCrossSchool->assertDontSee('TK-HIST-B1');
+    }
+
+    public function test_guru_and_siswa_only_see_telemetry_within_their_scheduled_sessions(): void
+    {
+        $guru = User::factory()->create([
+            'role' => 'guru',
+            'school_id' => $this->schoolA->id,
+        ]);
+        $siswa = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->schoolA->id,
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'XI ATPH Scheduled',
+            'academic_year' => '2026/2027',
+            'homeroom_teacher_id' => $guru->id,
+        ]);
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $inSchedule = TelemetryReading::create([
+            'device_id' => $this->deviceA->id,
+            'provenance' => 'hardware',
+            'ph' => 6.75,
+            'ec' => 1600.0,
+            'humidity' => 58.0,
+            'temperature' => 26.0,
+            'recorded_at' => $nowWib->copy()->subMinutes(10)->setTimezone('UTC'),
+        ]);
+
+        $outsideSchedule = TelemetryReading::create([
+            'device_id' => $this->deviceA->id,
+            'provenance' => 'hardware',
+            'ph' => 5.15,
+            'ec' => 900.0,
+            'humidity' => 35.0,
+            'temperature' => 24.0,
+            'recorded_at' => $nowWib->copy()->subHours(4)->setTimezone('UTC'),
+        ]);
+
+        $schedule = ActivitySchedule::create([
+            'school_id' => $this->schoolA->id,
+            'device_id' => $this->deviceA->id,
+            'classroom_id' => $classroom->id,
+            'title' => 'Sesi Kelas Terjadwal',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subMinutes(30)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(30)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(30)->format('H:i:s') : '23:59:59',
+            'status' => 'scheduled',
+        ]);
+
+        ScheduleParticipant::create([
+            'activity_schedule_id' => $schedule->id,
+            'user_id' => $siswa->id,
+        ]);
+
+        foreach ([$guru, $siswa] as $actor) {
+            $res = $this->actingAs($actor)->get('/telemetry/history');
+            $res->assertOk();
+            $ids = $res->viewData('readings')->pluck('id')->all();
+            $this->assertContains($inSchedule->id, $ids);
+            $this->assertNotContains($outsideSchedule->id, $ids);
+        }
     }
 }

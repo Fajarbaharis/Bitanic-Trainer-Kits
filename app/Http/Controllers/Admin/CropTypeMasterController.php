@@ -140,8 +140,32 @@ class CropTypeMasterController extends Controller
             ];
         })->values();
 
-        // Level 1 = Category cards; Level 2 = Crop items inside a selected category or search query
-        $isLevel2 = ($category !== '' || $search !== '');
+        // Level 1 = Category cards only; Level 2 = Crop items inside a selected category.
+        $isLevel2 = $category !== '';
+
+        if (! $isLevel2 && $search !== '') {
+            $searchLower = mb_strtolower($search, 'UTF-8');
+            $categoryCards = $categoryCards
+                ->filter(function (array $card) use ($searchLower): bool {
+                    $haystack = mb_strtolower(
+                        implode(' ', [
+                            (string) ($card['category'] ?? ''),
+                            (string) ($card['group_name'] ?? ''),
+                            (string) ($card['description'] ?? ''),
+                        ]),
+                        'UTF-8'
+                    );
+
+                    foreach (array_filter(preg_split('/\s+/', $searchLower)) as $token) {
+                        if (! str_contains($haystack, $token)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                })
+                ->values();
+        }
 
         $viewMode = $request->query('view') === 'table' ? 'table' : 'card';
         $defaultPerPage = $viewMode === 'table' ? 10 : 12;
@@ -165,7 +189,11 @@ class CropTypeMasterController extends Controller
             }
         }
 
-        if ($search !== '') {
+        if ($category !== '') {
+            $query->where('category', $category);
+        }
+
+        if ($isLevel2 && $search !== '') {
             $tokens = array_filter(preg_split('/\s+/', $search));
             foreach ($tokens as $token) {
                 $lowerToken = mb_strtolower($token, 'UTF-8');
@@ -173,14 +201,9 @@ class CropTypeMasterController extends Controller
                 $query->where(function ($q) use ($like) {
                     $q->whereRaw('LOWER(name) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(COALESCE(scientific_name, \'\')) LIKE ?', [$like])
-                        ->orWhereRaw('LOWER(COALESCE(category, \'\')) LIKE ?', [$like])
                         ->orWhereRaw('LOWER(COALESCE(description, \'\')) LIKE ?', [$like]);
                 });
             }
-        }
-
-        if ($category !== '') {
-            $query->where('category', $category);
         }
 
         $cropTypes = $query->paginate($this->resolvePerPage($request, $defaultPerPage))->withQueryString();

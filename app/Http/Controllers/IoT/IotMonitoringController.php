@@ -2,19 +2,26 @@
 
 namespace App\Http\Controllers\IoT;
 
+use App\Actions\Agronomy\SetActiveSensorSlotAction;
 use App\Http\Controllers\Controller;
 use App\Models\ActivitySchedule;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
+use App\Models\User;
 use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\PlantConditionEvaluator;
 use App\Services\System\PlatformSimulationService;
 use App\Services\Tenancy\SchoolContextResolver;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class IotMonitoringController extends Controller
@@ -136,37 +143,44 @@ class IotMonitoringController extends Controller
             ? ($activeSchedulesByDeviceId->get($activeDevice->id)
                 ?? $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id))
             : null;
+        $sessionWindow = $this->resolveMonitoringSessionWindow($user, $activeDeviceSchedule, $scheduleResolver);
 
-        $requestedSlotRaw = $isSiswa ? null : $request->query('media_slot');
+        $requestedSlotRaw = $request->query('media_slot');
         $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
         $selectedMediaSlot = $requestedSlot ?? $activeDeviceSchedule?->media_slot ?? $activeDevice?->active_media_slot;
 
         if ($activeDevice) {
             if ($isSimulationMode) {
-                $simulationService->tickDeviceIfDue($activeDevice);
+                $simulationService->tickAllActiveDevices();
             }
 
             $activeDevice = $resolver->applyToDevice($activeDevice);
             $isDeviceOnline = (bool) $activeDevice->is_online;
 
-            $slotHasTaggedReadings = $requestedSlot !== null
-                && TelemetryReading::where('device_id', $activeDevice->id)
-                    ->where('media_slot', $requestedSlot)
-                    ->exists();
+            $slotHasTaggedReadings = $selectedMediaSlot !== null
+                && $this->scopeReadingsToSessionWindow(
+                    TelemetryReading::where('device_id', $activeDevice->id)->where('media_slot', $selectedMediaSlot),
+                    $sessionWindow
+                )->exists();
 
-            $readingScope = TelemetryReading::where('device_id', $activeDevice->id)
-                ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot));
+            $readingScope = $this->scopeReadingsToSessionWindow(
+                TelemetryReading::where('device_id', $activeDevice->id)
+                    ->when($selectedMediaSlot !== null, fn ($q) => $q->where('media_slot', $selectedMediaSlot)),
+                $sessionWindow
+            );
 
             $latest = (clone $readingScope)->latest('recorded_at')->first();
             $recentReadings = (clone $readingScope)
                 ->latest('recorded_at')
                 ->take(8)
                 ->get();
+            $trends = $this->computeTelemetryTrends($latest, $recentReadings->skip(1)->first());
         } else {
             $isDeviceOnline = false;
             $slotHasTaggedReadings = false;
             $latest = null;
             $recentReadings = collect();
+            $trends = [];
         }
 
         $freshTimeout = $activeDevice ? $resolver->getTimeoutSeconds($activeDevice) : 900;
@@ -283,45 +297,28 @@ class IotMonitoringController extends Controller
         $relaysState = (array) ($activeDevice?->relays_state ?? []);
         $activeActuatorsCount = count(array_filter($relaysState, fn ($v) => (bool) $v));
 
-        $chartReadings = $activeDevice
-            ? TelemetryReading::where('device_id', $activeDevice->id)
-                ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot))
-                ->latest('recorded_at')
-                ->take(30)
-                ->get()
-                ->reverse()
-                ->values()
-            : collect();
+        $requestedRange = (string) $request->query('range', 'live');
+        $canSelectChartRange = $sessionWindow === null;
+        $chartRange = ($canSelectChartRange && in_array($requestedRange, ['live', '1h', '6h', '24h'], true))
+            ? $requestedRange
+            : 'live';
 
-        $chartData = [
-            'ph' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->ph !== null ? (float) $r->ph : null])->all(),
-            ],
-            'moisture' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->humidity !== null ? (float) $r->humidity : null])->all(),
-            ],
-            'humidity' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->humidity !== null ? (float) $r->humidity : null])->all(),
-            ],
-            'ec' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->ec !== null ? (float) $r->ec : null])->all(),
-            ],
-            'nitrogen' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->nitrogen !== null ? (float) $r->nitrogen : null])->all(),
-            ],
-            'phosphorus' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->phosphorus !== null ? (float) $r->phosphorus : null])->all(),
-            ],
-            'potassium' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->potassium !== null ? (float) $r->potassium : null])->all(),
-            ],
-            'temperature' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->temperature !== null ? (float) $r->temperature : null])->all(),
-            ],
-            'flow_rate' => [
-                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->flow_rate !== null ? (float) $r->flow_rate : null])->all(),
-            ],
-        ];
+        $chartData = $this->buildChartDataForRange($activeDevice, $selectedMediaSlot, $sessionWindow, $chartRange);
+
+        $sparklineReadings = $activeDevice
+            ? $this->scopeReadingsToSessionWindow(
+                TelemetryReading::where('device_id', $activeDevice->id)
+                    ->when($selectedMediaSlot !== null, fn ($q) => $q->where('media_slot', $selectedMediaSlot))
+                    ->when(! $sessionWindow, fn ($q) => $q->where('recorded_at', '>=', now()->subHours(6))),
+                $sessionWindow
+            )
+                ->orderBy('recorded_at')
+                ->get(['recorded_at', 'ph', 'humidity', 'ec', 'temperature', 'nitrogen', 'phosphorus', 'potassium'])
+            : collect();
+        $cardSparklines = $this->buildCardSparklines($sparklineReadings);
+        $sparklineScopeLabel = ($sessionWindow && $activeDeviceSchedule?->start_time)
+            ? 'Sesi '.substr((string) $activeDeviceSchedule->start_time, 0, 5).'–'.substr((string) ($activeDeviceSchedule->end_time ?? ''), 0, 5).' WIB'
+            : '6 jam terakhir';
 
         return view('pages.iot.monitoring', [
             'activeDevice' => $activeDevice,
@@ -331,6 +328,9 @@ class IotMonitoringController extends Controller
             'criticalAlertsCount' => count(array_filter($alerts, fn ($a) => $a['severity'] === 'critical')),
             'healthScore' => $healthScore,
             'recentReadings' => $recentReadings,
+            'trends' => $trends,
+            'cardSparklines' => $cardSparklines,
+            'sparklineScopeLabel' => $sparklineScopeLabel,
             'normalParamsCount' => $normalCount,
             'warningParamsCount' => $warningCount,
             'activeActuatorsCount' => $activeActuatorsCount,
@@ -359,7 +359,92 @@ class IotMonitoringController extends Controller
             'guruBlockedDeviceCode' => $guruBlockedDeviceCode,
             'isSiswaBlockedBySchedule' => $isSiswaBlockedBySchedule,
             'siswaBlockedDeviceCode' => $siswaBlockedDeviceCode,
+            'chartRange' => $chartRange,
+            'canSelectChartRange' => $canSelectChartRange,
         ]);
+    }
+
+    /**
+     * Synchronize the selected drawer slot (Laci 1..3) on /iot-monitoring with devices.active_media_slot.
+     */
+    public function switchActiveSlot(
+        Request $request,
+        SetActiveSensorSlotAction $action,
+        SchoolContextResolver $contextResolver,
+        ScheduleContextResolver $scheduleResolver
+    ): RedirectResponse {
+        $user = $request->user();
+        if (! $user) {
+            abort(403);
+        }
+
+        $context = $contextResolver->resolve($request, $user);
+        $targetSchoolId = $context->targetSchoolId ?? $user->effectiveSchoolId();
+
+        if (! $targetSchoolId) {
+            abort(403, 'Konteks sekolah aktif tidak ditemukan.');
+        }
+
+        $validated = $request->validate([
+            'device_id' => [
+                'required',
+                'integer',
+                Rule::exists('devices', 'id')->where('school_id', $targetSchoolId)->where('is_active', true),
+            ],
+            'media_slot' => ['required', 'integer', 'in:1,2,3'],
+        ], [
+            'device_id.required' => 'Perangkat Trainer Kit wajib ditentukan.',
+            'device_id.exists' => 'Perangkat tidak ditemukan atau bukan milik sekolah Anda.',
+            'media_slot.required' => 'Laci media tanam wajib dipilih.',
+            'media_slot.in' => 'Slot laci media harus berupa Laci 1, Laci 2, atau Laci 3.',
+        ]);
+
+        $deviceId = (int) $validated['device_id'];
+        $mediaSlot = (int) $validated['media_slot'];
+
+        if ($user->isGuru()) {
+            $allowedDeviceIds = $scheduleResolver->findActiveSchedulesForTeacher($user)
+                ->pluck('device_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (! in_array($deviceId, $allowedDeviceIds, true)) {
+                abort(403, 'Perpindahan probe laci hanya tersedia saat jadwal praktikum kelas Anda sedang berlangsung.');
+            }
+        } elseif ($user->isSiswa()) {
+            $nowWib = $scheduleResolver->nowWib();
+            $studentActiveQuery = ActivitySchedule::whereDate('activity_date', $nowWib->toDateString())
+                ->whereNotNull('device_id')
+                ->where('start_time', '<=', $nowWib->format('H:i:s'))
+                ->where('end_time', '>=', $nowWib->format('H:i:s'));
+            $scheduleResolver->scopeQueryForStudent($studentActiveQuery, $user);
+
+            $allowedDeviceIds = $studentActiveQuery->pluck('device_id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (! in_array($deviceId, $allowedDeviceIds, true)) {
+                abort(403, 'Perpindahan probe laci hanya tersedia saat jadwal praktikum kelas atau kelompok Anda sedang berlangsung.');
+            }
+        } elseif (! in_array($user->role, ['superuser', 'admin', 'admin_sekolah', 'super_admin_sekolah'], true)) {
+            abort(403);
+        }
+
+        $device = $action->execute((int) $targetSchoolId, $deviceId, $mediaSlot);
+
+        return redirect()
+            ->route('iot.index', array_filter([
+                'device_id' => $device->id,
+                'media_slot' => $mediaSlot,
+                'school_id' => $user->isSuperuser() ? $targetSchoolId : null,
+            ]))
+            ->with('success', "Probe sensor {$device->code} kini diarahkan ke Laci {$mediaSlot}.");
     }
 
     /**
@@ -460,22 +545,26 @@ class IotMonitoringController extends Controller
         }
 
         if ($isSimulationMode) {
-            $simulationService->tickDeviceIfDue($activeDevice);
+            $simulationService->tickAllActiveDevices();
         }
 
         $activeDevice = $resolver->applyToDevice($activeDevice);
+        $activeSchedule = $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id);
+        $sessionWindow = $this->resolveMonitoringSessionWindow($user, $activeSchedule, $scheduleResolver);
         $requestedSlotRaw = $request->query('media_slot');
         $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+        $selectedMediaSlot = $requestedSlot ?? $activeSchedule?->media_slot ?? $activeDevice->active_media_slot;
 
-        $slotHasTaggedReadings = $requestedSlot !== null
-            && TelemetryReading::where('device_id', $activeDevice->id)
-                ->where('media_slot', $requestedSlot)
-                ->exists();
-
-        $latest = TelemetryReading::where('device_id', $activeDevice->id)
-            ->when($slotHasTaggedReadings, fn ($q) => $q->where('media_slot', $requestedSlot))
+        $recentPair = $this->scopeReadingsToSessionWindow(
+            TelemetryReading::where('device_id', $activeDevice->id)
+                ->when($selectedMediaSlot !== null, fn ($q) => $q->where('media_slot', $selectedMediaSlot)),
+            $sessionWindow
+        )
             ->latest('recorded_at')
-            ->first();
+            ->take(2)
+            ->get();
+        $latest = $recentPair->first();
+        $trends = $this->computeTelemetryTrends($latest, $recentPair->skip(1)->first());
 
         $freshTimeout = $resolver->getTimeoutSeconds($activeDevice);
         $isFresh = $latest && $latest->recorded_at
@@ -494,8 +583,7 @@ class IotMonitoringController extends Controller
             'flow_rate' => $latest?->flow_rate !== null ? (float) $latest->flow_rate : null,
         ];
 
-        $activeSchedule = $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id);
-        $mediaContext = $plantEvaluator->resolveForDevice($activeDevice, $latest, $activeSchedule, $requestedSlot);
+        $mediaContext = $plantEvaluator->resolveForDevice($activeDevice, $latest, $activeSchedule, $selectedMediaSlot);
         $thresholds = $thresholdResolver->resolveForContext($activeDevice->school_id, $mediaContext['media']);
         $evaluations = $thresholdResolver->evaluateAll($t, $thresholds);
         $healthScore = $thresholdResolver->calculateHealthScore($t, $thresholds, $isLive || $isSimulatedLive);
@@ -544,13 +632,14 @@ class IotMonitoringController extends Controller
             'provenance' => $latest?->provenance,
             'provenance_label' => $provenanceLabel,
             'recorded_at' => $latest?->recorded_at?->diffForHumans() ?? 'Belum Ada Transmisi Data',
-            'recorded_at_short' => $latest?->recorded_at?->format('d/m/Y H:i:s') ?? '—',
+            'recorded_at_short' => $latest?->recorded_at?->copy()->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s') ?? '—',
             'recorded_at_iso' => $latest?->recorded_at?->toIso8601String(),
             'health_score' => $healthScore,
             'health_label' => $healthLabel,
             'normal_count' => $normalCount,
             'warning_count' => $warningCount,
             'telemetry' => $t,
+            'trends' => $trends,
             'evaluations' => [
                 'ph' => $evaluations['ph'] ?? null,
                 'humidity' => $evaluations['moisture'] ?? null,
@@ -559,13 +648,6 @@ class IotMonitoringController extends Controller
                 'nitrogen' => $evaluations['nitrogen'] ?? null,
                 'phosphorus' => $evaluations['phosphorus'] ?? null,
                 'potassium' => $evaluations['potassium'] ?? null,
-                'flow_rate' => match (true) {
-                    $t['flow_rate'] === null => ['status' => 'optimal', 'label' => 'Menunggu Sensor'],
-                    $t['flow_rate'] <= 0 => ['status' => 'warning', 'label' => 'Siaga / Nol'],
-                    $t['flow_rate'] < 1.0 => ['status' => 'warning', 'label' => 'Aliran Lemah'],
-                    $t['flow_rate'] > 15.0 => ['status' => 'warning', 'label' => 'Aliran Deras'],
-                    default => ['status' => 'optimal', 'label' => 'Mengalir Normal'],
-                },
             ],
             'relays_state' => (array) ($activeDevice->relays_state ?? []),
         ]);
@@ -628,5 +710,322 @@ class IotMonitoringController extends Controller
             'state' => $currentState,
             'message' => 'Alat fisik belum terhubung untuk kendali langsung (menunggu konfirmasi ACK ESP32).',
         ], 503);
+    }
+
+    /**
+     * Compute parameter delta and direction between latest and previous telemetry readings.
+     *
+     * @return array<string, array{direction: 'up'|'down'|'flat', label: string, delta: float}|null>
+     */
+    private function computeTelemetryTrends(?TelemetryReading $latest, ?TelemetryReading $previous): array
+    {
+        if (! $latest || ! $previous) {
+            return [];
+        }
+
+        $specs = [
+            'ph' => ['decimals' => 1, 'threshold' => 0.05, 'suffix' => ''],
+            'humidity' => ['decimals' => 1, 'threshold' => 0.1, 'suffix' => '%'],
+            'ec' => ['decimals' => 0, 'threshold' => 1.0, 'suffix' => ''],
+            'temperature' => ['decimals' => 1, 'threshold' => 0.1, 'suffix' => '°C'],
+            'nitrogen' => ['decimals' => 1, 'threshold' => 0.5, 'suffix' => ''],
+            'phosphorus' => ['decimals' => 1, 'threshold' => 0.5, 'suffix' => ''],
+            'potassium' => ['decimals' => 1, 'threshold' => 0.5, 'suffix' => ''],
+        ];
+
+        $trends = [];
+        foreach ($specs as $field => $spec) {
+            $curr = $latest->{$field};
+            $prev = $previous->{$field};
+
+            if ($curr === null || $prev === null) {
+                $trends[$field] = null;
+
+                continue;
+            }
+
+            $delta = (float) $curr - (float) $prev;
+            if (abs($delta) < $spec['threshold']) {
+                $trends[$field] = [
+                    'direction' => 'flat',
+                    'label' => '• Stabil',
+                    'delta' => 0.0,
+                ];
+            } elseif ($delta > 0) {
+                $trends[$field] = [
+                    'direction' => 'up',
+                    'label' => '▲ +'.number_format($delta, $spec['decimals']).$spec['suffix'],
+                    'delta' => round($delta, $spec['decimals']),
+                ];
+            } else {
+                $trends[$field] = [
+                    'direction' => 'down',
+                    'label' => '▼ -'.number_format(abs($delta), $spec['decimals']).$spec['suffix'],
+                    'delta' => round($delta, $spec['decimals']),
+                ];
+            }
+        }
+
+        return $trends;
+    }
+
+    /**
+     * Downsample 6-hour telemetry readings into compact sparkline series for each sensor card.
+     *
+     * @param  Collection<int, TelemetryReading>  $readings
+     * @return array<string, array{points: array<int, array{t: string, v: float}>, min: float|null, avg: float|null, max: float|null, count: int}>
+     */
+    private function buildCardSparklines(Collection $readings, int $maxPoints = 24): array
+    {
+        $fields = [
+            'ph' => 2,
+            'humidity' => 1,
+            'ec' => 0,
+            'temperature' => 1,
+            'nitrogen' => 1,
+            'phosphorus' => 1,
+            'potassium' => 1,
+        ];
+
+        $result = [];
+        foreach ($fields as $field => $decimals) {
+            $valid = $readings
+                ->filter(fn ($r) => $r->{$field} !== null && $r->recorded_at !== null)
+                ->values();
+
+            $total = $valid->count();
+            if ($total === 0) {
+                $result[$field] = ['points' => [], 'min' => null, 'avg' => null, 'max' => null, 'count' => 0];
+
+                continue;
+            }
+
+            $values = $valid->map(fn ($r) => (float) $r->{$field});
+            $min = round((float) $values->min(), $decimals);
+            $max = round((float) $values->max(), $decimals);
+            $avg = round((float) $values->avg(), $decimals);
+
+            $sampled = collect();
+            if ($total <= $maxPoints) {
+                $sampled = $valid;
+            } else {
+                $step = ($total - 1) / ($maxPoints - 1);
+                for ($i = 0; $i < $maxPoints; $i++) {
+                    $idx = (int) round($i * $step);
+                    $sampled->push($valid->get($idx));
+                }
+            }
+
+            $points = $sampled->map(fn ($r) => [
+                't' => $r->recorded_at->timezone('Asia/Jakarta')->format('H:i'),
+                'v' => round((float) $r->{$field}, $decimals),
+            ])->values()->all();
+
+            $result[$field] = [
+                'points' => $points,
+                'min' => $min,
+                'avg' => $avg,
+                'max' => $max,
+                'count' => $total,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Restrict telemetry visibility to the active schedule session window for guru and siswa roles.
+     * Superusers and school admins retain full continuous device telemetry visibility.
+     *
+     * @return array{start: Carbon, end: Carbon}|null
+     */
+    private function resolveMonitoringSessionWindow(
+        ?User $user,
+        ?ActivitySchedule $schedule,
+        ScheduleContextResolver $scheduleResolver
+    ): ?array {
+        if (! $user || (! $user->isGuru() && ! $user->isSiswa()) || ! $schedule) {
+            return null;
+        }
+
+        return $scheduleResolver->resolveSessionWindowUtc($schedule);
+    }
+
+    /**
+     * Apply session window bounds to a TelemetryReading query when applicable.
+     *
+     * @param  array{start: Carbon, end: Carbon}|null  $sessionWindow
+     */
+    private function scopeReadingsToSessionWindow(Builder $query, ?array $sessionWindow): Builder
+    {
+        if (! $sessionWindow) {
+            return $query;
+        }
+
+        return $query
+            ->where('recorded_at', '>=', $sessionWindow['start'])
+            ->where('recorded_at', '<=', $sessionWindow['end']);
+    }
+
+    /**
+     * Downsample a chronological collection of readings into up to $targetPoints averaged buckets.
+     *
+     * @param  Collection<int, TelemetryReading>  $readings
+     * @return Collection<int, object>
+     */
+    private function downsampleReadingsToBuckets(Collection $readings, int $targetPoints = 30): Collection
+    {
+        $total = $readings->count();
+        if ($total <= $targetPoints) {
+            return $readings;
+        }
+
+        $numericFields = ['ph', 'humidity', 'ec', 'nitrogen', 'phosphorus', 'potassium', 'temperature', 'flow_rate'];
+        $buckets = collect();
+        $step = $total / $targetPoints;
+
+        for ($i = 0; $i < $targetPoints; $i++) {
+            $start = (int) floor($i * $step);
+            $end = (int) floor(($i + 1) * $step);
+            if ($end <= $start) {
+                $end = $start + 1;
+            }
+            $slice = $readings->slice($start, $end - $start)->values();
+            if ($slice->isEmpty()) {
+                continue;
+            }
+
+            $midReading = $slice->get((int) floor($slice->count() / 2));
+            $row = (object) [
+                'recorded_at' => $midReading?->recorded_at,
+            ];
+
+            foreach ($numericFields as $field) {
+                $vals = $slice->pluck($field)->filter(fn ($v) => $v !== null)->map(fn ($v) => (float) $v);
+                $row->{$field} = $vals->isNotEmpty() ? round($vals->avg(), 2) : null;
+            }
+
+            $buckets->push($row);
+        }
+
+        return $buckets;
+    }
+
+    /**
+     * Lightweight JSON endpoint for switching chart time ranges (live/1h/6h/24h) without full-page reload.
+     */
+    public function chartRange(
+        Request $request,
+        SchoolContextResolver $contextResolver,
+        ScheduleContextResolver $scheduleResolver
+    ): JsonResponse {
+        $user = $request->user();
+        $context = $contextResolver->resolve($request, $user);
+        $targetSchoolId = $context->targetSchoolId;
+        $deviceId = $request->query('device_id');
+
+        $query = Device::query()
+            ->when($targetSchoolId, fn ($q) => $q->where('school_id', $targetSchoolId));
+
+        if ($user && ($user->isGuru() || $user->isSiswa())) {
+            return response()->json(['message' => 'Akses rentang historis tidak tersedia untuk sesi praktikum.'], 403);
+        }
+
+        $activeDevice = $deviceId
+            ? (clone $query)->where(fn ($q) => $q->where('id', $deviceId)->orWhere('code', $deviceId))->first()
+            : (clone $query)->where('is_active', true)->first() ?? (clone $query)->first();
+
+        if (! $activeDevice) {
+            return response()->json([
+                'range' => 'live',
+                'chart_data' => $this->buildChartDataForRange(null, null, null, 'live'),
+            ]);
+        }
+
+        $activeSchedule = $scheduleResolver->findActiveNowForDevice($activeDevice->id, $activeDevice->school_id);
+        $requestedSlotRaw = $request->query('media_slot');
+        $requestedSlot = in_array((string) $requestedSlotRaw, ['1', '2', '3'], true) ? (int) $requestedSlotRaw : null;
+        $selectedMediaSlot = $requestedSlot ?? $activeSchedule?->media_slot ?? $activeDevice->active_media_slot;
+
+        $requestedRange = (string) $request->query('range', 'live');
+        $chartRange = in_array($requestedRange, ['live', '1h', '6h', '24h'], true) ? $requestedRange : 'live';
+
+        return response()->json([
+            'range' => $chartRange,
+            'chart_data' => $this->buildChartDataForRange($activeDevice, $selectedMediaSlot, null, $chartRange),
+        ]);
+    }
+
+    /**
+     * Build 30-point ApexCharts series payload for the requested range.
+     *
+     * @param  array{start: Carbon, end: Carbon}|null  $sessionWindow
+     * @return array<string, array{values: array<int, array{x: string|null, y: float|null}>}>
+     */
+    private function buildChartDataForRange(
+        ?Device $activeDevice,
+        ?int $selectedMediaSlot,
+        ?array $sessionWindow,
+        string $chartRange
+    ): array {
+        if ($activeDevice) {
+            if ($chartRange === 'live' || $sessionWindow !== null) {
+                $chartReadings = $this->scopeReadingsToSessionWindow(
+                    TelemetryReading::where('device_id', $activeDevice->id)
+                        ->when($selectedMediaSlot !== null, fn ($q) => $q->where('media_slot', $selectedMediaSlot)),
+                    $sessionWindow
+                )
+                    ->latest('recorded_at')
+                    ->take(30)
+                    ->get()
+                    ->reverse()
+                    ->values();
+            } else {
+                $rangeHours = match ($chartRange) {
+                    '1h' => 1,
+                    '6h' => 6,
+                    default => 24,
+                };
+                $rawRangeReadings = TelemetryReading::where('device_id', $activeDevice->id)
+                    ->when($selectedMediaSlot !== null, fn ($q) => $q->where('media_slot', $selectedMediaSlot))
+                    ->where('recorded_at', '>=', now()->subHours($rangeHours))
+                    ->orderBy('recorded_at')
+                    ->get(['recorded_at', 'ph', 'humidity', 'ec', 'nitrogen', 'phosphorus', 'potassium', 'temperature', 'flow_rate']);
+
+                $chartReadings = $this->downsampleReadingsToBuckets($rawRangeReadings, 30);
+            }
+        } else {
+            $chartReadings = collect();
+        }
+
+        return [
+            'ph' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->ph !== null ? (float) $r->ph : null])->all(),
+            ],
+            'moisture' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->humidity !== null ? (float) $r->humidity : null])->all(),
+            ],
+            'humidity' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->humidity !== null ? (float) $r->humidity : null])->all(),
+            ],
+            'ec' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->ec !== null ? (float) $r->ec : null])->all(),
+            ],
+            'nitrogen' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->nitrogen !== null ? (float) $r->nitrogen : null])->all(),
+            ],
+            'phosphorus' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->phosphorus !== null ? (float) $r->phosphorus : null])->all(),
+            ],
+            'potassium' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->potassium !== null ? (float) $r->potassium : null])->all(),
+            ],
+            'temperature' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->temperature !== null ? (float) $r->temperature : null])->all(),
+            ],
+            'flow_rate' => [
+                'values' => $chartReadings->map(fn ($r) => ['x' => $r->recorded_at?->toIso8601String(), 'y' => $r->flow_rate !== null ? (float) $r->flow_rate : null])->all(),
+            ],
+        ];
     }
 }

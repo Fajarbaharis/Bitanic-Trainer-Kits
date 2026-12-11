@@ -64,6 +64,12 @@ Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])
 Route::get('/iot-monitoring/live', [IotMonitoringController::class, 'liveTelemetry'])
     ->middleware('auth')
     ->name('iot.live');
+Route::get('/iot-monitoring/chart-range', [IotMonitoringController::class, 'chartRange'])
+    ->middleware('auth')
+    ->name('iot.chart-range');
+Route::post('/iot-monitoring/active-slot', [IotMonitoringController::class, 'switchActiveSlot'])
+    ->middleware('auth')
+    ->name('iot.active-slot');
 Route::get('/iot', [IotMonitoringController::class, 'index'])
     ->middleware('auth')
     ->name('iot-monitoring.index');
@@ -262,6 +268,14 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
 Route::middleware('throttle:kiosk')->group(function () {
     Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
     Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
+    Route::get('/display/{device:code}/drawers', [DeviceKioskDisplayController::class, 'drawers'])->name('display.kiosk.drawers');
+    Route::post('/display/{device:code}/drawers/unlock', [DeviceKioskDisplayController::class, 'unlockDrawers'])
+        ->middleware('throttle:5,1')
+        ->name('display.kiosk.drawers.unlock');
+    Route::post('/display/{device:code}/drawers/lock', [DeviceKioskDisplayController::class, 'lockDrawers'])->name('display.kiosk.drawers.lock');
+    Route::post('/display/{device:code}/drawers/activate-slot', [DeviceKioskDisplayController::class, 'activateSlot'])->name('display.kiosk.drawers.activate-slot');
+    Route::post('/display/{device:code}/drawers/assign', [DeviceKioskDisplayController::class, 'assignSlotMedia'])->name('display.kiosk.drawers.assign');
+    Route::post('/display/{device:code}/drawers/harvest', [DeviceKioskDisplayController::class, 'harvestSlotMedia'])->name('display.kiosk.drawers.harvest');
 });
 
 // 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)
@@ -343,7 +357,12 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     Route::post('/trainer-kits', [MasterTrainerKitController::class, 'store'])->name('trainer-kits.store');
     Route::post('/trainer-kits/settings', [MasterTrainerKitController::class, 'updateConfig'])->name('trainer-kits.settings.update');
     Route::post('/trainer-kits/batch-register', [MasterTrainerKitController::class, 'storeBatch'])->name('trainer-kits.batch-register');
+    Route::get('/trainer-kits/scanner', [MasterTrainerKitController::class, 'scanner'])->name('trainer-kits.scanner');
+    Route::post('/trainer-kits/scanner/lookup', [MasterTrainerKitController::class, 'scannerLookup'])->name('trainer-kits.scanner.lookup');
+    Route::post('/trainer-kits/scanner/register', [MasterTrainerKitController::class, 'scannerRegister'])->name('trainer-kits.scanner.register');
+    Route::post('/trainer-kits/batch-manual-register', [MasterTrainerKitController::class, 'batchManualRegister'])->name('trainer-kits.batch-manual-register');
     Route::get('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'show'])->name('trainer-kits.show');
+    Route::post('/trainer-kits/{inventory}/manual-register', [MasterTrainerKitController::class, 'manualRegister'])->name('trainer-kits.manual-register');
     Route::put('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'update'])->name('trainer-kits.update');
     Route::post('/trainer-kits/{inventory}/sale', [MasterTrainerKitController::class, 'recordSale'])->name('trainer-kits.sale');
     Route::post('/trainer-kits/batch-sale', [MasterTrainerKitController::class, 'recordBatchSale'])->name('trainer-kits.batch-sale');

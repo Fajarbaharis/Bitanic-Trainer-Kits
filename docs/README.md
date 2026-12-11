@@ -83,3 +83,12 @@ graph LR
   - Linter PSR-12 dengan Laravel Pint.
   - Perintah kustom Bitanic (simulasi telemetri sensor dan penegakan siklus lisensi).
   - Konfigurasi server produksi (Nginx, PHP-FPM, Supervisor daemon queue worker, dan Linux crontab scheduler).
+
+---
+
+## Dokumentasi Per Fitur (`docs/features/`)
+
+Setiap rancangan fitur spesifik (flowchart, state diagram, sequence diagram, kontrak teknis, dan skenario uji) dipisahkan per dokumen di folder `docs/features/`:
+
+- [trainer-kit-qr-registration-pwa.md](file:///docs/features/trainer-kit-qr-registration-pwa.md) — Alur registrasi unit Trainer Kit berbasis QR Code & Web PWA Scanner (`pending_registration` → `registered` → Penjualan & BAST).
+

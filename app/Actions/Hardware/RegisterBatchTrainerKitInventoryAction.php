@@ -81,10 +81,10 @@ class RegisterBatchTrainerKitInventoryAction
                     'model_name' => $modelName,
                     'hardware_revision' => $hardwareRevision,
                     'batch_number' => $batchNumber,
-                    'status' => TrainerKitInventory::STATUS_REGISTERED,
+                    'status' => TrainerKitInventory::STATUS_PENDING_REGISTRATION,
                     'school_id' => null,
                     'device_id' => null,
-                    'registered_at' => now(),
+                    'registered_at' => null,
                     'registered_by' => $registeredBy,
                     'notes' => $notes,
                 ]);
@@ -92,14 +92,14 @@ class RegisterBatchTrainerKitInventoryAction
                 TrainerKitLifecycleLog::create([
                     'inventory_id' => $inventory->id,
                     'user_id' => $registeredBy,
-                    'action' => 'REGISTRATION',
+                    'action' => 'PRE_REGISTERED',
                     'from_status' => null,
-                    'to_status' => TrainerKitInventory::STATUS_REGISTERED,
+                    'to_status' => TrainerKitInventory::STATUS_PENDING_REGISTRATION,
                     'from_school_id' => null,
                     'to_school_id' => null,
                     'from_device_id' => null,
                     'to_device_id' => null,
-                    'details' => 'Unit didaftarkan secara massal (Batch) ke inventaris pabrik Bitanic.',
+                    'details' => 'Nomor seri unit dibuat secara massal (Batch) dan menunggu scan registrasi QR fisik via Bitanic Scanner.',
                     'created_at' => now(),
                 ]);
 
