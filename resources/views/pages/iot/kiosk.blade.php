@@ -208,6 +208,13 @@
                                                 x-text="fmt(latest?.{{ $card['field'] }}, {{ $card['decimals'] }})"
                                             >—</span>
                                             <span class="text-xs font-semibold text-slate-600 mt-1">{{ $card['unit'] }}</span>
+                                            <span
+                                                x-show="trendInfo('{{ $card['field'] }}').hasTrend"
+                                                x-text="trendInfo('{{ $card['field'] }}').text"
+                                                :class="trendInfo('{{ $card['field'] }}').colorClass"
+                                                class="mt-1 text-[10px] font-semibold font-tabular leading-none"
+                                                title="Perubahan dibanding pembacaan sebelumnya"
+                                            ></span>
                                         </div>
                                     </div>
 
@@ -327,6 +334,13 @@
                                                 x-text="fmt(latest?.{{ $card['field'] }}, {{ $card['decimals'] }})"
                                             >—</span>
                                             <span class="text-[11px] font-semibold text-slate-600 mt-1">{{ $card['unit'] }}</span>
+                                            <span
+                                                x-show="trendInfo('{{ $card['field'] }}').hasTrend"
+                                                x-text="trendInfo('{{ $card['field'] }}').text"
+                                                :class="trendInfo('{{ $card['field'] }}').colorClass"
+                                                class="mt-1 text-[10px] font-semibold font-tabular leading-none"
+                                                title="Perubahan dibanding pembacaan sebelumnya"
+                                            ></span>
                                         </div>
                                     </div>
 
@@ -428,14 +442,17 @@
             </div>
         </section>
 
-        {{-- Floating Bottom-Right Drawer Trigger (Opsi A — Touch Friendly, Non-Intrusive) --}}
+        {{-- Floating Bottom-Right Kiosk Settings Gear Trigger --}}
         <a
             href="{{ route('display.kiosk.drawers', ['device' => $device->code, 'token' => $kioskToken]) }}"
-            class="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-bold shadow-lg border border-emerald-400/30 transition-transform active:scale-95 min-h-[44px]"
-            aria-label="Buka halaman kelola laci dan media tanam"
+            class="fixed bottom-5 right-5 z-40 w-12 h-12 rounded-full bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200/90 shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+            aria-label="Buka pengaturan dan kelola laci kiosk"
+            title="Pengaturan &amp; Kelola Laci Kiosk"
         >
-            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-            <span x-text="activeMediaSlot ? ('Laci ' + activeMediaSlot + ' · Atur Laci') : 'Atur Laci'">Atur Laci</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                <circle cx="12" cy="12" r="3"/>
+            </svg>
         </a>
     </div>
 
@@ -507,6 +524,20 @@
                 },
 
                 init() {
+                    try {
+                        const savedSec = Number(localStorage.getItem('bitanic_kiosk_interval_sec'));
+                        if (savedSec >= 5 && savedSec <= 60) {
+                            this.baseIntervalMs = savedSec * 1000;
+                        }
+                        if (localStorage.getItem('bitanic_kiosk_auto_flip') === 'true') {
+                            setInterval(() => {
+                                for (const meta of this.chartsMeta) {
+                                    this.toggleCardFlip(meta.key);
+                                }
+                            }, 15000);
+                        }
+                    } catch (e) {}
+
                     this.$nextTick(() => {
                         this.renderCharts();
                     });
@@ -535,6 +566,26 @@
                 fmt(val, decimals = 1, suffix = '') {
                     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
                     return Number(val).toFixed(decimals) + suffix;
+                },
+
+                trendInfo(field) {
+                    const pts = this.readings.filter((r) => r && r[field] !== null && r[field] !== undefined && !Number.isNaN(Number(r[field])));
+                    if (pts.length < 2) {
+                        return { hasTrend: false, text: '', colorClass: 'text-slate-500' };
+                    }
+                    const prev = Number(pts[pts.length - 2][field]);
+                    const curr = Number(pts[pts.length - 1][field]);
+                    if (Math.abs(prev) < 0.0001) {
+                        return { hasTrend: false, text: '', colorClass: 'text-slate-500' };
+                    }
+                    const pct = ((curr - prev) / Math.abs(prev)) * 100;
+                    if (pct > 0.05) {
+                        return { hasTrend: true, text: `▲ +${pct.toFixed(1)}%`, colorClass: 'text-emerald-700' };
+                    }
+                    if (pct < -0.05) {
+                        return { hasTrend: true, text: `▼ ${pct.toFixed(1)}%`, colorClass: 'text-rose-600' };
+                    }
+                    return { hasTrend: true, text: '• 0.0%', colorClass: 'text-slate-500' };
                 },
 
                 evalStatus(key) {

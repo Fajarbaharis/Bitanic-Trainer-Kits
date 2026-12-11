@@ -337,7 +337,10 @@ class DeviceKioskDisplayController extends Controller
         Request $request,
         Device $device,
         PlantConditionEvaluator $evaluator,
-        ScheduleContextResolver $scheduleResolver
+        ScheduleContextResolver $scheduleResolver,
+        DeviceAvailabilityResolver $availabilityResolver,
+        PlatformSimulationService $simulationService,
+        AgronomicThresholdResolver $thresholdResolver
     ): View {
         $this->authorizeKioskRequest($request, $device);
 
@@ -358,18 +361,23 @@ class DeviceKioskDisplayController extends Controller
 
         $activeSensorSlot = $device->active_media_slot ? (int) $device->active_media_slot : null;
         $slots = [];
+        $activeProbedMedia = null;
 
         foreach ([1, 2, 3] as $slotNumber) {
             $resolved = $evaluator->resolveActiveMediaForDevice($device, $activeSchedule, $slotNumber);
             /** @var Media|null $slotMedia */
             $slotMedia = $resolved['media'];
+            $isProbed = $activeSensorSlot === $slotNumber;
+            if ($isProbed && $slotMedia) {
+                $activeProbedMedia = $slotMedia;
+            }
             $growth = $slotMedia ? $evaluator->resolveGrowthProgress($slotMedia, $device->school_id) : null;
 
             $slots[] = [
                 'slot' => $slotNumber,
                 'media' => $slotMedia,
                 'occupied' => (bool) $slotMedia,
-                'is_sensor_probed' => $activeSensorSlot === $slotNumber,
+                'is_sensor_probed' => $isProbed,
                 'growth' => $growth,
             ];
         }
@@ -382,14 +390,34 @@ class DeviceKioskDisplayController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $latestReading = $device->telemetryReadings()
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $lastSeenHuman = $latestReading?->recorded_at
+            ? $latestReading->recorded_at->diffForHumans()
+            : ($device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'Belum ada transmisi');
+
+        $unlockedUntil = (int) $request->session()->get("kiosk_unlocked_until.{$device->id}", 0);
+        $unlockedUntilLabel = $unlockedUntil > 0
+            ? now('Asia/Jakarta')->setTimestamp($unlockedUntil)->format('H:i').' WIB'
+            : '23:59 WIB';
+
         return view('pages.iot.kiosk-drawers', [
             'device' => $device,
-            'kioskToken' => (string) $request->query('token', ''),
+            'kioskToken' => $token,
             'slots' => $slots,
             'cropTypes' => $cropTypes,
             'soilTypes' => $soilTypes,
             'pinConfigured' => $this->hasConfiguredKioskPin($device),
             'isUnlocked' => $this->isDrawerUnlocked($request, $device),
+            'isOnline' => $availabilityResolver->isOnline($device),
+            'isSimulationMode' => $simulationService->isEnabled(),
+            'lastSeenHuman' => $lastSeenHuman,
+            'unlockedUntilLabel' => $unlockedUntilLabel,
+            'thresholdSource' => $thresholdResolver->describeContextSource($device->school_id, $activeProbedMedia),
+            'activeSensorSlot' => $activeSensorSlot,
         ]);
     }
 

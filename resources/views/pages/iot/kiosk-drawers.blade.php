@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Atur Laci {{ $device->code }} — Bitanic Kiosk</title>
+    <title>Kontrol &amp; Pengaturan Kiosk {{ $device->code }} — Bitanic</title>
     <link rel="icon" type="image/png" href="{{ asset('logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -15,6 +15,7 @@
             pinConfigured: @js($pinConfigured),
             hasPinError: @js($errors->has('pin')),
         })"
+        x-init="init()"
     >
         {{-- Touch-Friendly Header --}}
         <header class="rounded-2xl bg-white border border-slate-200 shadow-2xs px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -28,7 +29,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="px-2 py-0.5 rounded-md bg-[#0c3c26] text-white font-mono text-xs font-bold">{{ $device->code }}</span>
-                        <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Kelola Laci &amp; Media Tanam</h1>
+                        <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Kontrol &amp; Pengaturan Kiosk</h1>
                     </div>
                     <p class="text-[11px] text-slate-500 truncate">{{ $device->school?->name ?? 'Laboratorium ATPH 4.0' }} · {{ $device->name }}</p>
                 </div>
@@ -42,7 +43,7 @@
                 @elseif($isUnlocked)
                     <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
                         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        Aktif Hari Ini (s.d. 23:59 WIB)
+                        Aktif Hari Ini (s.d. {{ $unlockedUntilLabel ?? '23:59 WIB' }})
                     </span>
                     <form method="POST" action="{{ route('display.kiosk.drawers.lock', ['device' => $device->code, 'token' => $kioskToken]) }}">
                         @csrf
@@ -64,6 +65,34 @@
                 @endif
             </div>
         </header>
+
+        {{-- 3-Tab Navigation --}}
+        <nav class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3" aria-label="Menu Kontrol Kiosk">
+            <button
+                type="button"
+                @click="activeSection = 'drawers'"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer min-h-[44px]"
+                :class="activeSection === 'drawers' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'"
+            >
+                Kelola Laci &amp; Media
+            </button>
+            <button
+                type="button"
+                @click="activeSection = 'profile'"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer min-h-[44px]"
+                :class="activeSection === 'profile' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'"
+            >
+                Profil Perangkat
+            </button>
+            <button
+                type="button"
+                @click="activeSection = 'settings'"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer min-h-[44px]"
+                :class="activeSection === 'settings' ? 'bg-[#0c3c26] text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'"
+            >
+                Pengaturan Layar
+            </button>
+        </nav>
 
         {{-- Feedback Banners --}}
         @if(session('success'))
@@ -93,8 +122,8 @@
             </div>
         @endif
 
-        {{-- 3 Touch-Friendly Drawer Cards --}}
-        <section class="grid grid-cols-1 lg:grid-cols-3 gap-5" aria-label="Daftar Laci Trainer Kit">
+        {{-- TAB 1: KELOLA LACI & MEDIA --}}
+        <section x-show="activeSection === 'drawers'" class="grid grid-cols-1 lg:grid-cols-3 gap-5" aria-label="Daftar Laci Trainer Kit">
             @foreach($slots as $slotInfo)
                 @php
                     $slotNum = $slotInfo['slot'];
@@ -205,6 +234,182 @@
                     </div>
                 </div>
             @endforeach
+        </section>
+
+        {{-- TAB 2: PROFIL PERANGKAT (READ-ONLY) --}}
+        <section x-show="activeSection === 'profile'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Profil Perangkat Trainer Kit">
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
+                <div class="border-b border-slate-100 pb-3">
+                    <h2 class="text-sm font-bold text-slate-900">Identitas &amp; Status Perangkat</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Informasi unit Trainer Kit yang terhubung ke layar Kiosk ini.</p>
+                </div>
+
+                <dl class="divide-y divide-slate-100 text-xs">
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Kode Unit</dt>
+                        <dd class="font-mono font-bold text-slate-900">{{ $device->code }}</dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Nama Perangkat</dt>
+                        <dd class="font-semibold text-slate-800 text-right">{{ $device->name }}</dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Institusi Sekolah</dt>
+                        <dd class="font-semibold text-slate-800 text-right">{{ $device->school?->name ?? '—' }}</dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Status Koneksi</dt>
+                        <dd>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border {{ ($isOnline ?? false) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ ($isOnline ?? false) ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                                {{ ($isOnline ?? false) ? 'Online' : 'Offline' }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Sumber Data (Provenance)</dt>
+                        <dd>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border {{ ($isSimulationMode ?? false) ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
+                                {{ ($isSimulationMode ?? false) ? 'Mode Simulasi' : 'Hardware Live' }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Transmisi Terakhir</dt>
+                        <dd class="font-tabular text-slate-700">{{ $lastSeenHuman ?? 'Belum ada transmisi' }}</dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Laci Probe Aktif</dt>
+                        <dd class="font-semibold text-slate-900">{{ $activeSensorSlot ? "Laci {$activeSensorSlot}" : 'Belum dipilih' }}</dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Acuan Ambang Batas</dt>
+                        <dd class="font-semibold text-slate-800 text-right">{{ is_array($thresholdSource ?? null) ? ($thresholdSource['label'] ?? 'Standar ATPH 4.0') : ($thresholdSource ?? 'Standar ATPH 4.0') }}</dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Sesi PIN Kiosk</dt>
+                        <dd class="font-semibold text-emerald-700">Terbuka s.d. {{ $unlockedUntilLabel ?? '23:59 WIB' }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
+                <div class="border-b border-slate-100 pb-3">
+                    <h2 class="text-sm font-bold text-slate-900">Ringkasan 3 Laci Media Tanam</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Status tanaman dan media pada masing-masing laci.</p>
+                </div>
+                <div class="space-y-3">
+                    @foreach($slots as $slotInfo)
+                        @php
+                            $sNum = $slotInfo['slot'];
+                            $sMedia = $slotInfo['media'];
+                            $sProbed = $slotInfo['is_sensor_probed'];
+                        @endphp
+                        <div class="rounded-xl border p-3.5 flex items-center justify-between gap-3 {{ $sProbed ? 'bg-emerald-50/50 border-emerald-300' : 'bg-slate-50/70 border-slate-200' }}">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-slate-900">Laci {{ $sNum }}</span>
+                                    @if($sProbed)
+                                        <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">Probe Aktif</span>
+                                    @endif
+                                </div>
+                                <p class="text-xs text-slate-600 mt-0.5 truncate">
+                                    @if($sMedia)
+                                        {{ $sMedia->primary_plant_name ?? 'Uji Substrat' }} · {{ $sMedia->name }}
+                                    @else
+                                        Kosong (belum ada media tanam)
+                                    @endif
+                                </p>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        {{-- TAB 3: PENGATURAN LAYAR & KEAMANAN --}}
+        <section x-show="activeSection === 'settings'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Pengaturan Layar Kiosk">
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-5">
+                <div class="border-b border-slate-100 pb-3">
+                    <h2 class="text-sm font-bold text-slate-900">Preferensi Layar Monitor</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Pengaturan disimpan lokal di browser Mini PC ini dan langsung aktif di layar Monitor.</p>
+                </div>
+
+                {{-- Interval Polling --}}
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-800">Interval Pembaruan Data</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <template x-for="sec in [5, 10, 30, 60]" :key="sec">
+                            <button
+                                type="button"
+                                @click="setIntervalSec(sec)"
+                                class="py-2.5 rounded-xl border text-xs font-bold font-tabular transition-colors cursor-pointer min-h-[44px]"
+                                :class="intervalSec === sec ? 'bg-[#0c3c26] text-white border-[#0c3c26]' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
+                                x-text="sec + ' detik'"
+                            ></button>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Auto-Flip --}}
+                <div class="rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-slate-800">Auto-Flip Kartu Sensor</p>
+                        <p class="text-[11px] text-slate-500">Otomatis memutar Gauge ↔ Grafik 15 titik setiap 15 detik di layar monitor.</p>
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        @click="toggleAutoFlip()"
+                        :aria-checked="autoFlipEnabled.toString()"
+                        class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+                        :class="autoFlipEnabled ? 'bg-emerald-600' : 'bg-slate-300'"
+                    >
+                        <span
+                            class="inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform"
+                            :style="autoFlipEnabled ? 'transform: translateX(1.5rem)' : 'transform: translateX(0.25rem)'"
+                        ></span>
+                    </button>
+                </div>
+
+                {{-- Fullscreen --}}
+                <div class="rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-slate-800">Mode Layar Penuh (Fullscreen)</p>
+                        <p class="text-[11px] text-slate-500">Maksimalkan tampilan di layar sentuh atau Mini PC lab.</p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="toggleFullscreen()"
+                        class="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 shrink-0 cursor-pointer min-h-[40px]"
+                        x-text="isFullscreen ? 'Keluar Fullscreen' : 'Aktifkan'"
+                    ></button>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-5">
+                <div class="border-b border-slate-100 pb-3">
+                    <h2 class="text-sm font-bold text-slate-900">Keamanan Sesi Kiosk</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Kunci kembali layar Kiosk setelah selesai digunakan.</p>
+                </div>
+
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600 space-y-1.5">
+                    <p class="font-semibold text-slate-800">Batas Akses Pengaturan</p>
+                    <p class="text-[11px] leading-relaxed">
+                        Pengubahan <strong>PIN Kiosk</strong>, rotasi <strong>Token Kiosk</strong>, dan pengelolaan <strong>API Key</strong> hanya dapat dilakukan oleh Admin Sekolah atau Superuser melalui Dashboard utama.
+                    </p>
+                </div>
+
+                <form method="POST" action="{{ route('display.kiosk.drawers.lock', ['device' => $device->code, 'token' => $kioskToken]) }}">
+                    @csrf
+                    <button
+                        type="submit"
+                        class="w-full py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors cursor-pointer min-h-[48px]"
+                    >
+                        Kunci Layar Kiosk Sekarang
+                    </button>
+                </form>
+            </div>
         </section>
 
         {{-- Touchscreen PIN Keypad Modal --}}
@@ -379,12 +584,53 @@
     <script>
         function kioskDrawerManager(config) {
             return {
+                activeSection: 'drawers',
                 isUnlocked: Boolean(config.isUnlocked),
                 pinConfigured: Boolean(config.pinConfigured),
                 showPinModal: Boolean(config.hasPinError),
                 showAssignModal: false,
                 assignSlot: 1,
                 pinInput: '',
+                intervalSec: 10,
+                autoFlipEnabled: false,
+                isFullscreen: false,
+
+                init() {
+                    try {
+                        const savedSec = Number(localStorage.getItem('bitanic_kiosk_interval_sec'));
+                        if ([5, 10, 30, 60].includes(savedSec)) {
+                            this.intervalSec = savedSec;
+                        }
+                        this.autoFlipEnabled = localStorage.getItem('bitanic_kiosk_auto_flip') === 'true';
+                    } catch (e) {}
+
+                    this.isFullscreen = Boolean(document.fullscreenElement);
+                    document.addEventListener('fullscreenchange', () => {
+                        this.isFullscreen = Boolean(document.fullscreenElement);
+                    });
+                },
+
+                setIntervalSec(sec) {
+                    this.intervalSec = sec;
+                    try {
+                        localStorage.setItem('bitanic_kiosk_interval_sec', String(sec));
+                    } catch (e) {}
+                },
+
+                toggleAutoFlip() {
+                    this.autoFlipEnabled = !this.autoFlipEnabled;
+                    try {
+                        localStorage.setItem('bitanic_kiosk_auto_flip', this.autoFlipEnabled ? 'true' : 'false');
+                    } catch (e) {}
+                },
+
+                toggleFullscreen() {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen?.().catch(() => {});
+                    } else {
+                        document.exitFullscreen?.().catch(() => {});
+                    }
+                },
 
                 openPinModal() {
                     if (!this.pinConfigured) return;
