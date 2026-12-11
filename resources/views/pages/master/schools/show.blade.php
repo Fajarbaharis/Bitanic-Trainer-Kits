@@ -1,15 +1,56 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $failedModal = $errors->any() ? old('_modal') : null;
+    $resolvedTab = match (true) {
+        in_array($failedModal, ['create_teacher', 'edit_teacher', 'create_admin', 'edit_admin'], true) => 'teachers',
+        (bool) request('tab') => request('tab'),
+        request()->hasAny(['modules_page', 'modules_per_page']) => 'modules',
+        request()->hasAny(['reports_page', 'reports_per_page']) => 'reports',
+        request()->hasAny(['teachers_page', 'teachers_per_page', 'admins_page', 'admins_per_page']) => 'teachers',
+        (!empty(request('classroom_id')) || !empty(request('department_id'))) => 'classes',
+        default => 'profile',
+    };
+    $resolvedSubTab = match (true) {
+        in_array($failedModal, ['create_teacher', 'edit_teacher'], true) => 'teachers',
+        in_array($failedModal, ['create_admin', 'edit_admin'], true) => 'admins',
+        default => request('subtab', (request('teachers_page') || request('teachers_per_page')) ? 'teachers' : 'admins'),
+    };
+    $oldEditTeacherData = $failedModal === 'edit_teacher'
+        ? [
+            'id' => old('_edit_id'),
+            'name' => (string) old('name', ''),
+            'email' => (string) old('email', ''),
+            'identifier_number' => (string) old('identifier_number', ''),
+            'department' => (string) old('department', ''),
+            'specialization' => (string) old('specialization', ''),
+            'classroom_ids' => array_map('strval', (array) old('classroom_ids', [])),
+            'phone' => (string) old('phone', ''),
+            'is_active' => (bool) old('is_active', true),
+            'action_url' => (string) old('_edit_action', ''),
+        ]
+        : ['id' => null, 'name' => '', 'email' => '', 'identifier_number' => '', 'department' => '', 'specialization' => '', 'classroom_ids' => [], 'phone' => '', 'is_active' => true, 'action_url' => ''];
+    $oldEditAdminData = $failedModal === 'edit_admin'
+        ? [
+            'id' => old('_edit_id'),
+            'name' => (string) old('name', ''),
+            'email' => (string) old('email', ''),
+            'phone' => (string) old('phone', ''),
+            'is_active' => (bool) old('is_active', true),
+            'action_url' => (string) old('_edit_action', ''),
+        ]
+        : ['id' => null, 'name' => '', 'email' => '', 'phone' => '', 'is_active' => true, 'action_url' => ''];
+@endphp
 <div x-data="{
-    activeTab: '{{ request('tab') ?: (request()->hasAny(['modules_page', 'modules_per_page']) ? 'modules' : (request()->hasAny(['reports_page', 'reports_per_page']) ? 'reports' : (request()->hasAny(['teachers_page', 'teachers_per_page', 'admins_page', 'admins_per_page']) ? 'teachers' : ((!empty(request('classroom_id')) || !empty(request('department_id'))) ? 'classes' : 'profile')))) }}',
-    teacherSubTab: '{{ request('subtab', (request('teachers_page') || request('teachers_per_page')) ? 'teachers' : 'admins') }}',
-    showCreateTeacherModal: false,
-    showEditTeacherModal: false,
-    editTeacherData: { id: null, name: '', email: '', identifier_number: '', department: '', specialization: '', classroom_ids: [], phone: '', is_active: true, action_url: '' },
-    showCreateAdminModal: false,
-    showEditAdminModal: false,
-    editAdminData: { id: null, name: '', email: '', phone: '', is_active: true, action_url: '' },
+    activeTab: @js($resolvedTab),
+    teacherSubTab: @js($resolvedSubTab),
+    showCreateTeacherModal: {{ $failedModal === 'create_teacher' ? 'true' : 'false' }},
+    showEditTeacherModal: {{ $failedModal === 'edit_teacher' ? 'true' : 'false' }},
+    editTeacherData: @js($oldEditTeacherData),
+    showCreateAdminModal: {{ $failedModal === 'create_admin' ? 'true' : 'false' }},
+    showEditAdminModal: {{ $failedModal === 'edit_admin' ? 'true' : 'false' }},
+    editAdminData: @js($oldEditAdminData),
     showDepartmentModal: false,
     showEditDepartmentModal: false,
     showClassModal: false,
@@ -1158,16 +1199,7 @@
                     </h3>
                     <p class="text-xs text-slate-500 mt-0.5">Unit perangkat keras 7-in-1 Modbus RS485 portabel yang dialokasikan ke sekolah ini.</p>
                 </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <a href="{{ route('kits.index', ['school_id' => $school->id]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c3c26] hover:bg-[#082819] text-white text-xs font-semibold transition-colors shadow-2xs">
-                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                        <span>Kelola di Armada Kit</span>
-                    </a>
-                    <a href="{{ route('master.trainer-kits.index', ['school_id' => $school->id]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
-                        <i data-lucide="boxes" class="w-3.5 h-3.5"></i>
-                        <span>Manajemen Fleet Unit</span>
-                    </a>
-                </div>
+
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1447,10 +1479,7 @@
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">Papan jadwal mingguan (Senin–Minggu) dan status pemakaian kelas serta Unit Trainer Kit.</p>
             </div>
-            <a href="{{ route('schedules.index', ['school_id' => $school->id, 'week' => $weekStart->toDateString()]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0c3c26] hover:bg-[#092e1d] text-white text-xs font-semibold shadow-2xs transition-colors shrink-0">
-                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                <span>Kelola Jadwal Lengkap</span>
-            </a>
+
         </div>
 
         @include('pages.schedules.partials._weekly-board', [
@@ -1539,10 +1568,6 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="text-xs text-slate-500 font-medium font-tabular">{{ $modulesCount }} Modul Tersedia</span>
-                    <a href="{{ url('/modules') }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
-                        <span>Katalog Modul</span>
-                        <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-500"></i>
-                    </a>
                 </div>
             </div>
 

@@ -3,8 +3,11 @@
 @section('content')
 @php
     $initials = strtoupper(substr($user->name ?? 'U', 0, 2));
-    $isGuru = $user->role === \App\Models\User::ROLE_GURU;
-    $isSiswa = $user->role === \App\Models\User::ROLE_SISWA;
+    $summaryType = $roleSummary['type'] ?? 'siswa';
+    $isSuperuserProfile = $summaryType === 'superuser';
+    $isSchoolAdminProfile = $summaryType === 'school_admin';
+    $isGuru = $summaryType === 'guru';
+    $isSiswa = $summaryType === 'siswa';
     $homeroomNames = $user->homeroomClassrooms->pluck('name')->filter()->values();
 @endphp
 
@@ -38,13 +41,16 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {{-- Kolom Kiri: Ringkasan Akun & Keamanan Kata Sandi (Compact) --}}
         <div class="space-y-6">
-            {{-- Kartu 1: Ringkasan Akun & Info Akademik (Read-Only) --}}
+            {{-- Kartu 1: Ringkasan Akun & Konteks Peran (Read-Only) --}}
             <section class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5" aria-labelledby="account-summary-heading">
                 <div class="flex items-center gap-3.5">
                     <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-base shrink-0">
                         {{ $initials }}
                     </div>
                     <div class="min-w-0">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold mb-1">
+                            {{ $roleSummary['role_label'] ?? ucfirst($user->role) }}
+                        </span>
                         <h2 id="account-summary-heading" class="text-base font-bold text-slate-900 truncate">
                             {{ $user->name }}
                         </h2>
@@ -53,55 +59,101 @@
                 </div>
 
                 <div class="border-t border-slate-100 pt-4 space-y-3 text-xs">
-                    <div class="flex items-start justify-between gap-3">
-                        <span class="text-slate-500">Sekolah</span>
-                        <span class="font-semibold text-slate-800 text-right">{{ $user->school?->name ?? '—' }}</span>
-                    </div>
+                    @if ($isSuperuserProfile)
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Cakupan Akses</span>
+                            <span class="font-semibold text-emerald-800 text-right">Platform Pusat (Nasional)</span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Sekolah Mitra Aktif</span>
+                            <span class="font-tabular font-semibold text-slate-800 text-right">
+                                {{ $roleSummary['schools_active'] ?? 0 }} / {{ $roleSummary['schools_total'] ?? 0 }} sekolah
+                            </span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Trainer Kit Terdaftar</span>
+                            <span class="font-tabular font-semibold text-slate-800 text-right">
+                                {{ $roleSummary['devices_total'] ?? 0 }} unit
+                            </span>
+                        </div>
+                    @elseif ($isSchoolAdminProfile)
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Sekolah</span>
+                            <span class="font-semibold text-slate-800 text-right">{{ $user->school?->name ?? '—' }}</span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Status Lisensi</span>
+                            <span class="font-semibold text-right {{ ($roleSummary['license_status'] ?? null) === 'active' ? 'text-emerald-700' : 'text-amber-700' }}">
+                                @if(($roleSummary['license_status'] ?? null) === 'active')
+                                    Aktif @if(!empty($roleSummary['license_expires_at'])) (s.d. {{ $roleSummary['license_expires_at'] }}) @endif
+                                @elseif(!empty($roleSummary['license_status']))
+                                    {{ ucfirst((string) $roleSummary['license_status']) }}
+                                @else
+                                    Belum Terdaftar
+                                @endif
+                            </span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Civitas Sekolah</span>
+                            <span class="font-tabular font-semibold text-slate-800 text-right">
+                                {{ $roleSummary['teachers_count'] ?? 0 }} Guru · {{ $roleSummary['students_count'] ?? 0 }} Siswa
+                            </span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Trainer Kit</span>
+                            <span class="font-tabular font-semibold text-slate-800 text-right">
+                                {{ $roleSummary['devices_count'] ?? 0 }} unit
+                            </span>
+                        </div>
+                    @else
+                        <div class="flex items-start justify-between gap-3">
+                            <span class="text-slate-500">Sekolah</span>
+                            <span class="font-semibold text-slate-800 text-right">{{ $user->school?->name ?? '—' }}</span>
+                        </div>
 
-                    @if ($isGuru || $isSiswa)
                         <div class="flex items-start justify-between gap-3">
                             <span class="text-slate-500">{{ $isGuru ? 'NIP / NUPTK' : 'NIS / NISN' }}</span>
                             <span class="font-mono font-tabular font-semibold text-slate-800 text-right">
                                 {{ $profile?->identifier_number ?: '—' }}
                             </span>
                         </div>
-                    @endif
 
-                    @if ($isGuru)
-                        <div class="flex items-start justify-between gap-3">
-                            <span class="text-slate-500">Program Keahlian</span>
-                            <span class="font-semibold text-slate-800 text-right">{{ $profile?->department ?: '—' }}</span>
-                        </div>
+                        @if ($isGuru)
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-slate-500">Program Keahlian</span>
+                                <span class="font-semibold text-slate-800 text-right">{{ $profile?->department ?: '—' }}</span>
+                            </div>
 
-                        <div class="flex items-start justify-between gap-3">
-                            <span class="text-slate-500">Kelas Binaan</span>
-                            <span class="font-semibold text-slate-800 text-right">
-                                {{ $homeroomNames->isNotEmpty() ? $homeroomNames->join(', ') : '—' }}
-                            </span>
-                        </div>
-                    @endif
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-slate-500">Kelas Binaan</span>
+                                <span class="font-semibold text-slate-800 text-right">
+                                    {{ $homeroomNames->isNotEmpty() ? $homeroomNames->join(', ') : '—' }}
+                                </span>
+                            </div>
+                        @endif
 
-                    @if ($isSiswa)
-                        <div class="flex items-start justify-between gap-3">
-                            <span class="text-slate-500">Kelas</span>
-                            <span class="font-semibold text-slate-800 text-right">
-                                {{ $profile?->classroom?->name ?? $profile?->class_grade ?? '—' }}
-                            </span>
-                        </div>
+                        @if ($isSiswa)
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-slate-500">Kelas</span>
+                                <span class="font-semibold text-slate-800 text-right">
+                                    {{ $profile?->classroom?->name ?? $profile?->class_grade ?? '—' }}
+                                </span>
+                            </div>
 
-                        <div class="flex items-start justify-between gap-3">
-                            <span class="text-slate-500">Kelompok Praktikum</span>
-                            <span class="font-semibold text-slate-800 text-right">
-                                {{ $profile?->studentGroup?->name ?? $profile?->group_name ?? '—' }}
-                            </span>
-                        </div>
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-slate-500">Kelompok Praktikum</span>
+                                <span class="font-semibold text-slate-800 text-right">
+                                    {{ $profile?->studentGroup?->name ?? $profile?->group_name ?? '—' }}
+                                </span>
+                            </div>
 
-                        <div class="flex items-start justify-between gap-3">
-                            <span class="text-slate-500">Trainer Kit</span>
-                            <span class="font-mono font-tabular font-semibold text-slate-800 text-right">
-                                {{ $profile?->assigned_kit_id ?: '—' }}
-                            </span>
-                        </div>
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-slate-500">Trainer Kit</span>
+                                <span class="font-mono font-tabular font-semibold text-slate-800 text-right">
+                                    {{ $profile?->assigned_kit_id ?: '—' }}
+                                </span>
+                            </div>
+                        @endif
                     @endif
                 </div>
             </section>
@@ -299,41 +351,21 @@
                         @enderror
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="profile-phone" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                                Nomor HP / WhatsApp
-                            </label>
-                            <input
-                                id="profile-phone"
-                                name="phone"
-                                type="text"
-                                value="{{ old('phone', $profile?->phone) }}"
-                                placeholder="Contoh: 081234567890"
-                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 font-tabular focus:border-[#0c3c26] focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/15"
-                            />
-                            @error('phone')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div>
-                            <label for="profile-gender" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                                Jenis Kelamin
-                            </label>
-                            <select
-                                id="profile-gender"
-                                name="gender"
-                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0c3c26] focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/15"
-                            >
-                                <option value="">— Pilih —</option>
-                                <option value="L" @selected(old('gender', $profile?->gender) === 'L')>Laki-laki</option>
-                                <option value="P" @selected(old('gender', $profile?->gender) === 'P')>Perempuan</option>
-                            </select>
-                            @error('gender')
-                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    <div>
+                        <label for="profile-phone" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Nomor HP / WhatsApp
+                        </label>
+                        <input
+                            id="profile-phone"
+                            name="phone"
+                            type="text"
+                            value="{{ old('phone', $profile?->phone) }}"
+                            placeholder="Contoh: 081234567890"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 font-tabular focus:border-[#0c3c26] focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/15"
+                        />
+                        @error('phone')
+                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="pt-2 flex justify-end">

@@ -58,13 +58,13 @@
     @open-ai-drawer.window="aiDrawerOpen = true"
     @close-ai-drawer.window="aiDrawerOpen = false"
 >
-    <div class="min-h-full flex">
+    <div class="min-h-screen flex">
         <!-- Sidebar Component -->
         @include('components.sidebar')
 
         <!-- Main Content Area -->
         <div
-            class="flex-1 flex flex-col min-w-0"
+            class="flex-1 flex flex-col min-w-0 min-h-screen"
             :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'"
         >
             <!-- Mobile Navigation Bar (compact viewports only) -->
@@ -125,7 +125,7 @@
             </main>
 
             <!-- Clean Footer (sticky to bottom on short pages, natural flow on long pages) -->
-            <footer class="h-12 mt-auto border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
+            <footer class="h-12 shrink-0 mt-auto border-t border-slate-200 bg-white px-6 flex items-center justify-between text-[11px] text-slate-500">
                 <div class="flex items-center gap-2">
                     <span class="font-semibold text-slate-700">{{ $platformBranding['copyright'] ?? '© 2026 Bitanic — PT Makerindo' }}</span>
                     <span class="hidden sm:inline">•</span>

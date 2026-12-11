@@ -19,7 +19,7 @@
         </div>
 
         <a
-            href="{{ route('master.schools.index') }}"
+            href="{{ $returnTo }}"
             class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
         >
             Kembali
@@ -625,6 +625,7 @@
         <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
             <form action="{{ route('master.schools.store') }}" method="POST" @submit="submitForm($event)" novalidate class="space-y-6">
                 @csrf
+                <input type="hidden" name="return_to" value="{{ old('return_to', $returnTo) }}">
 
                 {{-- Hidden Inputs to preserve coordinates across steps --}}
                 <input type="hidden" name="latitude" :value="latitude">
@@ -725,7 +726,7 @@
                     <!-- Step 1 Actions -->
                     <div class="border-t border-slate-100 pt-5 flex items-center justify-between">
                         <a
-                            href="{{ route('master.schools.index') }}"
+                            href="{{ $returnTo }}"
                             class="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
                         >
                             Batal

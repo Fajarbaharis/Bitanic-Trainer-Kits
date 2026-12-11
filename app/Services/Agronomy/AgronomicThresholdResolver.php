@@ -373,20 +373,19 @@ class AgronomicThresholdResolver
         }
 
         if ($crop) {
-            $parent = $crop->parent;
             $cropLabel = "Komoditas: {$crop->name}";
 
             $this->applyContextualRange(
                 $resolved,
                 'ph',
-                $crop->optimal_ph_min ?? $parent?->optimal_ph_min,
-                $crop->optimal_ph_max ?? $parent?->optimal_ph_max,
+                $crop->optimal_ph_min,
+                $crop->optimal_ph_max,
                 $cropLabel,
                 null,
                 $crop->name
             );
-            $cropMoistureMin = $crop->optimal_moisture_min ?? $parent?->optimal_moisture_min;
-            $cropMoistureMax = $crop->optimal_moisture_max ?? $parent?->optimal_moisture_max;
+            $cropMoistureMin = $crop->optimal_moisture_min;
+            $cropMoistureMax = $crop->optimal_moisture_max;
             $moistureLabel = $cropLabel;
             $moistureSoilName = null;
 
@@ -420,8 +419,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'ec',
-                $crop->optimal_ec_min ?? $parent?->optimal_ec_min,
-                $crop->optimal_ec_max ?? $parent?->optimal_ec_max,
+                $crop->optimal_ec_min,
+                $crop->optimal_ec_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -429,8 +428,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'temperature',
-                $crop->optimal_temp_min ?? $parent?->optimal_temp_min,
-                $crop->optimal_temp_max ?? $parent?->optimal_temp_max,
+                $crop->optimal_temp_min,
+                $crop->optimal_temp_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -438,8 +437,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'nitrogen',
-                $crop->optimal_n_min ?? $parent?->optimal_n_min,
-                $crop->optimal_n_max ?? $parent?->optimal_n_max,
+                $crop->optimal_n_min,
+                $crop->optimal_n_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -447,8 +446,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'phosphorus',
-                $crop->optimal_p_min ?? $parent?->optimal_p_min,
-                $crop->optimal_p_max ?? $parent?->optimal_p_max,
+                $crop->optimal_p_min,
+                $crop->optimal_p_max,
                 $cropLabel,
                 null,
                 $crop->name
@@ -456,8 +455,8 @@ class AgronomicThresholdResolver
             $this->applyContextualRange(
                 $resolved,
                 'potassium',
-                $crop->optimal_k_min ?? $parent?->optimal_k_min,
-                $crop->optimal_k_max ?? $parent?->optimal_k_max,
+                $crop->optimal_k_min,
+                $crop->optimal_k_max,
                 $cropLabel,
                 null,
                 $crop->name

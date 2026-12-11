@@ -208,6 +208,47 @@ class SchoolMasterCrudTest extends TestCase
         $this->assertNull(SchoolLicense::where('school_id', $createdSchool->id)->first());
     }
 
+    public function test_school_create_respects_safe_return_to_context(): void
+    {
+        $regionsUrl = route('master.regions.index', ['province_code' => '32']);
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.create', ['return_to' => $regionsUrl]))
+            ->assertOk()
+            ->assertSee('name="return_to"', false)
+            ->assertSee(e($regionsUrl), false);
+
+        $response = $this->actingAs($this->superuser)->post(route('master.schools.store'), [
+            'name' => 'SMK Konteks Peta',
+            'npsn' => '20990001',
+            'status' => 'active',
+            'province_code' => '32',
+            'regency_code' => '3201',
+            'district_code' => '3201010',
+            'return_to' => $regionsUrl,
+        ]);
+
+        $response->assertRedirect($regionsUrl);
+
+        $this->actingAs($this->superuser)
+            ->post(route('master.schools.store'), [
+                'name' => 'SMK Konteks Tidak Aman',
+                'npsn' => '20990002',
+                'status' => 'active',
+                'province_code' => '32',
+                'regency_code' => '3201',
+                'district_code' => '3201010',
+                'return_to' => 'https://evil.example/phish',
+            ])
+            ->assertRedirect(route('master.schools.index'));
+
+        $this->actingAs($this->superuser)
+            ->get(route('master.schools.create', ['return_to' => 'https://evil.example/phish']))
+            ->assertOk()
+            ->assertDontSee('evil.example', false)
+            ->assertSee('href="'.route('master.schools.index').'"', false);
+    }
+
     public function test_unique_npsn_validation(): void
     {
         $payload = [

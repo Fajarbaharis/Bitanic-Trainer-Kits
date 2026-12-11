@@ -9,8 +9,8 @@
 >
     <div
         x-data="{
-            deptId: '',
-            clsIds: [],
+            deptId: @js(old('_modal') === 'create_teacher' ? (string) old('department_id', '') : ''),
+            clsIds: @js(old('_modal') === 'create_teacher' ? array_map('strval', (array) old('classroom_ids', [])) : []),
             classrooms: @js($classrooms->map(fn($c) => ['id' => $c->id, 'name' => $c->name, 'department_id' => $c->department_id, 'academic_year' => $c->academic_year])->values()),
             getFilteredClassrooms() {
                 if (!this.deptId) return this.classrooms;
@@ -38,8 +38,20 @@
         <!-- Modal Form -->
         <form method="POST" action="{{ route('master.teachers.store') }}" class="p-6 space-y-4">
             @csrf
+            <input type="hidden" name="_modal" value="create_teacher">
             <input type="hidden" name="school_id" value="{{ $school->id }}">
             <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false) }}">
+
+            @if($errors->any() && old('_modal') === 'create_teacher')
+                <div class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                    <p class="font-semibold mb-1">Gagal menyimpan data guru:</p>
+                    <ul class="list-disc list-inside space-y-0.5">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             <!-- Section: Identitas Akun -->
             <div class="space-y-3">
@@ -51,22 +63,22 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap &amp; Gelar <span class="text-rose-500">*</span></label>
-                        <input type="text" name="name" required placeholder="Contoh: Ir. Budi Santoso, M.P." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
+                        <input type="text" name="name" value="{{ old('_modal') === 'create_teacher' ? old('name') : '' }}" required placeholder="Contoh: Ir. Budi Santoso, M.P." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Email Resmi / Akun Login <span class="text-rose-500">*</span></label>
-                        <input type="email" name="email" required placeholder="budi@smk.belajar.id" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                        <input type="email" name="email" value="{{ old('_modal') === 'create_teacher' ? old('email') : '' }}" required placeholder="budi@smk.belajar.id" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK <span class="text-rose-500">*</span></label>
-                        <input type="text" name="identifier_number" required placeholder="19800512 200501 1 003" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                        <input type="text" name="identifier_number" value="{{ old('_modal') === 'create_teacher' ? old('identifier_number') : '' }}" required placeholder="19800512 200501 1 003" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / Kontak</label>
-                        <input type="text" name="phone" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
+                        <input type="text" name="phone" value="{{ old('_modal') === 'create_teacher' ? old('phone') : '' }}" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400 font-mono">
                     </div>
                 </div>
 
@@ -75,11 +87,11 @@
                     <div class="relative">
                         <input :type="showHubPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk generate otomatis oleh sistem" class="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26] focus:outline-none transition-all placeholder:text-slate-400">
                         <button type="button" @click="showHubPwd = !showHubPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showHubPwd ? 'Sembunyikan password' : 'Lihat password'">
-                            <i x-show="!showHubPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
-                            <i x-show="showHubPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                            <span x-show="!showHubPwd" class="inline-flex"><i data-lucide="eye" class="w-3.5 h-3.5"></i></span>
+                            <span x-show="showHubPwd" x-cloak class="inline-flex"><i data-lucide="eye-off" class="w-3.5 h-3.5"></i></span>
                         </button>
                     </div>
-                    <p class="mt-1 text-[11px] text-slate-500">Kosongkan untuk membuat <strong>password acak aman otomatis</strong> (tautan aktivasi juga dikirimkan jika email aktif).</p>
+                    <p class="mt-1 text-[11px] text-slate-500">Kosongkan untuk membuat <strong>password acak aman otomatis</strong>, atau isi min. 8 karakter (huruf besar, kecil, &amp; angka).</p>
                 </div>
             </div>
 
@@ -172,8 +184,22 @@
         <form method="POST" :action="editTeacherData.action_url" class="space-y-3.5">
             @csrf
             @method('PUT')
+            <input type="hidden" name="_modal" value="edit_teacher">
+            <input type="hidden" name="_edit_id" :value="editTeacherData.id">
+            <input type="hidden" name="_edit_action" :value="editTeacherData.action_url">
             <input type="hidden" name="school_id" value="{{ $school->id }}">
             <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'teachers'], false) }}">
+
+            @if($errors->any() && old('_modal') === 'edit_teacher')
+                <div class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                    <p class="font-semibold mb-1">Gagal memperbarui data guru:</p>
+                    <ul class="list-disc list-inside space-y-0.5">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div class="sm:col-span-2">
@@ -294,20 +320,33 @@
 
         <form method="POST" action="{{ route('master.schools.admins.store', $school) }}" class="space-y-4">
             @csrf
+            <input type="hidden" name="_modal" value="create_admin">
             <input type="hidden" name="subtab" value="admins">
+
+            @if($errors->any() && old('_modal') === 'create_admin')
+                <div class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                    <p class="font-semibold mb-1">Gagal membuat akun admin:</p>
+                    <ul class="list-disc list-inside space-y-0.5">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Admin <span class="text-rose-500">*</span></label>
-                <input type="text" name="name" required placeholder="Contoh: Budi Santoso, S.Kom" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                <input type="text" name="name" value="{{ old('_modal') === 'create_admin' ? old('name') : '' }}" required placeholder="Contoh: Budi Santoso, S.Kom" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
             </div>
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Email Akun (Login) <span class="text-rose-500">*</span></label>
-                <input type="email" name="email" required placeholder="admin@sekolah.sch.id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                <input type="email" name="email" value="{{ old('_modal') === 'create_admin' ? old('email') : '' }}" required placeholder="admin@sekolah.sch.id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
             </div>
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">No. Kontak / WhatsApp</label>
-                <input type="text" name="phone" placeholder="Contoh: 08123456789" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                <input type="text" name="phone" value="{{ old('_modal') === 'create_admin' ? old('phone') : '' }}" placeholder="Contoh: 08123456789" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
             </div>
 
             <div x-data="{ showAdminPwd: false }">
@@ -315,8 +354,8 @@
                 <div class="relative">
                     <input :type="showAdminPwd ? 'text' : 'password'" name="password" minlength="8" autocomplete="new-password" placeholder="Kosongkan untuk generate otomatis oleh sistem" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
                     <button type="button" @click="showAdminPwd = !showAdminPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showAdminPwd ? 'Sembunyikan password' : 'Lihat password'">
-                        <i x-show="!showAdminPwd" data-lucide="eye" class="w-3.5 h-3.5"></i>
-                        <i x-show="showAdminPwd" x-cloak data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                        <span x-show="!showAdminPwd" class="inline-flex"><i data-lucide="eye" class="w-3.5 h-3.5"></i></span>
+                        <span x-show="showAdminPwd" x-cloak class="inline-flex"><i data-lucide="eye-off" class="w-3.5 h-3.5"></i></span>
                     </button>
                 </div>
                 <p class="text-[11px] text-slate-400 mt-1">Kosongkan untuk <strong>password acak aman otomatis</strong>, atau isi min. 8 karakter (huruf besar, kecil, &amp; angka). Admin wajib mengganti sandi saat login perdana.</p>
@@ -360,9 +399,23 @@
         <form method="POST" :action="editAdminData.action_url" class="space-y-4">
             @csrf
             @method('PUT')
+            <input type="hidden" name="_modal" value="edit_admin">
+            <input type="hidden" name="_edit_id" :value="editAdminData.id">
+            <input type="hidden" name="_edit_action" :value="editAdminData.action_url">
             <input type="hidden" name="role" value="admin_sekolah">
             <input type="hidden" name="school_id" value="{{ $school->id }}">
             <input type="hidden" name="redirect_to" value="{{ route('master.schools.show', ['school' => $school->id, 'tab' => 'teachers', 'subtab' => 'admins'], false) }}">
+
+            @if($errors->any() && old('_modal') === 'edit_admin')
+                <div class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                    <p class="font-semibold mb-1">Gagal memperbarui akun admin:</p>
+                    <ul class="list-disc list-inside space-y-0.5">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Admin <span class="text-rose-500">*</span></label>
@@ -379,9 +432,15 @@
                 <input type="text" name="phone" x-model="editAdminData.phone" placeholder="Contoh: 08123456789" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
             </div>
 
-            <div>
+            <div x-data="{ showEditAdminPwd: false }">
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Baru (Opsional)</label>
-                <input type="password" name="password" id="edit_admin_password" minlength="8" placeholder="Kosongkan jika tidak ingin mengubah" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                <div class="relative">
+                    <input :type="showEditAdminPwd ? 'text' : 'password'" name="password" id="edit_admin_password" minlength="8" autocomplete="new-password" placeholder="Kosongkan jika tidak ingin mengubah" class="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:outline-none">
+                    <button type="button" @click="showEditAdminPwd = !showEditAdminPwd" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer" :aria-label="showEditAdminPwd ? 'Sembunyikan password' : 'Lihat password'">
+                        <span x-show="!showEditAdminPwd" class="inline-flex"><i data-lucide="eye" class="w-3.5 h-3.5"></i></span>
+                        <span x-show="showEditAdminPwd" x-cloak class="inline-flex"><i data-lucide="eye-off" class="w-3.5 h-3.5"></i></span>
+                    </button>
+                </div>
                 <p class="text-[11px] text-slate-400 mt-1">Jika diisi, gunakan min. 8 karakter kombinasi huruf besar, kecil, &amp; angka; admin wajib ganti sandi pada login berikutnya.</p>
             </div>
 

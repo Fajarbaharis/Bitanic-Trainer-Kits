@@ -20,7 +20,7 @@
         <!-- Add School Button -->
         <div class="flex items-center gap-2 shrink-0">
             <a
-                href="{{ route('master.schools.create') }}"
+                href="{{ route('master.schools.create', ['return_to' => url()->full()]) }}"
                 class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-xs shadow-[#0c3c26]/20 transition-colors"
             >
                 <i data-lucide="plus" class="w-4 h-4"></i>
