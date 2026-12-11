@@ -11,6 +11,7 @@
     'autoCycle' => false,
     'autoCycleSeconds' => 25,
     'evaluations' => [],
+    'showScaleToggle' => true,
 ])
 
 <div
@@ -616,24 +617,26 @@
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
-            <div
-                x-show="hasData()"
-                class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px]"
-                title="Ubah skala sumbu Y: Fokus (zoom pada rentang data) atau Penuh (skala penuh sensor)"
-            >
-                <button
-                    type="button"
-                    @click="toggleScaleMode('focus')"
-                    :class="scaleMode === 'focus' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
-                    class="px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                >Fokus</button>
-                <button
-                    type="button"
-                    @click="toggleScaleMode('full')"
-                    :class="scaleMode === 'full' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
-                    class="px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                >Penuh</button>
-            </div>
+            @if($showScaleToggle)
+                <div
+                    x-show="hasData()"
+                    class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px]"
+                    title="Ubah skala sumbu Y: Fokus (zoom pada rentang data) atau Penuh (skala penuh sensor)"
+                >
+                    <button
+                        type="button"
+                        @click="toggleScaleMode('focus')"
+                        :class="scaleMode === 'focus' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                        class="px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                    >Fokus</button>
+                    <button
+                        type="button"
+                        @click="toggleScaleMode('full')"
+                        :class="scaleMode === 'full' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
+                        class="px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                    >Penuh</button>
+                </div>
+            @endif
 
             <template x-if="autoCycleEnabled">
                 <button

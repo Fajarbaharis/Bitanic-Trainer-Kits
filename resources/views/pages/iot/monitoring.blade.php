@@ -202,7 +202,6 @@
                         <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.phosphorus, 1)}</td>
                         <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.potassium, 1)}</td>
                         <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.temperature, 1, '°C')}</td>
-                        <td class='py-2.5 px-3 font-tabular text-slate-800'>${fmt(t.flow_rate, 1)}</td>
                         <td class='py-2.5 px-3 text-right'><span class='px-2 py-0.5 rounded text-[10px] font-medium font-sans ${provClass}'>${prov}</span></td>
                     `;
                     tbody.prepend(tr);
@@ -730,13 +729,15 @@
                     </button>
                 </div>
 
-                <a
-                    href="{{ url('/telemetry/history') }}"
-                    class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 transition-colors"
-                >
-                    <span>Arsip Riwayat Telemetri Lengkap</span>
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                </a>
+                @if(Auth::check() && !in_array(Auth::user()->role, ['guru', 'siswa'], true))
+                    <a
+                        href="{{ url('/telemetry/history') }}"
+                        class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 transition-colors"
+                    >
+                        <span>Arsip Riwayat Telemetri Lengkap</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                @endif
             </div>
 
             <div x-show="activeSection === 'chart'">
@@ -745,6 +746,7 @@
                     :thresholds="$thresholds"
                     :evaluations="$evaluations ?? []"
                     :showAiButton="false"
+                    :showScaleToggle="false"
                     :autoCycle="true"
                     :autoCycleSeconds="15"
                     :enableRangeNavigation="$canSelectChartRange ?? false"
@@ -778,7 +780,6 @@
                                 <th class="py-2.5 px-3">P (mg/kg)</th>
                                 <th class="py-2.5 px-3">K (mg/kg)</th>
                                 <th class="py-2.5 px-3">Suhu (°C)</th>
-                                <th class="py-2.5 px-3">Debit (L/min)</th>
                                 <th class="py-2.5 px-3 text-right">Asal Data</th>
                             </tr>
                         </thead>
@@ -786,7 +787,7 @@
                             @forelse($recentReadings as $reading)
                                 <tr data-recorded-iso="{{ $reading->recorded_at?->toIso8601String() }}" class="hover:bg-slate-50/80 transition-colors">
                                     <td class="py-2.5 px-3 text-slate-600 font-sans">
-                                        {{ $reading->recorded_at ? $reading->recorded_at->format('d/m/Y H:i:s') : '—' }}
+                                        {{ $reading->recorded_at ? $reading->recorded_at->copy()->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s') : '—' }}
                                     </td>
                                     <td class="py-2.5 px-3 font-tabular font-medium {{ $reading->ph !== null && $reading->ph < 5.5 ? 'text-rose-600' : 'text-slate-800' }}">
                                         {{ $reading->ph !== null ? number_format((float)$reading->ph, 2) : '—' }}
@@ -809,9 +810,6 @@
                                     <td class="py-2.5 px-3 font-tabular text-slate-800">
                                         {{ $reading->temperature !== null ? number_format((float)$reading->temperature, 1) . '°C' : '—' }}
                                     </td>
-                                    <td class="py-2.5 px-3 font-tabular text-slate-800">
-                                        {{ $reading->flow_rate !== null ? number_format((float)$reading->flow_rate, 1) : '—' }}
-                                    </td>
                                     <td class="py-2.5 px-3 text-right">
                                         <span class="px-2 py-0.5 rounded text-[10px] font-medium font-sans {{ $reading->provenance === 'hardware' ? 'bg-emerald-100 text-emerald-800' : ($reading->provenance === 'simulation' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700') }}">
                                             {{ $reading->provenance === 'hardware' ? 'Hardware' : ($reading->provenance === 'simulation' ? 'Simulasi' : 'Fixture') }}
@@ -820,7 +818,7 @@
                                 </tr>
                             @empty
                                 <tr data-empty-row="true">
-                                    <td colspan="10" class="py-4 text-center text-slate-400 font-sans">
+                                    <td colspan="9" class="py-4 text-center text-slate-400 font-sans">
                                         Belum ada data telemetri tercatat untuk trainer kit ini.
                                     </td>
                                 </tr>

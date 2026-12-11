@@ -632,7 +632,7 @@ class IotMonitoringController extends Controller
             'provenance' => $latest?->provenance,
             'provenance_label' => $provenanceLabel,
             'recorded_at' => $latest?->recorded_at?->diffForHumans() ?? 'Belum Ada Transmisi Data',
-            'recorded_at_short' => $latest?->recorded_at?->format('d/m/Y H:i:s') ?? '—',
+            'recorded_at_short' => $latest?->recorded_at?->copy()->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s') ?? '—',
             'recorded_at_iso' => $latest?->recorded_at?->toIso8601String(),
             'health_score' => $healthScore,
             'health_label' => $healthLabel,
