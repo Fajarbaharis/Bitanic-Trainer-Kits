@@ -17,15 +17,17 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
-            <a
-                href="{{ url('/settings') }}"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium shadow-2xs transition-colors"
-            >
-                <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>Pengaturan Sekolah</span>
-            </a>
-        </div>
+        @if($license && in_array($license->computed_status, ['active', 'expired'], true))
+            <div class="flex items-center gap-2">
+                <a
+                    href="{{ url('/settings') }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium shadow-2xs transition-colors"
+                >
+                    <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Pengaturan Sekolah</span>
+                </a>
+            </div>
+        @endif
     </div>
 
     @if($license && $license->computed_status === 'expired')
