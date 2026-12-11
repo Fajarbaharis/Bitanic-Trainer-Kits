@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\TelemetryReading;
 use App\Models\User;
+use App\Services\Telemetry\SimulationPayloadGenerator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -21,6 +22,7 @@ class PlatformSimulationService
     public function __construct(
         private readonly IngestTelemetryAction $ingestAction,
         private readonly SimulateBatchTelemetryAction $batchAction,
+        private readonly SimulationPayloadGenerator $payloadGenerator,
     ) {}
 
     /**
@@ -143,43 +145,18 @@ class PlatformSimulationService
             return null;
         }
 
-        $previous = TelemetryReading::where('device_id', $device->id)
+        $activeSlot = $device->active_media_slot ? (int) $device->active_media_slot : null;
+        $recent = TelemetryReading::where('device_id', $device->id)
             ->where('provenance', 'simulation')
+            ->when($activeSlot !== null, fn ($q) => $q->where('media_slot', $activeSlot))
             ->latest('recorded_at')
-            ->first();
+            ->take(2)
+            ->get();
 
-        $relays = (array) ($device->relays_state ?? []);
-        $pumpActive = ! empty($relays['waterPump']) || ! empty($relays['irrigationPump']);
+        $previous = $recent->first();
+        $beforePrevious = $recent->skip(1)->first();
 
-        $drift = static function (?float $prev, float $default, float $step, float $min, float $max, int $precision = 1): float {
-            $base = $prev ?? $default;
-            $delta = (mt_rand(-10, 10) / 10) * $step;
-            $next = max($min, min($max, $base + $delta));
-
-            return round($next, $precision);
-        };
-
-        $payload = [
-            'soilrs485' => [
-                'Ph' => $drift($previous?->ph !== null ? (float) $previous->ph : null, 6.5, 0.1, 5.7, 7.2, 1),
-                'Humidity' => $drift(
-                    $previous?->humidity !== null ? (float) $previous->humidity : null,
-                    $pumpActive ? 62.0 : 54.0,
-                    $pumpActive ? 2.2 : 1.5,
-                    38.0,
-                    75.0,
-                    1
-                ),
-                'Ec' => (int) $drift($previous?->ec !== null ? (float) $previous->ec : null, 1450, 45, 950, 2100, 0),
-                'Temperature' => $drift($previous?->temperature !== null ? (float) $previous->temperature : null, 25.8, 0.3, 22.5, 30.5, 1),
-                'Nitrogen' => (int) $drift($previous?->nitrogen !== null ? (float) $previous->nitrogen : null, 88, 5, 45, 140, 0),
-                'Phosporus' => (int) $drift($previous?->phosphorus !== null ? (float) $previous->phosphorus : null, 52, 3, 25, 85, 0),
-                'Kalium' => (int) $drift($previous?->potassium !== null ? (float) $previous->potassium : null, 165, 8, 95, 240, 0),
-                'FlowRate' => $pumpActive
-                    ? $drift($previous?->flow_rate !== null ? (float) $previous->flow_rate : null, 2.4, 0.3, 1.4, 3.8, 1)
-                    : round(mt_rand(0, 2) / 10, 1),
-            ],
-        ];
+        $payload = $this->payloadGenerator->generate($device, $previous, $beforePrevious);
 
         return $this->ingestAction->execute($device, $payload, provenance: 'simulation');
     }
