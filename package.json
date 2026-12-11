@@ -19,6 +19,7 @@
         "alpinejs": "^3.17.5",
         "apexcharts": "^8.8.2",
         "flatpickr": "^4.6.13",
+        "jsqr": "^1.4.0",
         "leaflet": "^1.9.4",
         "lucide": "^1.73.0",
         "qrcode": "^1.5.4",

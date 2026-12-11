@@ -64,7 +64,7 @@ class TrainerKitConfigSettingsTest extends TestCase
         $storeResponse = $this->actingAs($superuser)
             ->post(route('master.trainer-kits.store'), []);
 
-        $storeResponse->assertRedirect(route('master.trainer-kits.index'));
+        $storeResponse->assertRedirect(route('master.trainer-kits.index', ['tab' => 'pending_registration']));
 
         $inventory = TrainerKitInventory::where('serial_number', 'BTK-V3-0001')->first();
         $this->assertNotNull($inventory);
@@ -74,5 +74,63 @@ class TrainerKitConfigSettingsTest extends TestCase
         // Next suggestion should increment to 0002
         $nextSerial = app(TrainerKitConfigService::class)->suggestNextSerialNumber();
         $this->assertSame('BTK-V3-0002', $nextSerial);
+    }
+
+    public function test_superuser_can_update_and_reset_qr_sticker_design_settings(): void
+    {
+        $superuser = User::factory()->create(['role' => 'superuser', 'school_id' => null]);
+
+        // Invalid hex color should fail validation
+        $this->actingAs($superuser)
+            ->post(route('master.trainer-kits.settings.update'), [
+                'sticker_accent_color' => 'not-a-hex',
+            ])
+            ->assertSessionHasErrors('sticker_accent_color');
+
+        // Valid sticker design settings persist
+        $this->actingAs($superuser)
+            ->post(route('master.trainer-kits.settings.update'), [
+                'model_name' => 'Bitanic Trainer Kit V2',
+                'hardware_revision' => 'rev2.0',
+                'serial_prefix' => 'Bitanic Trainer Kit V2 - ',
+                'serial_digits' => 3,
+                'sticker_layout' => 'compact',
+                'sticker_accent_color' => '#047857',
+                'sticker_header_title' => 'SMK AGRONOMI KIT',
+                'sticker_header_badge' => 'ATPH 4.0',
+                'sticker_show_specs' => true,
+                'sticker_spec_sensor' => '7-in-1 Soil RS485',
+                'sticker_spec_comm' => 'Modbus RTU',
+                'sticker_spec_actuator' => '4 Relai Pompa',
+                'sticker_spec_power' => '12V DC',
+                'sticker_footer_text' => 'Scan QR Resmi',
+                'sticker_size' => '70x45',
+            ])
+            ->assertRedirect(route('master.trainer-kits.index'))
+            ->assertSessionHas('status');
+
+        $config = app(TrainerKitConfigService::class)->get();
+        $this->assertSame('compact', $config['sticker_layout']);
+        $this->assertSame('#047857', $config['sticker_accent_color']);
+        $this->assertSame('SMK AGRONOMI KIT', $config['sticker_header_title']);
+        $this->assertSame('70x45', $config['sticker_size']);
+        $this->assertTrue($config['sticker_show_specs']);
+
+        $this->actingAs($superuser)
+            ->get(route('master.trainer-kits.index'))
+            ->assertOk()
+            ->assertSee('Desain Stiker QR')
+            ->assertSee('SMK AGRONOMI KIT');
+
+        // Reset restores defaults
+        $this->actingAs($superuser)
+            ->post(route('master.trainer-kits.settings.update'), [
+                'reset_to_default' => true,
+            ])
+            ->assertRedirect(route('master.trainer-kits.index'));
+
+        $resetConfig = app(TrainerKitConfigService::class)->get();
+        $this->assertSame(TrainerKitConfigService::DEFAULT_STICKER_LAYOUT, $resetConfig['sticker_layout']);
+        $this->assertSame(TrainerKitConfigService::DEFAULT_STICKER_ACCENT_COLOR, $resetConfig['sticker_accent_color']);
     }
 }

@@ -72,7 +72,7 @@ class BatchTrainerKitSaleAndRegistrationTest extends TestCase
                 'notes' => 'Batch perakitan lab pertanian 5 unit',
             ]);
 
-        $response->assertRedirect(route('master.trainer-kits.index'));
+        $response->assertRedirect(route('master.trainer-kits.index', ['tab' => 'pending_registration']));
         $response->assertSessionHas('status');
 
         $this->assertDatabaseCount('trainer_kit_inventories', 5);
@@ -83,14 +83,15 @@ class BatchTrainerKitSaleAndRegistrationTest extends TestCase
         foreach ($inventories as $index => $inventory) {
             $expectedSeq = sprintf('%03d', $index + 1);
             $this->assertEquals("Bitanic Trainer Kit V2 - {$expectedSeq}", $inventory->serial_number);
-            $this->assertEquals(TrainerKitInventory::STATUS_REGISTERED, $inventory->status);
+            $this->assertEquals(TrainerKitInventory::STATUS_PENDING_REGISTRATION, $inventory->status);
+            $this->assertNull($inventory->registered_at);
             $this->assertNull($inventory->school_id);
             $this->assertEquals('BATCH-2026-Q1', $inventory->batch_number);
 
             $this->assertDatabaseHas('trainer_kit_lifecycle_logs', [
                 'inventory_id' => $inventory->id,
-                'action' => 'REGISTRATION',
-                'to_status' => TrainerKitInventory::STATUS_REGISTERED,
+                'action' => 'PRE_REGISTERED',
+                'to_status' => TrainerKitInventory::STATUS_PENDING_REGISTRATION,
             ]);
         }
 

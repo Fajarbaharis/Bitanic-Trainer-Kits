@@ -129,7 +129,7 @@ class DeviceKioskDisplayController extends Controller
                 'is_simulation_mode' => $isSimulationMode,
                 'last_seen_human' => $lastSeenHuman,
                 'active_media_slot' => $activeSensorSlot,
-                'server_time' => now()->format('H:i:s'),
+                'server_time' => now('Asia/Jakarta')->format('H:i:s'),
             ]);
         }
 
@@ -173,7 +173,7 @@ class DeviceKioskDisplayController extends Controller
             'is_simulated_live' => $payload['is_simulated_live'],
             'last_seen_human' => $payload['last_seen_human'],
             'active_media_slot' => $payload['active_media_slot'],
-            'server_time' => now()->format('H:i:s'),
+            'server_time' => now('Asia/Jakarta')->format('H:i:s'),
             'latest' => $payload['latest'],
             'slots' => $payload['slots'],
             'thresholds' => $payload['thresholds'],
@@ -321,7 +321,7 @@ class DeviceKioskDisplayController extends Controller
             'id' => (int) $reading->id,
             'media_slot' => $reading->media_slot !== null ? (int) $reading->media_slot : null,
             'recorded_at' => $reading->recorded_at?->toIso8601String(),
-            'time_label' => $reading->recorded_at?->format('H:i:s') ?? '—',
+            'time_label' => $reading->recorded_at?->copy()->setTimezone('Asia/Jakarta')->format('H:i:s') ?? '—',
             'ph' => $reading->ph !== null ? round((float) $reading->ph, 2) : null,
             'moisture' => $reading->humidity !== null ? round((float) $reading->humidity, 1) : null,
             'ec' => $reading->ec !== null ? round((float) $reading->ec, 0) : null,

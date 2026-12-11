@@ -110,6 +110,12 @@ class RecordBatchTrainerKitHandoverAction
             $existingHandovers = TrainerKitHandover::whereIn('inventory_id', $inventoryIds)->pluck('inventory_id');
 
             foreach ($lockedInventories as $kit) {
+                if ($kit->status === TrainerKitInventory::STATUS_PENDING_REGISTRATION) {
+                    throw ValidationException::withMessages([
+                        'inventory_ids' => "Unit '{$kit->serial_number}' belum melalui tahap scan registrasi pabrik dan belum dapat dijual / di-BAST.",
+                    ]);
+                }
+
                 if (in_array($kit->status, [TrainerKitInventory::STATUS_REGISTERED, TrainerKitInventory::STATUS_DECOMMISSIONED])) {
                     throw ValidationException::withMessages([
                         'inventory_ids' => "Unit '{$kit->serial_number}' belum terjual atau dalam status tidak aktif sehingga tidak dapat diserahterimakan.",

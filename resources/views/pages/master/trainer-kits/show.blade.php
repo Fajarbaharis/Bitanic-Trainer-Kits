@@ -25,6 +25,7 @@
                 </h1>
                 @php
                     $statusClasses = [
+                        'pending_registration' => 'bg-amber-50 text-amber-800 border-amber-200',
                         'registered' => 'bg-slate-100 text-slate-700 border-slate-200',
                         'sold' => 'bg-blue-50 text-blue-700 border-blue-200',
                         'assigned' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -33,6 +34,7 @@
                         'decommissioned' => 'bg-rose-50 text-rose-700 border-rose-200',
                     ];
                     $statusLabels = [
+                        'pending_registration' => 'Belum Diregistrasi',
                         'registered' => 'Stok Pabrik',
                         'sold' => 'Terjual / Dimiliki',
                         'assigned' => 'Terhubung Unit Aktif',
@@ -88,19 +90,21 @@
 
             <!-- Steps Pipeline -->
             @php
-                $isRegistered = true;
+                $isRegistered = $inventory->status !== 'pending_registration';
                 $isSold = in_array($inventory->status, ['sold', 'assigned', 'activated'], true) || !empty($inventory->school_id);
                 $hasHandover = !empty($inventory->handover_date);
                 $isActivated = $inventory->status === 'activated';
             @endphp
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <!-- Step 1: Registrasi Pabrik -->
-                <div class="p-3 rounded-xl border {{ $isRegistered ? 'bg-slate-50 border-slate-300 text-slate-800' : 'bg-slate-50/50 border-slate-200 text-slate-400' }}">
+                <div class="p-3 rounded-xl border {{ $isRegistered ? 'bg-slate-50 border-slate-300 text-slate-800' : 'bg-amber-50/70 border-amber-200 text-amber-900' }}">
                     <div class="flex items-center gap-1.5 text-xs font-semibold">
-                        <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i>
-                        <span>1. Pabrik &amp; Gudang</span>
+                        <i data-lucide="{{ $isRegistered ? 'check' : 'scan-line' }}" class="w-3.5 h-3.5 {{ $isRegistered ? 'text-emerald-600' : 'text-amber-600' }}"></i>
+                        <span>1. Registrasi QR Pabrik</span>
                     </div>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Serial fisik terdaftar</p>
+                    <p class="text-[11px] {{ $isRegistered ? 'text-slate-500' : 'text-amber-700 font-medium' }} mt-0.5">
+                        {{ $isRegistered ? 'Lolos scan QR & masuk stok pabrik' : 'Menunggu scan Bitanic Scanner' }}
+                    </p>
                 </div>
 
                 <!-- Step 2: Kepemilikan Sekolah -->
@@ -128,7 +132,42 @@
         </div>
 
         <!-- Dynamic Action Guidance according to current status -->
-        @if($inventory->status === 'registered')
+        @if($inventory->status === 'pending_registration')
+            <!-- State 0: Pending Physical QR Registration -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-amber-50/60 border border-amber-200">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 rounded-lg bg-amber-100 text-amber-800 shrink-0 mt-0.5">
+                        <i data-lucide="scan-line" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-bold text-amber-950">Menunggu Scan Verifikasi QR di Pabrik</h4>
+                        <p class="text-xs text-amber-900/90 mt-0.5 leading-relaxed">
+                            Nomor seri telah dibuat, tetapi unit belum lolos scan registrasi melalui <strong>Bitanic Scanner (PWA)</strong>. Sebelum diregistrasikan, QR unit diblokir di Chrome/pemindai umum dan unit belum dapat dijual atau di-BAST.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <form method="POST" action="{{ route('master.trainer-kits.manual-register', $inventory) }}" class="inline">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-emerald-200 bg-white text-[#0c3c26] hover:bg-emerald-50 shadow-2xs transition-colors cursor-pointer"
+                            title="Registrasikan unit ini secara manual tanpa scan kamera"
+                        >
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>Registrasikan Manual</span>
+                        </button>
+                    </form>
+                    <a
+                        href="{{ route('master.trainer-kits.scanner') }}"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0c3c26] text-white hover:bg-[#092d1c] shadow-2xs transition-colors"
+                    >
+                        <i data-lucide="scan-line" class="w-4 h-4"></i>
+                        <span>Buka Bitanic Scanner</span>
+                    </a>
+                </div>
+            </div>
+        @elseif($inventory->status === 'registered')
             <!-- State 1: Factory Stock -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="flex items-start gap-3">
@@ -402,10 +441,17 @@
                 @else
                     <div class="text-center py-6 text-xs text-slate-500 space-y-2">
                         <i data-lucide="package-search" class="w-8 h-8 mx-auto text-slate-300"></i>
-                        <p class="font-medium text-slate-700">Unit Berstatus Stok Pabrik / Gudang Pusat</p>
-                        <p class="text-slate-400 text-[11px] max-w-sm mx-auto">
-                            Unit ini belum dialokasikan ke sekolah manapun. Klik tombol "Tetapkan Kepemilikan Sekolah" di atas untuk mencatat penjualan atau transfer unit.
-                        </p>
+                        @if($inventory->isPendingRegistration())
+                            <p class="font-medium text-amber-800">Unit Menunggu Scan Registrasi QR</p>
+                            <p class="text-slate-400 text-[11px] max-w-sm mx-auto">
+                                Unit ini belum melalui scan verifikasi melalui Bitanic Scanner sehingga belum dapat dijual atau dialokasikan ke sekolah.
+                            </p>
+                        @else
+                            <p class="font-medium text-slate-700">Unit Berstatus Stok Pabrik / Gudang Pusat</p>
+                            <p class="text-slate-400 text-[11px] max-w-sm mx-auto">
+                                Unit ini belum dialokasikan ke sekolah manapun. Klik tombol "Tetapkan Kepemilikan Sekolah" di atas untuk mencatat penjualan atau transfer unit.
+                            </p>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -512,12 +558,14 @@
         <div class="space-y-6">
             @php
                 $qrSpecUrl = rtrim((string) config('app.url'), '/').route('kit.spec', ['serial' => $inventory->serial_number], false);
+                $stkColor = $trainerKitConfig['sticker_accent_color'];
             @endphp
             <div
                 x-data="{
                     qrUrl: @js($qrSpecUrl),
                     serial: @js($inventory->serial_number),
                     model: @js($inventory->model_name),
+                    revision: @js($inventory->hardware_revision ?? 'rev2.0'),
                     qrDataUrl: '',
                     init() {
                         const renderQr = () => {
@@ -525,7 +573,7 @@
                                 window.QRCode.toDataURL(this.qrUrl, {
                                     width: 240,
                                     margin: 1,
-                                    color: { dark: '#0c3c26', light: '#ffffff' }
+                                    color: { dark: '#0f172a', light: '#ffffff' }
                                 }).then(url => { this.qrDataUrl = url; });
                             } else {
                                 setTimeout(renderQr, 80);
@@ -534,30 +582,10 @@
                         renderQr();
                     },
                     printSticker() {
-                        if (!this.qrDataUrl) return;
-                        const w = window.open('', '_blank', 'width=420,height=420');
-                        if (!w) return;
-                        const esc = (s) => String(s ?? '').replace(/[&<>'\x22]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\x22': '&quot;', '\x27': '&#39;' }[c]));
-                        const safeSerial = esc(this.serial);
-                        const safeModel = esc(this.model);
-                        w.document.write(`<!DOCTYPE html><html><head><title>Label QR ${safeSerial}</title><style>
-                            body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; display: flex; justify-content: center; }
-                            .label { border: 2px solid #0c3c26; border-radius: 12px; padding: 16px; width: 260px; text-align: center; }
-                            .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #0c3c26; text-transform: uppercase; margin-bottom: 8px; }
-                            img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; }
-                            .serial { font-family: monospace; font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
-                            .model { font-size: 11px; color: #475569; margin-top: 4px; }
-                            @media print { body { padding: 0; } }
-                        </style></head><body>
-                            <div class='label'>
-                                <div class='brand'>BITANIC TRAINER KIT</div>
-                                <img src='${esc(this.qrDataUrl)}' alt='QR ${safeSerial}' />
-                                <div class='serial'>${safeSerial}</div>
-                                <div class='model'>${safeModel}</div>
-                            </div>
-                            <script>window.onload = () => { window.print(); };<\/script>
-                        </body></html>`);
-                        w.document.close();
+                        window.bitanicPrintQrSticker?.(this.serial, this.model, this.qrDataUrl, null, this.revision);
+                    },
+                    downloadSticker() {
+                        window.bitanicDownloadQrStickerPng?.(this.serial, this.model, this.qrDataUrl, null, this.revision);
                     }
                 }"
                 class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4"
@@ -565,7 +593,7 @@
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center gap-2 text-slate-900 font-bold text-sm">
                         <i data-lucide="qr-code" class="w-4 h-4 text-[#0c3c26]"></i>
-                        <span>Label QR Unit</span>
+                        <span>Stiker QR Unit</span>
                     </div>
                     <a
                         href="{{ $qrSpecUrl }}"
@@ -576,34 +604,54 @@
                     </a>
                 </div>
 
-                <div class="flex flex-col items-center text-center space-y-2.5">
-                    <div class="p-3 rounded-xl border border-slate-200 bg-white">
-                        <img
-                            x-show="qrDataUrl"
-                            x-cloak
-                            :src="qrDataUrl"
-                            alt="QR Code {{ $inventory->serial_number }}"
-                            class="w-36 h-36 object-contain"
-                        >
-                        <div x-show="!qrDataUrl" class="w-36 h-36 flex items-center justify-center text-[11px] text-slate-400">
-                            Memuat QR...
+                <div class="rounded-xl overflow-hidden shadow-2xs border-2 bg-white" style="border-color: {{ $stkColor }};">
+                    <div class="px-3 py-1.5 text-white flex items-center justify-between gap-2" style="background-color: {{ $stkColor }};">
+                        <span class="text-[10px] font-extrabold tracking-wider uppercase truncate">{{ $trainerKitConfig['sticker_header_title'] }}</span>
+                        @if(!empty($trainerKitConfig['sticker_header_badge']))
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-white/20 whitespace-nowrap">{{ $trainerKitConfig['sticker_header_badge'] }}</span>
+                        @endif
+                    </div>
+                    <div class="p-3 flex items-center gap-3">
+                        <div class="p-1.5 rounded-lg border border-slate-200 bg-white shrink-0">
+                            <img
+                                x-show="qrDataUrl"
+                                x-cloak
+                                :src="qrDataUrl"
+                                alt="QR Code {{ $inventory->serial_number }}"
+                                class="w-20 h-20 object-contain"
+                            >
+                            <div x-show="!qrDataUrl" class="w-20 h-20 flex items-center justify-center text-[10px] text-slate-400">
+                                Memuat...
+                            </div>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-mono text-[11px] font-extrabold text-slate-900 break-all leading-tight">{{ $inventory->serial_number }}</div>
+                            <div class="text-[10px] font-semibold text-slate-500 mt-0.5 truncate">{{ $inventory->model_name }} · <span class="font-mono">{{ $inventory->hardware_revision ?? 'rev2.0' }}</span></div>
+                            @if($trainerKitConfig['sticker_show_specs'])
+                                <div class="mt-1.5 pt-1.5 border-t border-slate-200 space-y-0.5 text-[9px]">
+                                    @if(!empty($trainerKitConfig['sticker_spec_sensor']))<div class="flex justify-between gap-2"><span class="text-slate-400">Sensor</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_sensor'] }}</span></div>@endif
+                                    @if(!empty($trainerKitConfig['sticker_spec_comm']))<div class="flex justify-between gap-2"><span class="text-slate-400">Komunikasi</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_comm'] }}</span></div>@endif
+                                    @if(!empty($trainerKitConfig['sticker_spec_actuator']))<div class="flex justify-between gap-2"><span class="text-slate-400">Aktuator</span><span class="font-semibold text-slate-800 truncate">{{ $trainerKitConfig['sticker_spec_actuator'] }}</span></div>@endif
+                                </div>
+                            @endif
                         </div>
                     </div>
-                    <div>
-                        <div class="font-mono text-xs font-bold text-slate-900">{{ $inventory->serial_number }}</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Scan untuk melihat spesifikasi &amp; status garansi</div>
-                    </div>
+                    @if(!empty($trainerKitConfig['sticker_footer_text']))
+                        <div class="px-2.5 py-1 bg-slate-50 border-t border-slate-200 text-center text-[9px] font-bold truncate" style="color: {{ $stkColor }};">
+                            {{ $trainerKitConfig['sticker_footer_text'] }}
+                        </div>
+                    @endif
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                    <a
-                        :href="qrDataUrl || '#'"
-                        :download="'QR-' + serial.replace(/\s+/g, '-') + '.png'"
-                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                    <button
+                        type="button"
+                        @click="downloadSticker()"
+                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                     >
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Unduh PNG</span>
-                    </a>
+                    </button>
                     <button
                         type="button"
                         @click="printSticker()"
@@ -661,8 +709,8 @@
                 </div>
             </div>
 
-            <!-- Danger Zone: Delete registered stock -->
-            @if($inventory->status === 'registered' && $inventory->saleRecords->isEmpty())
+            <!-- Danger Zone: Delete unregistered or factory stock -->
+            @if(in_array($inventory->status, ['pending_registration', 'registered'], true) && $inventory->saleRecords->isEmpty())
                 <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50/60 space-y-3 text-xs">
                     <div class="flex items-center gap-2 text-rose-800 font-bold">
                         <i data-lucide="alert-octagon" class="w-4 h-4"></i>
@@ -736,6 +784,7 @@
                             name="status"
                             class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                         >
+                                <option value="pending_registration" {{ $inventory->status === 'pending_registration' ? 'selected' : '' }}>Belum Diregistrasi (Pending QR)</option>
                                 <option value="registered" {{ $inventory->status === 'registered' ? 'selected' : '' }}>Stok Pabrik (Registered)</option>
                                 <option value="sold" {{ $inventory->status === 'sold' ? 'selected' : '' }}>Terjual (Sold)</option>
                                 <option value="assigned" {{ $inventory->status === 'assigned' ? 'selected' : '' }}>Terhubung Unit Aktif (Assigned)</option>
@@ -1200,4 +1249,6 @@
     </div>
 </div>
 @endsection
+
+@include('pages.master.trainer-kits.partials._sticker-print-script')
 

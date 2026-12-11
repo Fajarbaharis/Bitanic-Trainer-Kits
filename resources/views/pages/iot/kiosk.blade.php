@@ -6,6 +6,28 @@
     <title>Layar Kiosk {{ $device->code }} — Bitanic</title>
     <link rel="icon" type="image/png" href="{{ asset('logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        .kiosk-flip-perspective {
+            perspective: 1200px;
+        }
+        .kiosk-flip-inner {
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .kiosk-flip-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .kiosk-flip-face {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .kiosk-flip-back {
+            position: absolute;
+            inset: 0;
+            transform: rotateY(180deg);
+        }
+    </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-emerald-100 selection:text-emerald-900">
     @php
@@ -110,72 +132,119 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     @foreach($physicalCards as $card)
-                        <div class="rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col justify-between gap-2 {{ $card['cardClass'] }}">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-sm font-bold text-slate-900 truncate">{{ $card['title'] }}</span>
-                                <span
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-[11px] font-semibold shrink-0"
-                                    :class="statusTextClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                        <div
+                            @click="toggleCardFlip('{{ $card['key'] }}')"
+                            role="button"
+                            tabindex="0"
+                            @keydown.enter.prevent="toggleCardFlip('{{ $card['key'] }}')"
+                            @keydown.space.prevent="toggleCardFlip('{{ $card['key'] }}')"
+                            :aria-pressed="Boolean(flippedCards['{{ $card['key'] }}']).toString()"
+                            class="kiosk-flip-perspective cursor-pointer select-none"
+                        >
+                            <div
+                                class="kiosk-flip-inner h-full"
+                                :class="{ 'is-flipped': flippedCards['{{ $card['key'] }}'] }"
+                            >
+                                {{-- SISI DEPAN: GAUGE RADIAL --}}
+                                <div
+                                    class="kiosk-flip-face rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col justify-between gap-2 h-full transition-shadow hover:shadow-sm {{ $card['cardClass'] }}"
+                                    :class="flippedCards['{{ $card['key'] }}'] ? 'pointer-events-none' : ''"
                                 >
-                                    <span class="w-1.5 h-1.5 rounded-full" :class="statusDotClass('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
-                                    <span x-text="statusLabel('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
-                                </span>
-                            </div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-sm font-bold text-slate-900 truncate">{{ $card['title'] }}</span>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-[11px] font-semibold shrink-0"
+                                            :class="statusTextClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                        >
+                                            <span class="w-1.5 h-1.5 rounded-full" :class="statusDotClass('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
+                                            <span x-text="statusLabel('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
+                                        </span>
+                                    </div>
 
-                            {{-- Radial 240° Precision Dial --}}
-                            <div class="relative mx-auto w-full max-w-[210px] my-1">
-                                <svg viewBox="0 0 160 126" class="w-full h-auto block overflow-visible" aria-hidden="true">
-                                    {{-- Base Track (-210° to +30°) --}}
-                                    <path
-                                        :d="arcPath(80, 80, 58, -210, 30)"
-                                        fill="none"
-                                        stroke="{{ $card['trackColor'] }}"
-                                        stroke-width="11"
-                                        stroke-linecap="round"
-                                    />
-                                    {{-- Ideal Safe Band --}}
-                                    <path
-                                        :d="idealArcPath('{{ $card['key'] }}', 80, 80, 58)"
-                                        fill="none"
-                                        stroke="rgba(16, 185, 129, 0.34)"
-                                        stroke-width="11"
-                                        stroke-linecap="round"
-                                    />
-                                    {{-- Active Value Arc --}}
-                                    <path
-                                        x-show="hasVal('{{ $card['field'] }}')"
-                                        :d="valueArcPath('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 80, 58)"
-                                        fill="none"
-                                        :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
-                                        stroke-width="11"
-                                        stroke-linecap="round"
-                                    />
-                                    {{-- Knob Marker --}}
-                                    <circle
-                                        x-show="hasVal('{{ $card['field'] }}')"
-                                        :cx="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 80, 58).x"
-                                        :cy="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 80, 58).y"
-                                        r="5.5"
-                                        fill="#ffffff"
-                                        :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
-                                        stroke-width="3"
-                                    />
-                                </svg>
+                                    {{-- Radial 240° Precision Dial --}}
+                                    <div class="relative mx-auto w-full max-w-[210px] my-1">
+                                        <svg viewBox="0 0 160 126" class="w-full h-auto block overflow-visible" aria-hidden="true">
+                                            {{-- Base Track (-210° to +30°) --}}
+                                            <path
+                                                :d="arcPath(80, 80, 58, -210, 30)"
+                                                fill="none"
+                                                stroke="{{ $card['trackColor'] }}"
+                                                stroke-width="11"
+                                                stroke-linecap="round"
+                                            />
+                                            {{-- Ideal Safe Band --}}
+                                            <path
+                                                :d="idealArcPath('{{ $card['key'] }}', 80, 80, 58)"
+                                                fill="none"
+                                                stroke="rgba(16, 185, 129, 0.34)"
+                                                stroke-width="11"
+                                                stroke-linecap="round"
+                                            />
+                                            {{-- Active Value Arc --}}
+                                            <path
+                                                x-show="hasVal('{{ $card['field'] }}')"
+                                                :d="valueArcPath('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 80, 58)"
+                                                fill="none"
+                                                :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                                stroke-width="11"
+                                                stroke-linecap="round"
+                                            />
+                                            {{-- Knob Marker --}}
+                                            <circle
+                                                x-show="hasVal('{{ $card['field'] }}')"
+                                                :cx="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 80, 58).x"
+                                                :cy="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 80, 58).y"
+                                                r="5.5"
+                                                fill="#ffffff"
+                                                :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                                stroke-width="3"
+                                            />
+                                        </svg>
 
-                                <div class="absolute inset-0 flex flex-col items-center justify-center pt-5 text-center pointer-events-none">
-                                    <span
-                                        class="text-2xl sm:text-[28px] font-bold tracking-tight font-tabular leading-none"
-                                        :class="valueColorClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
-                                        x-text="fmt(latest?.{{ $card['field'] }}, {{ $card['decimals'] }})"
-                                    >—</span>
-                                    <span class="text-xs font-semibold text-slate-600 mt-1">{{ $card['unit'] }}</span>
+                                        <div class="absolute inset-0 flex flex-col items-center justify-center pt-5 text-center pointer-events-none">
+                                            <span
+                                                class="text-2xl sm:text-[28px] font-bold tracking-tight font-tabular leading-none"
+                                                :class="valueColorClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                                x-text="fmt(latest?.{{ $card['field'] }}, {{ $card['decimals'] }})"
+                                            >—</span>
+                                            <span class="text-xs font-semibold text-slate-600 mt-1">{{ $card['unit'] }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-900/10 text-[11px] text-slate-700 font-tabular">
+                                            <span x-text="scaleEndpoint('{{ $card['key'] }}', 'min')"></span>
+                                            <span class="font-semibold text-slate-800 truncate" x-text="idealText('{{ $card['key'] }}', '{{ $card['unit'] }}')"></span>
+                                            <span x-text="scaleEndpoint('{{ $card['key'] }}', 'max')"></span>
+                                        </div>
+                                        <div class="text-center text-[10px] font-medium text-slate-500">
+                                            Ketuk kartu untuk grafik 15 titik
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-900/10 text-[11px] text-slate-700 font-tabular">
-                                <span x-text="scaleEndpoint('{{ $card['key'] }}', 'min')"></span>
-                                <span class="font-semibold text-slate-800 truncate" x-text="idealText('{{ $card['key'] }}', '{{ $card['unit'] }}')"></span>
-                                <span x-text="scaleEndpoint('{{ $card['key'] }}', 'max')"></span>
+                                {{-- SISI BELAKANG: GRAFIK TELEMETRI 15 TITIK REAL-TIME --}}
+                                <div
+                                    class="kiosk-flip-face kiosk-flip-back rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col justify-between gap-2 {{ $card['cardClass'] }}"
+                                    :class="flippedCards['{{ $card['key'] }}'] ? '' : 'pointer-events-none'"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <span class="text-sm font-bold text-slate-900 truncate block">{{ $card['title'] }}</span>
+                                            <span class="text-[10px] font-tabular text-slate-600 truncate block" x-text="cardStatsText('{{ $card['field'] }}', {{ $card['decimals'] }}, '{{ $card['unit'] }}')"></span>
+                                        </div>
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-700 shrink-0">
+                                            Kembali
+                                        </span>
+                                    </div>
+
+                                    <div class="rounded-xl bg-white/95 border border-slate-200/90 p-2">
+                                        <div x-show="recentReadingsFor('{{ $card['field'] }}').length === 0" class="h-[175px] flex items-center justify-center text-[11px] text-slate-400">
+                                            Belum ada data telemetri.
+                                        </div>
+                                        <div x-show="recentReadingsFor('{{ $card['field'] }}').length > 0" x-ref="flipChart_{{ $card['key'] }}" class="w-full h-[175px]"></div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     @endforeach
@@ -187,67 +256,114 @@
                 <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-0.5">Unsur hara makro (N-P-K)</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     @foreach($nutrientCards as $card)
-                        <div class="rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col justify-between gap-2 {{ $card['cardClass'] }}">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-sm font-bold text-slate-900 truncate">{{ $card['title'] }}</span>
-                                <span
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-[11px] font-semibold shrink-0"
-                                    :class="statusTextClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                        <div
+                            @click="toggleCardFlip('{{ $card['key'] }}')"
+                            role="button"
+                            tabindex="0"
+                            @keydown.enter.prevent="toggleCardFlip('{{ $card['key'] }}')"
+                            @keydown.space.prevent="toggleCardFlip('{{ $card['key'] }}')"
+                            :aria-pressed="Boolean(flippedCards['{{ $card['key'] }}']).toString()"
+                            class="kiosk-flip-perspective cursor-pointer select-none"
+                        >
+                            <div
+                                class="kiosk-flip-inner h-full"
+                                :class="{ 'is-flipped': flippedCards['{{ $card['key'] }}'] }"
+                            >
+                                {{-- SISI DEPAN: GAUGE RADIAL --}}
+                                <div
+                                    class="kiosk-flip-face rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col justify-between gap-2 h-full transition-shadow hover:shadow-sm {{ $card['cardClass'] }}"
+                                    :class="flippedCards['{{ $card['key'] }}'] ? 'pointer-events-none' : ''"
                                 >
-                                    <span class="w-1.5 h-1.5 rounded-full" :class="statusDotClass('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
-                                    <span x-text="statusLabel('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
-                                </span>
-                            </div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-sm font-bold text-slate-900 truncate">{{ $card['title'] }}</span>
+                                        <span
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/90 text-[11px] font-semibold shrink-0"
+                                            :class="statusTextClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                        >
+                                            <span class="w-1.5 h-1.5 rounded-full" :class="statusDotClass('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
+                                            <span x-text="statusLabel('{{ $card['key'] }}', '{{ $card['field'] }}')"></span>
+                                        </span>
+                                    </div>
 
-                            <div class="relative mx-auto w-full max-w-[190px] my-1">
-                                <svg viewBox="0 0 160 124" class="w-full h-auto block overflow-visible" aria-hidden="true">
-                                    <path
-                                        :d="arcPath(80, 78, 54, -210, 30)"
-                                        fill="none"
-                                        stroke="{{ $card['trackColor'] }}"
-                                        stroke-width="10"
-                                        stroke-linecap="round"
-                                    />
-                                    <path
-                                        :d="idealArcPath('{{ $card['key'] }}', 80, 78, 54)"
-                                        fill="none"
-                                        stroke="rgba(16, 185, 129, 0.34)"
-                                        stroke-width="10"
-                                        stroke-linecap="round"
-                                    />
-                                    <path
-                                        x-show="hasVal('{{ $card['field'] }}')"
-                                        :d="valueArcPath('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 78, 54)"
-                                        fill="none"
-                                        :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
-                                        stroke-width="10"
-                                        stroke-linecap="round"
-                                    />
-                                    <circle
-                                        x-show="hasVal('{{ $card['field'] }}')"
-                                        :cx="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 78, 54).x"
-                                        :cy="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 78, 54).y"
-                                        r="5"
-                                        fill="#ffffff"
-                                        :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
-                                        stroke-width="3"
-                                    />
-                                </svg>
+                                    <div class="relative mx-auto w-full max-w-[190px] my-1">
+                                        <svg viewBox="0 0 160 124" class="w-full h-auto block overflow-visible" aria-hidden="true">
+                                            <path
+                                                :d="arcPath(80, 78, 54, -210, 30)"
+                                                fill="none"
+                                                stroke="{{ $card['trackColor'] }}"
+                                                stroke-width="10"
+                                                stroke-linecap="round"
+                                            />
+                                            <path
+                                                :d="idealArcPath('{{ $card['key'] }}', 80, 78, 54)"
+                                                fill="none"
+                                                stroke="rgba(16, 185, 129, 0.34)"
+                                                stroke-width="10"
+                                                stroke-linecap="round"
+                                            />
+                                            <path
+                                                x-show="hasVal('{{ $card['field'] }}')"
+                                                :d="valueArcPath('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 78, 54)"
+                                                fill="none"
+                                                :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                                stroke-width="10"
+                                                stroke-linecap="round"
+                                            />
+                                            <circle
+                                                x-show="hasVal('{{ $card['field'] }}')"
+                                                :cx="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 78, 54).x"
+                                                :cy="knobPoint('{{ $card['key'] }}', '{{ $card['field'] }}', 80, 78, 54).y"
+                                                r="5"
+                                                fill="#ffffff"
+                                                :stroke="gaugeStrokeColor('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                                stroke-width="3"
+                                            />
+                                        </svg>
 
-                                <div class="absolute inset-0 flex flex-col items-center justify-center pt-5 text-center pointer-events-none">
-                                    <span
-                                        class="text-2xl sm:text-[26px] font-bold tracking-tight font-tabular leading-none"
-                                        :class="valueColorClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
-                                        x-text="fmt(latest?.{{ $card['field'] }}, {{ $card['decimals'] }})"
-                                    >—</span>
-                                    <span class="text-[11px] font-semibold text-slate-600 mt-1">{{ $card['unit'] }}</span>
+                                        <div class="absolute inset-0 flex flex-col items-center justify-center pt-5 text-center pointer-events-none">
+                                            <span
+                                                class="text-2xl sm:text-[26px] font-bold tracking-tight font-tabular leading-none"
+                                                :class="valueColorClass('{{ $card['key'] }}', '{{ $card['field'] }}')"
+                                                x-text="fmt(latest?.{{ $card['field'] }}, {{ $card['decimals'] }})"
+                                            >—</span>
+                                            <span class="text-[11px] font-semibold text-slate-600 mt-1">{{ $card['unit'] }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-900/10 text-[11px] text-slate-700 font-tabular">
+                                            <span x-text="scaleEndpoint('{{ $card['key'] }}', 'min')"></span>
+                                            <span class="font-semibold text-slate-800 truncate" x-text="idealText('{{ $card['key'] }}', '{{ $card['unit'] }}')"></span>
+                                            <span x-text="scaleEndpoint('{{ $card['key'] }}', 'max')"></span>
+                                        </div>
+                                        <div class="text-center text-[10px] font-medium text-slate-500">
+                                            Ketuk kartu untuk grafik 15 titik
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-900/10 text-[11px] text-slate-700 font-tabular">
-                                <span x-text="scaleEndpoint('{{ $card['key'] }}', 'min')"></span>
-                                <span class="font-semibold text-slate-800 truncate" x-text="idealText('{{ $card['key'] }}', '{{ $card['unit'] }}')"></span>
-                                <span x-text="scaleEndpoint('{{ $card['key'] }}', 'max')"></span>
+                                {{-- SISI BELAKANG: GRAFIK TELEMETRI 15 TITIK REAL-TIME --}}
+                                <div
+                                    class="kiosk-flip-face kiosk-flip-back rounded-2xl border shadow-2xs p-4 sm:p-5 flex flex-col justify-between gap-2 {{ $card['cardClass'] }}"
+                                    :class="flippedCards['{{ $card['key'] }}'] ? '' : 'pointer-events-none'"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <span class="text-sm font-bold text-slate-900 truncate block">{{ $card['title'] }}</span>
+                                            <span class="text-[10px] font-tabular text-slate-600 truncate block" x-text="cardStatsText('{{ $card['field'] }}', {{ $card['decimals'] }}, '{{ $card['unit'] }}')"></span>
+                                        </div>
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-700 shrink-0">
+                                            Kembali
+                                        </span>
+                                    </div>
+
+                                    <div class="rounded-xl bg-white/95 border border-slate-200/90 p-2">
+                                        <div x-show="recentReadingsFor('{{ $card['field'] }}').length === 0" class="h-[170px] flex items-center justify-center text-[11px] text-slate-400">
+                                            Belum ada data telemetri.
+                                        </div>
+                                        <div x-show="recentReadingsFor('{{ $card['field'] }}').length > 0" x-ref="flipChart_{{ $card['key'] }}" class="w-full h-[170px]"></div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     @endforeach
@@ -260,9 +376,9 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-0.5">
                 <div>
                     <h2 class="text-sm font-bold text-slate-900">Tren 24 Jam Terakhir per Parameter</h2>
-                    <p class="text-xs text-slate-500">Pita hijau menandai rentang ideal; menampilkan hingga 60 pembacaan terbaru untuk laci aktif.</p>
+                    <p class="text-xs text-slate-500">Pita hijau menandai rentang ideal; menampilkan hingga 30 pembacaan terbaru untuk laci aktif.</p>
                 </div>
-                <span class="text-xs font-tabular text-slate-500" x-text="readings.length + ' titik data (24 jam)'"></span>
+                <span class="text-xs font-tabular text-slate-500" x-text="Math.min(30, readings.length) + ' titik data (24 jam)'"></span>
             </div>
 
             {{-- 4 Grafik Kondisi Fisik & Kimia (2x2) --}}
@@ -275,7 +391,8 @@
                                 <h3 class="text-sm font-bold text-slate-900 truncate">{{ $chart['title'] }}</h3>
                                 <span class="text-[11px] text-slate-400 font-tabular shrink-0">({{ $chart['unit'] }})</span>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0 text-xs font-tabular">
+                            <div class="flex items-center gap-1.5 shrink-0 text-xs font-tabular">
+                                <span class="text-[11px] font-sans font-medium text-slate-400">Terkini:</span>
                                 <span class="font-bold" :class="valueColorClass('{{ $chart['key'] }}', '{{ $chart['field'] }}')" x-text="fmt(latest?.{{ $chart['field'] }}, {{ $chart['decimals'] }}, ' {{ $chart['unit'] }}')">—</span>
                             </div>
                         </div>
@@ -297,7 +414,8 @@
                                 <h3 class="text-sm font-bold text-slate-900 truncate">{{ $chart['title'] }}</h3>
                                 <span class="text-[11px] text-slate-400 font-tabular shrink-0">({{ $chart['unit'] }})</span>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0 text-xs font-tabular">
+                            <div class="flex items-center gap-1.5 shrink-0 text-xs font-tabular">
+                                <span class="text-[11px] font-sans font-medium text-slate-400">Terkini:</span>
                                 <span class="font-bold" :class="valueColorClass('{{ $chart['key'] }}', '{{ $chart['field'] }}')" x-text="fmt(latest?.{{ $chart['field'] }}, {{ $chart['decimals'] }}, ' {{ $chart['unit'] }}')">—</span>
                             </div>
                         </div>
@@ -333,9 +451,60 @@
                 thresholdSource: config.initialPayload?.threshold_source || null,
                 latest: config.initialPayload?.latest || null,
                 readings: Array.isArray(config.initialReadings) ? config.initialReadings.slice(-60) : [],
+                flippedCards: {},
+                flipCharts: {},
                 backoffStep: 0,
                 charts: {},
                 pollTimer: null,
+
+                toggleCardFlip(key) {
+                    const nextState = !this.flippedCards[key];
+                    this.flippedCards[key] = nextState;
+                    if (nextState) {
+                        this.$nextTick(() => this.renderOrUpdateFlipChart(key));
+                    }
+                },
+
+                formatLocalTime(isoString, fallback = '—') {
+                    if (!isoString) return fallback || '—';
+                    const parsed = new Date(isoString);
+                    if (Number.isNaN(parsed.getTime())) return fallback || '—';
+                    return parsed.toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false,
+                    });
+                },
+
+                formatLocalTimeShort(isoString, fallback = '—') {
+                    if (!isoString) return fallback || '—';
+                    const parsed = new Date(isoString);
+                    if (Number.isNaN(parsed.getTime())) return fallback || '—';
+                    return parsed.toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                    });
+                },
+
+                recentReadingsFor(field) {
+                    return this.readings
+                        .filter((r) => r && r[field] !== null && r[field] !== undefined)
+                        .slice(-15);
+                },
+
+                cardStatsText(field, decimals = 1, unit = '') {
+                    const pts = this.recentReadingsFor(field);
+                    if (pts.length === 0) return '0 titik data';
+                    const vals = pts.map((r) => Number(r[field])).filter((v) => !Number.isNaN(v));
+                    if (vals.length === 0) return '0 titik data';
+                    const min = Math.min(...vals);
+                    const max = Math.max(...vals);
+                    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+                    const fmtVal = (v) => decimals === 0 ? Math.round(v) : Number(v).toFixed(decimals);
+                    return `Min: ${fmtVal(min)} · Rata: ${fmtVal(avg)} · Maks: ${fmtVal(max)} ${unit}`.trim();
+                },
 
                 init() {
                     this.$nextTick(() => {
@@ -524,8 +693,9 @@
                 },
 
                 buildChartOptions(meta) {
-                    const categories = this.readings.map((r) => r.time_label);
-                    const rawVals = this.readings.map((r) => r[meta.field]);
+                    const pts = this.readings.slice(-30);
+                    const categories = pts.map((r) => this.formatLocalTimeShort(r.recorded_at, r.time_label));
+                    const rawVals = pts.map((r) => r[meta.field]);
                     const numericVals = rawVals.filter((v) => v !== null && v !== undefined && !Number.isNaN(Number(v))).map(Number);
                     const th = this.thresholds?.[meta.key];
                     const idealMin = th ? Number(th.ideal_min) : null;
@@ -562,10 +732,11 @@
                             toolbar: { show: false },
                             zoom: { enabled: false },
                         },
-                        stroke: { curve: 'smooth', width: 2.2 },
+                        stroke: { curve: 'smooth', width: 3 },
+                        markers: { size: 4, strokeWidth: 2, strokeColors: '#ffffff', hover: { size: 6 } },
                         fill: {
                             type: 'gradient',
-                            gradient: { shadeIntensity: 0.2, opacityFrom: 0.18, opacityTo: 0.02, stops: [0, 95, 100] },
+                            gradient: { shadeIntensity: 0.2, opacityFrom: 0.22, opacityTo: 0.03, stops: [0, 95, 100] },
                         },
                         dataLabels: { enabled: false },
                         colors: [meta.accent],
@@ -574,20 +745,25 @@
                         xaxis: {
                             categories,
                             tickAmount: 5,
-                            labels: { rotate: 0, hideOverlappingLabels: true, style: { fontSize: '10px', colors: '#64748b' } },
-                            axisBorder: { show: false },
-                            axisTicks: { show: false },
+                            labels: { rotate: 0, hideOverlappingLabels: true, style: { fontSize: '10px', colors: '#475569' } },
+                            axisBorder: { show: true, color: '#cbd5e1' },
+                            axisTicks: { show: true, color: '#cbd5e1' },
                         },
                         yaxis: {
                             min: Number(yMin.toFixed(2)),
                             max: Number(yMax.toFixed(2)),
                             tickAmount: 4,
                             labels: {
-                                style: { fontSize: '10px', colors: '#64748b' },
+                                style: { fontSize: '10px', colors: '#475569' },
                                 formatter: (v) => meta.decimals === 0 ? Math.round(v) : Number(v).toFixed(meta.decimals === 2 ? 1 : meta.decimals),
                             },
                         },
-                        grid: { borderColor: '#f1f5f9', strokeDashArray: 3 },
+                        grid: {
+                            borderColor: '#cbd5e1',
+                            strokeDashArray: 3,
+                            xaxis: { lines: { show: true } },
+                            yaxis: { lines: { show: true } },
+                        },
                         tooltip: {
                             y: { formatter: (v) => v === null || v === undefined ? '—' : `${Number(v).toFixed(meta.decimals)} ${meta.unit}` },
                         },
@@ -609,18 +785,123 @@
                     if (!window.ApexCharts) return;
                     if (Object.keys(this.charts).length === 0) {
                         this.$nextTick(() => this.renderCharts());
-                        return;
+                    } else {
+                        for (const meta of this.chartsMeta) {
+                            const instance = this.charts[meta.key];
+                            if (!instance) continue;
+                            const opts = this.buildChartOptions(meta);
+                            instance.updateOptions({
+                                xaxis: opts.xaxis,
+                                yaxis: opts.yaxis,
+                                annotations: opts.annotations,
+                            }, false, false);
+                            instance.updateSeries(opts.series);
+                        }
                     }
-                    for (const meta of this.chartsMeta) {
-                        const instance = this.charts[meta.key];
-                        if (!instance) continue;
-                        const opts = this.buildChartOptions(meta);
-                        instance.updateOptions({
+                    this.updateOpenFlipCharts();
+                },
+
+                buildFlipChartOptions(meta) {
+                    const pts = this.recentReadingsFor(meta.field);
+                    const categories = pts.map((r) => this.formatLocalTimeShort(r.recorded_at, r.time_label));
+                    const rawVals = pts.map((r) => r[meta.field]);
+                    const numericVals = rawVals.filter((v) => v !== null && v !== undefined && !Number.isNaN(Number(v))).map(Number);
+                    const th = this.thresholds?.[meta.key];
+                    const idealMin = th ? Number(th.ideal_min) : null;
+                    const idealMax = th ? Number(th.ideal_max) : null;
+
+                    const combined = [...numericVals];
+                    if (idealMin !== null) combined.push(idealMin);
+                    if (idealMax !== null) combined.push(idealMax);
+
+                    let yMin = combined.length ? Math.min(...combined) : 0;
+                    let yMax = combined.length ? Math.max(...combined) : 100;
+                    const span = Math.max(meta.key === 'ph' ? 0.8 : (meta.key === 'ec' ? 150 : 6), yMax - yMin);
+                    yMin = Math.max(0, yMin - span * 0.15);
+                    yMax = yMax + span * 0.15;
+
+                    const annotations = (idealMin !== null && idealMax !== null)
+                        ? {
+                            yaxis: [{
+                                y: idealMin,
+                                y2: idealMax,
+                                fillColor: '#10b981',
+                                opacity: 0.14,
+                                borderColor: '#10b981',
+                                strokeDashArray: 4,
+                            }],
+                        }
+                        : {};
+
+                    return {
+                        chart: {
+                            type: 'line',
+                            height: 170,
+                            animations: { enabled: true, dynamicAnimation: { speed: 300 } },
+                            toolbar: { show: false },
+                            zoom: { enabled: false },
+                        },
+                        stroke: { curve: 'smooth', width: 3 },
+                        markers: { size: 4, strokeWidth: 2, strokeColors: '#ffffff', hover: { size: 6 } },
+                        dataLabels: { enabled: false },
+                        colors: [meta.accent],
+                        series: [{ name: meta.title, data: rawVals }],
+                        annotations,
+                        xaxis: {
+                            categories,
+                            tickAmount: 4,
+                            labels: { rotate: 0, hideOverlappingLabels: true, style: { fontSize: '10px', colors: '#475569' } },
+                            axisBorder: { show: true, color: '#cbd5e1' },
+                            axisTicks: { show: true, color: '#cbd5e1' },
+                        },
+                        yaxis: {
+                            min: Number(yMin.toFixed(2)),
+                            max: Number(yMax.toFixed(2)),
+                            tickAmount: 4,
+                            labels: {
+                                style: { fontSize: '10px', colors: '#475569' },
+                                formatter: (v) => meta.decimals === 0 ? Math.round(v) : Number(v).toFixed(meta.decimals === 2 ? 1 : meta.decimals),
+                            },
+                        },
+                        grid: {
+                            borderColor: '#cbd5e1',
+                            strokeDashArray: 3,
+                            xaxis: { lines: { show: true } },
+                            yaxis: { lines: { show: true } },
+                        },
+                        tooltip: {
+                            y: { formatter: (v) => v === null || v === undefined ? '—' : `${Number(v).toFixed(meta.decimals)} ${meta.unit}` },
+                        },
+                    };
+                },
+
+                renderOrUpdateFlipChart(key) {
+                    if (!window.ApexCharts) return;
+                    const meta = this.chartsMeta.find((m) => m.key === key);
+                    if (!meta || this.recentReadingsFor(meta.field).length === 0) return;
+                    const el = this.$refs[`flipChart_${key}`];
+                    if (!el) return;
+
+                    const opts = this.buildFlipChartOptions(meta);
+                    if (!this.flipCharts[key]) {
+                        const instance = new window.ApexCharts(el, opts);
+                        instance.render();
+                        this.flipCharts[key] = instance;
+                    } else {
+                        this.flipCharts[key].updateOptions({
                             xaxis: opts.xaxis,
                             yaxis: opts.yaxis,
                             annotations: opts.annotations,
                         }, false, false);
-                        instance.updateSeries(opts.series);
+                        this.flipCharts[key].updateSeries(opts.series);
+                    }
+                },
+
+                updateOpenFlipCharts() {
+                    for (const [key, isFlipped] of Object.entries(this.flippedCards)) {
+                        if (isFlipped) {
+                            this.$nextTick(() => this.renderOrUpdateFlipChart(key));
+                        }
                     }
                 },
             };

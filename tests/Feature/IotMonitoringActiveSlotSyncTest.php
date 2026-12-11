@@ -240,4 +240,36 @@ class IotMonitoringActiveSlotSyncTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_monitoring_supports_wider_range_with_30_point_downsampling_for_admin_only(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            TelemetryReading::create([
+                'device_id' => $this->deviceA->id,
+                'media_slot' => 1,
+                'ph' => 6.2 + ($i % 5) * 0.1,
+                'humidity' => 55.0,
+                'ec' => 1400.0,
+                'temperature' => 26.0,
+                'nitrogen' => 100.0,
+                'phosphorus' => 45.0,
+                'potassium' => 160.0,
+                'provenance' => 'hardware',
+                'recorded_at' => now()->subMinutes(300 - ($i * 5)),
+            ]);
+        }
+
+        $res = $this->actingAs($this->adminSekolah)
+            ->get(route('iot.index', [
+                'device_id' => $this->deviceA->id,
+                'range' => '6h',
+            ]));
+
+        $res->assertOk()
+            ->assertViewHas('chartRange', '6h')
+            ->assertViewHas('canSelectChartRange', true)
+            ->assertViewHas('chartData', function (array $chartData): bool {
+                return count($chartData['ph']['values'] ?? []) === 30;
+            });
+    }
 }

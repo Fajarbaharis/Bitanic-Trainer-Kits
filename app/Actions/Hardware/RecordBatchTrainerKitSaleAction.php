@@ -70,6 +70,12 @@ class RecordBatchTrainerKitSaleAction
             }
 
             foreach ($lockedInventories as $kit) {
+                if ($kit->status === TrainerKitInventory::STATUS_PENDING_REGISTRATION) {
+                    throw ValidationException::withMessages([
+                        'inventory_ids' => "Unit '{$kit->serial_number}' belum melalui tahap scan registrasi pabrik dan belum dapat dijual / di-BAST.",
+                    ]);
+                }
+
                 if ($kit->status !== TrainerKitInventory::STATUS_REGISTERED) {
                     throw ValidationException::withMessages([
                         'inventory_ids' => "Unit '{$kit->serial_number}' berstatus '{$kit->status}' (bukan stok pabrik). Penjualan kolektif hanya berlaku untuk unit stok gudang.",

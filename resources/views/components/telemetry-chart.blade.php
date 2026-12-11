@@ -5,6 +5,8 @@
     'heading' => 'Tren telemetri lahan',
     'showAiButton' => true,
     'enableRangeNavigation' => false,
+    'includeLiveRange' => false,
+    'rangeApiUrl' => null,
     'activeRange' => '24h',
     'autoCycle' => false,
     'autoCycleSeconds' => 25,
@@ -21,9 +23,13 @@
         activeTab: 'ph', // 'ph' | 'moisture' | 'ec' | 'temperature' | 'nitrogen' | 'phosphorus' | 'potassium'
         activeRange: '{{ $activeRange }}',
         enableRangeNavigation: {{ $enableRangeNavigation ? 'true' : 'false' }},
+        includeLiveRange: {{ $includeLiveRange ? 'true' : 'false' }},
+        rangeApiUrl: @js($rangeApiUrl),
+        isLoadingRange: false,
         autoCycleEnabled: {{ $autoCycle ? 'true' : 'false' }},
         isAutoCycling: false,
         cycleSeconds: {{ max(5, (int) $autoCycleSeconds) }},
+        cycleRemaining: {{ max(5, (int) $autoCycleSeconds) }},
         cycleTimer: null,
         scaleMode: 'focus', // 'focus' | 'full'
         isTransitioning: false,
@@ -263,9 +269,15 @@
         startAutoCycle() {
             this.stopAutoCycle();
             if (!this.autoCycleEnabled) return;
+            this.cycleRemaining = this.cycleSeconds;
             this.cycleTimer = setInterval(() => {
-                this.nextTab();
-            }, this.cycleSeconds * 1000);
+                if (this.cycleRemaining > 1) {
+                    this.cycleRemaining -= 1;
+                } else {
+                    this.nextTab();
+                    this.cycleRemaining = this.cycleSeconds;
+                }
+            }, 1000);
         },
 
         stopAutoCycle() {
@@ -309,7 +321,34 @@
             }, 140);
         },
 
-        switchRange(rangeKey) {
+        async switchRange(rangeKey) {
+            if (this.activeRange === rangeKey && this.rangeApiUrl) return;
+            if (this.enableRangeNavigation && this.rangeApiUrl) {
+                this.isLoadingRange = true;
+                try {
+                    const apiUrl = new URL(this.rangeApiUrl, window.location.origin);
+                    apiUrl.searchParams.set('range', rangeKey);
+                    const res = await fetch(apiUrl.toString(), {
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store',
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const payload = await res.json();
+                    if (payload && payload.chart_data) {
+                        this.initialData = payload.chart_data;
+                        this.activeRange = payload.range || rangeKey;
+                        const pageUrl = new URL(window.location.href);
+                        pageUrl.searchParams.set('range', this.activeRange);
+                        window.history.replaceState({}, '', pageUrl.toString());
+                        this.updateChart();
+                    }
+                } catch (err) {
+                    // Fallback silently without jumping scroll
+                } finally {
+                    this.isLoadingRange = false;
+                }
+                return;
+            }
             this.activeRange = rangeKey;
             if (this.enableRangeNavigation) {
                 const url = new URL(window.location.href);
@@ -487,6 +526,7 @@
 
         appendTelemetryPoint(detail) {
             if (!detail || !detail.recorded_at_iso || !detail.telemetry) return;
+            if (this.enableRangeNavigation && this.includeLiveRange && this.activeRange !== 'live') return;
             const ts = detail.recorded_at_iso;
             const t = detail.telemetry;
             const mapping = {
@@ -613,7 +653,7 @@
                     <svg x-show="!isAutoCycling" x-cloak class="w-3.5 h-3.5 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polygon points="6 4 20 12 6 20 6 4"></polygon>
                     </svg>
-                    <span x-text="isAutoCycling ? 'Jeda (' + cycleSeconds + 'd)' : 'Putar'"></span>
+                    <span x-text="isAutoCycling ? 'Jeda (' + cycleRemaining + 'd)' : 'Putar'"></span>
                 </button>
             </template>
 
@@ -633,30 +673,40 @@
             @if($enableRangeNavigation)
             <!-- Time Range Selector -->
             <div class="flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-mono">
+                @if($includeLiveRange)
+                <button
+                    type="button"
+                    @click="switchRange('live')"
+                    :class="activeRange === 'live' ? 'bg-[#0c3c26] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                    class="px-2.5 py-0.5 rounded-md text-[11px] font-sans transition-colors cursor-pointer"
+                >Terbaru</button>
+                @endif
                 <button
                     type="button"
                     @click="switchRange('1h')"
                     :class="activeRange === '1h' ? 'bg-[#0c3c26] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors"
+                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer"
                 >1J</button>
                 <button
                     type="button"
                     @click="switchRange('6h')"
                     :class="activeRange === '6h' ? 'bg-[#0c3c26] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors"
+                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer"
                 >6J</button>
                 <button
                     type="button"
                     @click="switchRange('24h')"
                     :class="activeRange === '24h' ? 'bg-[#0c3c26] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors"
+                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer"
                 >24J</button>
+                @if(! $includeLiveRange)
                 <button
                     type="button"
                     @click="switchRange('7d')"
                     :class="activeRange === '7d' ? 'bg-[#0c3c26] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors"
+                    class="px-2.5 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer"
                 >7H</button>
+                @endif
             </div>
             @endif
         </div>

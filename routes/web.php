@@ -64,6 +64,9 @@ Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])
 Route::get('/iot-monitoring/live', [IotMonitoringController::class, 'liveTelemetry'])
     ->middleware('auth')
     ->name('iot.live');
+Route::get('/iot-monitoring/chart-range', [IotMonitoringController::class, 'chartRange'])
+    ->middleware('auth')
+    ->name('iot.chart-range');
 Route::post('/iot-monitoring/active-slot', [IotMonitoringController::class, 'switchActiveSlot'])
     ->middleware('auth')
     ->name('iot.active-slot');
@@ -354,7 +357,12 @@ Route::middleware(['auth', 'role:superuser'])->prefix('master')->name('master.')
     Route::post('/trainer-kits', [MasterTrainerKitController::class, 'store'])->name('trainer-kits.store');
     Route::post('/trainer-kits/settings', [MasterTrainerKitController::class, 'updateConfig'])->name('trainer-kits.settings.update');
     Route::post('/trainer-kits/batch-register', [MasterTrainerKitController::class, 'storeBatch'])->name('trainer-kits.batch-register');
+    Route::get('/trainer-kits/scanner', [MasterTrainerKitController::class, 'scanner'])->name('trainer-kits.scanner');
+    Route::post('/trainer-kits/scanner/lookup', [MasterTrainerKitController::class, 'scannerLookup'])->name('trainer-kits.scanner.lookup');
+    Route::post('/trainer-kits/scanner/register', [MasterTrainerKitController::class, 'scannerRegister'])->name('trainer-kits.scanner.register');
+    Route::post('/trainer-kits/batch-manual-register', [MasterTrainerKitController::class, 'batchManualRegister'])->name('trainer-kits.batch-manual-register');
     Route::get('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'show'])->name('trainer-kits.show');
+    Route::post('/trainer-kits/{inventory}/manual-register', [MasterTrainerKitController::class, 'manualRegister'])->name('trainer-kits.manual-register');
     Route::put('/trainer-kits/{inventory}', [MasterTrainerKitController::class, 'update'])->name('trainer-kits.update');
     Route::post('/trainer-kits/{inventory}/sale', [MasterTrainerKitController::class, 'recordSale'])->name('trainer-kits.sale');
     Route::post('/trainer-kits/batch-sale', [MasterTrainerKitController::class, 'recordBatchSale'])->name('trainer-kits.batch-sale');

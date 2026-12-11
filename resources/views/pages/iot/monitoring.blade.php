@@ -740,7 +740,18 @@
             </div>
 
             <div x-show="activeSection === 'chart'">
-                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :evaluations="$evaluations ?? []" :showAiButton="false" :autoCycle="true" :autoCycleSeconds="8" />
+                <x-telemetry-chart
+                    :initialData="$chartData ?? []"
+                    :thresholds="$thresholds"
+                    :evaluations="$evaluations ?? []"
+                    :showAiButton="false"
+                    :autoCycle="true"
+                    :autoCycleSeconds="15"
+                    :enableRangeNavigation="$canSelectChartRange ?? false"
+                    :includeLiveRange="true"
+                    :rangeApiUrl="route('iot.chart-range', array_filter(['device_id' => $activeDevice?->id, 'media_slot' => $selectedMediaSlot ?? $requestedMediaSlot ?? null, 'school_id' => $selectedSchoolId ?? null]))"
+                    :activeRange="$chartRange ?? 'live'"
+                />
             </div>
 
             <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">

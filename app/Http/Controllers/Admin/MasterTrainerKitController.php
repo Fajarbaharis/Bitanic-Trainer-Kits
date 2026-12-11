@@ -13,6 +13,7 @@ use App\Actions\Hardware\RegisterBatchTrainerKitInventoryAction;
 use App\Actions\Hardware\RegisterTrainerKitInventoryAction;
 use App\Actions\Hardware\UpdateTrainerKitConfigAction;
 use App\Actions\Hardware\UpdateTrainerKitMetadataAction;
+use App\Actions\Hardware\VerifyQrRegistrationAction;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Device;
@@ -22,6 +23,7 @@ use App\Services\Hardware\TrainerKitBastNumberGenerator;
 use App\Services\Hardware\TrainerKitConfigService;
 use App\Services\Hardware\TrainerKitSaleReferenceGenerator;
 use App\Services\License\SchoolLicenseResolver;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,9 +42,9 @@ class MasterTrainerKitController extends Controller
         Gate::authorize('viewAny', TrainerKitInventory::class);
 
         $search = trim((string) $request->query('search', ''));
-        $tab = $request->query('tab', 'factory_stock');
-        if (! in_array($tab, ['factory_stock', 'stock', 'school_owned', 'maintenance', 'decommissioned'], true)) {
-            $tab = 'factory_stock';
+        $tab = $request->query('tab', 'pending_registration');
+        if (! in_array($tab, ['pending_registration', 'factory_stock', 'stock', 'school_owned', 'maintenance', 'decommissioned'], true)) {
+            $tab = 'pending_registration';
         }
         $status = $request->query('status');
         $batch = $request->query('batch');
@@ -85,7 +87,9 @@ class MasterTrainerKitController extends Controller
         }
 
         // Operational Tab Filter
-        if (in_array($tab, ['factory_stock', 'stock'], true)) {
+        if ($tab === 'pending_registration') {
+            $query->where('status', TrainerKitInventory::STATUS_PENDING_REGISTRATION);
+        } elseif (in_array($tab, ['factory_stock', 'stock'], true)) {
             $query->where('status', TrainerKitInventory::STATUS_REGISTERED);
         } elseif ($tab === 'school_owned') {
             $query->whereNotNull('school_id');
@@ -125,6 +129,7 @@ class MasterTrainerKitController extends Controller
 
         // Accurate Business KPIs (Semantically Non-Disjoint Metrics)
         $totalCount = TrainerKitInventory::count();
+        $pendingRegistrationCount = TrainerKitInventory::where('status', TrainerKitInventory::STATUS_PENDING_REGISTRATION)->count();
         $registeredStockCount = TrainerKitInventory::where('status', TrainerKitInventory::STATUS_REGISTERED)->count();
         $schoolOwnedCount = TrainerKitInventory::whereNotNull('school_id')->count();
         $workstationLinkedCount = TrainerKitInventory::whereNotNull('device_id')->count();
@@ -135,6 +140,7 @@ class MasterTrainerKitController extends Controller
         $assignedCount = TrainerKitInventory::where('status', TrainerKitInventory::STATUS_ASSIGNED)->count();
 
         $lifecycleDistribution = [
+            'pending_registration' => $pendingRegistrationCount,
             'registered' => $registeredStockCount,
             'sold' => $soldCount,
             'assigned' => $assignedCount,
@@ -170,6 +176,7 @@ class MasterTrainerKitController extends Controller
             'schoolId',
             'warrantyStatus',
             'totalCount',
+            'pendingRegistrationCount',
             'registeredStockCount',
             'schoolOwnedCount',
             'workstationLinkedCount',
@@ -232,8 +239,8 @@ class MasterTrainerKitController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return redirect()->route('master.trainer-kits.index')
-            ->with('status', "Nomor seri unit '{$inventory->serial_number}' berhasil didaftarkan ke inventaris pabrik.");
+        return redirect()->route('master.trainer-kits.index', ['tab' => 'pending_registration'])
+            ->with('status', "Nomor seri unit '{$inventory->serial_number}' berhasil dibuat. Cetak QR Code dan lakukan scan registrasi melalui Bitanic Scanner.");
     }
 
     /**
@@ -254,8 +261,8 @@ class MasterTrainerKitController extends Controller
         $validated['registered_by'] = Auth::id();
         $inventories = $action->execute($validated);
 
-        return redirect()->route('master.trainer-kits.index')
-            ->with('status', "Sebanyak {$inventories->count()} unit nomor seri baru berhasil didaftarkan secara massal ({$inventories->first()?->serial_number} s/d {$inventories->last()?->serial_number}).");
+        return redirect()->route('master.trainer-kits.index', ['tab' => 'pending_registration'])
+            ->with('status', "Sebanyak {$inventories->count()} unit nomor seri baru berhasil dibuat ({$inventories->first()?->serial_number} s/d {$inventories->last()?->serial_number}) dan menunggu scan registrasi QR via Bitanic Scanner.");
     }
 
     /**
@@ -300,6 +307,7 @@ class MasterTrainerKitController extends Controller
 
         $schoolLicense = $inventory->school?->license;
         $licenseResolution = $schoolLicense ? $licenseResolver->resolve($schoolLicense) : null;
+        $trainerKitConfig = app(TrainerKitConfigService::class)->get();
 
         return view('pages.master.trainer-kits.show', compact(
             'inventory',
@@ -308,7 +316,8 @@ class MasterTrainerKitController extends Controller
             'suggestedSaleReference',
             'suggestedBastNumber',
             'schoolLicense',
-            'licenseResolution'
+            'licenseResolution',
+            'trainerKitConfig'
         ));
     }
 
@@ -324,6 +333,7 @@ class MasterTrainerKitController extends Controller
             'hardware_revision' => ['nullable', 'string', 'max:50'],
             'batch_number' => ['nullable', 'string', 'max:100'],
             'status' => ['required', 'string', Rule::in([
+                TrainerKitInventory::STATUS_PENDING_REGISTRATION,
                 TrainerKitInventory::STATUS_REGISTERED,
                 TrainerKitInventory::STATUS_SOLD,
                 TrainerKitInventory::STATUS_ASSIGNED,
@@ -585,7 +595,7 @@ class MasterTrainerKitController extends Controller
     {
         Gate::authorize('delete', $inventory);
 
-        if ($inventory->status !== TrainerKitInventory::STATUS_REGISTERED || $inventory->saleRecords()->exists()) {
+        if (! in_array($inventory->status, [TrainerKitInventory::STATUS_PENDING_REGISTRATION, TrainerKitInventory::STATUS_REGISTERED], true) || $inventory->saleRecords()->exists()) {
             return redirect()->route('master.trainer-kits.show', $inventory)
                 ->with('error', 'Unit yang telah memiliki catatan penjualan atau dalam siklus aktif tidak dapat dihapus.');
         }
@@ -626,6 +636,17 @@ class MasterTrainerKitController extends Controller
             'serial_prefix' => ['nullable', 'string', 'max:100'],
             'serial_digits' => ['nullable', 'integer', 'min:2', 'max:6'],
             'reset_to_default' => ['nullable', 'boolean'],
+            'sticker_layout' => ['nullable', 'string', Rule::in(['landscape', 'compact'])],
+            'sticker_accent_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'sticker_header_title' => ['nullable', 'string', 'max:60'],
+            'sticker_header_badge' => ['nullable', 'string', 'max:40'],
+            'sticker_show_specs' => ['nullable', 'boolean'],
+            'sticker_spec_sensor' => ['nullable', 'string', 'max:60'],
+            'sticker_spec_comm' => ['nullable', 'string', 'max:60'],
+            'sticker_spec_actuator' => ['nullable', 'string', 'max:60'],
+            'sticker_spec_power' => ['nullable', 'string', 'max:60'],
+            'sticker_footer_text' => ['nullable', 'string', 'max:80'],
+            'sticker_size' => ['nullable', 'string', Rule::in(['70x45', '85x54', '100x60'])],
         ]);
 
         $action->execute($validated, Auth::user(), $request->ip());
@@ -634,7 +655,166 @@ class MasterTrainerKitController extends Controller
             ? 'Pengaturan format dan model Trainer Kit berhasil direset ke standar pabrik.'
             : 'Pengaturan format penomoran seri dan model default Trainer Kit berhasil diperbarui.';
 
-        return redirect()->route('master.trainer-kits.index')
+        $returnTab = $request->input('return_tab');
+        $redirectParams = is_string($returnTab) && $returnTab !== '' ? ['tab' => $returnTab] : [];
+
+        return redirect()->route('master.trainer-kits.index', $redirectParams)
             ->with('status', $message);
+    }
+
+    /**
+     * Render the installable Web PWA Bitanic Scanner page for superuser QR unit registration.
+     */
+    public function scanner(): View
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        return view('pages.master.trainer-kits.scanner');
+    }
+
+    /**
+     * Manually register a single pending_registration unit without camera scanning.
+     */
+    public function manualRegister(
+        Request $request,
+        TrainerKitInventory $inventory,
+        VerifyQrRegistrationAction $action
+    ): RedirectResponse {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $updated = $action->execute($inventory->serial_number, [
+            'registered_by' => Auth::id(),
+            'notes' => $validated['notes'] ?? null,
+            'method' => VerifyQrRegistrationAction::METHOD_MANUAL_WEB,
+        ]);
+
+        return redirect()->back()
+            ->with('status', "Unit '{$updated->serial_number}' berhasil diregistrasikan secara manual ke Stok Pabrik.");
+    }
+
+    /**
+     * Manually register multiple pending_registration units in batch from the inventory table.
+     */
+    public function batchManualRegister(
+        Request $request,
+        VerifyQrRegistrationAction $action
+    ): RedirectResponse {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'inventory_ids' => ['required', 'array', 'min:1'],
+            'inventory_ids.*' => ['required', 'integer', 'exists:trainer_kit_inventories,id'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $registered = $action->executeBatch($validated['inventory_ids'], [
+            'registered_by' => Auth::id(),
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        return redirect()->route('master.trainer-kits.index', ['tab' => 'factory_stock'])
+            ->with('status', "Sebanyak {$registered->count()} unit berhasil diregistrasikan ke Stok Pabrik dan siap dijual.");
+    }
+
+    /**
+     * Lookup unit status by scanned QR URL or raw serial number before confirmation.
+     */
+    public function scannerLookup(Request $request, VerifyQrRegistrationAction $action): JsonResponse
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'qr_payload' => ['required', 'string', 'max:500'],
+        ]);
+
+        $serial = $action->extractSerial($validated['qr_payload']);
+        if ($serial === '') {
+            return response()->json([
+                'found' => false,
+                'serial' => '',
+                'message' => 'Format QR Code atau nomor seri tidak valid.',
+            ], 422);
+        }
+
+        $inventory = TrainerKitInventory::with('school:id,name')
+            ->where('serial_number', $serial)
+            ->first();
+
+        if (! $inventory) {
+            return response()->json([
+                'found' => false,
+                'serial' => $serial,
+                'message' => "Unit '{$serial}' tidak ditemukan pada registri pabrik.",
+            ], 404);
+        }
+
+        return response()->json([
+            'found' => true,
+            'serial' => $inventory->serial_number,
+            'unit' => $this->formatScannerUnit($inventory),
+        ]);
+    }
+
+    /**
+     * Verify scanned QR unit and transition pending_registration -> registered.
+     */
+    public function scannerRegister(Request $request, VerifyQrRegistrationAction $action): JsonResponse
+    {
+        Gate::authorize('create', TrainerKitInventory::class);
+
+        $validated = $request->validate([
+            'qr_payload' => ['required', 'string', 'max:500'],
+            'hardware_revision' => ['nullable', 'string', 'max:50'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $inventory = $action->execute($validated['qr_payload'], [
+            'registered_by' => Auth::id(),
+            'hardware_revision' => $validated['hardware_revision'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        $inventory->load('school:id,name');
+
+        return response()->json([
+            'ok' => true,
+            'message' => "Unit '{$inventory->serial_number}' berhasil diregistrasikan dan siap dijual.",
+            'unit' => $this->formatScannerUnit($inventory),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatScannerUnit(TrainerKitInventory $inventory): array
+    {
+        $statusLabels = [
+            TrainerKitInventory::STATUS_PENDING_REGISTRATION => 'Belum Diregistrasi',
+            TrainerKitInventory::STATUS_REGISTERED => 'Stok Pabrik (Siap Jual)',
+            TrainerKitInventory::STATUS_SOLD => 'Terjual',
+            TrainerKitInventory::STATUS_ASSIGNED => 'Terhubung Unit Aktif',
+            TrainerKitInventory::STATUS_ACTIVATED => 'Aktif Operasional',
+            TrainerKitInventory::STATUS_MAINTENANCE => 'Dalam Perawatan',
+            TrainerKitInventory::STATUS_DECOMMISSIONED => 'Dipensiunkan',
+        ];
+
+        return [
+            'id' => $inventory->id,
+            'serial_number' => $inventory->serial_number,
+            'model_name' => $inventory->model_name,
+            'hardware_revision' => $inventory->hardware_revision,
+            'batch_number' => $inventory->batch_number,
+            'status' => $inventory->status,
+            'status_label' => $statusLabels[$inventory->status] ?? ucfirst($inventory->status),
+            'can_register' => $inventory->isPendingRegistration(),
+            'registered_at' => $inventory->registered_at?->translatedFormat('d M Y, H:i'),
+            'school_name' => $inventory->school?->name,
+            'spec_url' => route('kit.spec', ['serial' => $inventory->serial_number]),
+            'show_url' => route('master.trainer-kits.show', $inventory),
+        ];
     }
 }
