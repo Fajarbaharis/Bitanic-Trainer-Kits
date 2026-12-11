@@ -389,10 +389,10 @@
         <section class="space-y-4" aria-label="Grafik Tren 24 Jam Terakhir">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-0.5">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-900">Tren 24 Jam Terakhir per Parameter</h2>
-                    <p class="text-xs text-slate-500">Pita hijau menandai rentang ideal; menampilkan hingga 30 pembacaan terbaru untuk laci aktif.</p>
+                    <h2 class="text-sm font-bold text-slate-900" x-text="sessionLabel ? ('Tren Sesi Aktif: ' + sessionLabel) : 'Tren 24 Jam Terakhir per Parameter'">Tren 24 Jam Terakhir per Parameter</h2>
+                    <p class="text-xs text-slate-500" x-text="sessionLabel ? 'Menampilkan pembacaan khusus selama sesi jadwal praktikum berlangsung.' : 'Pita hijau menandai rentang ideal; menampilkan hingga 30 pembacaan terbaru untuk laci aktif.'"></p>
                 </div>
-                <span class="text-xs font-tabular text-slate-500" x-text="Math.min(30, readings.length) + ' titik data (24 jam)'"></span>
+                <span class="text-xs font-tabular text-slate-500" x-text="Math.min(30, readings.length) + (activeScheduleId ? ' titik data (sesi aktif)' : ' titik data (24 jam)')"></span>
             </div>
 
             {{-- 4 Grafik Kondisi Fisik & Kimia (2x2) --}}
@@ -463,6 +463,8 @@
                 baseIntervalMs: config.baseIntervalMs || 10000,
                 chartsMeta: Array.isArray(config.chartsMeta) ? config.chartsMeta : [],
                 activeMediaSlot: config.initialPayload?.active_media_slot ?? null,
+                activeScheduleId: config.initialPayload?.active_schedule_id ?? null,
+                sessionLabel: config.initialPayload?.session_label ?? null,
                 thresholds: config.initialPayload?.thresholds || {},
                 evaluations: config.initialPayload?.evaluations || {},
                 thresholdSource: config.initialPayload?.threshold_source || null,
@@ -569,23 +571,38 @@
                 },
 
                 trendInfo(field) {
+                    const specs = {
+                        ph: { decimals: 2, threshold: 0.05, suffix: '' },
+                        moisture: { decimals: 1, threshold: 0.1, suffix: '%' },
+                        ec: { decimals: 0, threshold: 1.0, suffix: '' },
+                        temperature: { decimals: 1, threshold: 0.1, suffix: '°C' },
+                        n: { decimals: 0, threshold: 0.5, suffix: '' },
+                        p: { decimals: 0, threshold: 0.5, suffix: '' },
+                        k: { decimals: 0, threshold: 0.5, suffix: '' },
+                    };
+                    const spec = specs[field] || { decimals: 1, threshold: 0.1, suffix: '' };
                     const pts = this.readings.filter((r) => r && r[field] !== null && r[field] !== undefined && !Number.isNaN(Number(r[field])));
                     if (pts.length < 2) {
                         return { hasTrend: false, text: '', colorClass: 'text-slate-500' };
                     }
                     const prev = Number(pts[pts.length - 2][field]);
                     const curr = Number(pts[pts.length - 1][field]);
-                    if (Math.abs(prev) < 0.0001) {
-                        return { hasTrend: false, text: '', colorClass: 'text-slate-500' };
+                    const delta = curr - prev;
+                    if (Math.abs(delta) < spec.threshold) {
+                        return { hasTrend: true, text: '• Stabil', colorClass: 'text-slate-500' };
                     }
-                    const pct = ((curr - prev) / Math.abs(prev)) * 100;
-                    if (pct > 0.05) {
-                        return { hasTrend: true, text: `▲ +${pct.toFixed(1)}%`, colorClass: 'text-emerald-700' };
+                    if (delta > 0) {
+                        return {
+                            hasTrend: true,
+                            text: `▲ +${delta.toFixed(spec.decimals)}${spec.suffix}`,
+                            colorClass: 'text-emerald-700',
+                        };
                     }
-                    if (pct < -0.05) {
-                        return { hasTrend: true, text: `▼ ${pct.toFixed(1)}%`, colorClass: 'text-rose-600' };
-                    }
-                    return { hasTrend: true, text: '• 0.0%', colorClass: 'text-slate-500' };
+                    return {
+                        hasTrend: true,
+                        text: `▼ -${Math.abs(delta).toFixed(spec.decimals)}${spec.suffix}`,
+                        colorClass: 'text-rose-600',
+                    };
                 },
 
                 evalStatus(key) {
@@ -704,7 +721,8 @@
                         const lastId = this.readings.length > 0 ? this.readings[this.readings.length - 1].id : 0;
                         const sep = this.telemetryUrl.includes('?') ? '&' : '?';
                         const slotParam = this.activeMediaSlot !== null ? `&client_slot=${this.activeMediaSlot}` : '';
-                        const res = await fetch(`${this.telemetryUrl}${sep}after_id=${lastId}${slotParam}`, {
+                        const scheduleParam = `&client_schedule_id=${this.activeScheduleId ?? ''}`;
+                        const res = await fetch(`${this.telemetryUrl}${sep}after_id=${lastId}${slotParam}${scheduleParam}`, {
                             headers: { 'Accept': 'application/json' },
                             cache: 'no-store',
                         });
@@ -712,6 +730,8 @@
                         const data = await res.json();
 
                         this.backoffStep = 0;
+                        if ('active_schedule_id' in data) this.activeScheduleId = data.active_schedule_id ?? null;
+                        if ('session_label' in data) this.sessionLabel = data.session_label ?? null;
 
                         if (data.has_new) {
                             this.activeMediaSlot = data.active_media_slot ?? null;
@@ -720,7 +740,7 @@
                             if (data.evaluations) this.evaluations = data.evaluations;
                             if (data.threshold_source) this.thresholdSource = data.threshold_source;
 
-                            if (data.slot_changed) {
+                            if (data.slot_changed || data.schedule_changed) {
                                 this.readings = Array.isArray(data.readings) ? data.readings.slice(-60) : [];
                                 this.updateCharts();
                             } else if (Array.isArray(data.readings) && data.readings.length > 0) {

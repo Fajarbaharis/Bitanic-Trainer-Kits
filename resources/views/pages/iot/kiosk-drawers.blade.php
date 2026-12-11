@@ -287,6 +287,12 @@
                         <dd class="font-semibold text-slate-800 text-right">{{ is_array($thresholdSource ?? null) ? ($thresholdSource['label'] ?? 'Standar ATPH 4.0') : ($thresholdSource ?? 'Standar ATPH 4.0') }}</dd>
                     </div>
                     <div class="py-2.5 flex items-center justify-between gap-4">
+                        <dt class="text-slate-500">Mode Operasi Kiosk</dt>
+                        <dd class="font-semibold text-right {{ !empty($sessionLabel) ? 'text-indigo-700' : 'text-slate-800' }}">
+                            {{ !empty($sessionLabel) ? 'Sesi Aktif: '.$sessionLabel : 'Fokus Laci Fisik (24 Jam)' }}
+                        </dd>
+                    </div>
+                    <div class="py-2.5 flex items-center justify-between gap-4">
                         <dt class="text-slate-500">Sesi PIN Kiosk</dt>
                         <dd class="font-semibold text-emerald-700">Terbuka s.d. {{ $unlockedUntilLabel ?? '23:59 WIB' }}</dd>
                     </div>

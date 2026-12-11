@@ -5,6 +5,7 @@ namespace App\Http\Controllers\IoT;
 use App\Actions\Agronomy\HarvestMediaAction;
 use App\Actions\Agronomy\SetActiveSensorSlotAction;
 use App\Http\Controllers\Controller;
+use App\Models\ActivitySchedule;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
@@ -16,6 +17,7 @@ use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Hardware\DeviceAvailabilityResolver;
 use App\Services\PlantConditionEvaluator;
 use App\Services\System\PlatformSimulationService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,10 +53,11 @@ class DeviceKioskDisplayController extends Controller
 
         $intervalSeconds = max(5, min(60, (int) $request->query('interval', 10)));
         $activeSensorSlot = $device->active_media_slot ? (int) $device->active_media_slot : null;
-        $windowCutoff = now()->subHours(24);
+        $window = $this->resolveTelemetryWindow($device, $scheduleResolver);
 
         $readings = $device->telemetryReadings()
-            ->where('recorded_at', '>=', $windowCutoff)
+            ->where('recorded_at', '>=', $window['window_start'])
+            ->when($window['window_end'] !== null, fn ($q) => $q->where('recorded_at', '<=', $window['window_end']))
             ->when($activeSensorSlot !== null, fn ($q) => $q->where('media_slot', $activeSensorSlot))
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
@@ -71,7 +74,8 @@ class DeviceKioskDisplayController extends Controller
             $scheduleResolver,
             $evaluator,
             $thresholdResolver,
-            $simulationService
+            $simulationService,
+            $window
         );
 
         return view('pages.iot.kiosk', [
@@ -105,11 +109,18 @@ class DeviceKioskDisplayController extends Controller
         $activeSensorSlot = $device->active_media_slot ? (int) $device->active_media_slot : null;
         $clientSlot = $request->filled('client_slot') ? (int) $request->query('client_slot') : null;
         $slotChanged = $clientSlot !== null && $clientSlot !== $activeSensorSlot;
-        $windowCutoff = now()->subHours(24);
+
+        $window = $this->resolveTelemetryWindow($device, $scheduleResolver);
+        $currentScheduleId = $window['active_schedule_id'];
+        $hasClientScheduleParam = $request->has('client_schedule_id');
+        $clientScheduleId = $request->filled('client_schedule_id') ? (int) $request->query('client_schedule_id') : null;
+        $scheduleChanged = $hasClientScheduleParam && $clientScheduleId !== $currentScheduleId;
+        $contextReset = $slotChanged || $scheduleChanged;
 
         /** @var TelemetryReading|null $latestReading */
         $latestReading = $device->telemetryReadings()
-            ->where('recorded_at', '>=', $windowCutoff)
+            ->where('recorded_at', '>=', $window['window_start'])
+            ->when($window['window_end'] !== null, fn ($q) => $q->where('recorded_at', '<=', $window['window_end']))
             ->when($activeSensorSlot !== null, fn ($q) => $q->where('media_slot', $activeSensorSlot))
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
@@ -121,10 +132,13 @@ class DeviceKioskDisplayController extends Controller
             ? $latestReading->recorded_at->diffForHumans()
             : ($device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'Belum ada transmisi');
 
-        if (! $slotChanged && $afterId > 0 && (! $latestReading || (int) $latestReading->id <= $afterId)) {
+        if (! $contextReset && $afterId > 0 && (! $latestReading || (int) $latestReading->id <= $afterId)) {
             return response()->json([
                 'has_new' => false,
                 'slot_changed' => false,
+                'schedule_changed' => false,
+                'active_schedule_id' => $currentScheduleId,
+                'session_label' => $window['session_label'],
                 'is_online' => $isOnline,
                 'is_simulation_mode' => $isSimulationMode,
                 'last_seen_human' => $lastSeenHuman,
@@ -133,9 +147,10 @@ class DeviceKioskDisplayController extends Controller
             ]);
         }
 
-        if (! $slotChanged && $afterId > 0) {
+        if (! $contextReset && $afterId > 0) {
             $newReadings = $device->telemetryReadings()
-                ->where('recorded_at', '>=', $windowCutoff)
+                ->where('recorded_at', '>=', $window['window_start'])
+                ->when($window['window_end'] !== null, fn ($q) => $q->where('recorded_at', '<=', $window['window_end']))
                 ->when($activeSensorSlot !== null, fn ($q) => $q->where('media_slot', $activeSensorSlot))
                 ->where('id', '>', $afterId)
                 ->orderBy('recorded_at')
@@ -144,7 +159,8 @@ class DeviceKioskDisplayController extends Controller
                 ->get();
         } else {
             $newReadings = $device->telemetryReadings()
-                ->where('recorded_at', '>=', $windowCutoff)
+                ->where('recorded_at', '>=', $window['window_start'])
+                ->when($window['window_end'] !== null, fn ($q) => $q->where('recorded_at', '<=', $window['window_end']))
                 ->when($activeSensorSlot !== null, fn ($q) => $q->where('media_slot', $activeSensorSlot))
                 ->orderByDesc('recorded_at')
                 ->orderByDesc('id')
@@ -161,12 +177,16 @@ class DeviceKioskDisplayController extends Controller
             $scheduleResolver,
             $evaluator,
             $thresholdResolver,
-            $simulationService
+            $simulationService,
+            $window
         );
 
         return response()->json([
             'has_new' => true,
             'slot_changed' => $slotChanged,
+            'schedule_changed' => $scheduleChanged,
+            'active_schedule_id' => $payload['active_schedule_id'],
+            'session_label' => $payload['session_label'],
             'is_online' => $payload['is_online'],
             'is_simulation_mode' => $payload['is_simulation_mode'],
             'is_live' => $payload['is_live'],
@@ -198,6 +218,50 @@ class DeviceKioskDisplayController extends Controller
     }
 
     /**
+     * Resolve telemetry time window: isolate to active schedule session when running,
+     * otherwise focus on device drawers over the last 24 hours.
+     *
+     * @return array{active_schedule: ?ActivitySchedule, active_schedule_id: ?int, window_start: Carbon, window_end: ?Carbon, session_label: ?string}
+     */
+    private function resolveTelemetryWindow(Device $device, ScheduleContextResolver $scheduleResolver): array
+    {
+        $activeSchedule = $scheduleResolver
+            ->findActiveMapForDevices(collect([$device->id]), $device->school_id)
+            ->get($device->id);
+
+        if ($activeSchedule) {
+            $bounds = $scheduleResolver->resolveSessionWindowUtc($activeSchedule);
+            if ($bounds !== null) {
+                $startShort = substr((string) ($activeSchedule->start_time ?? ''), 0, 5);
+                $endShort = substr((string) ($activeSchedule->end_time ?? ''), 0, 5);
+                $className = $activeSchedule->classroom?->name;
+                $title = $activeSchedule->title ?: ($activeSchedule->modulePracticum?->title ?: 'Sesi Praktikum');
+                $timeRange = ($startShort !== '' && $endShort !== '') ? " ({$startShort}–{$endShort} WIB)" : '';
+                $sessionLabel = $className
+                    ? "{$className} · {$title}{$timeRange}"
+                    : "{$title}{$timeRange}";
+
+                return [
+                    'active_schedule' => $activeSchedule,
+                    'active_schedule_id' => (int) $activeSchedule->id,
+                    'window_start' => $bounds['start'],
+                    'window_end' => $bounds['end'],
+                    'session_label' => $sessionLabel,
+                ];
+            }
+        }
+
+        return [
+            'active_schedule' => null,
+            'active_schedule_id' => null,
+            'window_start' => now()->subHours(24),
+            'window_end' => null,
+            'session_label' => null,
+        ];
+    }
+
+    /**
+     * @param  array{active_schedule: ?ActivitySchedule, active_schedule_id: ?int, window_start: Carbon, window_end: ?Carbon, session_label: ?string}|null  $window
      * @return array<string, mixed>
      */
     private function buildSnapshotPayload(
@@ -207,11 +271,11 @@ class DeviceKioskDisplayController extends Controller
         ScheduleContextResolver $scheduleResolver,
         PlantConditionEvaluator $evaluator,
         AgronomicThresholdResolver $thresholdResolver,
-        PlatformSimulationService $simulationService
+        PlatformSimulationService $simulationService,
+        ?array $window = null
     ): array {
-        $activeSchedule = $scheduleResolver
-            ->findActiveMapForDevices(collect([$device->id]), $device->school_id)
-            ->get($device->id);
+        $window ??= $this->resolveTelemetryWindow($device, $scheduleResolver);
+        $activeSchedule = $window['active_schedule'];
 
         $activeSensorSlot = $device->active_media_slot ? (int) $device->active_media_slot : null;
         $slots = [];
@@ -296,6 +360,8 @@ class DeviceKioskDisplayController extends Controller
             : ($device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'Belum ada transmisi');
 
         return [
+            'active_schedule_id' => $window['active_schedule_id'],
+            'session_label' => $window['session_label'],
             'is_online' => $isOnline,
             'is_simulation_mode' => $isSimulationMode,
             'is_live' => $isLive,
@@ -404,6 +470,8 @@ class DeviceKioskDisplayController extends Controller
             ? now('Asia/Jakarta')->setTimestamp($unlockedUntil)->format('H:i').' WIB'
             : '23:59 WIB';
 
+        $window = $this->resolveTelemetryWindow($device, $scheduleResolver);
+
         return view('pages.iot.kiosk-drawers', [
             'device' => $device,
             'kioskToken' => $token,
@@ -418,6 +486,8 @@ class DeviceKioskDisplayController extends Controller
             'unlockedUntilLabel' => $unlockedUntilLabel,
             'thresholdSource' => $thresholdResolver->describeContextSource($device->school_id, $activeProbedMedia),
             'activeSensorSlot' => $activeSensorSlot,
+            'activeScheduleId' => $window['active_schedule_id'],
+            'sessionLabel' => $window['session_label'],
         ]);
     }
 

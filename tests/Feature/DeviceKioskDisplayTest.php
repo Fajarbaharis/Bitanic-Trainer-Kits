@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivitySchedule;
+use App\Models\Classroom;
 use App\Models\CropType;
 use App\Models\Device;
 use App\Models\Media;
@@ -293,5 +295,88 @@ class DeviceKioskDisplayTest extends TestCase
 
         $this->getJson(route('display.kiosk.telemetry', ['device' => $this->device->code, 'token' => $this->token]))
             ->assertForbidden();
+    }
+
+    public function test_kiosk_isolates_telemetry_to_active_schedule_window_and_falls_back_to_drawer(): void
+    {
+        $this->device->update(['active_media_slot' => 1]);
+        $this->configureAndUnlockKiosk();
+
+        $nowWib = now('Asia/Jakarta');
+        $sessionStartWib = $nowWib->copy()->subMinutes(15);
+        $sessionEndWib = $nowWib->copy()->addMinutes(45);
+
+        $beforeSessionReading = TelemetryReading::create([
+            'device_id' => $this->device->id,
+            'media_slot' => 1,
+            'ph' => 5.10,
+            'humidity' => 33.0,
+            'ec' => 900,
+            'temperature' => 24.0,
+            'nitrogen' => 40,
+            'phosphorus' => 20,
+            'potassium' => 70,
+            'provenance' => 'hardware',
+            'recorded_at' => $sessionStartWib->copy()->subMinutes(30)->setTimezone('UTC'),
+        ]);
+
+        $inSessionReading = TelemetryReading::create([
+            'device_id' => $this->device->id,
+            'media_slot' => 1,
+            'ph' => 6.65,
+            'humidity' => 58.5,
+            'ec' => 1750,
+            'temperature' => 26.5,
+            'nitrogen' => 95,
+            'phosphorus' => 45,
+            'potassium' => 150,
+            'provenance' => 'hardware',
+            'recorded_at' => $nowWib->copy()->subMinutes(5)->setTimezone('UTC'),
+        ]);
+
+        $classroom = Classroom::create([
+            'school_id' => $this->school->id,
+            'name' => 'XI ATPH 1',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $schedule = ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'device_id' => $this->device->id,
+            'classroom_id' => $classroom->id,
+            'title' => 'Praktikum Nutrisi Hidroponik',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $sessionStartWib->format('H:i:s'),
+            'end_time' => $sessionEndWib->format('H:i:s'),
+            'status' => 'scheduled',
+        ]);
+
+        // With active schedule, only in-session reading is returned (before-session reading is excluded)
+        $response = $this->getJson(route('display.kiosk.telemetry', [
+            'device' => $this->device->code,
+            'token' => $this->token,
+            'client_schedule_id' => '',
+        ]))->assertOk();
+
+        $response->assertJsonPath('schedule_changed', true);
+        $response->assertJsonPath('active_schedule_id', $schedule->id);
+        $ids = collect($response->json('readings'))->pluck('id')->all();
+        $this->assertContains($inSessionReading->id, $ids);
+        $this->assertNotContains($beforeSessionReading->id, $ids);
+
+        // Once schedule ends / is removed, kiosk falls back to 24h drawer focus (both readings visible)
+        $schedule->delete();
+
+        $fallbackResponse = $this->getJson(route('display.kiosk.telemetry', [
+            'device' => $this->device->code,
+            'token' => $this->token,
+            'client_schedule_id' => $schedule->id,
+        ]))->assertOk();
+
+        $fallbackResponse->assertJsonPath('schedule_changed', true);
+        $fallbackResponse->assertJsonPath('active_schedule_id', null);
+        $fallbackIds = collect($fallbackResponse->json('readings'))->pluck('id')->all();
+        $this->assertContains($beforeSessionReading->id, $fallbackIds);
+        $this->assertContains($inSessionReading->id, $fallbackIds);
     }
 }
