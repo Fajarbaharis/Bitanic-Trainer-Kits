@@ -78,7 +78,7 @@ class TablePaginationMatrixTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index'));
+        $response = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'stock']));
         $response->assertOk();
 
         // Paginator must have 10 items on page 1
@@ -111,7 +111,7 @@ class TablePaginationMatrixTest extends TestCase
         }
 
         // Custom per_page=25 should fit all 15 items on page 1
-        $response = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['per_page' => 25]));
+        $response = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'stock', 'per_page' => 25]));
         $response->assertOk();
 
         $inventories = $response->viewData('inventories');
@@ -121,7 +121,7 @@ class TablePaginationMatrixTest extends TestCase
         $this->assertFalse($inventories->hasPages());
 
         // Invalid per_page=500 falls back to default 10
-        $fallbackResponse = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['per_page' => 500]));
+        $fallbackResponse = $this->actingAs($this->superuser)->get(route('master.trainer-kits.index', ['tab' => 'stock', 'per_page' => 500]));
         $fallbackResponse->assertOk();
         $fallbackInventories = $fallbackResponse->viewData('inventories');
         $this->assertSame(10, $fallbackInventories->perPage());

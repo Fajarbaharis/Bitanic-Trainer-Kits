@@ -467,7 +467,7 @@ class RbacAndMultiTenantAcceptanceTest extends TestCase
             'title' => 'Sesi Praktikum Modul 1',
             'activity_date' => now('Asia/Jakarta')->toDateString(),
             'start_time' => '07:00',
-            'end_time' => '23:00',
+            'end_time' => '23:59',
         ]);
 
         // 1. Telemetry Reading fixture for snapshot evidence

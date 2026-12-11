@@ -305,8 +305,8 @@ class HeartbeatAvailabilityTest extends TestCase
             'device_id' => $kit2->id,
             'title' => 'Sesi Sync Kit 2',
             'activity_date' => $nowWib->toDateString(),
-            'start_time' => $nowWib->copy()->subHour()->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addHours(2)->format('H:i:s'),
+            'start_time' => $nowWib->copy()->subHour()->isSameDay($nowWib) ? $nowWib->copy()->subHour()->format('H:i:s') : '00:00:00',
+            'end_time' => $nowWib->copy()->addHours(2)->isSameDay($nowWib) ? $nowWib->copy()->addHours(2)->format('H:i:s') : '23:59:59',
         ]);
 
         $iotRes = $this->actingAs($teacher)->get('/iot-monitoring?device_id='.$kit2->id);
