@@ -148,10 +148,10 @@ class DrawerTelemetryAndDynamicThresholdTest extends TestCase
 
         $ingest = app(IngestTelemetryAction::class);
 
-        // Probe in Slot 1 (Selada: EC ideal 800-1400, Moisture ideal 70-85)
+        // Probe in Slot 1 (Selada 70-85 x Andosol 55-75 => effective 70-75, EC ideal 800-1400)
         $reading1 = $ingest->execute($this->device, [
             'ph' => 6.4,
-            'humidity' => 78,
+            'humidity' => 73,
             'ec' => 1100,
             'temperature' => 22,
         ], 'hardware');

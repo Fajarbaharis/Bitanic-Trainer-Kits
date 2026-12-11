@@ -133,7 +133,7 @@ class PlatformSimulationService
      * Generate a realistic smoothly-drifting simulation reading when due.
      * Invariant: provenance='simulation' never updates devices.last_seen_at.
      */
-    public function tickDeviceIfDue(Device $device, int $cooldownSeconds = 12): ?TelemetryReading
+    public function tickDeviceIfDue(Device $device, int $cooldownSeconds = 28): ?TelemetryReading
     {
         if (! $this->isEnabled() || ! $device->is_active) {
             return null;
@@ -182,6 +182,25 @@ class PlatformSimulationService
         ];
 
         return $this->ingestAction->execute($device, $payload, provenance: 'simulation');
+    }
+
+    /**
+     * Generate simulation readings for all active devices when global simulation mode is enabled.
+     */
+    public function tickAllActiveDevices(int $cooldownSeconds = 28): int
+    {
+        if (! $this->isEnabled()) {
+            return 0;
+        }
+
+        $generated = 0;
+        Device::where('is_active', true)->each(function (Device $device) use ($cooldownSeconds, &$generated): void {
+            if ($this->tickDeviceIfDue($device, $cooldownSeconds) !== null) {
+                $generated++;
+            }
+        });
+
+        return $generated;
     }
 
     public function clearCache(): void

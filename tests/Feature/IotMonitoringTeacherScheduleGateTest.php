@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\ActivitySchedule;
 use App\Models\Classroom;
+use App\Models\CropType;
 use App\Models\Department;
 use App\Models\Device;
+use App\Models\Media;
 use App\Models\School;
 use App\Models\TelemetryReading;
 use App\Models\User;
@@ -199,7 +201,7 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             ->get(route('iot.index', ['device_id' => $this->device1->id]))
             ->assertOk()
             ->assertSee('Acuan:')
-            ->assertSee('Lihat tren')
+            ->assertSee('Tren')
             ->assertSee('▲ +0.4')
             ->assertSee('▼ -5.0%')
             ->assertSee('• Stabil')
@@ -214,5 +216,146 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             ->assertJsonPath('trends.humidity.label', '▼ -5.0%')
             ->assertJsonPath('trends.ec.direction', 'flat')
             ->assertJsonPath('trends.ec.label', '• Stabil');
+    }
+
+    public function test_guru_only_sees_telemetry_within_active_schedule_window_while_admin_sees_all(): void
+    {
+        $nowWib = Carbon::now('Asia/Jakarta');
+
+        ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $this->classA->id,
+            'device_id' => $this->device1->id,
+            'title' => 'Sesi Terisolasi',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+        ]);
+
+        // Reading recorded 2 hours ago (before active schedule start_time)
+        TelemetryReading::create([
+            'device_id' => $this->device1->id,
+            'ph' => 5.1,
+            'humidity' => 33.0,
+            'ec' => 900,
+            'temperature' => 24.0,
+            'nitrogen' => 50,
+            'phosphorus' => 30,
+            'potassium' => 90,
+            'provenance' => 'hardware',
+            'recorded_at' => now()->subHours(2),
+        ]);
+
+        $this->actingAs($this->guruA)
+            ->getJson(route('iot.live', ['device_id' => $this->device1->id]))
+            ->assertOk()
+            ->assertJson([
+                'has_device' => true,
+                'has_telemetry' => false,
+            ]);
+
+        $this->actingAs($this->guruA)
+            ->get(route('iot.index', ['device_id' => $this->device1->id]))
+            ->assertOk()
+            ->assertSee('Belum Ada Transmisi Data')
+            ->assertDontSee('5.1');
+
+        $adminSekolah = User::factory()->create([
+            'role' => 'admin_sekolah',
+            'school_id' => $this->school->id,
+        ]);
+
+        $this->actingAs($adminSekolah)
+            ->getJson(route('iot.live', ['device_id' => $this->device1->id]))
+            ->assertOk()
+            ->assertJson([
+                'has_device' => true,
+                'has_telemetry' => true,
+            ])
+            ->assertJsonPath('telemetry.ph', 5.1);
+
+        // Now record a reading inside the active session window
+        TelemetryReading::create([
+            'device_id' => $this->device1->id,
+            'ph' => 6.7,
+            'humidity' => 56.0,
+            'ec' => 1350,
+            'temperature' => 26.2,
+            'nitrogen' => 88,
+            'phosphorus' => 45,
+            'potassium' => 150,
+            'provenance' => 'hardware',
+            'recorded_at' => now()->subMinutes(2),
+        ]);
+
+        $this->actingAs($this->guruA)
+            ->getJson(route('iot.live', ['device_id' => $this->device1->id]))
+            ->assertOk()
+            ->assertJson([
+                'has_device' => true,
+                'has_telemetry' => true,
+            ])
+            ->assertJsonPath('telemetry.ph', 6.7);
+    }
+
+    public function test_siswa_can_switch_media_slot_to_evaluate_different_drawer_crop(): void
+    {
+        $nowWib = Carbon::now('Asia/Jakarta');
+
+        $siswa = User::factory()->create([
+            'role' => 'siswa',
+            'school_id' => $this->school->id,
+        ]);
+
+        $schedule = ActivitySchedule::create([
+            'school_id' => $this->school->id,
+            'classroom_id' => $this->classA->id,
+            'device_id' => $this->device1->id,
+            'title' => 'Praktikum Laci Siswa',
+            'activity_date' => $nowWib->toDateString(),
+            'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+        ]);
+        $schedule->participants()->create(['user_id' => $siswa->id]);
+
+        $cropA = CropType::create([
+            'school_id' => $this->school->id,
+            'name' => 'Cabai Rawit Laci 1',
+            'ideal_ph_min' => 5.8,
+            'ideal_ph_max' => 6.8,
+        ]);
+        $cropB = CropType::create([
+            'school_id' => $this->school->id,
+            'name' => 'Tomat Ceri Laci 2',
+            'ideal_ph_min' => 6.2,
+            'ideal_ph_max' => 7.0,
+        ]);
+
+        Media::create([
+            'school_id' => $this->school->id,
+            'device_id' => $this->device1->id,
+            'media_slot' => 1,
+            'name' => 'Plot Laci 1',
+            'crop_type_id' => $cropA->id,
+            'is_active' => true,
+        ]);
+        Media::create([
+            'school_id' => $this->school->id,
+            'device_id' => $this->device1->id,
+            'media_slot' => 2,
+            'name' => 'Plot Laci 2',
+            'crop_type_id' => $cropB->id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($siswa)
+            ->get(route('iot.index', ['device_id' => $this->device1->id, 'media_slot' => 2]))
+            ->assertOk()
+            ->assertSee('Laci 1')
+            ->assertSee('Laci 2')
+            ->assertSee('Laci 3')
+            ->assertSee('Tomat Ceri Laci 2')
+            ->assertSee('Plot Laci 2')
+            ->assertSee('6.2');
     }
 }

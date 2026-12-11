@@ -64,6 +64,9 @@ Route::get('/iot-monitoring', [IotMonitoringController::class, 'index'])
 Route::get('/iot-monitoring/live', [IotMonitoringController::class, 'liveTelemetry'])
     ->middleware('auth')
     ->name('iot.live');
+Route::post('/iot-monitoring/active-slot', [IotMonitoringController::class, 'switchActiveSlot'])
+    ->middleware('auth')
+    ->name('iot.active-slot');
 Route::get('/iot', [IotMonitoringController::class, 'index'])
     ->middleware('auth')
     ->name('iot-monitoring.index');
@@ -262,6 +265,14 @@ Route::post('/trainer-kits/{device}/kiosk-token', [TrainerKitManagerController::
 Route::middleware('throttle:kiosk')->group(function () {
     Route::get('/display/{device:code}', [DeviceKioskDisplayController::class, 'show'])->name('display.kiosk');
     Route::get('/display/{device:code}/telemetry', [DeviceKioskDisplayController::class, 'telemetry'])->name('display.kiosk.telemetry');
+    Route::get('/display/{device:code}/drawers', [DeviceKioskDisplayController::class, 'drawers'])->name('display.kiosk.drawers');
+    Route::post('/display/{device:code}/drawers/unlock', [DeviceKioskDisplayController::class, 'unlockDrawers'])
+        ->middleware('throttle:5,1')
+        ->name('display.kiosk.drawers.unlock');
+    Route::post('/display/{device:code}/drawers/lock', [DeviceKioskDisplayController::class, 'lockDrawers'])->name('display.kiosk.drawers.lock');
+    Route::post('/display/{device:code}/drawers/activate-slot', [DeviceKioskDisplayController::class, 'activateSlot'])->name('display.kiosk.drawers.activate-slot');
+    Route::post('/display/{device:code}/drawers/assign', [DeviceKioskDisplayController::class, 'assignSlotMedia'])->name('display.kiosk.drawers.assign');
+    Route::post('/display/{device:code}/drawers/harvest', [DeviceKioskDisplayController::class, 'harvestSlotMedia'])->name('display.kiosk.drawers.harvest');
 });
 
 // 10c. Kartu Spesifikasi Publik Unit Trainer Kit (Hasil Scan QR Fisik, Read-Only)

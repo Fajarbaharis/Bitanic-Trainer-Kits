@@ -22,3 +22,9 @@ Schedule::command('bitanic:archive-audit-logs --prune')
     ->monthlyOn(1, '02:00')
     ->timezone('Asia/Jakarta')
     ->description('Arsipkan audit_logs yang melewati masa retensi ke cold archive (.jsonl.gz) dan bersihkan tabel aktif');
+
+Schedule::command('bitanic:tick-simulation')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->description('Kirim telemetri simulasi berkala untuk seluruh Trainer Kit aktif saat Mode Simulasi Global menyala');

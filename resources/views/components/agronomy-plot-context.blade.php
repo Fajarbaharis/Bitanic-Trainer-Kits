@@ -72,26 +72,63 @@
         <div x-data="{ expanded: false }" class="px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-white border border-slate-200 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
                 <div class="flex items-center gap-2 flex-wrap min-w-0">
-                    @if(!empty($slotContexts) && ! $isSiswa)
+                    @if(!empty($slotContexts))
                         <div class="flex items-center gap-1 flex-wrap">
                             @foreach($slotContexts as $slotNum => $slotInfo)
                                 @php
                                     $isSlotActive = (int) ($selectedSlot ?? 0) === (int) $slotNum;
+                                    $isProbeActive = (int) ($device->active_media_slot ?? 0) === (int) $slotNum;
                                     $slotHasMedia = ! empty($slotInfo['media']);
-                                    $slotUrl = route($targetRouteName, array_filter([
-                                        'device_id' => $device->id,
-                                        'media_slot' => $slotNum,
-                                        'school_id' => $schoolId,
-                                    ]));
+                                    $slotBtnClasses = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer '
+                                        . ($isSlotActive
+                                            ? 'bg-[#0c3c26] text-white border-[#0c3c26]'
+                                            : ($slotHasMedia
+                                                ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                                                : 'bg-white text-slate-400 border-slate-200/80 hover:text-slate-600'));
+                                    $slotTitle = $slotHasMedia
+                                        ? 'Laci '.$slotNum.': '.$slotInfo['media']->name
+                                        : 'Belum ada plot terdaftar di Laci '.$slotNum;
+                                    if ($context === 'monitoring') {
+                                        $slotTitle .= $isProbeActive
+                                            ? ' · Probe sensor aktif di laci ini'
+                                            : ' · Klik untuk arahkan probe sensor ke laci ini';
+                                    }
                                 @endphp
-                                <a
-                                    href="{{ $slotUrl }}"
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors {{ $isSlotActive ? 'bg-[#0c3c26] text-white border-[#0c3c26]' : ($slotHasMedia ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200' : 'bg-white text-slate-400 border-slate-200/80 hover:text-slate-600') }}"
-                                    title="{{ $slotHasMedia ? 'Laci '.$slotNum.': '.$slotInfo['media']->name : 'Belum ada plot terdaftar di Laci '.$slotNum }}"
-                                >
-                                    <span class="w-1.5 h-1.5 rounded-full {{ $isSlotActive ? 'bg-emerald-300' : ($slotHasMedia ? 'bg-emerald-500' : 'bg-slate-300') }}"></span>
-                                    <span>Laci {{ $slotNum }}</span>
-                                </a>
+                                @if($context === 'monitoring')
+                                    <form method="POST" action="{{ route('iot.active-slot') }}" class="inline">
+                                        @csrf
+                                        <input type="hidden" name="device_id" value="{{ $device->id }}">
+                                        <input type="hidden" name="media_slot" value="{{ $slotNum }}">
+                                        @if($schoolId)
+                                            <input type="hidden" name="school_id" value="{{ $schoolId }}">
+                                        @endif
+                                        <button
+                                            type="submit"
+                                            class="{{ $slotBtnClasses }}"
+                                            title="{{ $slotTitle }}"
+                                            aria-pressed="{{ $isSlotActive ? 'true' : 'false' }}"
+                                        >
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $isSlotActive ? 'bg-emerald-300' : ($slotHasMedia ? 'bg-emerald-500' : 'bg-slate-300') }}"></span>
+                                            <span>Laci {{ $slotNum }}</span>
+                                        </button>
+                                    </form>
+                                @else
+                                    @php
+                                        $slotUrl = route($targetRouteName, array_filter([
+                                            'device_id' => $device->id,
+                                            'media_slot' => $slotNum,
+                                            'school_id' => $schoolId,
+                                        ]));
+                                    @endphp
+                                    <a
+                                        href="{{ $slotUrl }}"
+                                        class="{{ $slotBtnClasses }}"
+                                        title="{{ $slotTitle }}"
+                                    >
+                                        <span class="w-1.5 h-1.5 rounded-full {{ $isSlotActive ? 'bg-emerald-300' : ($slotHasMedia ? 'bg-emerald-500' : 'bg-slate-300') }}"></span>
+                                        <span>Laci {{ $slotNum }}</span>
+                                    </a>
+                                @endif
                             @endforeach
                         </div>
                         <span class="text-slate-200 hidden sm:inline" aria-hidden="true">|</span>

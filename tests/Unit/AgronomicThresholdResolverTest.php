@@ -120,7 +120,7 @@ class AgronomicThresholdResolverTest extends TestCase
         // In range
         $evalOpt = $this->resolver->evaluateValue('ph', 6.5, $phDef);
         $this->assertEquals('optimal', $evalOpt['status']);
-        $this->assertEquals('Dalam rentang acuan', $evalOpt['label']);
+        $this->assertEquals('Ideal', $evalOpt['label']);
         $this->assertTrue($evalOpt['is_optimal']);
 
         // Warning low (between 5.5 and 6.0)
@@ -242,5 +242,91 @@ class AgronomicThresholdResolverTest extends TestCase
         $this->assertEquals(1400.0, $cropThresholds['ec']['ideal_min']);
         $this->assertEquals(100.0, $cropThresholds['nitrogen']['ideal_min']);
         $this->assertEquals('crop', $this->resolver->describeContextSource($school->id, $cropMedia)['mode']);
+    }
+
+    public function test_moisture_combines_soil_and_crop_via_safe_intersection(): void
+    {
+        $school = School::create([
+            'name' => 'SMK Agrotech',
+            'slug' => 'smk-agrotech',
+            'npsn' => '88776655',
+            'status' => 'active',
+        ]);
+
+        $andosol = SoilType::create([
+            'name' => 'Andosol',
+            'ideal_ph_min' => 5.0,
+            'ideal_ph_max' => 6.0,
+            'ideal_moisture_min' => 55,
+            'ideal_moisture_max' => 75,
+        ]);
+
+        $aluvial = SoilType::create([
+            'name' => 'Aluvial',
+            'ideal_ph_min' => 6.5,
+            'ideal_ph_max' => 7.5,
+            'ideal_moisture_min' => 40,
+            'ideal_moisture_max' => 60,
+        ]);
+
+        $stroberi = CropType::create([
+            'is_global' => true,
+            'name' => 'Stroberi',
+            'category' => 'Buah',
+            'optimal_ph_min' => 5.5,
+            'optimal_ph_max' => 6.5,
+            'optimal_moisture_min' => 50,
+            'optimal_moisture_max' => 70,
+        ]);
+
+        $mediaAndosol = Media::create([
+            'school_id' => $school->id,
+            'name' => 'Plot Stroberi Andosol',
+            'soil_type_id' => $andosol->id,
+            'crop_type_id' => $stroberi->id,
+        ]);
+        $mediaAndosol->load(['soilType', 'cropType']);
+
+        $resAndosol = $this->resolver->resolveForContext($school->id, $mediaAndosol);
+        // Chemical pH follows crop (5.5-6.5), physical moisture intersects (55-70)
+        $this->assertEquals(5.5, $resAndosol['ph']['ideal_min']);
+        $this->assertEquals(6.5, $resAndosol['ph']['ideal_max']);
+        $this->assertEquals(55.0, $resAndosol['moisture']['ideal_min']);
+        $this->assertEquals(70.0, $resAndosol['moisture']['ideal_max']);
+
+        $mediaAluvial = Media::create([
+            'school_id' => $school->id,
+            'name' => 'Plot Stroberi Aluvial',
+            'soil_type_id' => $aluvial->id,
+            'crop_type_id' => $stroberi->id,
+        ]);
+        $mediaAluvial->load(['soilType', 'cropType']);
+
+        $resAluvial = $this->resolver->resolveForContext($school->id, $mediaAluvial);
+        // Chemical pH still follows crop (5.5-6.5), physical moisture intersects (50-60)
+        $this->assertEquals(5.5, $resAluvial['ph']['ideal_min']);
+        $this->assertEquals(6.5, $resAluvial['ph']['ideal_max']);
+        $this->assertEquals(50.0, $resAluvial['moisture']['ideal_min']);
+        $this->assertEquals(60.0, $resAluvial['moisture']['ideal_max']);
+
+        // Disjoint ranges safely fall back to crop range
+        $kaktus = CropType::create([
+            'is_global' => true,
+            'name' => 'Kaktus',
+            'category' => 'Hias',
+            'optimal_moisture_min' => 15,
+            'optimal_moisture_max' => 30,
+        ]);
+        $mediaDisjoint = Media::create([
+            'school_id' => $school->id,
+            'name' => 'Plot Disjoint',
+            'soil_type_id' => $andosol->id,
+            'crop_type_id' => $kaktus->id,
+        ]);
+        $mediaDisjoint->load(['soilType', 'cropType']);
+
+        $resDisjoint = $this->resolver->resolveForContext($school->id, $mediaDisjoint);
+        $this->assertEquals(15.0, $resDisjoint['moisture']['ideal_min']);
+        $this->assertEquals(30.0, $resDisjoint['moisture']['ideal_max']);
     }
 }

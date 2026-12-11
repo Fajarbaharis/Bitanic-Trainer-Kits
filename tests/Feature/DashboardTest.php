@@ -124,8 +124,8 @@ class DashboardTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Monitoring Telemetri Lahan & Trainer Kit Vokasi', false);
         $response->assertSee('v2.4.1');
-        $response->assertSee('Derajat Keasaman (pH)');
-        $response->assertSee('Konduktivitas Listrik (EC)');
+        $response->assertSee('pH Tanah');
+        $response->assertSee('EC Tanah');
     }
 
     public function test_iot_monitoring_empty_state_shows_honest_copy(): void

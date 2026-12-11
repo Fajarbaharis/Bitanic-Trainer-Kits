@@ -202,6 +202,31 @@
                         >
                     </div>
 
+                    <div class="sm:col-span-2 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-xs font-semibold text-slate-700">PIN Kiosk Layar Sentuh (4–6 digit angka)</label>
+                            <span class="text-[11px] font-semibold {{ !empty($setting->kiosk_pin_hash) ? 'text-emerald-700' : 'text-amber-700' }}">
+                                {{ !empty($setting->kiosk_pin_hash) ? 'Sudah diatur' : 'Belum diatur' }}
+                            </span>
+                        </div>
+                        <input
+                            type="password"
+                            name="kiosk_pin"
+                            inputmode="numeric"
+                            pattern="[0-9]{4,6}"
+                            maxlength="6"
+                            autocomplete="new-password"
+                            placeholder="{{ !empty($setting->kiosk_pin_hash) ? 'Kosongkan jika tidak ingin mengubah PIN' : 'Contoh: 2580 (diperlukan untuk atur laci dari Kiosk)' }}"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium font-tabular text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0c3c26]/20 focus:border-[#0c3c26]"
+                        >
+                        @error('kiosk_pin')
+                            <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
+                        @enderror
+                        <p class="text-[11px] text-slate-500">
+                            Digunakan pada keypad layar sentuh di <code class="font-mono text-slate-700">/display/{kode}/drawers</code> agar hanya guru/admin yang dapat mengubah laci &amp; media tanam langsung dari perangkat.
+                        </p>
+                    </div>
+
                     @php
                         $useNationalChecked = filter_var(old('use_national_modules', ($setting->use_national_modules ?? true) ? '1' : '0'), FILTER_VALIDATE_BOOLEAN);
                         $schoolCustomCount = (int) ($customModuleCount ?? 0);

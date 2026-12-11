@@ -4,7 +4,7 @@
 @php
     $liveQueryUrl = route('iot.live', array_filter([
         'device_id' => $activeDevice?->id,
-        'media_slot' => $requestedMediaSlot ?? null,
+        'media_slot' => $selectedMediaSlot ?? $requestedMediaSlot ?? null,
         'school_id' => $selectedSchoolId ?? null,
     ]));
     $isSiswaUser = Auth::check() && Auth::user()->isSiswa();
@@ -21,6 +21,13 @@
         timerId: null,
         init() {
             this.startPolling();
+            @if(!empty($selectedMediaSlot) && empty($hasTelemetry) && ($activeDevice?->is_online || ($isSimulationMode ?? false)))
+                this.$nextTick(() => {
+                    if (typeof window.notify === 'function') {
+                        window.notify('warning', @js("Laci {$selectedMediaSlot} belum memiliki rekaman telemetri. Probe sensor sudah diarahkan ke laci ini dan menunggu transmisi berikutnya."));
+                    }
+                });
+            @endif
         },
         destroy() {
             if (this.timerId) clearInterval(this.timerId);
@@ -58,6 +65,11 @@
                     warning: 'bg-amber-500',
                     optimal: 'bg-emerald-600'
                 };
+                const valueColors = {
+                    critical: 'text-rose-600',
+                    warning: 'text-amber-600',
+                    optimal: 'text-slate-900'
+                };
 
                 Object.entries(data.telemetry).forEach(([key, val]) => {
                     const card = document.querySelector(`[data-sensor-card='${key}']`);
@@ -74,12 +86,29 @@
                     const hasVal = val !== null && val !== undefined;
                     const evalInfo = data.evaluations ? data.evaluations[key] : null;
                     const status = (evalInfo && evalInfo.status) ? evalInfo.status : 'optimal';
-                    const statusLabel = (evalInfo && evalInfo.label) ? evalInfo.label : 'Optimal';
+                    const statusLabel = (evalInfo && evalInfo.label) ? evalInfo.label : 'Ideal';
 
                     if (valueEl) {
-                        valueEl.textContent = hasVal ? Number(val).toFixed(1) : '—';
-                        valueEl.classList.toggle('text-slate-900', hasVal);
-                        valueEl.classList.toggle('text-slate-300', !hasVal);
+                        const prevNum = valueEl.dataset.rawValue !== undefined && valueEl.dataset.rawValue !== ''
+                            ? parseFloat(valueEl.dataset.rawValue)
+                            : null;
+                        const nextNum = hasVal ? Number(val) : null;
+                        const targetCls = hasVal ? (valueColors[status] || valueColors.optimal) : 'text-slate-300';
+
+                        valueEl.textContent = hasVal ? nextNum.toFixed(1) : '—';
+                        valueEl.dataset.rawValue = hasVal ? String(nextNum) : '';
+                        valueEl.classList.remove('text-slate-900', 'text-slate-300', 'text-amber-600', 'text-rose-600', 'text-emerald-600', 'text-rose-500');
+
+                        if (hasVal && prevNum !== null && !isNaN(prevNum) && Math.abs(nextNum - prevNum) > 0.0001) {
+                            const flashCls = nextNum > prevNum ? 'text-emerald-600' : 'text-rose-500';
+                            valueEl.classList.add(flashCls);
+                            setTimeout(() => {
+                                valueEl.classList.remove('text-emerald-600', 'text-rose-500');
+                                valueEl.classList.add(targetCls);
+                            }, 700);
+                        } else {
+                            valueEl.classList.add(targetCls);
+                        }
                     }
                     if (unitEl) {
                         unitEl.classList.toggle('text-slate-500', hasVal);
@@ -118,6 +147,32 @@
                             markerEl.className = 'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border border-white z-10 transition-all duration-300 ' + (dotColors[status] || dotColors.optimal);
                         } else {
                             markerEl.classList.add('hidden');
+                        }
+                    }
+
+                    const riskHeadingEl = card.querySelector('[data-sensor-risk-heading]');
+                    const riskTextEl = card.querySelector('[data-sensor-risk-text]');
+                    if (riskHeadingEl && riskTextEl) {
+                        const idealMin = card.dataset.idealMin !== '' ? parseFloat(card.dataset.idealMin) : null;
+                        const idealMax = card.dataset.idealMax !== '' ? parseFloat(card.dataset.idealMax) : null;
+                        const lowImp = card.dataset.lowImplication || '';
+                        const highImp = card.dataset.highImplication || '';
+                        const defaultRisk = card.dataset.defaultRisk || '';
+                        const numVal = hasVal ? Number(val) : null;
+                        const warnCls = status === 'critical' ? 'text-rose-700' : 'text-amber-700';
+
+                        if (numVal !== null && idealMin !== null && numVal < idealMin && lowImp) {
+                            riskHeadingEl.textContent = 'Dampak saat ini (Rendah):';
+                            riskHeadingEl.className = 'font-semibold ' + warnCls;
+                            riskTextEl.textContent = lowImp;
+                        } else if (numVal !== null && idealMax !== null && numVal > idealMax && highImp) {
+                            riskHeadingEl.textContent = 'Dampak saat ini (Tinggi):';
+                            riskHeadingEl.className = 'font-semibold ' + warnCls;
+                            riskTextEl.textContent = highImp;
+                        } else {
+                            riskHeadingEl.textContent = 'Jika tidak sesuai:';
+                            riskHeadingEl.className = 'font-semibold text-slate-800';
+                            riskTextEl.textContent = defaultRisk;
                         }
                     }
                 });
@@ -174,7 +229,7 @@
                         }
                     })
                     .catch(() => {});
-            }, 15000);
+            }, 30000);
         }
     }"
 >
@@ -335,6 +390,11 @@
                     <div class="flex items-center gap-2 flex-wrap shrink-0">
                         <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">
                             Praktikum: {{ $activeDeviceSchedule->title }}
+                            @if($activeDeviceSchedule->start_time && $activeDeviceSchedule->end_time)
+                                <span class="font-mono font-normal text-emerald-700/90">
+                                    ({{ substr((string) $activeDeviceSchedule->start_time, 0, 5) }}–{{ substr((string) $activeDeviceSchedule->end_time, 0, 5) }} WIB)
+                                </span>
+                            @endif
                         </span>
                         @if($activeDeviceSchedule->modulePracticum)
                             <a href="{{ route('modules.show', $activeDeviceSchedule->modulePracticum->id) }}" class="text-[11px] font-semibold text-emerald-700 hover:underline">
@@ -442,22 +502,12 @@
         :thresholds="$thresholds ?? null"
     />
 
-    {{-- Kejujuran Slot Media: Info bila laci yang dipilih belum punya telemetri khusus --}}
-    @if(!empty($requestedMediaSlot) && empty($slotHasTaggedReadings) && $hasTelemetry)
-        <div class="px-4 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 flex items-center gap-2">
-            <i data-lucide="info" class="w-4 h-4 text-amber-700 shrink-0"></i>
-            <span>
-                <strong>Laci Media {{ $requestedMediaSlot }}</strong> belum memiliki pembacaan sensor bertag khusus laci ini; angka di bawah menampilkan pembacaan umum terakhir dari perangkat.
-            </span>
-        </div>
-    @endif
-
     {{-- ZONA 2: PARAMETER SENSOR (TERKELOMPOK SECARA AKURAT) --}}
     <div class="space-y-5">
         {{-- Grup 1: Kondisi Media Tanah (4 Kolom) --}}
         <div class="space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-xs font-semibold text-slate-700">Kondisi tanah &amp; kelembapan (4 parameter utama)</h2>
+                <h2 class="text-xs font-semibold text-slate-700">Kondisi fisik &amp; kimia tanah</h2>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700">
                     <span class="w-1.5 h-1.5 rounded-full {{ !empty($thresholdSource['is_custom']) ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
                     <span>Acuan: <strong class="font-semibold text-slate-900">{{ $thresholdSource['label'] ?? 'Standar Praktikum' }}</strong></span>
@@ -483,6 +533,10 @@
                     definition="{{ $thresholds['ph']['definition'] }}"
                     importance="{{ $thresholds['ph']['importance'] }}"
                     riskNote="{{ $thresholds['ph']['riskNote'] }}"
+                    :lowImplication="$thresholds['ph']['low_implication'] ?? null"
+                    :highImplication="$thresholds['ph']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['ph'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
 
                 <x-sensor-card
@@ -504,6 +558,10 @@
                     definition="{{ $thresholds['moisture']['definition'] }}"
                     importance="{{ $thresholds['moisture']['importance'] }}"
                     riskNote="{{ $thresholds['moisture']['riskNote'] }}"
+                    :lowImplication="$thresholds['moisture']['low_implication'] ?? null"
+                    :highImplication="$thresholds['moisture']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['humidity'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
 
                 <x-sensor-card
@@ -525,6 +583,10 @@
                     definition="{{ $thresholds['ec']['definition'] }}"
                     importance="{{ $thresholds['ec']['importance'] }}"
                     riskNote="{{ $thresholds['ec']['riskNote'] }}"
+                    :lowImplication="$thresholds['ec']['low_implication'] ?? null"
+                    :highImplication="$thresholds['ec']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['ec'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
 
                 <x-sensor-card
@@ -546,6 +608,10 @@
                     definition="{{ $thresholds['temperature']['definition'] }}"
                     importance="{{ $thresholds['temperature']['importance'] }}"
                     riskNote="{{ $thresholds['temperature']['riskNote'] }}"
+                    :lowImplication="$thresholds['temperature']['low_implication'] ?? null"
+                    :highImplication="$thresholds['temperature']['high_implication'] ?? null"
+                    :sparkline="$cardSparklines['temperature'] ?? null"
+                    :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                 />
             </div>
         </div>
@@ -553,11 +619,11 @@
         {{-- Grup 2 (3 Kolom Hara Makro N-P-K) --}}
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
             <div class="lg:col-span-4 space-y-2.5">
-                <h2 class="text-xs font-semibold text-slate-700">Kandungan nutrisi pupuk (N-P-K)</h2>
+                <h2 class="text-xs font-semibold text-slate-700">Unsur hara makro (N-P-K)</h2>
                 <div class="grid {{ $isSiswaUser ? 'grid-cols-3 gap-2 sm:gap-4' : 'grid-cols-1 sm:grid-cols-3 gap-4' }}">
                     <x-sensor-card
                         paramKey="nitrogen"
-                        chartTab="npk"
+                        chartTab="nitrogen"
                         :trend="$trends['nitrogen'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['nitrogen']['parameter'] }}"
@@ -569,16 +635,19 @@
                         :idealMax="$thresholds['nitrogen']['ideal_max']"
                         :status="$evaluations['nitrogen']['status']"
                         :statusLabel="$evaluations['nitrogen']['label']"
-                        letter="N"
                         sublabel="{{ $thresholds['nitrogen']['sublabel'] }}"
                         definition="{{ $thresholds['nitrogen']['definition'] }}"
                         importance="{{ $thresholds['nitrogen']['importance'] }}"
                         riskNote="{{ $thresholds['nitrogen']['riskNote'] }}"
+                        :lowImplication="$thresholds['nitrogen']['low_implication'] ?? null"
+                        :highImplication="$thresholds['nitrogen']['high_implication'] ?? null"
+                        :sparkline="$cardSparklines['nitrogen'] ?? null"
+                        :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                     />
 
                     <x-sensor-card
                         paramKey="phosphorus"
-                        chartTab="npk"
+                        chartTab="phosphorus"
                         :trend="$trends['phosphorus'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['phosphorus']['parameter'] }}"
@@ -590,16 +659,19 @@
                         :idealMax="$thresholds['phosphorus']['ideal_max']"
                         :status="$evaluations['phosphorus']['status']"
                         :statusLabel="$evaluations['phosphorus']['label']"
-                        letter="P"
                         sublabel="{{ $thresholds['phosphorus']['sublabel'] }}"
                         definition="{{ $thresholds['phosphorus']['definition'] }}"
                         importance="{{ $thresholds['phosphorus']['importance'] }}"
                         riskNote="{{ $thresholds['phosphorus']['riskNote'] }}"
+                        :lowImplication="$thresholds['phosphorus']['low_implication'] ?? null"
+                        :highImplication="$thresholds['phosphorus']['high_implication'] ?? null"
+                        :sparkline="$cardSparklines['phosphorus'] ?? null"
+                        :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                     />
 
                     <x-sensor-card
                         paramKey="potassium"
-                        chartTab="npk"
+                        chartTab="potassium"
                         :trend="$trends['potassium'] ?? null"
                         :compactMobile="$isSiswaUser"
                         parameter="{{ $thresholds['potassium']['parameter'] }}"
@@ -611,11 +683,14 @@
                         :idealMax="$thresholds['potassium']['ideal_max']"
                         :status="$evaluations['potassium']['status']"
                         :statusLabel="$evaluations['potassium']['label']"
-                        letter="K"
                         sublabel="{{ $thresholds['potassium']['sublabel'] }}"
                         definition="{{ $thresholds['potassium']['definition'] }}"
                         importance="{{ $thresholds['potassium']['importance'] }}"
                         riskNote="{{ $thresholds['potassium']['riskNote'] }}"
+                        :lowImplication="$thresholds['potassium']['low_implication'] ?? null"
+                        :highImplication="$thresholds['potassium']['high_implication'] ?? null"
+                        :sparkline="$cardSparklines['potassium'] ?? null"
+                        :sparklineLabel="$sparklineScopeLabel ?? '6 jam terakhir'"
                     />
                 </div>
             </div>
@@ -665,7 +740,7 @@
             </div>
 
             <div x-show="activeSection === 'chart'">
-                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :showAiButton="false" :autoCycle="true" :autoCycleSeconds="8" />
+                <x-telemetry-chart :initialData="$chartData ?? []" :thresholds="$thresholds" :evaluations="$evaluations ?? []" :showAiButton="false" :autoCycle="true" :autoCycleSeconds="8" />
             </div>
 
             <div x-show="activeSection === 'table'" x-cloak class="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">

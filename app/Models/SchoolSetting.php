@@ -21,6 +21,11 @@ class SchoolSetting extends Model
         'sensor_thresholds',
         'audio_alarm_enabled',
         'auto_sync_interval_sec',
+        'kiosk_pin_hash',
+    ];
+
+    protected $hidden = [
+        'kiosk_pin_hash',
     ];
 
     protected function casts(): array

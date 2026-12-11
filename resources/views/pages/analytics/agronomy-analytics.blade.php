@@ -170,8 +170,30 @@
             <!-- Mode A: Semua Parameter (4-Column Desktop Grid) -->
             <div x-show="chartMode === 'all'" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 @foreach($parameterPanels as $panel)
+                    @php
+                        $pStatus = $panel['status']['status'] ?? 'optimal';
+                        $pHasVal = $panel['latest_val'] !== null;
+                        $pValColor = ! $pHasVal
+                            ? 'text-slate-300'
+                            : match ($pStatus) {
+                                'critical' => 'text-rose-600',
+                                'warning' => 'text-amber-600',
+                                default => 'text-slate-900',
+                            };
+                        $pDotColor = match ($pStatus) {
+                            'critical' => 'bg-rose-600',
+                            'warning' => 'bg-amber-500',
+                            default => 'bg-emerald-600',
+                        };
+                        $pTextColor = match ($pStatus) {
+                            'critical' => 'text-rose-700',
+                            'warning' => 'text-amber-700',
+                            default => 'text-emerald-700',
+                        };
+                        $pStatusLabel = $panel['status']['label'] ?? 'Ideal';
+                    @endphp
                     <div
-                        @click="chartMode = 'single'; singleTab = '{{ $panel['key'] }}'"
+                        @click="chartMode = 'single'; singleTab = '{{ $panel['key'] }}'; $nextTick(() => window.dispatchEvent(new CustomEvent('bitanic-select-chart-tab', { detail: { tab: '{{ $panel['key'] }}' } })))"
                         class="p-3.5 rounded-xl border border-slate-200/90 bg-white hover:border-slate-300 transition-colors cursor-pointer space-y-2 group"
                         title="Klik untuk membuka grafik detail parameter ini"
                     >
@@ -182,31 +204,22 @@
                         </div>
 
                         <!-- Reading and Threshold Status -->
-                        <div class="flex items-baseline gap-2 flex-wrap">
-                            <span class="font-tabular text-2xl font-extrabold text-slate-900">
-                                @if($panel['latest_val'] !== null)
+                        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                            <span class="font-tabular text-2xl font-extrabold {{ $pValColor }}">
+                                @if($pHasVal)
                                     {{ number_format($panel['latest_val'], $panel['decimals'], ',', '.') }}
                                 @else
                                     —
                                 @endif
                             </span>
 
-                            @if($panel['latest_val'] !== null)
-                                @if(($panel['status']['status_code'] ?? '') === 'optimal')
-                                    <span class="text-[10px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded">
-                                        Dalam rentang
-                                    </span>
-                                @elseif(($panel['status']['status_code'] ?? '') === 'high')
-                                    <span class="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/70 px-1.5 py-0.5 rounded">
-                                        Di atas rentang
-                                    </span>
-                                @elseif(($panel['status']['status_code'] ?? '') === 'low')
-                                    <span class="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/70 px-1.5 py-0.5 rounded">
-                                        Di bawah rentang
-                                    </span>
-                                @endif
+                            @if($pHasVal)
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold {{ $pTextColor }}">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $pDotColor }}"></span>
+                                    <span>{{ $pStatusLabel }}</span>
+                                </span>
                             @else
-                                <span class="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                <span class="text-[11px] font-medium text-slate-400">
                                     Belum ada data
                                 </span>
                             @endif
@@ -312,6 +325,7 @@
                 <x-telemetry-chart
                     :initial-data="$chartData"
                     :thresholds="$thresholds"
+                    :evaluations="$latestEvaluations ?? []"
                     heading="Tren telemetri detail"
                     :show-ai-button="false"
                     :enable-range-navigation="true"
