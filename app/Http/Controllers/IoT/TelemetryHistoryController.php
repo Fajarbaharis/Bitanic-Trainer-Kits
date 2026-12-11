@@ -5,9 +5,12 @@ namespace App\Http\Controllers\IoT;
 use App\Actions\Telemetry\ExportTelemetryCsvAction;
 use App\Actions\Telemetry\SimulateBatchTelemetryAction;
 use App\Http\Controllers\Controller;
+use App\Models\ActivitySchedule;
 use App\Models\Device;
 use App\Models\School;
 use App\Models\TelemetryReading;
+use App\Models\User;
+use App\Services\Academic\ScheduleContextResolver;
 use App\Services\Agronomy\AgronomicThresholdResolver;
 use App\Services\Agronomy\AnomalyAlertEvaluator;
 use App\Services\Hardware\DeviceAvailabilityResolver;
@@ -32,7 +35,8 @@ class TelemetryHistoryController extends Controller
         AnomalyAlertEvaluator $evaluator,
         AgronomicThresholdResolver $thresholdResolver,
         DeviceAvailabilityResolver $availabilityResolver,
-        SchoolContextResolver $contextResolver
+        SchoolContextResolver $contextResolver,
+        ScheduleContextResolver $scheduleResolver
     ): View {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -42,8 +46,11 @@ class TelemetryHistoryController extends Controller
         $schools = $context->schools;
         $isSuperuser = $context->isSuperuser;
 
+        $scheduleScope = $this->resolveUserScheduleWindows($user, $scheduleResolver);
+
         $devices = Device::query()
             ->when($targetSchoolId, fn ($query) => $query->where('school_id', $targetSchoolId))
+            ->when($scheduleScope['isRestricted'], fn ($query) => $query->whereIn('id', empty($scheduleScope['allowedDeviceIds']) ? [-1] : $scheduleScope['allowedDeviceIds']))
             ->orderBy('code')
             ->get();
 
@@ -58,6 +65,8 @@ class TelemetryHistoryController extends Controller
         $query = $this->buildFilteredQuery($request, $devices, $thresholdResolver, $validationError)
             ->when($targetSchoolId, fn ($query) => $query->whereHas('device', fn ($deviceQuery) => $deviceQuery->where('school_id', $targetSchoolId)));
 
+        $this->applyRoleScheduleScope($query, $scheduleScope);
+
         // Active Actionable Alert Semantics:
         // Distinguish active emergencies on fresh hardware readings from historical deviations.
         $activeAlerts = collect();
@@ -70,21 +79,23 @@ class TelemetryHistoryController extends Controller
             $candidateReading = null;
 
             if ($validSelectedDevice) {
-                // Selected station: strictly hardware provenance, latest recorded reading
-                $candidateReading = TelemetryReading::where('device_id', $validSelectedDevice->id)
+                // Selected station: strictly hardware provenance, latest recorded reading within user scope
+                $candidateQuery = TelemetryReading::where('device_id', $validSelectedDevice->id)
                     ->where('provenance', 'hardware')
                     ->whereNotNull('recorded_at')
-                    ->latest('recorded_at')
-                    ->first();
+                    ->latest('recorded_at');
+                $this->applyRoleScheduleScope($candidateQuery, $scheduleScope);
+                $candidateReading = $candidateQuery->first();
             } else {
                 // All stations: strictly hardware provenance among authorized devices
                 $deviceIds = $devices->pluck('id')->all();
                 if (! empty($deviceIds)) {
-                    $candidateReading = TelemetryReading::whereIn('device_id', $deviceIds)
+                    $candidateQuery = TelemetryReading::whereIn('device_id', $deviceIds)
                         ->where('provenance', 'hardware')
                         ->whereNotNull('recorded_at')
-                        ->latest('recorded_at')
-                        ->first();
+                        ->latest('recorded_at');
+                    $this->applyRoleScheduleScope($candidateQuery, $scheduleScope);
+                    $candidateReading = $candidateQuery->first();
                 }
             }
 
@@ -110,7 +121,9 @@ class TelemetryHistoryController extends Controller
         $totalLogsCount = (clone $query)->count();
         $totalDevicesCount = $devices->count();
         $onlineDevicesCount = $devices->filter(fn ($d) => $availabilityResolver->isOnline($d))->count();
-        $schoolTotalReadings = TelemetryReading::whereIn('device_id', $devices->pluck('id'))->count();
+        $schoolTotalQuery = TelemetryReading::whereIn('device_id', $devices->pluck('id'));
+        $this->applyRoleScheduleScope($schoolTotalQuery, $scheduleScope);
+        $schoolTotalReadings = $schoolTotalQuery->count();
 
         $filteredStats = null;
         if ($totalLogsCount > 0) {
@@ -182,7 +195,7 @@ class TelemetryHistoryController extends Controller
         $readings = $query->paginate($this->resolvePerPage($request, 10))->withQueryString();
         $thresholds = $thresholdResolver->resolveForSchool($targetSchoolId);
         $simulationEnabled = app(PlatformSimulationService::class)->isEnabled();
-        $canInspectRaw = $user !== null && ($user->isGuru() || $user->isAdmin() || $user->isSuperuser());
+        $canInspectRaw = $user !== null && ($user->isAdmin() || $user->isSuperuser());
         $canSimulate = $simulationEnabled && $canInspectRaw;
 
         return view('pages.telemetry.history', [
@@ -287,7 +300,8 @@ class TelemetryHistoryController extends Controller
         Request $request,
         ExportTelemetryCsvAction $action,
         AgronomicThresholdResolver $thresholdResolver,
-        SchoolContextResolver $contextResolver
+        SchoolContextResolver $contextResolver,
+        ScheduleContextResolver $scheduleResolver
     ): StreamedResponse {
         $user = $request->user();
         $context = $contextResolver->resolve($request, $user);
@@ -301,17 +315,103 @@ class TelemetryHistoryController extends Controller
             abort(422, $validationError);
         }
 
+        $scheduleScope = $this->resolveUserScheduleWindows($user, $scheduleResolver);
+
         $devices = Device::query()
             ->when($targetSchoolId, fn ($query) => $query->where('school_id', $targetSchoolId))
+            ->when($scheduleScope['isRestricted'], fn ($query) => $query->whereIn('id', empty($scheduleScope['allowedDeviceIds']) ? [-1] : $scheduleScope['allowedDeviceIds']))
             ->orderBy('code')
             ->get();
 
         $query = $this->buildFilteredQuery($request, $devices, $thresholdResolver, $validationError)
             ->when($targetSchoolId, fn ($query) => $query->whereHas('device', fn ($deviceQuery) => $deviceQuery->where('school_id', $targetSchoolId)));
 
+        $this->applyRoleScheduleScope($query, $scheduleScope);
+
         $filename = 'bitanic-telemetry-'.now()->setTimezone('Asia/Jakarta')->format('Ymd_His').'.csv';
 
         return $action->execute($query, $filename, $targetSchoolId);
+    }
+
+    /**
+     * Resolve allowed schedule time windows for Guru and Siswa roles.
+     *
+     * @return array{isRestricted: bool, allowedDeviceIds: array<int>, windows: array<int, array{device_id: int, start: Carbon, end: Carbon}>}
+     */
+    protected function resolveUserScheduleWindows(?User $user, ScheduleContextResolver $scheduleResolver): array
+    {
+        if (! $user || (! $user->isGuru() && ! $user->isSiswa())) {
+            return [
+                'isRestricted' => false,
+                'allowedDeviceIds' => [],
+                'windows' => [],
+            ];
+        }
+
+        if ($user->isGuru()) {
+            $schedules = ActivitySchedule::query()
+                ->when($user->school_id, fn (Builder $q) => $q->where('school_id', $user->school_id))
+                ->whereNotNull('device_id')
+                ->whereHas('classroom', fn (Builder $q) => $q->where('homeroom_teacher_id', $user->id))
+                ->get();
+        } else {
+            $schedules = $scheduleResolver
+                ->scopeQueryForStudent(ActivitySchedule::query(), $user)
+                ->whereNotNull('device_id')
+                ->get();
+        }
+
+        $windows = [];
+        $allowedDeviceIds = [];
+
+        foreach ($schedules as $schedule) {
+            $bounds = $scheduleResolver->resolveSessionWindowUtc($schedule);
+            if ($bounds === null || ! $schedule->device_id) {
+                continue;
+            }
+            $deviceId = (int) $schedule->device_id;
+            $allowedDeviceIds[] = $deviceId;
+            $windows[] = [
+                'device_id' => $deviceId,
+                'start' => $bounds['start'],
+                'end' => $bounds['end'],
+            ];
+        }
+
+        return [
+            'isRestricted' => true,
+            'allowedDeviceIds' => array_values(array_unique($allowedDeviceIds)),
+            'windows' => $windows,
+        ];
+    }
+
+    /**
+     * Apply fail-closed schedule time window scoping onto a TelemetryReading query.
+     *
+     * @param  array{isRestricted: bool, allowedDeviceIds: array<int>, windows: array<int, array{device_id: int, start: Carbon, end: Carbon}>}  $scheduleScope
+     */
+    protected function applyRoleScheduleScope(Builder $query, array $scheduleScope): void
+    {
+        if (! $scheduleScope['isRestricted']) {
+            return;
+        }
+
+        $windows = $scheduleScope['windows'];
+        if (empty($windows)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where(function (Builder $schedQuery) use ($windows): void {
+            foreach ($windows as $w) {
+                $schedQuery->orWhere(function (Builder $sub) use ($w): void {
+                    $sub->where('device_id', $w['device_id'])
+                        ->where('recorded_at', '>=', $w['start'])
+                        ->where('recorded_at', '<=', $w['end']);
+                });
+            }
+        });
     }
 
     /**
