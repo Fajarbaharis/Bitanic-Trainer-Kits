@@ -157,7 +157,7 @@ class SiswaRoleWorkflowTest extends TestCase
             'title' => 'Praktikum Kelompok 2',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $this->actingAs($this->siswaA)
@@ -178,7 +178,7 @@ class SiswaRoleWorkflowTest extends TestCase
             'title' => 'Praktikum Kelompok 1',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $this->actingAs($this->siswaA)

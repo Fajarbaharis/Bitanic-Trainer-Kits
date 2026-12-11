@@ -770,7 +770,7 @@ class TelemetryHistoryTenancyAndIntegrityTest extends TestCase
             'title' => 'Sesi Kelas Terjadwal',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(30)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(30)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(30)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(30)->format('H:i:s') : '23:59:59',
             'status' => 'scheduled',
         ]);
 

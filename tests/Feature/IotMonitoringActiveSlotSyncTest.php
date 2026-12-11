@@ -173,7 +173,7 @@ class IotMonitoringActiveSlotSyncTest extends TestCase
             'title' => 'Praktikum Slot Aktif',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $this->actingAs($this->guru)

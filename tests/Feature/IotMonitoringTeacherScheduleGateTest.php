@@ -120,7 +120,7 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             'title' => 'Sesi Aktif Kelas A',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         // Active schedule right now for Guru B on device2
@@ -131,7 +131,7 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             'title' => 'Sesi Aktif Kelas B',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         $this->actingAs($this->guruA)
@@ -168,7 +168,7 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             'title' => 'Sesi Praktikum Tren',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         TelemetryReading::create([
@@ -229,7 +229,7 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             'title' => 'Sesi Terisolasi',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
 
         // Reading recorded 2 hours ago (before active schedule start_time)
@@ -314,7 +314,7 @@ class IotMonitoringTeacherScheduleGateTest extends TestCase
             'title' => 'Praktikum Laci Siswa',
             'activity_date' => $nowWib->toDateString(),
             'start_time' => $nowWib->copy()->subMinutes(15)->format('H:i:s'),
-            'end_time' => $nowWib->copy()->addMinutes(45)->format('H:i:s'),
+            'end_time' => $nowWib->copy()->addMinutes(45)->isSameDay($nowWib) ? $nowWib->copy()->addMinutes(45)->format('H:i:s') : '23:59:59',
         ]);
         $schedule->participants()->create(['user_id' => $siswa->id]);
 

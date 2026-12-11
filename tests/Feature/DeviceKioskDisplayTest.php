@@ -303,8 +303,12 @@ class DeviceKioskDisplayTest extends TestCase
         $this->configureAndUnlockKiosk();
 
         $nowWib = now('Asia/Jakarta');
-        $sessionStartWib = $nowWib->copy()->subMinutes(15);
-        $sessionEndWib = $nowWib->copy()->addMinutes(45);
+        $sessionStartWib = $nowWib->copy()->subMinutes(15)->isSameDay($nowWib)
+            ? $nowWib->copy()->subMinutes(15)
+            : $nowWib->copy()->startOfDay();
+        $sessionEndWib = $nowWib->copy()->addMinutes(45)->isSameDay($nowWib)
+            ? $nowWib->copy()->addMinutes(45)
+            : $nowWib->copy()->endOfDay();
 
         $beforeSessionReading = TelemetryReading::create([
             'device_id' => $this->device->id,
